@@ -116,31 +116,6 @@ describe('a step of the calendar', () => {
     expect(unseen).toEqual([]);
   }, 120_000);
 
-  it('is quiet once only a little soil still comes, and not while the heap grows', () => {
-    const living = new Living(place, states[2]!, FIRST + 2 * STEP - 0.01, DAYS_PER_SECOND);
-    living.watch(20);
-    const { colony } = living;
-    const whole = colony.heap;
-    expect(colony.isUnfolding).toBe(false);
-    const { heaped } = colony as unknown as {
-      heaped: { values: Float64Array; isSettled: boolean };
-    };
-    const lower = (by: number): void => {
-      heaped.values[0] = whole - by;
-      heaped.isSettled = false;
-      living.watch(0.5);
-    };
-    lower(0.2);
-    expect([colony.isUnfolding, colony.isQuiet]).toEqual([true, false]);
-    lower(0.02);
-    expect([colony.isUnfolding, colony.isQuiet]).toEqual([true, true]);
-    // The picture asks for it once in a second then, so no step may be larger than two centimeters.
-    const before = colony.heap;
-    living.watch(1);
-    expect(colony.heap).toBeGreaterThan(before);
-    expect(16 * (colony.heap - before)).toBeLessThan(0.02);
-  });
-
   it('lets streets bend slowly around a new building, until they lie as the town has them', () => {
     const living = new Living(place, states[2]!, FIRST + 2 * STEP - 0.01, DAYS_PER_SECOND);
     living.watch(1);

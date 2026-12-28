@@ -4,9 +4,14 @@ import { describe, expect, it } from 'vitest';
 import type { Footing } from '../../src/core/planet/footing.ts';
 import { RandomStream } from '../../src/core/random.ts';
 import { doorstepOf } from '../../src/view/doors.ts';
-import { Tracks, walksOf, type Tile, type Walk } from '../../src/view/prints.ts';
+import {
+  changedWalks,
+  printsOf,
+  walksOf,
+  type KnownTracks,
+  type Walk,
+} from '../../src/view/prints.ts';
 import type { Placement } from '../../src/view/settlement.ts';
-import { atOnce } from '../../src/view/work.ts';
 
 const footing: Footing = {
   loose: 1,
@@ -40,111 +45,45 @@ function walks(): Walk[] {
   }));
 }
 
-function tracksFor(all: readonly Walk[], ...tiles: readonly Tile[]): Tracks {
-  const tracks = new Tracks();
-  tracks.setWalks(all, footing);
-  for (const tile of tiles) atOnce(tracks.find(tile));
-  return tracks;
-}
-
-/** The prints of each square that a tile touches. */
-const listed = (tracks: Tracks, tile: Tile): { spots: Float32Array; presses: Float32Array }[] =>
-  tracks.over(tile).map(({ spots, presses }) => ({ spots, presses }));
-
-/** All prints within a tile. */
-function printsOf(walks: readonly Walk[], ground: Footing, tile: Tile): Record<string, number[]> {
-  const tracks = new Tracks();
-  tracks.setWalks(walks, ground);
-  atOnce(tracks.find(tile));
-  const [spots, presses]: number[][] = [[], []];
-  for (const square of tracks.over(tile))
-    for (let i = 0; i < square.spots.length; i += 4) {
-      const [x, z] = [square.spots[i]!, square.spots[i + 1]!];
-      if (Math.max(Math.abs(x - tile.x), Math.abs(z - tile.y)) > tile.z) continue;
-      spots!.push(...square.spots.slice(i, i + 4));
-      presses!.push(...square.presses.slice(i, i + 4));
-    }
-  return { spots: spots!, presses: presses! };
-}
-
 describe('prints in a tile', () => {
-  const tile = { x: 20, y: -30, z: 62 };
-
   it('are the same as if those of the whole town had been worked out', () => {
-    const everything = tracksFor(walks(), { x: 0, y: 0, z: 1000 });
-    for (const one of [tile, { x: -110, y: 85, z: 12 }]) {
-      const near = listed(tracksFor(walks(), one), one);
-      expect(near.reduce((sum, { spots }) => sum + spots.length, 0)).toBeGreaterThan(400);
-      expect(near).toEqual(listed(everything, one));
-    }
-  });
-
-  it('lie in their squares, and a younger one over an older one', () => {
-    for (const { spots, tracks } of tracksFor(walks(), tile).over(tile)) {
-      const [i, k] = [spots[0]!, spots[1]!].map((at) => Math.floor(at / 16));
-      for (let at = 0; at < spots.length; at += 4) {
-        expect(Math.floor(spots[at]! / 16)).toBe(i);
-        expect(Math.floor(spots[at + 1]! / 16)).toBe(k);
+    const everything = printsOf(walks(), footing, { x: 0, y: 0, z: 1000 });
+    for (const tile of [
+      { x: 20, y: -30, z: 62 },
+      { x: -110, y: 85, z: 12 },
+    ]) {
+      const near = printsOf(walks(), footing, tile);
+      const [spots, presses]: number[][] = [[], []];
+      for (let i = 0; i < everything.spots.length; i += 4) {
+        const [x, z] = [everything.spots[i]!, everything.spots[i + 1]!];
+        if (Math.max(Math.abs(x - tile.x), Math.abs(z - tile.y)) > tile.z + 1) continue;
+        spots!.push(...everything.spots.slice(i, i + 4));
+        presses!.push(...everything.presses.slice(i, i + 4));
       }
-      const ages = tracks.map(({ age }) => age);
-      expect(ages).toEqual(ages.toSorted((a, b) => b - a));
+      expect(near.spots.length).toBeGreaterThan(400);
+      expect(near.spots).toEqual(spots);
+      expect(near.presses).toEqual(presses);
     }
   });
 
   it('stay as they are when others move in', () => {
+    const tile = { x: 20, y: -30, z: 62 };
     const [first, ...others] = walks();
     const before = printsOf(others, footing, tile);
-    const after = new Set(printsOf([first!, ...others], footing, tile).presses);
-    expect(before.presses!.filter((one) => !after.has(one))).toEqual([]);
+    const after = printsOf([first!, ...others], footing, tile);
+    // Boots come after all wheels, so what is new lies in between.
+    const presses = new Set(after.presses);
+    expect(before.presses.filter((one) => !presses.has(one))).toEqual([]);
   });
 
-  it('are the same whether or not those of earlier walks and places are kept', () => {
-    const beside = { x: 34, y: -24, z: 62 };
+  it('are the same whether or not the tracks of earlier walks are kept', () => {
+    const tile = { x: 20, y: -30, z: 62 };
     const [first, second, third, ...others] = walks();
-    const tracks = tracksFor([first!, second!, ...others], tile, { ...tile, z: 12 });
+    const known: KnownTracks = new Map();
+    printsOf([first!, second!, ...others], footing, tile, known);
     const now = [{ ...second!, walkers: second!.walkers + 2 }, third!, ...others];
-    tracks.setWalks(now, footing);
-    for (const one of [tile, beside]) {
-      atOnce(tracks.find(one));
-      expect(listed(tracks, one)).toEqual(listed(tracksFor(now, one), one));
-    }
-  });
-
-  it('are not looked for where nothing has changed', () => {
-    const tracks = tracksFor(walks(), tile);
-    const before = tracks.over(tile);
-    tracks.setWalks(walks(), footing);
-    expect(tracks.isWhole(tile)).toBe(true);
-    expect([...tracks.find(tile)]).toEqual([]);
-    const after = tracks.over(tile);
-    expect(after).toHaveLength(before.length);
-    expect(after.every((square, i) => square === before[i])).toBe(true);
-    // One more far away, and only the squares there are others.
-    const point = { ...walks()[0]!, key: 'new', points: [[70, 20] as const], rover: false };
-    tracks.setWalks([...walks(), point], footing);
-    expect(tracks.isWhole(tile)).toBe(false);
-    atOnce(tracks.find(tile));
-    const others = tracks.over(tile).filter((square) => !before.includes(square));
-    expect(others.length).toBeGreaterThan(0);
-    expect(others.length).toBeLessThan(5);
-    expect(tracks.takeDropped()).toHaveLength(others.length);
-  });
-
-  it('stay as they were until all of the new ones are there', () => {
-    const tracks = tracksFor(walks(), tile);
-    const before = listed(tracks, tile);
-    const now = walks().map((walk) => ({ ...walk, walkers: walk.walkers + 1 }));
-    tracks.setWalks(now, footing);
-    expect(tracks.isWhole(tile)).toBe(false);
-    const search = tracks.find(tile);
-    search.next();
-    expect(listed(tracks, tile)).toEqual(before);
-    // Others come while somebody still looks.
-    tracks.setWalks(now.slice(1), footing);
-    atOnce(search);
-    atOnce(tracks.find(tile));
-    expect(tracks.isWhole(tile)).toBe(true);
-    expect(listed(tracks, tile)).toEqual(listed(tracksFor(now.slice(1), tile), tile));
+    expect(printsOf(now, footing, tile, known)).toEqual(printsOf(now, footing, tile));
+    expect(known.has(first!.key)).toBe(false);
   });
 
   it('differ from each other, left and right, and deeper under a load', () => {
@@ -153,9 +92,9 @@ describe('prints in a tile', () => {
       footing,
       { x: 0, y: 0, z: 60 },
     );
-    const feet = presses!.filter((_, i) => i % 4 === 0);
-    const depths = presses!.filter((_, i) => i % 4 === 1);
-    const lengths = spots!.filter((_, i) => i % 4 === 3).map((half) => 2 * half);
+    const feet = presses.filter((_, i) => i % 4 === 0);
+    const depths = presses.filter((_, i) => i % 4 === 1);
+    const lengths = spots.filter((_, i) => i % 4 === 3).map((half) => 2 * half);
     const left = feet.filter((foot) => foot > 0).length / feet.length;
     expect(left).toBeGreaterThan(0.45);
     expect(left).toBeLessThan(0.55);
@@ -180,7 +119,7 @@ describe('prints in a tile', () => {
     const count = (printDays: number, used: number): number[] => {
       const calm = { ...footing, printDays };
       const all = walksOf([{ what: home, used }], [{ what: way, used }], calm);
-      const { spots = [] } = printsOf(all, calm, { x: door.x, y: door.z, z: 25 });
+      const { spots } = printsOf(all, calm, { x: door.x, y: door.z, z: 25 });
       const near = [0, 0, 0];
       for (let i = 0; i < spots.length; i += 4) {
         const [x, z] = [spots[i]! - door.x, spots[i + 1]! - door.z];
@@ -201,14 +140,12 @@ describe('prints in a tile', () => {
     expect(count(1000, 0)[2]).toBe(0);
   });
 
-  it('tell which walks have changed, as they were and as they are', () => {
-    const tracks = new Tracks();
-    expect(tracks.setWalks(walks(), footing)).toBeNull();
-    expect(tracks.setWalks(walks(), footing)).toEqual([]);
+  it('are worked out again only for walks that have changed', () => {
+    const before = walks();
+    expect(changedWalks(before, walks())).toEqual([]);
     const now = walks().slice(1);
     now[5] = { ...now[5]!, walkers: 30 };
-    const keys = tracks.setWalks(now, footing)!.map(({ key }) => key);
+    const keys = changedWalks(before, now).map(({ key }) => key);
     expect(keys.sort()).toEqual(['0', '6', '6']);
-    expect(tracks.setWalks(now, { ...footing })).toBeNull();
   });
 });
