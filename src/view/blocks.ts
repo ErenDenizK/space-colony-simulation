@@ -8,7 +8,6 @@
 import { RandomStream } from '../core/random.ts';
 import { BOULDER_VARIANTS, restOn, type Rise } from './objects/rock-form.ts';
 import type { GroundProbe, Placement } from './settlement.ts';
-import { atOnce } from './work.ts';
 
 /** Nobody has left a block closer to the middle of the town than this, in meters. */
 const NEAREST = 40;
@@ -25,16 +24,12 @@ const SMALLEST = 0.09;
 const CRUMBS_WITHIN = 380;
 
 /** Adds loose rock to a town. `free` says whether nothing else needs a place. */
-export const scatterBlocks = (...land: Parameters<typeof blocksInSteps>): void =>
-  atOnce(blocksInSteps(...land));
-
-/** The same, with room for a picture after every few of them. */
-export function* blocksInSteps(
+export function scatterBlocks(
   placements: Placement[],
   probe: GroundProbe,
   free: (x: number, z: number, r: number) => boolean,
   key: string,
-): Generator<void, void> {
+): void {
   const random = new RandomStream(key, 'boulders');
   const riseAt = (x: number, z: number, size: number): Rise => {
     const e = Math.max(0.5 * size, 0.4);
@@ -44,7 +39,7 @@ export function* blocksInSteps(
     ];
   };
   const put = (x: number, z: number, size: number, rise: Rise): boolean => {
-    const { y, aboveSea = Infinity, bared } = probe(x, z);
+    const { y, aboveSea = Infinity } = probe(x, z);
     const rest = aboveSea < SHORE_BAND[0] ? null : restOn(rise, random);
     if (!rest) return false;
     placements.push({
@@ -53,7 +48,7 @@ export function* blocksInSteps(
       structure: null,
       x,
       // Large blocks lie deeper in the ground. In the sea, a stone stands on the floor.
-      y: y + Math.max(Math.min(aboveSea, 0), bared ? -Infinity : -0.35 * size) - rest.deep * size,
+      y: y + Math.max(Math.min(aboveSea, 0), -0.35 * size) - rest.deep * size,
       z,
       heading: rest.heading,
       roll: rest.roll,
@@ -85,7 +80,6 @@ export function* blocksInSteps(
   };
 
   for (let i = 0; i < TRIES; i += 1) {
-    if (i % 16 === 0) yield;
     const r = NEAREST + (FARTHEST - NEAREST) * Math.pow(random.uniform(), 0.8);
     const angle = random.between(0, Math.PI * 2);
     const [x, z] = [Math.sin(angle) * r, Math.cos(angle) * r];
@@ -102,7 +96,6 @@ export function* blocksInSteps(
   if ((probe(0, 0).aboveSea ?? Infinity) > 500) return;
   // Waves carry the sand from between the stones and leave the stones.
   for (let i = 0; i < SHORE_TRIES; i += 1) {
-    if (i % 16 === 0) yield;
     const r = NEAREST + (FARTHEST - NEAREST) * random.uniform();
     const angle = random.between(0, Math.PI * 2);
     const [x, z] = [Math.sin(angle) * r, Math.cos(angle) * r];

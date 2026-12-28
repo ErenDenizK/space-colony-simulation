@@ -5,7 +5,6 @@ import { runColony } from '../core/colony/engine.ts';
 import { createExperiment } from '../core/experiment.ts';
 import { FOUNDING_REHEARSAL, SharedLife, withWorkUnderWay } from '../core/shared.ts';
 import { generatePlanet } from '../core/planet/generate.ts';
-import type { Surface } from '../view/surface.ts';
 import type { Planet, PlanetParameters } from '../core/planet/parameters.ts';
 import { settle } from '../core/planet/neighbors.ts';
 import { derivePlanet } from '../core/planet/physics.ts';
@@ -19,20 +18,15 @@ import { allArrived, meshesOnTheWay } from '../view/objects/library.ts';
 import { eveningClock, starDirection } from '../view/sky.ts';
 import { OPENING_SECONDS, type EyeKind } from '../view/eyes/eyes.ts';
 import { QUALITIES, type EyePose, type Quality } from '../view/stage.ts';
-import { showerOf, type RainMoment } from '../view/rain.ts';
-import { rainFactsOf } from '../view/rains.ts';
 import type { Survey } from '../view/survey/survey.ts';
 import type { Tripod } from '../view/tripod.ts';
 import { ColonyView, type Wanted } from '../view/view.ts';
 import { buildStormAir } from '../view/weather.ts';
 import { buildWorld } from '../view/world.ts';
 import { Vector3, type WebGLRenderer } from 'three';
-import { FilmedPage, type PageRequest, type PageShot } from './lab-page.ts';
 import { find, plainEye, type Found, type Look } from './lab-places.ts';
 
 interface LabRequest {
-  /** Opens the page itself instead of one world, for a film of what a visitor sees. */
-  page?: PageRequest;
   /** A preset's id, or `r` and a number for an imagined planet. */
   planet: string;
   /**
@@ -48,11 +42,13 @@ interface LabRequest {
   seed?: number;
   years?: number;
   crew?: number;
-  /** How far the tide has fallen, from 0 to 1. Left out, the sea has no bed. A trial. */
-  fallen?: number;
   quality?: Quality['name'];
-  /** Whether the skin of the land is kept in pages, or worked out for each pixel, which is usual. */
+  /** Whether the skin of the land is kept in pages, which is usual, or worked out for each pixel. */
   land?: 'pages' | 'pixels';
+  /** Lets pages arrive a few in each picture, as for a visitor, instead of waiting for all of them. */
+  arrives?: boolean;
+  room?: number;
+  coarser?: number;
   /**
    * Draws pictures of this share of the size and lets them add up, as the page does. Left out, each
    * picture is whole and complete by itself.
@@ -66,13 +62,9 @@ interface LabRequest {
   aim?: Pick<LabShot, 'year' | 'clock' | 'sine'>;
   width: number;
   height: number;
-  /** Tells where buildings stand, for a script that looks for a place. */
-  tells?: boolean;
 }
 
 export interface LabShot {
-  /** One picture of a film of the page. Everything else here then counts for nothing. */
-  page?: PageShot;
   /** 0 in orbit, 1 at the window. */
   s?: number;
   /** Stands where the eye rests on its way. */
@@ -81,16 +73,12 @@ export interface LabShot {
   /** Hour as a share of the day, or the star's height as a sine in the evening. */
   clock?: number;
   sine?: number;
+  /** Comes from where the last picture was taken in so many pictures, 30 of them in a second. */
+  glide?: number;
   /** Optical depth of a storm, whatever the weather of that day was. */
   storm?: number;
-  /** Rain that falls, or that has fallen. A trial. */
-  rain?: RainMoment;
   /** Seconds that everything has been moving: the sea, people, doors, and rotors. */
   seconds?: number;
-  /** Hours that the wind has carried the clouds on, so that two pictures do not share one sky. */
-  blown?: number;
-  /** The dial of the photographer: how many times the light is doubled, or halved below zero. */
-  stops?: number;
   /** Seconds that people walk on before the picture, from where the day has put them. */
   wait?: number;
   /** A free eye: position and target in meters around the settlement. */
@@ -103,8 +91,6 @@ export interface LabShot {
     afloat?: boolean;
     /** Distance to the nearest thing that must stay visible, in meters. */
     clearance?: number;
-    /** What the lens is focused on, in meters. Left out, it is the middle of the town. */
-    focus?: number;
   };
   /**
    * Things to look at that the town does not have there: x and z in meters, or beside what `near`
@@ -172,8 +158,6 @@ export interface LabShot {
 
 const canvas = document.querySelector<HTMLCanvasElement>('#view')!;
 let view: ColonyView | null = null;
-/** The page itself, if that is what the pictures show. */
-let filmed: FilmedPage | null = null;
 let planet: Planet | null = null;
 /** The day on which the founding trial is shown, or null for any other colony. */
 let founded: number | null = null;
@@ -181,7 +165,10 @@ let size = { width: 960, height: 600 };
 /** Where the last picture was taken from, unless that was a place on the way down. */
 let pose: EyePose | undefined;
 let moment = { day: 0, clock: 0 };
-let wind: Surface;
+/** Pictures so far, which are the clock of a film. */
+let pictures = 0;
+/** Where the eye of the last picture was, for one that glides on from there. */
+let glidesFrom: EyePose | null = null;
 
 export function planetByName(name: string): Planet {
   const preset = PRESETS.find((p) => p.id === name);
@@ -222,6 +209,16 @@ function shadesOf(picture: HTMLCanvasElement): number {
   return new Set(new Uint32Array(pen.getImageData(0, 0, width, height).data.buffer)).size;
 }
 
+/** An eye on the straight way between two others. */
+function between(from: EyePose, to: EyePose, share: number): EyePose {
+  return {
+    ...to,
+    position: from.position.clone().lerp(to.position, share),
+    target: from.target.clone().lerp(to.target, share),
+    height: from.height + (to.height - from.height) * share,
+  };
+}
+
 /** Height of an eye above the ground of the town, over the round of the planet, in meters. */
 function eyeAbove(eye: EyePose | null): number {
   const radius = view!.radius;
@@ -234,16 +231,14 @@ function eyeAbove(eye: EyePose | null): number {
 }
 
 export const lab = {
-  load(request: LabRequest): Record<string, unknown> | Promise<Record<string, unknown>> {
-    if (request.page)
-      return FilmedPage.open(request.page, canvas, request).then((opened) => {
-        filmed = opened;
-        return { page: request.page!.address };
-      });
+  load(request: LabRequest): Record<string, unknown> {
     const known = QUALITIES[request.quality ?? 'high'];
     const { samples = known.samples } = request;
     // For three.js, a single one is an image that is never mixed, which it calls 0.
-    const quality: Quality = { ...known, samples: samples === 1 ? 0 : samples };
+    const quality: Quality = {
+      ...{ ...known, samples: samples === 1 ? 0 : samples },
+      pages: request.room ?? known.pages,
+    };
     founded = request.founding ?? null;
     const life = founded === null ? null : new SharedLife(FOUNDING_REHEARSAL).on(founded);
     const drawn = life && (request.survey ?? (sheet as unknown as Survey));
@@ -252,11 +247,7 @@ export const lab = {
       ? life.experiment.planet
       : { ...base, parameters: settle({ ...base.parameters, ...request.changes }) };
     const t0 = performance.now();
-    const world = buildWorld(
-      planet,
-      quality.terrainSegments,
-      request.fallen === undefined ? undefined : { fallen: request.fallen },
-    );
+    const world = buildWorld(planet, quality.terrainSegments);
     const t1 = performance.now();
     const changes = request.crew === undefined ? {} : { crew: request.crew };
     const state = life
@@ -272,25 +263,20 @@ export const lab = {
     view.stage.resize(size.width, size.height, window.devicePixelRatio);
     view.stage.setScale(request.scale ?? 1, request.scale !== undefined);
     // A picture that is compared with another one waits for all of its pages.
-    view.stage.keepLand(request.land === 'pages', true);
+    view.stage.keepLand(request.land !== 'pixels', !request.arrives, () => pictures / 30);
+    if (request.coarser !== undefined) view.stage.coarsen(request.coarser);
     if (request.foresees) view.stage.foresee();
-    wind = world.surface;
     view.setWorld(planet, world, drawn);
     view.setStormAir(planet, buildStormAir(world.look));
-    view.seed = life ? life.experiment.seed : (request.seed ?? 1);
     if (life) view.grow(state);
     else view.setRun(state);
     if (request.aim) view.setMoment((request.aim.year ?? 20) * 365, clockOf(request.aim, planet));
     return {
       name: planet.name,
-      ...(world.bed && { tide: world.bed.tide, ebb: world.bed.ebb }),
       worldMs: Math.round(t1 - t0),
       runMs: Math.round(t2 - t1),
       outcome: state.outcome,
       structures: state.structures.length,
-      ...(request.tells && {
-        stands: view.site?.standing.map((one) => JSON.stringify(one).slice(0, 220)),
-      }),
     };
   },
   /**
@@ -323,7 +309,6 @@ export const lab = {
   },
   /** Draws a picture as soon as all of its meshes are there, and gives null while some are not. */
   async tryToShoot(shot: LabShot): Promise<Record<string, unknown> | null> {
-    if (shot.page && filmed) return filmed.shoot(shot.page);
     await allArrived();
     const info = this.shoot(shot);
     return meshesOnTheWay() > 0 ? null : info;
@@ -392,17 +377,7 @@ export const lab = {
     view.setEye(shot.sight ?? null, shot.opened === undefined);
     view.stage.eyes.advance((shot.opened ?? 0) * OPENING_SECONDS);
     view.seaSeconds = shot.seconds ?? 20;
-    view.stage.stops = shot.stops ?? 0;
-    // Clouds are read this far upwind of where they are drawn.
-    const gone = (shot.blown ?? 0) * 3600 * wind.windMetersPerSecond;
-    const hand_ = view as unknown as { drift: Vector3 };
-    hand_.drift.set(-Math.sin(wind.wind) * gone, 0, -Math.cos(wind.wind) * gone);
     if (shot.storm !== undefined) view.stage.setStorm(view.stage.town, shot.storm);
-    const { liquid } = wind.footing;
-    view.stage.setRain(
-      view.stage.town,
-      shot.rain && liquid ? showerOf(shot.rain, liquid, rainFactsOf({ facts })) : null,
-    );
     const aspect = size.width / size.height;
     pose = undefined;
     if (shot.eye) {
@@ -422,7 +397,7 @@ export const lab = {
         shift: [0, 0],
         clearance:
           shot.eye.clearance ?? (shot.eye.afloat ? 4 : Math.max(3, position.length() * 0.2)),
-        focus: shot.eye.focus ?? position.length(),
+        focus: position.length(),
         height: shot.eye.height ?? 0,
       };
     }
@@ -460,7 +435,15 @@ export const lab = {
       else pose = plainEye(view.site, found, shot.look, view.radius);
     }
     if (shot.space) pose = poseInSpace(shot.space, starDirection(planet.parameters, facts, clock));
+    const goal = pose ?? view.pose(aspect);
+    if (shot.glide && glidesFrom && goal)
+      for (let i = 1; i < shot.glide; i += 1) {
+        pictures += 1;
+        view.render(aspect, between(glidesFrom, goal, i / shot.glide));
+      }
+    pictures += 1;
     view.render(aspect, pose);
+    glidesFrom = goal ?? null;
     const gl = view.stage.renderer.getContext();
     gl.finish();
     const own = view.pose(aspect);
