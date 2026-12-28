@@ -9,6 +9,8 @@ export interface Block {
   heading: number;
   width: number;
   depth: number;
+  /** Whether people squeeze past it where nothing else leaves a way, because it can be moved. */
+  isLoose?: boolean;
 }
 
 /**
@@ -66,15 +68,71 @@ export function isThrough(block: Block, from: Spot, to: Spot, apart = 0): boolea
   return enters < leaves;
 }
 
+/** Whether a place is in a box. */
+export const isIn = (block: Block, at: Spot, apart = 0): boolean => isThrough(block, at, at, apart);
+
 /**
  * The shortest way from one place to another around all boxes, with both of its ends. Where it is
- * too narrow for a body between them, people squeeze through.
+ * too narrow for a body between them, people squeeze through. Whoever stands in a box steps out of it
+ * first, by its nearest side.
  */
 export function routeAround(blocks: readonly Block[], from: Spot, to: Spot): Spot[] {
-  for (const { body: apart, corner } of ROOM) {
+  const [out, into] = [stepOut(blocks, from), stepOut(blocks, to)];
+  const [start, end] = [out ?? from, into ?? to];
+  let way = search(blocks, start, end);
+  if (!way) {
+    // The smallest thing that opens a way is the one that people squeeze past.
+    const loose = blocks.filter(({ isLoose }) => isLoose);
+    loose.sort((a, b) => a.width * a.depth - b.width * b.depth);
+    const without = [...loose.map((one) => [one]), loose];
+    for (const some of without)
+      way ??= search(
+        blocks.filter((block) => !some.includes(block)),
+        start,
+        end,
+      );
+  }
+  way ??= [start, end];
+  return [...(out ? [from] : []), ...way, ...(into ? [to] : [])];
+}
+
+/** Where somebody is who has stepped out of the boxes that they stand in, or null for whoever is free. */
+function stepOut(blocks: readonly Block[], at: Spot): Spot | null {
+  const own = blocks.filter((block) => isIn(block, at));
+  if (own.length === 0) return null;
+  const others = blocks.filter((block) => !own.includes(block));
+  for (const { corner } of [...ROOM, { corner: 0.1 }]) {
+    const exits = own.flatMap((block) => {
+      const [right, ahead] = inside(block, at);
+      const [x, z] = [block.width / 2 + corner, block.depth / 2 + corner];
+      const sides: Spot[] = [
+        [x, ahead],
+        [-x, ahead],
+        [right, z],
+        [right, -z],
+      ];
+      return sides.map(([a, b]) => besideOf(block, a, b));
+    });
+    const [nearest] = exits
+      .filter(
+        (exit) =>
+          !blocks.some((block) => isIn(block, exit)) &&
+          !others.some((block) => isThrough(block, at, exit)),
+      )
+      .sort((a, b) => apart(a, at) - apart(b, at));
+    if (nearest) return nearest;
+  }
+  return null;
+}
+
+const apart = (a: Spot, b: Spot): number => Math.hypot(a[0] - b[0], a[1] - b[1]);
+
+/** The shortest way with room for a body, or null if there is none at all. */
+function search(blocks: readonly Block[], from: Spot, to: Spot): Spot[] | null {
+  for (const { body, corner } of ROOM) {
     // Whoever stands close to a thing, because of what they do there, may leave it as close to it.
     const aparts = blocks.map((block) =>
-      Math.min(apart, ...[from, to].map((end) => Math.max(0, awayFrom(block, end) - 0.02))),
+      Math.min(body, ...[from, to].map((end) => Math.max(0, awayFrom(block, end) - 0.02))),
     );
     const isFree = (a: Spot, b: Spot): boolean =>
       !blocks.some((block, i) => isThrough(block, a, b, aparts[i]));
@@ -102,12 +160,12 @@ export function routeAround(blocks: readonly Block[], from: Spot, to: Spot): Spo
       }
       for (const i of open) {
         const [a, b] = [nodes[next]!, nodes[i]!];
-        const long = far[next]! + Math.hypot(a[0] - b[0], a[1] - b[1]);
+        const long = far[next]! + apart(a, b);
         if (long >= far[i]! || !isFree(a, b)) continue;
         far[i] = long;
         before[i] = next;
       }
     }
   }
-  return [from, to];
+  return null;
 }
