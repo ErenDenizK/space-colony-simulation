@@ -1,0 +1,12 @@
+{"name":"Velama","worldMs":3513,"runMs":35,"outcome":{"kind":"alive","day":730,"event":22},"structures":55}
+r106 {"ms":190,"eye":[26431,32495,4788],"star":0.99,"error":0,"triangles":1912394,"calls":320,"textures":13,"pages":{"kept":133,"drawn":133}}
+{"name":"Hanotema","worldMs":5779,"runMs":37,"outcome":{"kind":"alive","day":730,"event":25},"structures":55}
+r201 {"ms":38,"eye":[-31738,39070,5853],"star":0.87,"error":0,"triangles":3053220,"calls":539,"textures":15,"pages":{"kept":214,"drawn":214}}
+{"name":"Ulshata","worldMs":4009,"runMs":27,"outcome":{"kind":"alive","day":730,"event":33},"structures":44}
+r107 {"ms":33,"eye":[4058,29528,-24096],"star":0.2,"error":0,"triangles":2987040,"calls":512,"textures":12,"pages":{"kept":186,"drawn":186}}
+{"name":"Danonyn","worldMs":3830,"runMs":37,"outcome":{"kind":"alive","day":730,"event":18},"structures":51}
+r3 {"ms":92,"eye":[2169,21535,-17662],"star":0.19,"error":0,"triangles":3344566,"calls":572,"textures":12,"pages":{"kept":209,"drawn":209}}
+{"name":"Ebmulita","worldMs":3990,"runMs":33,"outcome":{"kind":"alive","day":730,"event":35},"structures":17}
+r8 {"ms":28,"eye":[-69981,10175,-5881],"star":0.2,"error":0,"triangles":3256684,"calls":488,"textures":12,"pages":{"kept":75,"drawn":75}}
+{"name":"Talara","worldMs":3289,"runMs":31,"outcome":{"kind":"alive","day":730,"event":35},"structures":26}
+r102 {"ms":31,"eye":[31741,39060,5829],"star":0.29,"error":0,"triangles":2685192,"calls":477,"textures":12,"pages":{"kept":212,"drawn":212}}
