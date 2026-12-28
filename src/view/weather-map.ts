@@ -313,6 +313,17 @@ export class WeatherMap {
     for (let i = 0; i < strips && held.drawn < ALL_STRIPS; i += 1) this.drawStrip(held, draw);
   }
 
+  /**
+   * Draws one strip into the half of the map that nobody sees yet, for the card to learn it. Cards of Apple
+   * build a program once more for other channels of an image, and the page would stop for that when the
+   * first moment that comes is drawn.
+   */
+  rehearse(draw: Drawing): void {
+    const { shown, coming } = this;
+    if (!shown || coming || !this.isDrawn) return;
+    this.drawStrip({ ...shown, half: shown.half === 0 ? 1 : 0, drawn: FIELD.strips }, draw);
+  }
+
   /** Whether strips are left that `draw` would draw. */
   get isDrawing(): boolean {
     return [this.shown, this.coming].some((held) => held !== null && held.drawn < ALL_STRIPS);

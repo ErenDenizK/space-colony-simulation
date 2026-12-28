@@ -510,6 +510,15 @@ export class ColonyView {
     return this.stage.eyes.isPreparing;
   }
 
+  /**
+   * Resolves when the first picture of this planet can be drawn. The stage draws the weather for it by
+   * itself, and has to be told which, because no picture is drawn while a still one covers the page.
+   */
+  ready(): Promise<void> {
+    this.blowClouds(0);
+    return this.stage.ready();
+  }
+
   /** Moves to a day of the run and an hour of the day, from 0 at midnight to 1. */
   setMoment(day: number, clock: number): void {
     this.day = day;

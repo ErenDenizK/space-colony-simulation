@@ -1325,7 +1325,7 @@ export class Visit {
     const tell = (): void => curtain?.say(wordsForCard(view.stage.readiness));
     tell();
     const telling = setInterval(tell, 400);
-    await view.stage.ready();
+    await view.ready();
     clearInterval(telling);
     if (wanted !== this.planet) return;
     this.worldReady = true;
