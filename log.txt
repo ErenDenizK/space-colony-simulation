@@ -1,0 +1,59 @@
+{"name":"Molar","worldMs":2664,"runMs":205,"outcome":{"kind":"alive","day":9130,"event":731},"structures":125}
+r314-space {"ms":245,"eye":[3739,24341,19770],"star":0.35,"error":0,"triangles":2207187,"calls":338,"textures":15,"pages":{"kept":0,"drawn":0}}
+r314-hill {"ms":194,"eye":[49,218,477],"star":0.2,"error":0,"triangles":1927027,"calls":301,"textures":15,"pages":{"kept":0,"drawn":0}}
+r314-low {"ms":258,"eye":[48,218,477],"star":0.06,"error":0,"triangles":1911372,"calls":324,"textures":15,"pages":{"kept":0,"drawn":0}}
+r314-night {"ms":196,"eye":[31,218,479],"star":-1,"error":0,"triangles":1943988,"calls":325,"textures":15,"pages":{"kept":0,"drawn":0}}
+{"name":"Ebnyne","worldMs":4811,"runMs":97,"outcome":{"kind":"alive","day":9130,"event":346},"structures":47}
+r349-space {"ms":64,"eye":[-34741,42657,6422],"star":0.17,"error":0,"triangles":2404099,"calls":633,"textures":15,"pages":{"kept":304,"drawn":304}}
+r349-hill {"ms":98,"eye":[176,8,148],"star":0.17,"error":0,"triangles":2309783,"calls":538,"textures":15,"pages":{"kept":768,"drawn":803}}
+r349-low {"ms":128,"eye":[176,8,148],"star":0.17,"error":0,"triangles":698191,"calls":261,"textures":15,"pages":{"kept":768,"drawn":803}}
+r349-night {"ms":109,"eye":[176,8,148],"star":0.17,"error":0,"triangles":698167,"calls":237,"textures":15,"pages":{"kept":768,"drawn":803}}
+{"name":"Kala","worldMs":4087,"runMs":109,"outcome":{"kind":"died-out","day":5180,"event":249},"structures":32}
+r356-space {"ms":939,"eye":[4227,30179,-24657],"star":0.35,"error":0,"triangles":3313727,"calls":549,"textures":12,"pages":{"kept":382,"drawn":382}}
+r356-hill {"ms":51,"eye":[-131,0,-19],"star":0.2,"error":0,"triangles":3615445,"calls":586,"textures":14,"pages":{"kept":768,"drawn":986}}
+r356-low {"ms":58,"eye":[-131,0,-19],"star":0.06,"error":0,"triangles":3683062,"calls":600,"textures":14,"pages":{"kept":768,"drawn":986}}
+r356-night {"ms":467,"eye":[-131,0,-19],"star":-1,"error":0,"triangles":6822064,"calls":3570,"textures":14,"pages":{"kept":768,"drawn":1415}}
+{"name":"Maren","worldMs":4670,"runMs":384,"outcome":{"kind":"alive","day":36500,"event":1975},"structures":74}
+volcano-same-noon {"ms":129,"eye":[-225,7,-90],"star":0.93,"error":0,"triangles":2877785,"calls":552,"textures":15,"pages":{"kept":727,"drawn":852}}
+volcano-same-evening {"ms":135,"eye":[-225,7,-90],"star":-0.15,"error":0,"triangles":3393901,"calls":634,"textures":15,"pages":{"kept":727,"drawn":1199}}
+volcano-same-morning {"ms":120,"eye":[-225,7,-90],"star":0.12,"error":0,"triangles":3480416,"calls":671,"textures":15,"pages":{"kept":727,"drawn":1546}}
+{"name":"Maren","worldMs":4668,"runMs":30,"outcome":{"kind":"alive","day":730,"event":15},"structures":27}
+fd-maren-2-0 {"ms":40,"eye":[-191,4,-62],"star":0.1,"clock":0.733,"rain":0,"error":0,"triangles":3065447,"calls":594,"textures":15,"pages":{"kept":420,"drawn":486}}
+fd-maren-2-1 {"ms":71,"eye":[-191,4,-62],"star":0.1,"clock":0.733,"rain":0,"error":0,"triangles":801946,"calls":297,"textures":15,"pages":{"kept":420,"drawn":486}}
+fd-maren-2-2 {"ms":72,"eye":[-191,4,-62],"star":0.1,"clock":0.733,"rain":0,"error":0,"triangles":801946,"calls":297,"textures":15,"pages":{"kept":420,"drawn":486}}
+fd-maren-2-3 {"ms":67,"eye":[-191,4,-62],"star":0.1,"clock":0.733,"rain":0,"error":0,"triangles":801946,"calls":297,"textures":15,"pages":{"kept":420,"drawn":486}}
+fd-maren-2-4 {"ms":68,"eye":[-191,4,-62],"star":0.1,"clock":0.733,"rain":0,"error":0,"triangles":801946,"calls":297,"textures":15,"pages":{"kept":420,"drawn":486}}
+fd-maren-2-5 {"ms":56,"eye":[-191,4,-62],"star":0.1,"clock":0.733,"rain":0,"error":0,"triangles":801946,"calls":297,"textures":15,"pages":{"kept":420,"drawn":486}}
+fd-maren-2-6 {"ms":65,"eye":[-191,4,-62],"star":0.1,"clock":0.733,"rain":0,"error":0,"triangles":801946,"calls":297,"textures":15,"pages":{"kept":420,"drawn":486}}
+{"name":"Maren","worldMs":4684,"runMs":28,"outcome":{"kind":"alive","day":730,"event":14},"structures":27}
+fd-maren-3-0 {"ms":77,"eye":[-191,4,-62],"star":0.1,"clock":0.733,"rain":0,"error":0,"triangles":2997695,"calls":576,"textures":15,"pages":{"kept":419,"drawn":485}}
+fd-maren-3-1 {"ms":152,"eye":[-191,4,-62],"star":0.1,"clock":0.733,"rain":0,"error":0,"triangles":801888,"calls":295,"textures":15,"pages":{"kept":419,"drawn":485}}
+fd-maren-3-2 {"ms":114,"eye":[-191,4,-62],"star":0.1,"clock":0.733,"rain":0,"error":0,"triangles":801888,"calls":295,"textures":15,"pages":{"kept":419,"drawn":485}}
+fd-maren-3-3 {"ms":191,"eye":[-191,4,-62],"star":0.1,"clock":0.733,"rain":0,"error":0,"triangles":801888,"calls":295,"textures":15,"pages":{"kept":419,"drawn":485}}
+fd-maren-3-4 {"ms":180,"eye":[-191,4,-62],"star":0.1,"clock":0.733,"rain":0,"error":0,"triangles":801888,"calls":295,"textures":15,"pages":{"kept":419,"drawn":485}}
+fd-maren-3-5 {"ms":101,"eye":[-191,4,-62],"star":0.1,"clock":0.733,"rain":0,"error":0,"triangles":801888,"calls":295,"textures":15,"pages":{"kept":419,"drawn":485}}
+fd-maren-3-6 {"ms":88,"eye":[-191,4,-62],"star":0.1,"clock":0.733,"rain":0,"error":0,"triangles":801888,"calls":295,"textures":15,"pages":{"kept":419,"drawn":485}}
+{"name":"TRAPPIST-1e","worldMs":4357,"runMs":25,"outcome":{"kind":"alive","day":730,"event":19},"structures":22}
+fd-trappist-1e-2-0 {"ms":41,"eye":[13,9,239],"star":0.16,"clock":0.5,"rain":0,"error":0,"triangles":2503643,"calls":524,"textures":14,"pages":{"kept":327,"drawn":405}}
+fd-trappist-1e-2-1 {"ms":71,"eye":[13,9,239],"star":0.16,"clock":0.5,"rain":0,"error":0,"triangles":573986,"calls":240,"textures":14,"pages":{"kept":327,"drawn":405}}
+fd-trappist-1e-2-2 {"ms":68,"eye":[13,9,239],"star":0.16,"clock":0.5,"rain":0,"error":0,"triangles":573986,"calls":240,"textures":14,"pages":{"kept":327,"drawn":405}}
+fd-trappist-1e-2-3 {"ms":69,"eye":[13,9,239],"star":0.16,"clock":0.5,"rain":0,"error":0,"triangles":573986,"calls":240,"textures":14,"pages":{"kept":327,"drawn":405}}
+fd-trappist-1e-2-4 {"ms":72,"eye":[13,9,239],"star":0.16,"clock":0.5,"rain":0,"error":0,"triangles":573986,"calls":240,"textures":14,"pages":{"kept":327,"drawn":405}}
+fd-trappist-1e-2-5 {"ms":60,"eye":[13,9,239],"star":0.16,"clock":0.5,"rain":0,"error":0,"triangles":573986,"calls":240,"textures":14,"pages":{"kept":327,"drawn":405}}
+fd-trappist-1e-2-6 {"ms":72,"eye":[13,9,239],"star":0.16,"clock":0.5,"rain":0,"error":0,"triangles":573986,"calls":240,"textures":14,"pages":{"kept":327,"drawn":405}}
+{"name":"TRAPPIST-1e","worldMs":4227,"runMs":24,"outcome":{"kind":"alive","day":730,"event":10},"structures":21}
+fd-trappist-1e-5-0 {"ms":91,"eye":[7,9,246],"star":0.16,"clock":0.5,"rain":0,"error":0,"triangles":2501136,"calls":524,"textures":14,"pages":{"kept":343,"drawn":414}}
+fd-trappist-1e-5-1 {"ms":148,"eye":[7,9,246],"star":0.16,"clock":0.5,"rain":0,"error":0,"triangles":570245,"calls":243,"textures":14,"pages":{"kept":343,"drawn":414}}
+fd-trappist-1e-5-2 {"ms":95,"eye":[7,9,246],"star":0.16,"clock":0.5,"rain":0,"error":0,"triangles":570245,"calls":243,"textures":14,"pages":{"kept":343,"drawn":414}}
+fd-trappist-1e-5-3 {"ms":128,"eye":[7,9,246],"star":0.16,"clock":0.5,"rain":0,"error":0,"triangles":570245,"calls":243,"textures":14,"pages":{"kept":343,"drawn":414}}
+fd-trappist-1e-5-4 {"ms":148,"eye":[7,9,246],"star":0.16,"clock":0.5,"rain":0,"error":0,"triangles":570245,"calls":243,"textures":14,"pages":{"kept":343,"drawn":414}}
+fd-trappist-1e-5-5 {"ms":71,"eye":[7,9,246],"star":0.16,"clock":0.5,"rain":0,"error":0,"triangles":2563749,"calls":569,"textures":14,"pages":{"kept":343,"drawn":414}}
+fd-trappist-1e-5-6 {"ms":130,"eye":[7,9,246],"star":0.16,"clock":0.5,"rain":0,"error":0,"triangles":570253,"calls":244,"textures":14,"pages":{"kept":343,"drawn":414}}
+{"name":"Undine","worldMs":2184,"runMs":35,"outcome":{"kind":"alive","day":730,"event":33},"structures":53}
+fd-undine-2-0 {"ms":27,"eye":[57,6,129],"star":0.1,"clock":0.733,"rain":0,"error":0,"triangles":1243692,"calls":312,"textures":15,"pages":{"kept":0,"drawn":0}}
+fd-undine-2-1 {"ms":145,"eye":[57,6,129],"star":0.1,"clock":0.733,"rain":0,"error":0,"triangles":556465,"calls":179,"textures":15,"pages":{"kept":0,"drawn":0}}
+fd-undine-2-2 {"ms":72,"eye":[57,6,129],"star":0.1,"clock":0.733,"rain":0,"error":0,"triangles":556465,"calls":179,"textures":15,"pages":{"kept":0,"drawn":0}}
+fd-undine-2-3 {"ms":62,"eye":[57,6,129],"star":0.1,"clock":0.733,"rain":0,"error":0,"triangles":556465,"calls":179,"textures":15,"pages":{"kept":0,"drawn":0}}
+fd-undine-2-4 {"ms":69,"eye":[57,6,129],"star":0.1,"clock":0.733,"rain":0,"error":0,"triangles":556441,"calls":155,"textures":15,"pages":{"kept":0,"drawn":0}}
+fd-undine-2-5 {"ms":64,"eye":[57,6,129],"star":0.1,"clock":0.733,"rain":0,"error":0,"triangles":1621863,"calls":365,"textures":15,"pages":{"kept":0,"drawn":0}}
+fd-undine-2-6 {"ms":75,"eye":[57,6,129],"star":0.1,"clock":0.733,"rain":0,"error":0,"triangles":1621887,"calls":389,"textures":15,"pages":{"kept":0,"drawn":0}}
