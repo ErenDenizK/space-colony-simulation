@@ -385,7 +385,11 @@ export function hideProbe({
       return;
     }
     // This looks at the picture that was drawn before.
-    if (first === null && visit.worldReady && Math.abs(view.slide) < 1) first = now;
+    if (first === null && visit.worldReady && Math.abs(view.slide) < 1) {
+      const live = document.querySelector('#view');
+      // A still one may lie over it, until it is good enough to be shown.
+      if (!live || !isClear(live)) first = now;
+    }
     if (first !== null && ready() && view.stage.isComplete) complete = now;
   };
   const make = new Function(`return (${handsFrom})`) as () => typeof watchHands;
@@ -416,16 +420,26 @@ export function hideProbe({
     return [position, slide, Math.log(size), ...turned, ...place];
   };
 
-  /** Whether something large that shows a picture lies in the middle of the page, beside the live one. */
-  const hasStill = (): boolean =>
-    document.elementsFromPoint(innerWidth / 2, innerHeight / 2).some((node) => {
-      const { width, height } = node.getBoundingClientRect();
-      if (width * height < (innerWidth * innerHeight) / 4) return false;
+  /** Whether something large that shows a picture lies over the middle of the page, beside the live one. */
+  const hasStill = (): boolean => {
+    const isLarge = (node: Element): boolean => {
+      const { left, right, top, bottom, width, height } = node.getBoundingClientRect();
+      const [x, y] = [innerWidth / 2, innerHeight / 2];
+      const isThere = left < x && right > x && top < y && bottom > y;
+      return isThere && width * height > (innerWidth * innerHeight) / 4 && !isClear(node);
+    };
+    const shows = (node: Element): boolean => {
       if (node instanceof HTMLImageElement) return node.complete && node.naturalWidth > 0;
-      if (node instanceof SVGSVGElement) return true;
-      if (node instanceof HTMLCanvasElement) return 'still' in node.dataset;
-      return getComputedStyle(node).backgroundImage.includes('url(');
-    });
+      if (node instanceof HTMLElement && node.dataset['still'] === undefined)
+        return getComputedStyle(node).backgroundImage.includes('url(');
+      return true;
+    };
+    // Not by a look at a point, because what no hand can touch would not be found there.
+    return [...document.querySelectorAll('img, svg, [data-still], body, body > div')].some(
+      (node) => isLarge(node) && shows(node),
+    );
+  };
+  const isClear = (node: Element): boolean => Number(getComputedStyle(node).opacity) < 0.1;
   new MutationObserver((changes) => {
     hasSign ||= changes.some(({ target }) => Boolean(target.textContent?.trim()));
   }).observe(document, { subtree: true, childList: true, characterData: true });

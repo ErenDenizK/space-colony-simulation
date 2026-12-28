@@ -27,12 +27,12 @@ ${script}
 
 /**
  * From an address to the file of a build. Whoever brings a place along goes there, and everybody else to the
- * page where one is chosen. `yer` is the word of that page for a place.
+ * page where one is chosen.
  */
 const FILE_FOR = `      const fileFor = (search) => {
         const asked = new URLSearchParams(search);
         asked.delete('numbers');
-        return asked.size === 0 || asked.has('yer') ? 'start.html' : '';
+        return asked.size === 0 ? 'start.html' : '';
       };`;
 
 /** The page at the address of the site. */

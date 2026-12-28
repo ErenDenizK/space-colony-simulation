@@ -5,7 +5,9 @@ import { createHash } from 'node:crypto';
 
 /** Everything that changes what a visitor gets. */
 const SOURCES = [
-  ...['src', 'start', 'objects', 'buildings', 'shared', 'tools/objects', 'index.html'],
+  ...['src', 'start', 'objects', 'buildings', 'shared', 'index.html'],
+  // The parts of the build that make files of their own.
+  ...['tools/objects', 'tools/arrival', 'tools/stills'],
   ...['vite.config.ts', 'package.json', 'package-lock.json'],
 ];
 

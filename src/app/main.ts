@@ -42,6 +42,7 @@ const visit = new Visit(document.querySelector<HTMLCanvasElement>('#view')!, opt
   return face;
 });
 visit.open();
+if (options.has('yer')) void import('./from-start.ts').then((made) => made.comeFromStart(visit));
 if (options.has('numbers')) void import('./numbers.ts').then((made) => made.showNumbers(visit));
 
 /** For tools that drive the page. */

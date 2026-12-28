@@ -1,7 +1,8 @@
 <!doctype html>
 <!--
   The page from which Eren enters a build. It is the only one in Turkish. `tools/publish.ts` lays it beside
-  each build, and writes the names of its files into the places of ENTRY, BUILD, and the two fonts.
+  each build, and writes the names of its files into the places of BUILD and the two fonts. What a
+  visit from here needs in the program itself is in `src/app/from-start.ts`.
 -->
 <html lang="tr">
   <head>
@@ -275,7 +276,6 @@
     <script>
       (() => {
         'use strict';
-        const ENTRY = './assets/ENTRY.js';
         /**
          * What each card puts into the address. `still` is the year that is shown, with the years at
          * rest. `hour` keeps the light in which the planet was reached, or else evening falls.
@@ -341,107 +341,13 @@
           if (isLight) asked.set('quality', 'low');
           if (new URLSearchParams(location.search).has('numbers')) asked.set('numbers', 'yes');
           if (place.planet) {
-            for (const name of ['planet', 'seed', 'still', 'hour'])
+            for (const name of ['planet', 'seed', 'still', 'hour', 'light'])
               if (place[name] !== undefined) asked.set(name, place[name]);
             asked.set('settle', 'yes');
           }
-          return `?${asked}`;
+          return `./?${asked}`;
         }
 
-        /** A small key at the upper edge, in a tree of its own, so that no style of the program reaches it. */
-        function wayBack(place) {
-          const host = document.createElement('div');
-          host.id = 'way-back';
-          const root = host.attachShadow({ mode: 'open' });
-          root.innerHTML = `
-            <style>
-              :host { position: fixed; z-index: 3; top: max(14px, env(safe-area-inset-top)); left: 50%; translate: -50% 0; transition: opacity 0.4s; }
-              :host(.away) { opacity: 0; pointer-events: none; }
-              a { box-sizing: border-box; text-decoration: none; height: 30px; padding: 0 12px 0 9px; display: flex; align-items: center; gap: 5px; border-radius: 15px;
-                font: 460 12px/1 'Atkinson Hyperlegible Next Variable', system-ui, sans-serif; color: rgb(255 255 255 / 0.78); background: rgb(12 13 16 / 0.42); position: relative; }
-              a::after { content: ''; position: absolute; inset: -8px -6px; }
-              a:hover { color: #fff; background: rgb(12 13 16 / 0.66); }
-              a:focus-visible { outline: 2px solid #f3c779; outline-offset: 2px; }
-              p { position: absolute; top: 44vh; left: 50%; translate: -50% 0; margin: 0; width: min(90vw, 30em); text-align: center; pointer-events: none;
-                font: 400 15px/1.5 system-ui, sans-serif; color: rgb(255 255 255 / 0.72); }
-            </style>
-            <a href="?" title="Yerler sayfasına dön"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.5 2 3.5 6l4 4" /></svg>Yerler</a>
-            <p role="status" lang="tr"></p>`;
-          document.body.append(host);
-          // It draws back with the pieces of the program: while somebody only watches, and in the film.
-          const { classList } = document.documentElement;
-          new MutationObserver(() =>
-            host.classList.toggle(
-              'away',
-              classList.contains('quietly') || classList.contains('filming'),
-            ),
-          ).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
-          // In the middle, unless the readings in the corner need that room.
-          const stand = () => {
-            const corner = document.querySelector('.corner');
-            const free = (corner?.getBoundingClientRect().right ?? 0) + 8;
-            host.style.left = `${Math.round(Math.max(innerWidth / 2, free + root.querySelector('a').offsetWidth / 2))}px`;
-          };
-          const seen = new ResizeObserver(stand);
-          addEventListener('resize', stand);
-          const come = setInterval(() => {
-            const corner = document.querySelector('.corner');
-            if (!corner) return;
-            clearInterval(come);
-            for (const node of [corner, ...corner.querySelectorAll('*')]) seen.observe(node);
-          }, 200);
-          const words = root.querySelector('p');
-          words.textContent = place.planet ? `${place.name} hazırlanıyor…` : 'Hazırlanıyor…';
-          return words;
-        }
-
-        const until = (isTrue) =>
-          new Promise((done) => {
-            const look = setInterval(() => {
-              if (!isTrue()) return;
-              clearInterval(look);
-              done();
-            }, 100);
-          });
-
-        async function open(place) {
-          document.querySelector('#start').remove();
-          document.querySelector('#start-style').remove();
-          document.documentElement.lang = 'en';
-          document.documentElement.style.background = '#000';
-          const canvas = document.createElement('canvas');
-          canvas.id = 'view';
-          canvas.setAttribute('aria-label', 'The planet and its settlement');
-          document.body.prepend(canvas);
-          const words = wayBack(place);
-          try {
-            await import(ENTRY);
-            const { visit, ready } = window.page;
-            await until(() => visit.worldReady);
-            words.textContent = '';
-            const { options } = visit;
-            if (!options.has('still')) return;
-            await until(() => visit.run && ready());
-            if (place.light !== undefined) visit.chooseHour(place.light);
-            // With `still`, the eye stays in orbit. This is what the key of the town does.
-            if (!options.has('if') && !options.has('life')) visit.goTo('town');
-            // The next landing of this visit begins at its beginning, as anywhere else.
-            options.delete('still');
-            options.delete('hour');
-          } catch (error) {
-            console.error(error);
-            words.textContent =
-              'Program bu tarayıcıda açılamadı. 3B çizim (WebGL 2) gerekiyor. Başka bir tarayıcıyla deneyin.';
-          }
-        }
-
-        const known = PLACES.find(
-          ({ id }) => id === new URLSearchParams(location.search).get('yer'),
-        );
-        if (known) {
-          void open(known);
-          return;
-        }
         const list = document.querySelector('.places');
         for (const { id, name, what, planet, still } of PLACES) {
           if (!planet) continue;
@@ -467,6 +373,9 @@
           aim();
         });
         aim();
+        if (!document.createElement('canvas').getContext('webgl2'))
+          document.querySelector('.lead').textContent =
+            'Program bu tarayıcıda açılamaz. 3B çizim (WebGL 2) gerekiyor. Başka bir tarayıcıyla deneyin.';
         document.querySelector('#start').hidden = false;
       })();
     </script>

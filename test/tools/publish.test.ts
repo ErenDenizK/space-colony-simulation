@@ -29,7 +29,7 @@ import {
 } from '../../tools/publish/site.ts';
 
 const folder = (): string => mkdtempSync(join(tmpdir(), 'publish-test-'));
-const START = 'import("./assets/ENTRY.js"); ./assets/atkinson-latin-wght-normal.woff2 Sürüm BUILD';
+const START = './assets/atkinson-latin-wght-normal.woff2 Sürüm BUILD';
 
 /** A build as Vite leaves it, with one mesh that every build has and one of its own. */
 function made(own: string): string {
@@ -100,9 +100,7 @@ describe('the site', () => {
     expect(readFileSync(join(site, 'builds', '1-b', 'index.html'), 'utf8')).toContain('noindex');
     expect(existsSync(join(site, '.nojekyll'))).toBe(true);
     const start = readFileSync(join(site, 'builds', '1-b', 'start.html'), 'utf8');
-    expect(start).toBe(
-      'import("./assets/index-1-b.js"); ./assets/atkinson-latin-wght-normal-BcXVPD7q.woff2 Sürüm 1-b',
-    );
+    expect(start).toBe('./assets/atkinson-latin-wght-normal-BcXVPD7q.woff2 Sürüm 1-b');
   });
 
   it('leads forward and back, and forgets the meshes of builds that are gone', () => {
@@ -129,9 +127,7 @@ describe('the site', () => {
     const root = leadingTo('1-b');
     expect(sentFrom(root, '/site/')).toBe('./builds/1-b/start.html');
     expect(sentFrom(root, '/site/?numbers')).toBe('./builds/1-b/start.html?numbers');
-    expect(sentFrom(root, '/site/?yer=maren&ui=edges')).toBe(
-      './builds/1-b/start.html?yer=maren&ui=edges',
-    );
+    expect(sentFrom(root, '/site/?yer=maren&ui=edges')).toBe('./builds/1-b/?yer=maren&ui=edges');
     expect(sentFrom(root, '/site/?planet=titan&seed=4#x')).toBe(
       './builds/1-b/?planet=titan&seed=4#x',
     );

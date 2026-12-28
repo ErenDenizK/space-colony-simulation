@@ -126,11 +126,7 @@ function layStart(source: string, folder: string, name: string): void {
     if (found.length !== 1) throw new Error(`The build has ${found.length} files for ${what}.`);
     return found[0]!;
   };
-  const program = readFileSync(join(folder, 'index.html'), 'utf8');
-  const entry = /<script type="module"[^>]* src="\.\/(assets\/[^"]+)"/.exec(program)?.[1];
-  if (!entry) throw new Error('The page of the build names no script.');
   const text = readFileSync(join(source, 'index.html'), 'utf8')
-    .replace('./assets/ENTRY.js', `./${entry}`)
     .replace(/\.\/assets\/(atkinson[\w-]+-normal)\.woff2/g, (_, font: string) => {
       return `./assets/${only(font, new RegExp(`^${font}-[\\w-]{8}\\.woff2$`))}`;
     })
