@@ -22,7 +22,9 @@ import { MIRRORED, MIRRORED_SKY_FRAGMENT } from './shaders/mirrored-sky.ts';
 /** All that the table depends on. */
 const CAUSES = [
   'uRadius',
-  'uAirShape',
+  'uAirTop',
+  'uGasHeight',
+  'uHazeHeight',
   'uGas',
   'uHaze',
   'uHazeAlbedo',
@@ -63,6 +65,11 @@ export class MirroredSky {
     const screen = new Mesh(triangle, this.material);
     screen.frustumCulled = false;
     this.scene.add(screen);
+  }
+
+  /** Draws every table again, after the graphics card has lost them. */
+  forget(): void {
+    for (const table of this.tables) table.key = '';
   }
 
   /** Makes sure that the shaders read the table of the air that is in the uniforms now. */
