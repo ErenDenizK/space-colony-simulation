@@ -17,7 +17,7 @@ import { Choice } from './choice.ts';
 import type { Dial } from './dial.ts';
 import { Flyout } from './flyout.ts';
 import { key, mark, say, show } from './parts.ts';
-import { type Room, edge, underTop } from './room.ts';
+import { EDGE, underTop, type Room } from './room.ts';
 import { GROUPS, dialsOf, familiesOf, type Group } from './values.ts';
 
 /** Width of the planet in the panel, in pixels. */
@@ -49,7 +49,7 @@ export class World {
   private readonly visit: Visit;
   private readonly flyout: Flyout;
   private readonly page: HTMLElement;
-  private readonly globe: Globe;
+  private readonly globe = new Globe(GLOBE);
   private readonly name = make('h2');
   private readonly facts = make('dl', { class: 'world-facts' });
   private readonly list = make('div', { class: 'dials' });
@@ -74,13 +74,12 @@ export class World {
   /** `onClose` runs whenever the panel goes, so that what had to give way to it can come back. */
   constructor(room: Room, visit: Visit, onClose: () => void) {
     this.visit = visit;
-    this.globe = new Globe(GLOBE, visit.view.work);
     this.luckKey = key({
       words: 'Other luck',
       name: 'Live through this world once more, with other luck',
       act: () => {
         this.close();
-        afterPicture(() => this.luck?.act());
+        this.luck?.act();
       },
     });
     const leaveKey = key({
@@ -89,7 +88,7 @@ export class World {
       act: () => {
         this.close();
         // The colony ends where its conditions change, even if they stay the same.
-        afterPicture(() => visit.changeColony(visit.colony, visit.seed));
+        visit.changeColony(visit.colony, visit.seed);
       },
     });
     this.shelves = GROUPS.map((group) => ({
@@ -135,7 +134,7 @@ export class World {
     this.list.addEventListener('click', ({ target }) => this.choose(target));
     this.list.addEventListener('change', () => this.say());
     this.flyout = new Flyout(room, 'world-pane', () => ({
-      left: edge.left,
+      left: EDGE,
       top: underTop(),
       x: 0,
       y: 0,
@@ -384,12 +383,4 @@ function hasIssue(planet: Planet, parameters: PlanetParameters, issue: PlanetIss
   const settled = settle(parameters);
   const found = checkPlanet(settled, derivePlanet(settled), planet.companions);
   return found.some((one) => kindOf(one) === kindOf(issue));
-}
-
-/**
- * Does something once a picture has shown that it was asked for. A town that goes is drawn once more
- * and kept as a picture, and that alone can take a tenth of a second.
- */
-function afterPicture(does: () => void): void {
-  requestAnimationFrame(() => requestAnimationFrame(does));
 }
