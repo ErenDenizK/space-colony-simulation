@@ -10,6 +10,7 @@
 import { smoothstep } from '../core/math.ts';
 import {
   dryingBy,
+  GUSTS,
   HOLDS,
   LIQUIDS,
   standingWater,
@@ -174,8 +175,10 @@ export function fallingNow(
   facts: RainFacts,
   cloud = CLOUD_DEPTH,
 ): Shower {
-  // Below that, there are too few drops to say how they differ.
-  const peak = Math.max(hardest, rate, 0.1);
+  // Below that, there are too few drops to say how they differ. The rain of this moment has no part in it:
+  // a gust would change how large all drops are and how fast they fall, and each would leap to where it
+  // would be had it fallen like that for hours.
+  const peak = Math.max(hardest, 0.1);
   const largestDiameter = LARGEST[liquid];
   const larger = largestDiameter / LARGEST.water;
   const meanDiameter = larger / (THINNING.perMeter * Math.pow(peak, THINNING.power));
@@ -216,7 +219,7 @@ export function fallingNow(
     covers += many * (Math.PI / 4) * d ** 2;
   }
   shower.crowd *= rate / 3.6e6 / falls;
-  shower.crowdAtPeak *= peak / 3.6e6 / falls;
+  shower.crowdAtPeak *= (peak * (1 + GUSTS)) / 3.6e6 / falls;
   // A drop bends as much light aside as it blocks.
   shower.extinction = (2 * covers * peak) / 3.6e6 / falls;
   return shower;

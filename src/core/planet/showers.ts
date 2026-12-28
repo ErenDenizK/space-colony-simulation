@@ -188,7 +188,7 @@ export interface Fall {
 export interface Wetness {
   /** Millimeters that fall in an hour, now. */
   rate: number;
-  /** The same where this shower falls hardest, or fell. */
+  /** The same where this shower falls hardest, or fell. A gust can bring more, see `GUSTS`. */
   peak: number;
   /**
    * The hour at which the first drop of this shower falls. It tells one shower from the next, for each
@@ -260,10 +260,13 @@ const TEARING = [0.45, 0.75] as const;
 export const tearsAt = (part: number): number =>
   smoothstep(0, 0.4, part) * (1 - smoothstep(1.3, 1 + LEAVES_AFTER, part));
 
+/** By how much a gust adds to a shower, or takes from it. */
+export const GUSTS = 0.3;
+
 /** How hard it falls at a part of a shower, from 0 to about 1: a few drops, two gusts, and the last drops. */
 export function shapeAt(part: number, phase: number): number {
   if (part <= 0 || part >= 1) return 0;
-  const gusts = 1 + 0.3 * sin(TAU * (2.3 * part + phase));
+  const gusts = 1 + GUSTS * sin(TAU * (2.3 * part + phase));
   return smoothstep(0, 0.3, part) * (1 - smoothstep(0.5, 1, part)) * gusts;
 }
 
