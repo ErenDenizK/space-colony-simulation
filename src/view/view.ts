@@ -42,6 +42,7 @@ import type { Outsider } from './traffic.ts';
 import { lookedAt, poseOn, type Tripod } from './tripod.ts';
 import { WALKERS_REACH } from './walkers.ts';
 import { FlyingStar } from './flying-star.ts';
+import { spellOn } from '../core/planet/weather-systems.ts';
 import { Rains } from './rains.ts';
 import { stormDepthOn, type StormAir, type StormRecord } from './weather.ts';
 import { groundAt, terrainOf, type WorldData } from './world.ts';
@@ -810,9 +811,18 @@ export class ColonyView {
       if (depth === before && this.storms[i] !== undefined) return;
       this.storms[i] = depth;
       this.stage.setStorm(town, depth);
+      this.bringFront(this.recordOver(colony));
       changed = true;
     });
     return changed;
+  }
+
+  /** Where a storm is made of clouds, it is a front that one sees from space. */
+  private bringFront({ environment }: StormRecord): void {
+    const { facts, planet, world } = this.place!;
+    if (world.look.stormFog <= 0) return;
+    const spell = spellOn(environment.storms, this.day, planet.parameters, facts);
+    if (spell) this.stage.setFront(spell.front, planet.parameters);
   }
 
   /**
