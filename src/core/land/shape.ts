@@ -9,7 +9,13 @@
 import { clamp, exp, lerp, power, smoothstep } from '../math.ts';
 import { deriveFooting, type Footing } from '../planet/footing.ts';
 import type { Planet } from '../planet/parameters.ts';
-import { frostPressureBar, groundKelvinAt, type PlanetFacts } from '../planet/physics.ts';
+import {
+  derivePlanet,
+  frostPressureBar,
+  groundKelvinAt,
+  type PlanetFacts,
+} from '../planet/physics.ts';
+import { homeOf } from './point.ts';
 import { stormReach } from './storm-reach.ts';
 
 /** Which shapes the ground takes. Each runs from 0 to 1, and several can mix. */
@@ -182,7 +188,13 @@ function methaneRuns({ surfaceKelvin, surfacePressureBar, air }: PlanetFacts): b
   return air.ch4 * surfacePressureBar > 0.4 * saturated;
 }
 
-export function landShape(planet: Planet, facts: PlanetFacts): LandShape {
+/**
+ * The ground of a planet belongs to all who land there, so it follows from the angle at which the planet
+ * was described and not from the place that somebody has chosen since.
+ */
+export function landShape(landed: Planet, landedFacts: PlanetFacts): LandShape {
+  const planet = homeOf(landed);
+  const facts = planet === landed ? landedFacts : derivePlanet(planet.parameters);
   const { parameters } = planet;
   const kelvin = facts.surfaceKelvin;
   const bar = facts.surfacePressureBar;

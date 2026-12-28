@@ -247,6 +247,11 @@ export function floorOf(radius: number, { flatter, filled }: CraterNumbers): num
   return SHAPE.floor * (1 - filled) * Math.min(1, power(flatter / radius, 0.7));
 }
 
+/** More than any layer has along a side. */
+const MOST_CELLS = 8192;
+/** How many cells are remembered. */
+const KEPT = 4096;
+
 export class Craters {
   readonly numbers: CraterNumbers;
   /** How much craters shape the land, from 0 where air stops small ones to 1 on a world like the Moon. */
@@ -254,6 +259,7 @@ export class Craters {
   private readonly planet: number;
   private readonly most: number[];
   private town: Vector | null = null;
+  private fills = true;
   // Set by `look` and `around`, which run half a million times for one world.
   private face = 0;
   private u = 0;
@@ -263,6 +269,9 @@ export class Craters {
   // The larger craters that reach a place: how much they cover, and the time since they fell.
   private readonly covers = new Float64Array(MOST_AROUND);
   private readonly since = new Float64Array(MOST_AROUND);
+  // The craters that were asked for last, by their cells.
+  private readonly keptKeys = new Float64Array(KEPT).fill(-1);
+  private readonly keptCraters: (Crater | null)[] = [];
 
   constructor(look: LandShape) {
     this.numbers = craterNumbers(look);
@@ -271,9 +280,14 @@ export class Craters {
     this.most = SIDES.map((side) => (LARGEST * look.radius) / side);
   }
 
-  /** From now on, people live here. They have filled the small craters around them. */
-  settle(town: Vector): void {
+  /**
+   * From now on, people live here. They have filled the small craters around them, unless they only
+   * stand there and look.
+   */
+  settle(town: Vector, fills = true): void {
     this.town = town;
+    this.fills = fills;
+    this.keptKeys.fill(-1);
   }
 
   /** Share of the cells with a crater, for craters of a radius in meters. */
@@ -344,7 +358,7 @@ export class Craters {
     const dy = direction[1] - town[1];
     const dz = direction[2] - town[2];
     const away = Math.sqrt(dx * dx + dy * dy + dz * dz) * this.planet - 1.3 * radius;
-    const filled = 1.05 * (1 - smoothstep(TOWN_FILLS[0], TOWN_FILLS[1], away));
+    const filled = this.fills ? 1.05 * (1 - smoothstep(TOWN_FILLS[0], TOWN_FILLS[1], away)) : 0;
     const kept = Math.max(smoothstep(filled - 0.05, filled, chance), smoothstep(200, 300, radius));
     // Where people walk and build, only craters are left that the mesh has in full.
     const step = Math.max((away + 1.3 * radius) * MESH_GROWTH, MESH_LEAST);
@@ -468,7 +482,7 @@ export class Craters {
       const radius = most[layer]!;
       // People have filled those of this size around their town. See `keptOf`.
       const isWalked = radius < MESH_ALL * 0.8 * MESH_LEAST && far + radius < WALKED[0];
-      if (isWalked || (radius < 200 && far + radius < TOWN_FILLS[0])) continue;
+      if (isWalked || (this.fills && radius < 200 && far + radius < TOWN_FILLS[0])) continue;
       const around = meters + REACH * BULGE * radius;
       // No cell is narrower than about 0.6 of what it would be on a plane.
       const step = (0.5 * planet) / SIDES[layer]!;
@@ -531,7 +545,14 @@ export class Craters {
     const side = SIDES[layer]!;
     const column = Math.min(Math.floor(this.u * side), side - 1);
     const row = Math.min(Math.floor(this.v * side), side - 1);
-    const crater = this.at(layer, this.face, column, row);
+    const key = ((layer * 6 + this.face) * MOST_CELLS + column) * MOST_CELLS + row;
+    const slot = (layer * 977 + this.face * 389 + column * 31 + row) % KEPT;
+    // Whoever looks around asks for the same few craters again and again.
+    if (this.keptKeys[slot] !== key) {
+      this.keptKeys[slot] = key;
+      this.keptCraters[slot] = this.at(layer, this.face, column, row);
+    }
+    const crater = this.keptCraters[slot]!;
     if (!crater) return null;
     const { direction, radius, turn } = crater;
     const x = (d[0] - direction[0]) * this.planet;
