@@ -428,8 +428,12 @@ export const DRAWN_AT = 0.25;
 const LOW = { radius: 0.62, twist: 2.6 };
 /** Beyond so many reaches from the middle of the low, its arm is gone. */
 const ARM_ENDS = { from: 2.2, to: 3.1 };
-/** Texels of the map that are worked out before others get their turn. */
-const PIECE = 1500;
+/**
+ * Work that is done before others get their turn, counted in texels that a storm does not reach, and how
+ * many of those one that it does reach is worth (measured in Node: about 2 ms for a piece).
+ */
+const PIECE = 15_000;
+const REACHED = 12;
 
 /** What a storm does to the weather at a place: how far it fills the sky, and how far it empties it. */
 function stormAt(part: number, away: number): { fills: number; clears: number } {
@@ -484,11 +488,17 @@ export function* withFront(
   const from: Carried = { x: 0, y: 0, z: 0, early: 0 };
   const { width, height } = calm;
   let done = 0;
+  yield;
   for (let row = 0; row < height; row += 1) {
     const latitude = ((row + 0.5) / height - 0.5) * Math.PI;
     const flat = Math.cos(latitude);
     const y = Math.sin(latitude);
     for (let column = 0; column < width; column += 1) {
+      done += 1;
+      if (done >= PIECE) {
+        done = 0;
+        yield;
+      }
       const longitude = ((column + 0.5) / width - 0.5) * Math.PI * 2;
       const [x, z] = [
         flat * Math.cos(longitude - calm.turn),
@@ -503,6 +513,7 @@ export function* withFront(
       const aside = turns * (east * c - south * s);
       const away = Math.hypot(ahead, aside - 1);
       if (away > ARM_ENDS.to) continue;
+      done += REACHED;
       const at = row * width + column;
       // How far the weather of before gives way to that of the storm.
       const taken = 1 - smoothstep(ARM_ENDS.from, ARM_ENDS.to, away);
@@ -515,8 +526,6 @@ export function* withFront(
       const { fills, clears } = stormAt(passedOver(front, ahead, aside), away);
       const filled = lerp(usual, edge + 1.45 + 0.55 * usual, fills);
       data[at] = rankOf(lerp(filled, edge - 1.1 + 0.4 * usual, clears));
-      done += 1;
-      if (done % PIECE === 0) yield;
     }
   }
   return { ...calm, data, origins };
