@@ -41,6 +41,7 @@ const FLAT = new Camera();
 
 export class MirroredSky {
   private readonly tables: { key: string; air: Texture; target: WebGL3DRenderTarget }[] = [];
+  private count = 0;
   private readonly scene = new Scene();
   private readonly shared: Record<string, IUniform>;
   private readonly uHeight: IUniform<number> = { value: 0 };
@@ -84,7 +85,8 @@ export class MirroredSky {
           ? this.tables.splice(0, 1)
           : [];
     this.tables.push(table);
-    if (known < 0) {
+    if (known < 0) (window as unknown as { made: number }).made = ((window as unknown as { made?: number }).made ?? 0) + 1;
+    if (known < 0 && !(location.search.includes('skip=fixed') && this.count++ > 3)) {
       Object.assign(table, { key, air });
       for (let layer = 0; layer < MIRRORED.heights; layer += 1) {
         this.uHeight.value = layer / (MIRRORED.heights - 1);

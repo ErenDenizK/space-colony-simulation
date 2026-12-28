@@ -3386,7 +3386,8 @@ export class Stage {
       this.point.show([company.own], sight, 1 - smoothstep(POINT.to, POINT.from, size));
     }
     this.point.mesh.visible = company !== null && size < POINT.from;
-    this.terrain.visible = near;
+    this.terrain.visible = near && !location.search.includes('skip=ground');
+    if (location.search.includes('skip=ground')) this.nearGround.mesh.visible = false;
     // From far away, spray is part of the white line along the shore.
     this.spray.visible =
       this.spray.geometry.instanceCount > 0 &&

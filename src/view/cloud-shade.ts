@@ -82,7 +82,9 @@ export class CloudShade {
     let left = clamp(Math.ceil((moved / ROUND) * STRIPS), 1, STRIPS);
     const width = target.height / STRIPS;
     target.scissorTest = true;
+    if (location.search.includes('skip=fixed') && strips.every(Boolean)) return;
     if (strips.some((strip) => !strip || hasJumped(strip, now))) {
+      (window as unknown as { shaded: number }).shaded = ((window as unknown as { shaded?: number }).shaded ?? 0) + 1;
       target.scissor.set(0, 0, target.width, target.height);
       draw(target);
       strips.fill(now);

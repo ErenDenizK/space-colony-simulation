@@ -31,9 +31,11 @@ export function sendOnlyNew(gl: WebGL2RenderingContext): void {
   };
   const next = (): void => {
     count.pictures += 1;
-    if (count.pictures === 600) {
+    if (count.pictures === 200) {
       const { sent, spared, draws } = count;
-      console.error(`numbers in each of 600 pictures: sent ${(sent / 600).toFixed()}, spared ${(spared / 600).toFixed()}, draws ${(draws / 600).toFixed()}`);
+      const w = window as unknown as { made?: number; shaded?: number };
+      console.error(`mirrors ${w.made}, shades ${w.shaded}`);
+      console.error(`numbers in each of 200 pictures: sent ${(sent / 200).toFixed()}, spared ${(spared / 200).toFixed()}, draws ${(draws / 200).toFixed()}`);
       Object.assign(count, { sent: 0, spared: 0, draws: 0, pictures: 0 });
     }
     requestAnimationFrame(next);
