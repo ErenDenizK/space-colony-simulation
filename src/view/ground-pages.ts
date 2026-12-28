@@ -8,7 +8,6 @@ import {
   DataArrayTexture,
   DataTexture,
   DoubleSide,
-  FloatType,
   Frustum,
   GLSL3,
   HalfFloatType,
@@ -158,13 +157,8 @@ export class GroundPages {
       texture.name = 'pages';
       return texture;
     });
-    // In half the bits, heights lie 0.1 mm apart in snow and 4 mm in a deep crater. Across a texel, that is a
-    // slope that a low star shows, as lines in smooth snow and as a net on the wall.
-    const isExact = ['EXT_color_buffer_float', 'OES_texture_float_linear', 'EXT_float_blend'].every(
-      (name) => renderer.extensions.has(name),
-    );
     this.sketches = new WebGLArrayRenderTarget(SKETCH_SIDE, SKETCH_SIDE, 2 * SKETCHES, {
-      type: isExact ? FloatType : HalfFloatType,
+      type: HalfFloatType,
       format: RGBAFormat,
       depthBuffer: false,
       minFilter: LinearMipmapLinearFilter,
@@ -412,7 +406,15 @@ export class GroundPages {
       const [x, z] = middleOf(page);
       this.settle(page, skin);
       place.set(x, z, (SKETCH_SIDE / 2) * texel);
-      skin.floor.sketch(renderer, this.sketches, i, place, texel, i === sketched.length - 1);
+      skin.floor.sketch(
+        renderer,
+        this.sketches,
+        i,
+        place,
+        texel,
+        i === sketched.length - 1,
+        this.isPatient,
+      );
     });
     // Where a page reaches beyond all ground, that is level and gray.
     renderer.setClearColor(new Color(0.5, 0.5, 0.5), 0.5);

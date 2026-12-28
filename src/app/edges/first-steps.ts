@@ -10,7 +10,7 @@
 import { make, svg } from '../dom.ts';
 import type { Pane, Place } from '../frost/pane.ts';
 import { remember, remembered } from './memory.ts';
-import { BAR, GAP, INSET, isNarrow, type Room } from './room.ts';
+import { GAP, type Room, aboveBottom } from './room.ts';
 
 type Step = 'moved' | 'turned' | 'nearer';
 
@@ -95,7 +95,7 @@ export class FirstSteps {
 
   /** Over the tools, and in a narrow window over the line of years as well. */
   private get place(): Place {
-    const top = innerHeight - INSET - GAP - (isNarrow() ? BAR + GAP : 0);
+    const top = innerHeight - aboveBottom() - GAP;
     return { left: Math.round(innerWidth / 2), top, x: 0.5, y: 1 };
   }
 

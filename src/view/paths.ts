@@ -10,6 +10,7 @@ import { doorstepOf } from './doors.ts';
 import { objectModel } from './objects/catalog.ts';
 import { Plot } from './plot.ts';
 import type { Placement } from './settlement.ts';
+import { atOnce } from './work.ts';
 
 export interface WornPath {
   /** Row of the placement that this path serves. */
@@ -30,7 +31,17 @@ const SKIPPED = new Set([
   ...['home-ship-cabins', 'home-ship-load'],
 ]);
 
-export function planPaths(placements: readonly Placement[], key: string): WornPath[] {
+/** So many cells of the ground are searched before there is room for a picture. */
+const CELLS_AT_ONCE = 2000;
+
+export const planPaths = (placements: readonly Placement[], key: string): WornPath[] =>
+  atOnce(planPathsInSteps(placements, key));
+
+/** The same, with room for a picture between its steps. */
+export function* planPathsInSteps(
+  placements: readonly Placement[],
+  key: string,
+): Generator<void, WornPath[]> {
   const cost = new Float32Array(SIZE * SIZE);
   const random = new RandomStream(key, 'paths');
   for (let i = 0; i < cost.length; i += 1) cost[i] = 1 + random.uniform() * 0.7;
@@ -89,7 +100,8 @@ export function planPaths(placements: readonly Placement[], key: string): WornPa
     }
     return top;
   };
-  while (heap.length > 0) {
+  for (let count = 1; heap.length > 0; count += 1) {
+    if (count % CELLS_AT_ONCE === 0) yield;
     const [value, cell] = pop();
     if (value > total[cell]!) continue;
     const i = cell % SIZE;
@@ -110,12 +122,12 @@ export function planPaths(placements: readonly Placement[], key: string): WornPa
   }
 
   const paths: WornPath[] = [];
-  placements.forEach((p, row) => {
-    if (SKIPPED.has(p.kind)) return;
+  for (const [row, p] of placements.entries()) {
+    if (SKIPPED.has(p.kind)) continue;
     // One way leads to a group of things that belong together.
     const before = placements[row - 1];
-    if (p.structure !== null && before?.structure === p.structure) return;
-    if (p.kind === 'stone' && before?.kind === 'stone') return;
+    if (p.structure !== null && before?.structure === p.structure) continue;
+    if (p.kind === 'stone' && before?.kind === 'stone') continue;
     const model = objectModel(p.kind, p.variant);
     const field = p.kind === 'solar-field';
     // Fields and wells are visited at their side.
@@ -134,7 +146,7 @@ export function planPaths(placements: readonly Placement[], key: string): WornPa
     const plot = new Plot(p);
     const off = plot.leftFrom([x, z], heading);
     let cell = cellOf(off[0] + 1.5 * Math.sin(heading), off[1] + 1.5 * Math.cos(heading));
-    if (cell < 0) return;
+    if (cell < 0) continue;
     const straight: [number, number][] = off[0] === x && off[1] === z ? [] : [[x, z]];
     const points: [number, number][] = [off];
     for (let guard = 0; cell >= 0 && guard < 600; guard += 1) {
@@ -148,7 +160,8 @@ export function planPaths(placements: readonly Placement[], key: string): WornPa
       points: Float32Array.from([...straight, ...plot.around(smooth(points))].flat()),
       width: field || heap || p.kind === 'landing-pad' ? 2.6 : 1.5,
     });
-  });
+    yield;
+  }
   return paths;
 }
 

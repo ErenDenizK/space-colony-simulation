@@ -6,7 +6,7 @@
 
 import { make } from '../dom.ts';
 import type { Pane, Place } from '../frost/pane.ts';
-import { INSET, type Room } from './room.ts';
+import { edge, inset, KEY, type Room } from './room.ts';
 
 /** Milliseconds that somebody rests on a key before its name comes, and before it goes. */
 const PATIENCE = 420;
@@ -50,14 +50,20 @@ export class Tip {
     document.addEventListener('pointerdown', (event) => {
       const key = find(event);
       this.hasPressed = true;
-      // What has to be held says so while a finger is on it.
-      if (key?.classList.contains('held-key')) {
+      // What has to be held says so while it is. And a finger, which can rest on nothing, learns
+      // the name of any key by staying on it.
+      if (key?.classList.contains('held-key') || event.pointerType === 'touch') {
+        this.silenced = null;
         this.nameKey(key);
         return;
       }
       this.silenced = key;
       this.want(null);
     });
+    for (const end of ['pointerup', 'pointercancel'] as const)
+      document.addEventListener(end, (event) => {
+        if (event.pointerType === 'touch') this.want(null);
+      });
     document.addEventListener('focusin', (event) => {
       const key = find(event);
       if (key?.matches(':focus-visible')) this.nameKey(key);
@@ -118,7 +124,7 @@ function beside(key: HTMLElement): Place {
   if (card) {
     // On the card it would hide what somebody is reading. Under it, or over it, it keeps to one
     // edge, so that it does not wander from key to key.
-    const isLow = card.bottom + INSET > innerHeight;
+    const isLow = card.bottom + inset.bottom() > innerHeight;
     const isRight = card.left + WIDEST > innerWidth;
     return {
       left: Math.round(isRight ? card.right : card.left),
@@ -127,7 +133,12 @@ function beside(key: HTMLElement): Place {
       y: isLow ? 1 : 0,
     };
   }
-  if (left > innerWidth - 60 && top > 60 && bottom < innerHeight - 60)
+  const reach = KEY + 18;
+  if (
+    left > innerWidth - edge.right - reach &&
+    top > edge.top + reach &&
+    bottom < innerHeight - edge.bottom - reach
+  )
     return { left: left - AWAY, top: top + height / 2, x: 1, y: 0.5 };
   if (key.classList.contains('line')) {
     // A line of a list has others above and below it, which must not be covered.
