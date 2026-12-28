@@ -68,7 +68,7 @@ import { takeFirstCorner } from './first-corner.ts';
 import { CloudShade } from './cloud-shade.ts';
 import { Gathering, type Passerby } from './gathering.ts';
 import { CONTRAST_COLORS, ORBIT_CONTRAST, ORBIT_PIVOT, shadeBeside } from './develop.ts';
-import { feelUniforms } from './floor.ts';
+import { Floor, feelUniforms } from './floor.ts';
 import { GroundPages } from './ground-pages.ts';
 import { showUnseen, unseenUniforms } from './unseen.ts';
 import { CLOUD_SHADE_FRAGMENT } from './shaders/cloud-shade.ts';
@@ -180,6 +180,8 @@ export interface Quality {
   shadowSize: number;
   /** Width of the maps that hold the skin of the ground. */
   floorSize: number;
+  /** The same where the land has its pages, and only heaped soil and the shore still read the maps. */
+  soilSize: number;
   /** Segments of the terrain mesh around the settlement. */
   terrainSegments: number;
   /** Texels along each half of the map of what has settled around things. */
@@ -204,6 +206,7 @@ export const QUALITIES: Record<Quality['name'], Quality> = {
     deckSteps: 18,
     shadowSize: 1024,
     floorSize: 768,
+    soilSize: 768,
     terrainSegments: 360,
     settledSize: 512,
     nearStep: 0.5,
@@ -221,6 +224,7 @@ export const QUALITIES: Record<Quality['name'], Quality> = {
     deckSteps: 26,
     shadowSize: 2048,
     floorSize: 1536,
+    soilSize: 768,
     terrainSegments: 560,
     settledSize: 1024,
     nearStep: 0.3125,
@@ -240,6 +244,7 @@ export const QUALITIES: Record<Quality['name'], Quality> = {
     deckSteps: 26,
     shadowSize: 2048,
     floorSize: 1024,
+    soilSize: 768,
     terrainSegments: 560,
     settledSize: 1024,
     nearStep: 0.3125,
@@ -257,6 +262,7 @@ export const QUALITIES: Record<Quality['name'], Quality> = {
     deckSteps: 36,
     shadowSize: 2048,
     floorSize: 2048,
+    soilSize: 1024,
     terrainSegments: 768,
     settledSize: 1024,
     nearStep: 0.25,
@@ -1831,6 +1837,23 @@ export class Stage {
     this.pages.setGround(mesh, pageMap, planet, geometry);
   }
 
+  /**
+   * Whether anything in the picture still reads the map of the skin around the eye, although the land has
+   * its pages: soil that people have heaped on their houses, the shore, two of the other eyes, and ground whose
+   * own programs are not there yet.
+   */
+  private readsFloor({ x, y, z }: Vector3, ground: number): boolean {
+    const { land, nearLand } = this.materials;
+    if (this.eyes.readsFloor) return true;
+    if (![land, nearLand].every((one) => this.canTake(one))) return true;
+    const reach = Floor.reach(Math.max(y - ground, 1));
+    if (Math.hypot(x, z) < reach + this.town.reach) return true;
+    return this.world!.mesh.patches.some(
+      ({ kinds, center, radius }) =>
+        (kinds?.[1] ?? 0) > 0 && Math.hypot(center[0] - x, center[2] - z) < reach + radius,
+    );
+  }
+
   /** Lets the ground read its pages, or work everything out for each pixel, and look as it does from orbit. */
   private readPages(isPaged: boolean): void {
     const { materials, nearGround } = this;
@@ -3004,10 +3027,12 @@ export class Stage {
       [this.pages.materialFor(pageMap), ...this.town.floor.programs].every((one) =>
         this.canTake(one),
       );
+    const { floorSize, soilSize } = this.quality;
+    const mapSize = !isPaged ? floorSize : this.readsFloor(eye.position, ground) ? soilSize : 0;
     for (const { town } of parts) {
       town.hold();
       this.float(town);
-      if (near) town.prepare(this.world, eye, ground, !this.foresees);
+      if (near) town.prepare(this.world, eye, ground, !this.foresees, mapSize);
       // Whoever draws only on demand has to come back for the rest.
       if (near && town.isBehind) this.onChange();
     }

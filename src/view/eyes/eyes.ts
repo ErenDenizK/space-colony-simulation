@@ -137,6 +137,11 @@ export class Eyes {
     return this.kind !== null && !this.open.some(({ kind }) => kind === this.kind);
   }
 
+  /** Whether an open eye reads the map of prints and pebbles around it. */
+  get readsFloor(): boolean {
+    return this.open.some(({ kind }) => kind !== 'stores');
+  }
+
   /** Lets eyes open or shut further. Returns whether anything changed. */
   advance(seconds: number): boolean {
     const { open, kind } = this;

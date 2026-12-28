@@ -94,3 +94,54 @@ it('waits for the prints where every picture has to be whole', () => {
   expect(printsDrawn(walkedOn(new Work()), new Vector3(4, 0, 6), true)).toBeGreaterThan(0);
   expect(printsDrawn(walkedOn(null), new Vector3(4, 0, 6), false)).toBeGreaterThan(0);
 });
+
+it('draws its own maps only where something in the picture reads them, and gives their room back', () => {
+  const floor = walkedOn(null);
+  let drawn = 0;
+  let returned = 0;
+  floor.target.addEventListener('dispose', () => (returned += 1));
+  const renderer = {
+    setRenderTarget: () => (drawn += 1),
+    render: () => undefined,
+  } as unknown as WebGLRenderer;
+  const eye = new Vector3(0, 2, 0);
+  const { width } = floor.target;
+  const prepare = (isRead: boolean): void =>
+    floor.prepare(renderer, eye, new Vector3(5, 1, 0), 0, isRead ? width : 0);
+  prepare(false);
+  expect(drawn).toBe(0);
+  expect(floor.left).toBe(0);
+  prepare(true);
+  const once = drawn;
+  expect(once).toBeGreaterThan(0);
+  expect(floor.left).toBe(1);
+  // The shaders take a map without a width as none at all.
+  prepare(false);
+  expect(floor.tiles.map(({ z }) => z)).toEqual([0, 0, 0]);
+  // Whoever looks away for a moment does not make the card ask for all of it again.
+  expect(returned).toBe(0);
+  for (let i = 0; i < 300; i += 1) prepare(false);
+  expect(returned).toBe(1);
+  expect(drawn).toBe(once);
+  prepare(true);
+  expect(drawn).toBe(2 * once);
+});
+
+it('draws all of its maps anew where they become wider or narrower', () => {
+  const floor = walkedOn(null);
+  let drawn = 0;
+  const renderer = {
+    setRenderTarget: () => (drawn += 1),
+    render: () => undefined,
+  } as unknown as WebGLRenderer;
+  const prepare = (size: number): number => {
+    const before = drawn;
+    floor.prepare(renderer, new Vector3(0, 2, 0), new Vector3(5, 1, 0), 0, size);
+    return drawn - before;
+  };
+  const all = prepare(16);
+  expect(floor.target.width).toBe(16);
+  expect(prepare(16)).toBe(0);
+  expect(prepare(8)).toBe(all);
+  expect([floor.target.width, floor.target.height, floor.target.depth]).toEqual([8, 8, 6]);
+});

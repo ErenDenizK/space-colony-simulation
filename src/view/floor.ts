@@ -72,6 +72,8 @@ const SHARP_FROM = 3800;
  * sees it, and the maps are still those of a place that the eye has left.
  */
 const SEEN_FROM = [420, 260] as const;
+/** Pictures for which the maps stay on the graphics card although none of them reads them. */
+const KEPT_FOR = 120;
 const FLAT = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
 
 /** Writes the footing of a world into the uniforms of `FEEL` in the shaders. */
@@ -89,6 +91,9 @@ export function feelUniforms(footing: Footing, bar: number): [Vector4, Vector4, 
     ),
   ];
 }
+
+/** From high above, a pixel is wider, and the maps grow with it. */
+const widerFrom = (height: number): number => 2 ** Math.max(Math.round(Math.log2(height / 16)), 0);
 
 /** One square for each thing that is drawn into a map. */
 function squares(): InstancedBufferGeometry {
@@ -137,6 +142,8 @@ export class Floor {
     uTexel: { value: 1 },
   };
   private stale = true;
+  /** Pictures in a row that have not read the maps. */
+  private unread = 0;
   /** Every print that somebody has looked for. */
   private readonly tracks = new Tracks();
   /** Squares that `sketch` has drawn without prints, by their middle, and those whose prints are there now. */
@@ -308,23 +315,51 @@ export class Floor {
   }
 
   /**
-   * Draws the maps that the eye has left behind, or all of them after a change. The eye looks at
-   * `target`, and `ground` is the height of the ground below it.
+   * How far from the eye the widest map can show anything, in meters, for an eye so high above the
+   * ground. It looks ahead, so it does not reach as far behind.
    */
-  prepare(renderer: WebGLRenderer, eye: Vector3, target: Vector3, ground: number): void {
+  static reach(height: number): number {
+    return HALVES.at(-1)! * widerFrom(height) * 1.55 + height * 2.6;
+  }
+
+  /**
+   * Draws the maps that the eye has left behind, or all of them after a change. The eye looks at
+   * `target`, and `ground` is the height of the ground below it. The maps are so many texels wide. With none,
+   * because nothing in the picture reads them, there are none. Unread for a while, also by an eye high up, they
+   * give their room back to the graphics card.
+   */
+  prepare(
+    renderer: WebGLRenderer,
+    eye: Vector3,
+    target: Vector3,
+    ground: number,
+    size = this.size,
+  ): void {
     const height = Math.max(eye.y - ground, 1);
-    this.left = smoothstep(...SEEN_FROM, height);
-    if (this.left === 0) return;
+    this.left = size > 0 ? smoothstep(...SEEN_FROM, height) : 0;
+    if (this.left === 0) {
+      // The shaders take a map without a width as none at all.
+      if (size === 0) for (const tile of this.tiles) tile.z = 0;
+      this.unread += 1;
+      if (this.unread < KEPT_FOR) return;
+      if (this.unread === KEPT_FOR) this.target.dispose();
+      this.stale = true;
+      return;
+    }
+    this.unread = 0;
+    if (size !== this.target.width) {
+      this.target.setSize(size, size, this.target.depth);
+      this.stale = true;
+    }
     const ahead = { x: target.x - eye.x, z: target.z - eye.z };
     const level = Math.hypot(ahead.x, ahead.z) || 1;
-    // From high above, a pixel is wider, and the maps grow with it.
-    const wider = 2 ** Math.max(Math.round(Math.log2(height / 16)), 0);
+    const wider = widerFrom(height);
     const looked = lookedAt(eye, target, height);
     const due: { layer: number; texel: number }[] = [];
     HALVES.forEach((usual, layer) => {
       const half = usual * wider;
       const tile = this.tiles[layer]!;
-      const texel = (2 * half) / this.size;
+      const texel = (2 * half) / size;
       // From high above, a pixel holds so many texels that the next map says the same.
       if (layer + 1 < HALVES.length && height > SHARP_FROM * texel) {
         tile.z = 0;
