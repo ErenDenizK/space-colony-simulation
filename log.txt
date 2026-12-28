@@ -1,0 +1,34 @@
+{"page":"ui=window&quality=high"}
+f00a {"ms":16230,"day":2387.683,"clock":0.54,"rain":0,"programs":75,"unforeseen":[],"exposure":7.017681789382469,"maps":6}
+f00b {"ms":90,"day":2387.683,"clock":0.54,"rain":0,"programs":75,"unforeseen":[],"exposure":7.114569085805936,"maps":7}
+f00c {"ms":223,"day":2387.683,"clock":0.54,"rain":0,"programs":75,"unforeseen":[],"exposure":7.214416474829159,"maps":8}
+f00d {"ms":125,"day":2387.683,"clock":0.541,"rain":0,"programs":75,"unforeseen":[],"exposure":7.315738789491447,"maps":9}
+f03a {"ms":188,"day":2387.683,"clock":0.541,"rain":0,"programs":75,"unforeseen":[],"exposure":7.4180208532010035,"maps":10}
+f03b {"ms":109,"day":2387.683,"clock":0.541,"rain":0,"programs":75,"unforeseen":[],"exposure":7.522341479556878,"maps":11}
+f03c {"ms":131,"day":2387.684,"clock":0.541,"rain":0,"programs":75,"unforeseen":[],"exposure":7.629117095544403,"maps":12}
+f03d {"ms":119,"day":2387.684,"clock":0.541,"rain":0,"programs":75,"unforeseen":[],"exposure":7.7367211414930654,"maps":13}
+f07a {"ms":119,"day":2387.684,"clock":0.541,"rain":0,"programs":75,"unforeseen":[],"exposure":7.839335076685806,"maps":14}
+f07b {"ms":112,"day":2387.684,"clock":0.541,"rain":0,"programs":75,"unforeseen":[],"exposure":7.948306675529162,"maps":15}
+f07c {"ms":330,"day":2387.684,"clock":0.541,"rain":0,"programs":75,"unforeseen":[],"exposure":8.058810100011291,"maps":16}
+f07d {"ms":226,"day":2387.685,"clock":0.541,"rain":0,"programs":75,"unforeseen":[],"exposure":8.16904835457557,"maps":17}
+f10a {"ms":98,"day":2387.685,"clock":0.541,"rain":0,"programs":75,"unforeseen":[],"exposure":8.288670305948909,"maps":18}
+f10b {"ms":124,"day":2387.685,"clock":0.541,"rain":0.1,"programs":75,"unforeseen":[],"exposure":8.397898214482558,"maps":19}
+f10c {"ms":82,"day":2387.685,"clock":0.541,"rain":0.1,"programs":75,"unforeseen":[],"exposure":8.50709127506903,"maps":20}
+f10d {"ms":94,"day":2387.685,"clock":0.542,"rain":0.2,"programs":75,"unforeseen":[],"exposure":8.61443681178726,"maps":21}
+{"page":"ui=window&quality=high"}
+r00a {"ms":21277,"day":2387.71,"clock":0.551,"rain":17.7,"programs":75,"unforeseen":[],"exposure":9.74779335854643,"maps":10}
+r00b {"ms":85,"day":2387.71,"clock":0.551,"rain":17.6,"programs":75,"unforeseen":[],"exposure":9.748100024389696,"maps":11}
+r00c {"ms":235,"day":2387.71,"clock":0.551,"rain":17.5,"programs":75,"unforeseen":[],"exposure":9.749513409801267,"maps":12}
+r00d {"ms":107,"day":2387.71,"clock":0.551,"rain":17.4,"programs":75,"unforeseen":[],"exposure":9.750376955874879,"maps":13}
+r03a {"ms":188,"day":2387.711,"clock":0.552,"rain":17.4,"programs":75,"unforeseen":[],"exposure":9.75024648201097,"maps":14}
+r03b {"ms":163,"day":2387.711,"clock":0.552,"rain":17.3,"programs":75,"unforeseen":[],"exposure":9.75056281195577,"maps":15}
+r03c {"ms":90,"day":2387.711,"clock":0.552,"rain":17.2,"programs":75,"unforeseen":[],"exposure":9.751985408015814,"maps":16}
+r03d {"ms":112,"day":2387.711,"clock":0.552,"rain":17.2,"programs":75,"unforeseen":[],"exposure":9.752858398091236,"maps":17}
+r07a {"ms":102,"day":2387.711,"clock":0.552,"rain":17.2,"programs":75,"unforeseen":[],"exposure":9.746890609679843,"maps":18}
+r07b {"ms":198,"day":2387.711,"clock":0.552,"rain":17.2,"programs":75,"unforeseen":[],"exposure":9.747217645817406,"maps":19}
+r07c {"ms":158,"day":2387.712,"clock":0.552,"rain":17.1,"programs":75,"unforeseen":[],"exposure":9.74864894806922,"maps":20}
+r07d {"ms":181,"day":2387.712,"clock":0.552,"rain":17.2,"programs":75,"unforeseen":[],"exposure":9.749531649855335,"maps":21}
+r10a {"ms":79,"day":2387.712,"clock":0.552,"rain":17.2,"programs":75,"unforeseen":[],"exposure":9.760775938108564,"maps":22}
+r10b {"ms":121,"day":2387.712,"clock":0.552,"rain":17.2,"programs":75,"unforeseen":[],"exposure":9.761175596934386,"maps":23}
+r10c {"ms":79,"day":2387.712,"clock":0.552,"rain":17.2,"programs":75,"unforeseen":[],"exposure":9.762552247967362,"maps":24}
+r10d {"ms":97,"day":2387.713,"clock":0.552,"rain":17.3,"programs":75,"unforeseen":[],"exposure":9.763443944522493,"maps":25}
