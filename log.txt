@@ -1,8 +1,0 @@
-{"name":"TRAPPIST-1e","worldMs":5342,"runMs":91,"outcome":{"kind":"alive","day":9130,"event":251},"structures":31}
-trappist-1e-1 {"ms":62,"eye":[27703,33928,5091],"star":0.16,"clock":0.5,"rain":0,"error":0,"triangles":4324485,"calls":691,"textures":13}
-trappist-1e-2 {"ms":553,"eye":[27703,33928,5091],"star":0.16,"clock":0.5,"rain":0,"error":0,"triangles":3818958,"calls":728,"textures":14}
-trappist-1e-3 {"ms":120,"eye":[27703,33928,5091],"star":0.16,"clock":0.5,"rain":0,"error":0,"triangles":3837115,"calls":708,"textures":14}
-{"name":"Undine","worldMs":3002,"runMs":76,"outcome":{"kind":"alive","day":3290,"event":139},"structures":61}
-undine-1 {"ms":28,"eye":[-10315,34164,26387],"star":0.4,"clock":0.322,"rain":15.9,"error":0,"triangles":2113346,"calls":339,"textures":15}
-undine-2 {"ms":85,"eye":[-10315,34164,26387],"star":0.4,"clock":0.322,"rain":15.9,"error":0,"triangles":1879465,"calls":413,"textures":15}
-undine-3 {"ms":41,"eye":[-10315,34164,26387],"star":0.4,"clock":0.322,"rain":15.9,"error":0,"triangles":2554440,"calls":500,"textures":15}
