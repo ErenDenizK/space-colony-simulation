@@ -1,0 +1,25 @@
+{"name":"Maren","worldMs":5452,"runMs":86,"outcome":{"kind":"alive","day":7300,"event":235},"structures":34}
+front-0 {"ms":102,"eye":[-84345,12220,1740],"star":0.27,"clock":0.703,"rain":0,"error":0,"triangles":3371325,"calls":384,"textures":15}
+front-1 {"ms":245,"eye":[-84345,12220,1740],"star":0.25,"clock":0.707,"rain":0,"error":0,"triangles":3332221,"calls":369,"textures":15}
+front-2 {"ms":76,"eye":[-84345,12220,1740],"star":0.22,"clock":0.711,"rain":9.9,"error":0,"triangles":3793388,"calls":404,"textures":15}
+w-street {"ms":159,"eye":[-84345,12220,1740],"star":0.21,"clock":0.713,"rain":20.5,"error":0,"triangles":4202774,"calls":523,"textures":15}
+w-near {"ms":160,"eye":[-84345,12220,1740],"star":0.21,"clock":0.713,"rain":20.5,"error":0,"triangles":4453619,"calls":709,"textures":15}
+mirror {"ms":144,"eye":[-84345,12220,1740],"star":0.14,"clock":0.726,"rain":22.9,"error":0,"triangles":4249163,"calls":633,"textures":15}
+star {"ms":182,"eye":[-84345,12220,1740],"star":0.12,"clock":0.73,"rain":18.9,"error":0,"triangles":4413654,"calls":709,"textures":15}
+box {"ms":129,"eye":[-84345,12220,1740],"star":0.07,"clock":0.737,"rain":1.1,"error":0,"triangles":3872063,"calls":631,"textures":15}
+b-street {"ms":225,"eye":[-84345,12220,1740],"star":0.08,"clock":0.736,"rain":2.1,"error":0,"triangles":4105120,"calls":668,"textures":15}
+b-near {"ms":162,"eye":[-84345,12220,1740],"star":0.08,"clock":0.736,"rain":2.1,"error":0,"triangles":1373056,"calls":360,"textures":15}
+c-back {"ms":151,"eye":[-84345,12220,1740],"star":-0.7,"clock":0.817,"rain":27.4,"error":0,"triangles":4375205,"calls":712,"textures":15}
+c-low {"ms":337,"eye":[-84345,12220,1740],"star":-0.7,"clock":0.817,"rain":27.4,"error":0,"triangles":4445902,"calls":768,"textures":15}
+c-near {"ms":121,"eye":[-84345,12220,1740],"star":-0.7,"clock":0.817,"rain":27.4,"error":0,"triangles":1255274,"calls":235,"textures":15}
+c-mid {"ms":211,"eye":[-84345,12220,1740],"star":-0.91,"clock":0.874,"rain":4.2,"error":0,"triangles":4068966,"calls":719,"textures":15}
+fall-1 {"ms":59,"eye":[-14939,5754,563],"star":-0.91,"clock":0.874,"rain":4.2,"error":0,"triangles":4442693,"calls":749,"textures":15}
+fall-2 {"ms":70,"eye":[-5307,3126,525],"star":-0.91,"clock":0.874,"rain":4.2,"error":0,"triangles":1418761,"calls":327,"textures":15}
+space {"ms":38,"eye":[-84345,12220,1740],"star":-0.91,"clock":0.874,"rain":4.2,"error":0,"triangles":4677425,"calls":795,"textures":15}
+{"name":"Ebve","worldMs":2723,"runMs":93,"outcome":{"kind":"alive","day":2920,"event":156},"structures":135}
+r-front {"ms":32,"eye":[8655,33178,26067],"star":0.14,"clock":0.718,"rain":10.2,"error":0,"triangles":2227853,"calls":104,"textures":10}
+r-bow {"ms":87,"eye":[6041,33178,26798],"star":0.04,"clock":0.74,"rain":31.4,"error":0,"triangles":2448041,"calls":133,"textures":10}
+{"name":"Vemuta","worldMs":3274,"runMs":53,"outcome":{"kind":"alive","day":3290,"event":132},"structures":38}
+v-stars {"ms":101,"eye":[5698,39836,32433],"star":-0.16,"clock":0.76,"rain":0,"error":0,"triangles":536638,"calls":68,"textures":15}
+{"name":"Undine","worldMs":2739,"runMs":67,"outcome":{"kind":"alive","day":2920,"event":113},"structures":59}
+u-bow {"ms":29,"eye":[3768,34164,-28000],"star":0.1,"clock":0.733,"rain":0.2,"error":0,"triangles":1119397,"calls":128,"textures":15}
