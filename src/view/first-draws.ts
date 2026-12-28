@@ -333,10 +333,6 @@ export class FirstDraws {
     let isNew = false;
     let wasLong = false;
     let stood = 0;
-    let N = 0;
-    const D: number[] = [];
-    const M = (why: string): void => (globalThis as any).MM?.(`${why} n=${N} left=${this.cold.length} urgent=${this.cold.filter(isUrgent).length} new=${isNew} busy=${isBusy()} took=${D.join(',')} at`);
-    M('begin');
     const hasTime = (): boolean => performance.now() - start < (isNew ? most : least);
     while (hasTime() && (!this.isEmpty || (isNew && isBusy()))) {
       const wanted = isNew ? (wasLong ? isShort : isLong) : undefined;
@@ -346,14 +342,12 @@ export class FirstDraws {
       // One at a time, or the keys of the page would stand still with the card.
       const count = (wanted && this.draw(1, true, wanted)) || this.draw(1);
       // Programs that the card has not finished yet may still be on their way.
-      if (count === 0 && !isBusy()) return M('none');
+      if (count === 0 && !isBusy()) return;
       // Unfinished, the last of them would hold up the live picture as it comes.
-      if (!(await drawn())) return M('undrawn');
+      if (!(await drawn())) return;
       if (count === 0) continue;
       const took = wasInFront(began) ? performance.now() - began : 0;
       this.took(took);
-      N += 1;
-      D.push(Math.round(took));
       wasLong = took > SEEN_DRAW;
       if (wasLong) stood += took;
       if (!isNew && stood > NEW_AFTER) {
@@ -366,7 +360,6 @@ export class FirstDraws {
       tell({ done: all - left, all });
       if (took > BREATH.quick) await pause(BREATH.usual);
     }
-    M('end');
   }
 
   private drawOne({ material, corners, way, into }: Use): void {
