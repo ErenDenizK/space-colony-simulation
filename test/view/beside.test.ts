@@ -11,8 +11,7 @@ import { BESIDE_VARIANTS, rackVariant, STAY, WORK } from '../../src/view/objects
 import { objectModel } from '../../src/view/objects/catalog.ts';
 import { HOUSES } from '../../src/view/objects/homes.ts';
 import { allArrived, setReader } from '../../src/view/objects/library.ts';
-import { Reading, type Grounds } from '../../src/view/reading.ts';
-import { atOnce } from '../../src/view/work.ts';
+import { atOnce, Reading, type Grounds } from '../../src/view/reading.ts';
 import { doorstepOf } from '../../src/view/doors.ts';
 import { spotsOf } from '../../src/view/beside.ts';
 import { buildWorld, terrainOf } from '../../src/view/world.ts';

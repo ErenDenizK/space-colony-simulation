@@ -28,11 +28,9 @@ import { Hearing } from './heard.ts';
 import { objectModel, type ObjectKind } from './objects/catalog.ts';
 import { HOUSES } from './objects/homes.ts';
 import type { ErrandKind } from './errands.ts';
-import { freeAspect, onCanvas } from './orbit-view.ts';
 import { outwardPose, outwardSeconds, type OutwardPath } from './outward.ts';
-import type { Placement, SettlementPlan } from './settlement.ts';
-import type { Place, Reading } from './reading.ts';
-import { atOnce, Work, type Job, type Rank } from './work.ts';
+import type { Placement } from './settlement.ts';
+import { atOnce, type Place, type Reading } from './reading.ts';
 import { ShownColony, type Staged } from './shown.ts';
 import { starDirection, trueDirection } from './sky.ts';
 import { Stage, type EyePose, type Quality } from './stage.ts';
@@ -50,17 +48,8 @@ import { groundAt, terrainOf, type WorldData } from './world.ts';
 const TURN_SECONDS = 6;
 /** Seconds between two steps of what comes to its end after the years stand still. */
 const UNFOLDING_STEP = 0.09;
-/** The same where only a little soil still comes to the heap, which nobody may notice. */
-const QUIET_STEP = 1;
-/** Things that the eye may come close to on its way down. */
-const NEVER_IN_THE_WAY: ReadonlySet<Placement['kind']> = new Set([
-  'boulder',
-  // It belongs to its house, which stands in the way already unless the eye goes there.
-  ...(['grown', 'beside'] as const),
-  ...(['stone', 'spoil-heap', 'mast', 'wind-turbine'] as const),
-  ...(['raft', 'raft-link', 'raft-edge', 'watch-spar', 'spar-walk', 'name-plate'] as const),
-  'flotsam',
-]);
+/** Time for pictures between two pieces of a later state, in milliseconds. */
+const PIECE_PAUSE = 60;
 /** Seconds in which the air takes on a storm, or lets go of it. Years pass faster than that. */
 const WEATHER_SECONDS = 0.9;
 /** How many times faster than in truth the wind carries dust and clouds, so that it is seen. */
@@ -143,13 +132,6 @@ export class ColonyView {
   private otherTown: Town | null = null;
   /** A later state of the colony that is read already. */
   private ready: Reading | null = null;
-  /** A colony that is read already, and that nobody has seen yet. */
-  private begun: { state: ColonyState; growing: boolean; in: (town: Town) => ShownColony } | null =
-    null;
-  /** Long work between two pictures. Whoever draws them says when, with `work.spend`. */
-  readonly work = new Work();
-  /** Reads what comes next into the picture. */
-  private thinking: Job<unknown> | null = null;
   /** Where the other future begins, as a share of the width of the canvas. */
   split = 0.5;
   /** How far the picture has moved to put the town into its middle, from 0 to 1. */
@@ -191,13 +173,6 @@ export class ColonyView {
   /** Seconds for which somebody has been looking, and how many had passed at the last moment shown. */
   private passed = 0;
   private unfoldedTo = 0;
-  /** What stood in the way to the last window. */
-  private known: {
-    plans: readonly SettlementPlan[];
-    home: Placement | null;
-    window: Vector3;
-    obstacles: readonly Obstacle[];
-  } | null = null;
   /** Whether years passed when the people outside were last drawn, and whether they were seen. */
   private shownPlaying = false;
   private shownWalkers = false;
@@ -240,8 +215,6 @@ export class ColonyView {
     const facts = derivePlanet(planet.parameters);
     this.place = { planet, facts, world, terrain: terrainOf(world), survey };
     this.around = new Surroundings(planet, facts, world.look);
-    this.begun = null;
-    this.thinking?.stop();
     this.skyDays = 0;
     this.around.setMoment(this.day, this.clock);
     this.stage.setWorld(world, survey !== null);
@@ -280,15 +253,14 @@ export class ColonyView {
     // The colony that is already there keeps its place, its window, and the way down to it.
     const known = this.colonies.find((colony) => colony.state === state);
     if (!known) {
-      this.thinking?.stop();
       this.visited.clear();
       this.among = false;
     }
     for (const colony of this.colonies) if (colony !== known) colony.dispose();
-    this.colonies = [known ?? this.newColony(place, this.stage.town, state, false)];
+    this.colonies = [known ?? new ShownColony(place, this.stage.town, state)];
     if (other) {
       this.otherTown ??= this.stage.addTown();
-      this.colonies.push(this.newColony(place, this.otherTown, other, false));
+      this.colonies.push(new ShownColony(place, this.otherTown, other));
     } else this.otherTown?.clear();
     this.around?.setColony(state);
     this.storms.length = Math.min(this.storms.length, known ? 1 : 0);
@@ -300,37 +272,15 @@ export class ColonyView {
    */
   async prepare(state: ColonyState): Promise<void> {
     const [colony] = this.colonies;
-    if (!colony) return this.begin(state, true);
-    this.ready = await this.think('later state', 'soon', colony.read(state));
-  }
-
-  /**
-   * Reads a colony that has nothing to do with the one in the picture, so that `setRun` has nothing
-   * left to do, or `grow` with `growing`. Until these are called, nothing in the picture changes.
-   */
-  async begin(state: ColonyState, growing = false): Promise<void> {
-    const { place } = this;
-    if (!place) return;
-    const put = await this.think('layout', 'now', ShownColony.begin(place, state, growing));
-    if (put) this.begun = { state, growing, in: put };
-  }
-
-  /** Lets some work go on between pictures. Null if the scene that it is for has gone meanwhile. */
-  private think<T>(name: string, rank: Rank, does: Generator<void, T>): Promise<T | null> {
-    // Only the last thing that somebody has asked for will be shown.
-    this.thinking?.stop();
-    const job = this.work.add({ name, rank, does });
-    this.thinking = job;
-    return job.done;
-  }
-
-  /** The colony that was read before, or one that is read at once. */
-  private newColony(place: Place, town: Town, state: ColonyState, growing: boolean): ShownColony {
-    const { begun } = this;
-    this.begun = null;
-    return begun?.state === state && begun.growing === growing
-      ? begun.in(town)
-      : new ShownColony(place, town, state, growing);
+    if (!colony) return;
+    const work = colony.read(state);
+    let step = work.next();
+    while (!step.done) {
+      await new Promise((resolve) => setTimeout(resolve, PIECE_PAUSE));
+      if (this.colonies[0] !== colony) return;
+      step = work.next();
+    }
+    this.ready = step.value;
   }
 
   /**
@@ -350,7 +300,7 @@ export class ColonyView {
     } else {
       this.visited.clear();
       this.storms.length = 0;
-      this.colonies = [this.newColony(place, this.stage.town, state, true)];
+      this.colonies = [new ShownColony(place, this.stage.town, state, true)];
     }
     this.around?.setColony(state);
   }
@@ -597,35 +547,6 @@ export class ColonyView {
     return this.colonies.map(({ resident, lastResident }) => ({ resident, last: lastResident }));
   }
 
-  /** What stands in the way to a window. It is looked for again only where something else stands. */
-  private obstaclesTo(window: Vector3, home: Placement | null): readonly Obstacle[] {
-    const { known, colonies } = this;
-    if (this.place!.world.look.cloudWorld) return [];
-    const plans = colonies.map(({ plan }) => plan);
-    if (
-      known?.home === home &&
-      known.window.equals(window) &&
-      known.plans.length === plans.length &&
-      known.plans.every((plan, i) => plan === plans[i])
-    )
-      return known.obstacles;
-    const obstacles = plans
-      .flatMap(({ placements }) => placements)
-      .filter(
-        (p) =>
-          !NEVER_IN_THE_WAY.has(p.kind) &&
-          !(p.structure === home?.structure && p.kind === 'house') &&
-          Math.hypot(p.x - window.x, p.z - window.z) <= 900,
-      )
-      .map((p): Obstacle => {
-        const { width, depth, height } = objectModel(p.kind, p.variant);
-        // The ship comes and goes, so the eye always leaves it room.
-        return { x: p.x, z: p.z, radius: Math.max(width, depth) * 0.5, top: p.y + height };
-      });
-    this.known = { plans, home, window: window.clone(), obstacles };
-    return obstacles;
-  }
-
   private updatePath(): void {
     const { place, lead } = this;
     if (!place) {
@@ -646,7 +567,38 @@ export class ColonyView {
       const right = wrap(toStar + 1.75 - heading);
       orbitHeading = heading + (Math.abs(left) < Math.abs(right) ? left : right);
     }
-    const obstacles = this.obstaclesTo(window, placement);
+    const obstacles: Obstacle[] = [];
+    if (!world.look.cloudWorld)
+      for (const p of this.colonies.flatMap(({ plan }) => plan.placements)) {
+        if (p.structure === placement?.structure && p.kind === 'house') continue;
+        if (Math.hypot(p.x - window.x, p.z - window.z) > 900) continue;
+        if (
+          p.kind === 'boulder' ||
+          // It belongs to its house, which stands in the way already unless the eye goes there.
+          p.kind === 'grown' ||
+          p.kind === 'beside' ||
+          p.kind === 'stone' ||
+          p.kind === 'spoil-heap' ||
+          p.kind === 'mast' ||
+          p.kind === 'wind-turbine' ||
+          p.kind === 'raft' ||
+          p.kind === 'raft-link' ||
+          p.kind === 'watch-spar' ||
+          p.kind === 'spar-walk' ||
+          p.kind === 'name-plate' ||
+          p.kind === 'flotsam' ||
+          p.kind === 'raft-edge'
+        )
+          continue;
+        const model = objectModel(p.kind, p.variant);
+        // The ship comes and goes, so the eye always leaves it room.
+        obstacles.push({
+          x: p.x,
+          z: p.z,
+          radius: Math.max(model.width, model.depth) * 0.5,
+          top: p.y + model.height,
+        });
+      }
     const [first] = this.colonies;
     // Beside another future, both heaps lie at one place, and the eye stands on the higher one.
     const heap = Math.max(...this.colonies.map((colony) => colony.heap));
@@ -713,8 +665,7 @@ export class ColonyView {
     this.passed += seconds;
     // Once the years stand still, whatever has begun comes to its end.
     const unfolding = !this.playing && this.colonies.some(({ isUnfolding }) => isUnfolding);
-    const step = this.colonies.some(({ isQuiet }) => !isQuiet) ? UNFOLDING_STEP : QUIET_STEP;
-    if (unfolding && this.passed - this.unfoldedTo >= step) this.refresh();
+    if (unfolding && this.passed - this.unfoldedTo >= UNFOLDING_STEP) this.refresh();
     this.isForTool = false;
     const { playing: wait, calm } = this;
     this.keepSky();
@@ -788,7 +739,8 @@ export class ColonyView {
 
   /** Proportions of the part of the canvas that nothing covers. */
   private freeAspect(aspect: number): number {
-    return freeAspect(aspect, this.covered);
+    const { left, right, top, bottom } = this.covered;
+    return (aspect * (1 - left - right)) / (1 - top - bottom);
   }
 
   /** Where on its way the eye rests while the years pass: on foot, looking at the whole town. */
@@ -830,18 +782,24 @@ export class ColonyView {
   }
 
   pose(aspect: number): EyePose | null {
+    const { left, right, top, bottom } = this.covered;
+    const width = 1 - left - right;
+    const height = 1 - top - bottom;
     const free = this.freeAspect(aspect);
     const pose = this.camera.isFree ? this.freePose(free) : this.filmPose(free);
     if (!pose) return null;
-    const [aside, lowered] = pose.shift;
-    const { fieldOfView, shift } = onCanvas(
-      {
-        fieldOfView: pose.fieldOfView,
-        shift: [lerp(aside, this.asideOf(pose, free), this.centered), lowered],
-      },
-      this.covered,
-    );
-    return { ...pose, fieldOfView, shift: [shift[0] + this.slide * 1.5, shift[1]] };
+    // The free part of the canvas keeps its full field of view, and the rest continues it.
+    const half = Math.tan((pose.fieldOfView * Math.PI) / 360) / height;
+    return {
+      ...pose,
+      fieldOfView: (Math.atan(half) * 360) / Math.PI,
+      shift: [
+        lerp(pose.shift[0], this.asideOf(pose, free), this.centered) * width -
+          (left - right) / 2 +
+          this.slide * 1.5,
+        pose.shift[1] * height + (bottom - top) / -2,
+      ],
+    };
   }
 
   /** What the camera has to know about this world and its town. */
