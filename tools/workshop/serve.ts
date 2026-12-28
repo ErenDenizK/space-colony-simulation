@@ -2,7 +2,7 @@
  * The workshop: takes jobs from the server, does them in worktrees of its own, and sends the results back.
  *
  * It stands on a computer with a real graphics card, and no session has to read or decide anything while
- * it works. It only runs the three things that `Kind` names, with the code of the commit that it was sent. Who
+ * it works. It only runs the four things that `Kind` names, with the code of the commit that it was sent. Who
  * may push to the repository may therefore run code here, as with any of its branches.
  */
 
@@ -28,6 +28,7 @@ import {
   RESULTS,
   textAt,
   treeOf,
+  wordsOf,
   wordsSince,
   type Job,
 } from './post.ts';
@@ -148,6 +149,8 @@ export const workFrom =
         log,
       );
     if (job.kind === 'shaders') return runIn(slot, ['npm', 'run', 'shaders'], log);
+    if (job.kind === 'flow')
+      return runIn(slot, ['node', 'tools/flow.ts', out, ...wordsOf(job.walk ?? {})], log);
     const shots = join(slot, '.workshop', 'shots.json');
     writeFileSync(shots, JSON.stringify(job.shots));
     for (const tool of ['shoot.ts', 'turns.ts'])
@@ -201,6 +204,8 @@ export async function serve(workshop: Workshop): Promise<void> {
   const waiting: { sha: string; job: Job }[] = [];
   const free = Array.from({ length: slots }, (_, i) => join(place, `slot-${i + 1}`));
   const running = new Set<Promise<void>>();
+  /** Whether a job runs that measures times. Nothing else may run beside it. */
+  let isMeasuring = false;
   let seen: string | null = null;
   let last = Date.now();
   say('open', { slots });
@@ -222,7 +227,11 @@ export async function serve(workshop: Workshop): Promise<void> {
       // The net was gone for a moment. The jobs are still there at the next look.
       say('no answer from the server:', String(error).split('\n')[0]);
     }
-    while (waiting.length > 0 && free.length > 0) {
+    while (waiting.length > 0 && free.length > 0 && !isMeasuring) {
+      const measures = waiting[0]!.job.kind === 'flow';
+      // It waits for the others to end, and those behind it wait for it.
+      if (measures && running.size > 0) break;
+      isMeasuring = measures;
       const { sha, job } = waiting.shift()!;
       const slot = free.shift()!;
       const one = serveOne(workshop, sha, job, slot)
@@ -230,6 +239,7 @@ export async function serve(workshop: Workshop): Promise<void> {
         .finally(() => {
           free.push(slot);
           running.delete(one);
+          if (measures) isMeasuring = false;
         });
       running.add(one);
     }

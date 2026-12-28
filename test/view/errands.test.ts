@@ -194,8 +194,7 @@ describe('errands in a town that people found', () => {
     for (const day of [0, 40]) {
       expect(outOn(day, 0.86, 'carry').length).toBeLessThanOrEqual(2);
       expect(outOn(day, 0.05, 'carry')).toEqual([]);
-      // Two work through the night at the first house, for which people wait in the ship.
-      expect(outOn(day, 0.05, 'build').length).toBeLessThanOrEqual(2);
+      expect(outOn(day, 0.05, 'build')).toEqual([]);
     }
     for (const { from } of outOn(1_500, 0.5, 'carry')) expect(placeOf(from)).not.toBe('hold');
   });
