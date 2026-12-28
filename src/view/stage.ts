@@ -78,7 +78,7 @@ import { PAGE_VERTEX } from './shaders/pages.ts';
 import { UNSEEN_FRAGMENT } from './shaders/unseen.ts';
 import { climateAt, pressed, type ClimateLook, type Look, type Medium, type Rgb } from './look.ts';
 import { wallsAround } from './objects/frame.ts';
-import { askForPlainest, onArrival } from './objects/library.ts';
+import { onArrival } from './objects/library.ts';
 import { MOTIONS } from './objects/motions.ts';
 import { MAX_LAMPS, type ObjectModel } from './objects/model.ts';
 import { Town, NO_ROOM } from './town.ts';
@@ -997,8 +997,8 @@ export class Stage {
       return [solid, torn, bars, lines, films];
     });
     this.town = this.addTown();
-    onArrival((what) => {
-      if (what) for (const town of this.towns) town.arrive(what);
+    onArrival(() => {
+      for (const town of this.towns) town.forget();
       this.onChange();
     });
     this.scene.matrixWorldAutoUpdate = false;
@@ -1400,7 +1400,6 @@ export class Stage {
     // three.js would ask for errors at the first use and wait for the answer. `Programs` asks when
     // the card is done.
     this.renderer.debug.checkShaderErrors = false;
-    askForPlainest();
   }
 
   /** Resolves when the first picture of this planet can be drawn, or at once if the page waits. */
@@ -1504,18 +1503,26 @@ export class Stage {
   }
 
   /**
-   * Keeps the skin of the land in pages, or lets each pixel work it out as before. With `isPatient`,
-   * every picture waits for all of its pages.
+   * Keeps the skin of the land in pages, or lets each pixel work it out, as where there are none. With `isPatient`,
+   * every picture waits for all of its pages. A film gives its own clock, in seconds.
    */
-  keepLand(isKept: boolean, isPatient = false): void {
-    if (!isKept) this.pages = null;
-    else {
+  keepLand(isKept: boolean, isPatient = false, now?: () => number): void {
+    if (!isKept) {
+      this.pages?.dispose();
+      this.pages = null;
+    } else {
       this.pages ??= new GroundPages(this.renderer, this.shared, this.quality.pages);
       this.pages.isPatient = isPatient;
+      if (now) this.pages.now = now;
     }
     if (!this.world) return;
     this.fitGround(this.world);
     this.layPages(this.world);
+  }
+
+  /** DIAG */
+  coarsen(levels: number): void {
+    if (this.pages) this.pages.coarser = levels;
   }
 
   /** How many pages of the land are kept, and how many have been drawn so far. Null without any. */
@@ -2669,9 +2676,7 @@ export class Stage {
     for (const { town } of parts) {
       town.hold();
       this.float(town);
-      if (near) town.prepare(this.world, eye, ground, !this.foresees);
-      // Whoever draws only on demand has to come back for the rest.
-      if (near && town.isBehind) this.onChange();
+      if (near) town.prepare(this.world, eye, ground);
     }
     this.layNearGround(nearPatch(eye, ground), near);
     this.freezeSea(eye);
@@ -2699,6 +2704,8 @@ export class Stage {
     camera.projectionMatrix.elements[8]! += eye.shift[0] * 2;
     camera.projectionMatrix.elements[9]! += eye.shift[1] * 2;
     camera.updateMatrixWorld();
+    // A tablet may not have the room for them.
+    if (this.pages && near && isKeepable(this.world) && !this.pages.setUp()) this.keepLand(false);
     // Two towns on one ground would need two sets of pages.
     const isPaged =
       this.pages !== null &&
@@ -2794,7 +2801,7 @@ export class Stage {
     each(this.sceneTarget, () => {
       if (near)
         for (const { town } of parts)
-          if (town.solids.visible) town.choose(camera, perRadian / this.scale, this.foresees);
+          if (town.solids.visible) town.choose(camera, perRadian / this.scale);
       renderer.setRenderTarget(this.sceneTarget);
       renderer.setClearColor(0x000000, 0);
       renderer.clear(true, true, false);

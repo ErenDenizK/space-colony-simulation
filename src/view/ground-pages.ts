@@ -4,6 +4,7 @@
  */
 
 import {
+  Color,
   DataArrayTexture,
   DataTexture,
   DoubleSide,
@@ -30,6 +31,7 @@ import {
   type Texture,
   type WebGLRenderer,
 } from 'three';
+import { smoothstep } from '../core/math.ts';
 import { drawnGround } from './drawn-ground.ts';
 import { SKETCHED_PRINTS } from './floor.ts';
 import { touches, type GroundMap } from './ground-map.ts';
@@ -59,19 +61,34 @@ import type { Town } from './town.ts';
 
 /** Pages with finer texels than this show what the light of the hour does to small relief, in meters. */
 const SHADED_TO = 1.3;
-/** The star moves on by this angle before pages are drawn anew, in radians. */
-const TURNS = 0.044;
 /**
- * Pages of these levels need what has settled finer than the map of the town has it. Each reads it
- * from a map around the wider page that it is part of.
+ * The star moves on by this angle before pages are drawn anew, in radians. The tip of a shadow then moves
+ * by a texel or so. Under a high star shadows are short, and the angle grows with its height.
  */
-const SETTLED = [
-  { to: 2, within: 4 },
-  { to: 4, within: 5 },
-] as const;
-/** Share of such a map that is good, up to its edge, and what a page reads beyond its own. */
+const TURNS = 0.044;
+const TURNS_HIGH = 0.4;
+/** After so many of these angles the shade in a page begins to count less, and after so many it is gone. */
+const OLD_FROM = 2;
+const OLD_AT = 6;
+const EVERY_PAGE = { missing: Infinity, worn: Infinity };
+/**
+ * Pages up to this level need what has settled finer than the map of the town has it. They read it from a map
+ * around the page of this level that they are part of.
+ */
+const SETTLED_IN = 4;
+/**
+ * Share of such a map that is good, and how far beyond its own edge a page looks, in meters: for shade, and for
+ * people who have cleared the ground, see `yardAt`. A map that ends sooner shows its edge as a line.
+ */
 const SETTLED_GOOD = 0.8;
-const SETTLED_BEYOND = 1.1;
+const SETTLED_BEYOND = 10.5;
+const SETTLED_HALF = (widthOf(SETTLED_IN) / 2 + SETTLED_BEYOND) / SETTLED_GOOD;
+/**
+ * The map around the eye also knows what stones have done to the ground. Pages this close to the eye take
+ * it, in meters, unless its texels are so many times wider than those of a map of their own.
+ */
+const STONES_WITHIN = 52;
+const STONES_COARSER = 1.6;
 
 const FLAT = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
 
@@ -83,8 +100,10 @@ type Corner = [x: number, z: number];
 export class GroundPages {
   /** Draws all pages at once, however long that takes, instead of a few in each picture. */
   isPatient = false;
-  /** Pages in each picture. */
-  most = 10;
+  /** Most pages in each picture: those that were missing, and those whose light or ground has changed. */
+  most = { missing: 24, worn: 10 };
+  /** Seconds, for pages that appear little by little. A tool that films gives its own. */
+  now = (): number => performance.now() / 1000;
   /** Pages drawn since the start. */
   drawn = 0;
   private readonly renderer: WebGLRenderer;
@@ -102,6 +121,10 @@ export class GroundPages {
   };
   /** Direction of the star, or of a lamp, that the relief of each page is shaded from. */
   private readonly shades = new Map<number, number>();
+  /** Pages that know the stones on them. */
+  private readonly stony = new Set<number>();
+  /** Where the eye of this picture is. */
+  private eye = new Vector3();
   /** The whole ground. Its groups are the pieces that the next page needs. */
   private readonly ground = new Mesh();
   private pieces: Piece[] = [];
@@ -112,16 +135,18 @@ export class GroundPages {
   private written = -1;
   private isSetUp = false;
 
-  /** `room` is how many pages there can be. */
-  constructor(renderer: WebGLRenderer, shared: Record<string, IUniform>, room: number) {
+  /** `most` is how many pages there can be. A graphics card may have fewer layers in an image. */
+  constructor(renderer: WebGLRenderer, shared: Record<string, IUniform>, most: number) {
+    const gl = renderer.getContext() as WebGL2RenderingContext;
+    const room = Math.min(most, gl.getParameter(gl.MAX_ARRAY_TEXTURE_LAYERS) as number);
     this.renderer = renderer;
     this.shared = shared;
     this.book = new PageBook(room);
     this.target = new WebGLArrayRenderTarget(PAGE_SIDE, PAGE_SIDE, room, { depthBuffer: false });
-    this.target.textures = [UnsignedByteType, HalfFloatType].map((type) => {
+    this.target.textures = [0, 1].map(() => {
       const texture = new DataArrayTexture(null, PAGE_SIDE, PAGE_SIDE, room);
       texture.format = RGBAFormat;
-      texture.type = type;
+      texture.type = UnsignedByteType;
       // There is only one size of each page. But three.js looks along long pixels only with this filter.
       texture.minFilter = LinearMipmapLinearFilter;
       texture.magFilter = LinearFilter;
@@ -188,6 +213,12 @@ export class GroundPages {
     this.last = null;
     this.book.setGround({ radius, distance, heightAt, ...(isLand && { isLand }) });
     this.shades.clear();
+    this.stony.clear();
+  }
+
+  /** Levels by which pages are read coarser than a pixel asks for, where there is room enough. */
+  set coarser(levels: number) {
+    this.book.least = levels;
   }
 
   /** How many pages there are now. */
@@ -205,6 +236,7 @@ export class GroundPages {
     this.last = null;
     this.book.clear();
     this.shades.clear();
+    this.stony.clear();
   }
 
   /**
@@ -212,7 +244,6 @@ export class GroundPages {
    * whether nothing is left to do for the same picture.
    */
   prepare(camera: PerspectiveCamera, perRadian: number, skin: Skin): boolean {
-    this.setUp();
     const shade = this.shadeFrom();
     const toClip = new Matrix4().multiplyMatrices(
       camera.projectionMatrix,
@@ -227,6 +258,8 @@ export class GroundPages {
     const hasWorn = this.wear(skin);
     if (isSame && !hasWorn && this.book.isWhole) return true;
     this.last = { toClip, perRadian, shade };
+    this.eye.copy(camera.position);
+    const climb = this.climbs();
     const frustum = new Frustum().setFromProjectionMatrix(toClip);
     const ball = new Sphere();
     const pages = this.book.turn(
@@ -239,11 +272,14 @@ export class GroundPages {
           return frustum.intersectsSphere(ball);
         },
       },
-      performance.now() / 1000,
-      this.isPatient ? Infinity : this.most,
-      (page) => this.isWorn(page, shade),
+      this.now(),
+      this.isPatient ? EVERY_PAGE : this.most,
+      (page) => this.isWorn(page, shade, climb, skin),
+      (page) => this.lightOf(page, shade, climb),
     );
     this.drawn += pages.length;
+    // Neighbors share a map of what has settled.
+    pages.sort((a, b) => settledSquare(a).key - settledSquare(b).key);
     for (let i = 0; i < pages.length; i += SKETCHES)
       this.draw(pages.slice(i, i + SKETCHES), shade, skin);
     this.shared.uPageBias!.value = this.book.bias;
@@ -252,13 +288,20 @@ export class GroundPages {
     return this.book.isWhole;
   }
 
-  /** three.js expects smaller copies of an image that is read along long pixels. There are none. */
-  private setUp(): void {
-    if (this.isSetUp) return;
-    this.isSetUp = true;
+  /**
+   * Asks the graphics card for the room that the pages need. Returns false if it does not have that much, and
+   * then nobody can use them.
+   */
+  setUp(): boolean {
+    if (this.isSetUp) return true;
     const { renderer, target } = this;
-    renderer.initRenderTarget(target);
     const gl = renderer.getContext() as WebGL2RenderingContext;
+    // Errors of others must not count.
+    while (![gl.NO_ERROR, gl.CONTEXT_LOST_WEBGL].includes(gl.getError() as 0));
+    renderer.initRenderTarget(target);
+    if (gl.getError() !== gl.NO_ERROR) return false;
+    this.isSetUp = true;
+    // three.js expects smaller copies of an image that is read along long pixels. There are none.
     for (const texture of target.textures) {
       const { __webglTexture: handle } = renderer.properties.get(texture) as {
         __webglTexture: WebGLTexture;
@@ -267,6 +310,13 @@ export class GroundPages {
       gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAX_LEVEL, 0);
       renderer.state.unbindTexture();
     }
+    return true;
+  }
+
+  /** Gives the room back. */
+  dispose(): void {
+    for (const one of [this.target, this.sketches, this.table]) one.dispose();
+    for (const one of Object.values(this.materials)) one.dispose();
   }
 
   /**
@@ -284,14 +334,45 @@ export class GroundPages {
     return isNight ? NaN : Math.atan2(star.z, star.x);
   }
 
-  /** Whether the light has moved on since a page was drawn. */
-  private isWorn(page: Page, shade: number): boolean {
+  /** How steeply one looks up to the star, as rise over way. */
+  private climbs(): number {
+    const { x, y, z } = this.shared.uStarDirection!.value as Vector3;
+    return Math.max(y, 0) / Math.max(Math.hypot(x, z), 1e-3);
+  }
+
+  /** How far the light has moved on since a page was drawn, where 1 is as much as nobody sees. */
+  private ageOf(page: Page, shade: number, climb: number): number {
     const before = this.shades.get(page.key);
-    if (before === undefined) return true;
-    if (texelOf(page.level) > SHADED_TO || Number.isNaN(shade)) return false;
-    if (shade >= 10 || before >= 10 || Number.isNaN(before)) return before !== shade;
+    if (before === undefined) return Infinity;
+    if (texelOf(page.level) > SHADED_TO || Object.is(before, shade)) return 0;
+    if (shade >= 10 || before >= 10 || Number.isNaN(before) || Number.isNaN(shade)) return Infinity;
     const turned = Math.abs(shade - before) % (2 * Math.PI);
-    return Math.min(turned, 2 * Math.PI - turned) > TURNS;
+    return Math.min(turned, 2 * Math.PI - turned) / Math.max(TURNS, TURNS_HIGH * climb);
+  }
+
+  /** How much of the shade in a page counts. Under a light that hurries, relief keeps its slopes alone. */
+  private lightOf(page: Page, shade: number, climb: number): number {
+    return 1 - smoothstep(OLD_FROM, OLD_AT, this.ageOf(page, shade, climb));
+  }
+
+  /** Whether a page has to be drawn anew, for its light or for the stones that the eye has come close to. */
+  private isWorn(page: Page, shade: number, climb: number, skin: Skin): boolean {
+    const age = this.ageOf(page, shade, climb);
+    // Shade that would jump to another side fades away first.
+    if (age > OLD_AT ? page.fresh <= 0 || this.isPatient : age > 1) return true;
+    return !this.stony.has(page.key) && this.knowsStones(page, skin);
+  }
+
+  /** Whether the map around the eye holds all of a page, and finely enough. */
+  private knowsStones(page: Square, { settled }: Skin): boolean {
+    const { uSettledNear: near } = settled.uniforms;
+    if (near.w === 0 || page.level > SETTLED_IN) return false;
+    const [x, z] = middleOf(page);
+    const half = 0.55 * widthOf(page.level);
+    if (Math.hypot(x - this.eye.x, z - this.eye.z) > STONES_WITHIN) return false;
+    // It has twice as many texels along each side as a map of their own.
+    if (near.z > 2 * STONES_COARSER * SETTLED_HALF) return false;
+    return Math.max(Math.abs(x - near.x), Math.abs(z - near.y)) + half < SETTLED_GOOD * near.z;
   }
 
   /** Marks what has changed. Returns whether anything may have. */
@@ -331,6 +412,8 @@ export class GroundPages {
       place.set(x, z, (SKETCH_SIDE / 2) * texel);
       skin.floor.sketch(renderer, this.sketches, i, place, texel, i === sketched.length - 1);
     });
+    // Where a page reaches beyond all ground, that is level and gray.
+    renderer.setClearColor(new Color(0.5, 0.5, 0.5), 0.5);
     for (const page of pages) {
       const texel = texelOf(page.level);
       const half = (PAGE_SIDE / 2) * texel;
@@ -344,6 +427,7 @@ export class GroundPages {
       renderer.render(this.scene, FLAT);
       this.shades.set(page.key, shade);
     }
+    renderer.setClearColor(0x000000, 0);
     this.show(skin.settled.uniforms);
   }
 
@@ -362,20 +446,20 @@ export class GroundPages {
   }
 
   /** Chooses the map of what has settled that is fine enough for a page. */
-  private settle(page: Page, { settled }: Skin): void {
+  private settle(page: Page, skin: Skin): void {
+    const { settled } = skin;
     const { uniforms } = settled;
     const { uSettledTown: town } = uniforms;
     const [x, z] = middleOf(page);
     const isNear = Math.max(Math.abs(x), Math.abs(z)) - widthOf(page.level) < town.z;
-    const finer = SETTLED.find(({ to }) => page.level <= to);
-    if (town.w === 0 || !isNear || !finer) {
+    const isStony = this.knowsStones(page, skin);
+    if (isStony) this.stony.add(page.key);
+    else this.stony.delete(page.key);
+    if (town.w === 0 || !isNear || page.level > SETTLED_IN || isStony) {
       this.show(uniforms);
       return;
     }
-    let around: Square = page;
-    while (around.level < finer.within) around = parentOf(around);
-    const half = (widthOf(finer.within) / 2 / SETTLED_GOOD) * SETTLED_BEYOND;
-    const square = settled.squareAround(...middleOf(around), half);
+    const square = settled.squareAround(...middleOf(settledSquare(page)), SETTLED_HALF);
     this.show({
       uSettled: square.texture,
       uSettledTown: square.town,
@@ -390,6 +474,13 @@ export class GroundPages {
     this.shared.uSettledTown!.value = maps.uSettledTown;
     this.shared.uSettledNear!.value = maps.uSettledNear;
   }
+}
+
+/** The square around whose middle a page finds the map of what has settled. */
+function settledSquare(page: Square): Square {
+  let around = page;
+  while (around.level < SETTLED_IN) around = parentOf(around);
+  return around;
 }
 
 function middleOf({ level, x, z }: Square): Corner {
