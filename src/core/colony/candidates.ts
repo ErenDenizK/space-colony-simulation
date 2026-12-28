@@ -76,7 +76,7 @@ function planCrew(experiment: Experiment, count: number): Household[] {
 
 /** How many people on a list have each craft: rare, and never only one. */
 function holdersOnList(count: number): number {
-  return clamp(Math.round(count / 45), 2, 4);
+  return count > 120 ? 3 : 2;
 }
 
 function shareCrafts(experiment: Experiment, list: readonly Candidate[]): void {

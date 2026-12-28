@@ -52,9 +52,9 @@ function ideasFor(experiment: Experiment): Record<Plan, Idea> {
       crafts: ['surgery', 'tools', 'wells', 'chips'],
       crates: [
         ['medicine', 1],
-        ['food', 2],
-        ['machine-tools', 1],
         ['chip-line', 1],
+        ['machine-tools', 1],
+        ['food', 2],
       ],
       worth: hands,
     },
@@ -79,6 +79,7 @@ function ideasFor(experiment: Experiment): Record<Plan, Idea> {
         ['reactor', 1],
         ['drill', drills],
         ['medicine', 1],
+        ['chip-line', 1],
         ['machine-tools', 1],
         ['reactor', 3],
       ],
@@ -128,8 +129,11 @@ function choose(experiment: Experiment, { places, crafts, worth }: Idea): number
         )
         .sort((a, b) => a.length - b.length || worth(b) - worth(a))[0],
     );
+  // Whoever plans has decided which crafts are worth a place, so the others wait for the last ones.
+  const isExtra = (household: readonly Candidate[]): number =>
+    Number(household.some(({ craft }) => craft !== null));
   for (const household of [...households.values()].sort(
-    (a, b) => worth(b) - worth(a) || a[0]!.id - b[0]!.id,
+    (a, b) => isExtra(a) - isExtra(b) || worth(b) - worth(a) || a[0]!.id - b[0]!.id,
   ))
     take(household);
   return [...chosen].flatMap((household) => household.map(({ id }) => id)).sort((a, b) => a - b);

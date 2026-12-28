@@ -62,7 +62,7 @@ const BASE_MEDICINE_YEARS = 2;
  * that is the same for every town, because a drill weighs the same for twenty and for a hundred,
  * and a part for each person. The choice at the pier lives in this room (invented).
  */
-export const ROOM_TO_CHOOSE = { kilograms: 38_000, perPerson: 350 } as const;
+export const ROOM_TO_CHOOSE = { kilograms: 50_000, perPerson: 450 } as const;
 
 /** The water under a site is less certain than the program says to itself. */
 export function waterLuckOf(experiment: Experiment): number {

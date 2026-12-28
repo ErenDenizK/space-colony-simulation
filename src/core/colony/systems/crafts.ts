@@ -187,8 +187,8 @@ function beginLessons(context: ColonyContext, load: LoadState): void {
 /** Years that one maker needs for a set, and what it takes (invented). */
 const MAKING: Record<keyof LoadState['sets'], { years: number; parts: number }> = {
   bits: { years: 1.2, parts: 700 },
-  tools: { years: 3.5, parts: 3_000 },
-  chips: { years: 9, parts: 6_000 },
+  tools: { years: 5, parts: 3_000 },
+  chips: { years: 10, parts: 6_000 },
 };
 /** Knowledge from which on somebody dares to build a line for chips, and with drawings. */
 const DARES_CHIPS = { alone: 0.36, withDrawings: 0.28 } as const;

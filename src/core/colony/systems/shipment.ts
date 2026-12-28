@@ -22,8 +22,12 @@ import {
 import { addPerson, scarcestTrade } from './population.ts';
 
 const PASSENGER_KILOGRAMS = 1_200;
-/** People with a craft whom home finds for one ship (invented). */
-const CRAFTS_ON_A_SHIP = 2;
+/**
+ * What a colony gets of the things that only home can give, for one asking (invented). Other
+ * worlds ask as well, and those who can do such things are rare at home, too.
+ */
+const CRATES_FOR_ONE_ASKING = 1;
+const CRAFTS_ON_A_SHIP = 1;
 
 type Order = Extract<Intervention, { kind: 'load-ship' }>;
 
@@ -44,8 +48,7 @@ function askFor(context: ColonyContext, room: number): { crates: Crate[]; crafts
   const crates: Crate[] = [];
   const ask = (crate: Crate): void => {
     const { kilograms } = CRATE_TYPES[crate];
-    if (kilograms > room) return;
-    room -= kilograms;
+    if (kilograms > room || crates.length >= CRATES_FOR_ONE_ASKING) return;
     crates.push(crate);
   };
   const people = living(state).length;
