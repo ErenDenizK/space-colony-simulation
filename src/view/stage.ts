@@ -145,6 +145,7 @@ import { hoodOf, suitDyes, type SuitedModel } from './suits.ts';
 import { Water } from './water.ts';
 import { airIn, cloudsIn, hazeIn, wetStorm, type StormAir } from './weather.ts';
 import { WeatherMap } from './weather-map.ts';
+import type { Work } from './work.ts';
 import { RIDE_CELLS } from './riding.ts';
 import { SURF_STEP } from './shore-mesh.ts';
 import { directionFromSite } from './terrain.ts';
@@ -652,6 +653,8 @@ export class Stage {
   /** Makes programs while the page goes on. */
   readonly programs: Programs;
   private foresees = false;
+  /** Where long work waits for its turn between two pictures. Null where each picture has to be whole. */
+  private work: Work | null = null;
   private readonly towns = new Set<Town>();
   /** The settlement, and the only one unless two futures are compared. */
   readonly town: Town;
@@ -1093,6 +1096,8 @@ export class Stage {
       shadows: this.shadowScene,
       ground: this.terrainDepth,
     });
+    town.floor.work = this.work;
+    town.floor.onChange = () => this.onChange();
     this.solids.add(town.solids);
     this.depths.add(town.depths);
     this.lines.add(town.lines);
@@ -1393,10 +1398,13 @@ export class Stage {
   /**
    * From now on, the page never waits for a program. All that a planet can need is made as soon as
    * it is there, and until then pictures leave out what the card cannot draw. Tools do not ask for
-   * this, because each of their pictures has to be whole.
+   * this, because each of their pictures has to be whole. With `work`, other things that take long
+   * come between pictures as well.
    */
-  foresee(): void {
+  foresee(work: Work | null = null): void {
     this.foresees = true;
+    this.work = work;
+    for (const town of this.towns) town.floor.work = work;
     // three.js would ask for errors at the first use and wait for the answer. `Programs` asks when
     // the card is done.
     this.renderer.debug.checkShaderErrors = false;
