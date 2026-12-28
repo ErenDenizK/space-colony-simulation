@@ -1,43 +1,43 @@
-open: longest gap 133 ms
-land on Maren: longest gap 145 ms
-another luck: longest gap 126 ms
-a deed: longest gap 216 ms
+open: longest gap 51 ms
+land on Maren: longest gap 147 ms
+another luck: longest gap 166 ms
+a deed: longest gap 213 ms
 
-f3674320 on ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Pro, Unspecified Version), Apple M1 Pro, 10 cores
+fac1421e on ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Pro, Unspecified Version), Apple M1 Pro, 10 cores
 
                    first s whole s   still  silent arrives  answer  behind longest    gaps  frozen  stalls    slow   per s  pixels      MB   files heap MB card MB
-open                   6.5     6.5      20    1534       -       -      87     133       4     334       1      74      27     1.5     0.0       0      90     562
-land on Maren            -       -       -       -    2651      24     0.0     145     124    9412      21     100      25     1.5      11     128     213     641
-another luck             -       -       -       -    1120      31     0.0     126     113    8916       2     104      17     0.9     1.1      13     229     629
-a deed                   -       -       -       -       -      50     0.0     216     151   12617       1     154      12     0.9     1.3      11     256     686
+open                   8.0     8.0      21    1517       -       -     131      51       1      51       0      35      54     1.5     0.0       0      90     562
+land on Maren            -       -       -       -    2668      23     0.0     147      98    6587       4      68      32     1.5      11     129     215     688
+another luck             -       -       -       -    1054      21     0.0     166     108    8467       5     102      19     1.1     1.1      13     229     718
+a deed                   -       -       -       -       -      48     0.0     213     122   11413       6     165      13     1.0     1.3       9     254     693
 Times without an s are in milliseconds. A stall stands out of the pace.
 
-   216 ms  a deed, after 2.4 s: the page waits, for the card or the screen 213
-   193 ms  a deed, after 8.9 s: the page waits, for the card or the screen 104; visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh 54; the browser: layout, memory, or a card that is behind 18; visit.frame > view.render > stage.render 8.3
-   180 ms  a deed, after 8.3 s: the browser: layout, memory, or a card that is behind 79; visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh 55; the page waits, for the card or the screen 32; visit.frame > view.render > stage.render 8.2
-   172 ms  a deed, after 8.8 s: the page waits, for the card or the screen 108; visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh 29; the browser: layout, memory, or a card that is behind 19; visit.frame > view.render > stage.render 7.1
-   167 ms  a deed, after 9.1 s: the page waits, for the card or the screen 96; visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh 36; the browser: layout, memory, or a card that is behind 16; visit.frame > view.render > stage.render 9.4
-   158 ms  a deed, after 9.7 s: the page waits, for the card or the screen 90; visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh 39; the browser: layout, memory, or a card that is behind 18; visit.frame > view.render > stage.render 7.1
-   156 ms  a deed, after 8.5 s: the page waits, for the card or the screen 102; visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh 20; the browser: layout, memory, or a card that is behind 18; visit.frame > view.render > stage.render 8.2
-   154 ms  a deed, after 8.6 s: the page waits, for the card or the screen 97; visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh 28; the browser: layout, memory, or a card that is behind 17; visit.frame > view.render > stage.render 6.7
-   145 ms  land on Maren, after 3.2 s: visit.frame > view.render > stage.render 103; visit.frame > face.update 8.4; script without a mark: FrameRequestCallback 6.4; the page waits, for the card or the screen 6.2
-   143 ms  a deed, after 9.6 s: the page waits, for the card or the screen 83; visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh 30; the browser: layout, memory, or a card that is behind 17; visit.frame > view.render > stage.render 8.3
-   137 ms  land on Maren, after 11.2 s: the page waits, for the card or the screen 118; visit.frame > view.render > stage.render 6.2
-   136 ms  a deed, after 9.3 s: the page waits, for the card or the screen 78; visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh 26; the browser: layout, memory, or a card that is behind 17; visit.frame > view.render > stage.render 7.8
+   213 ms  a deed, after 8.1 s: the browser: layout, memory, or a card that is behind 89; the page waits, for the card or the screen 58; visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh 53
+   179 ms  a deed, after 8.8 s: the browser: layout, memory, or a card that is behind 78; visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh 62; the page waits, for the card or the screen 20; visit.frame > view.render > stage.render 8.9
+   178 ms  a deed, after 2.2 s: the browser: layout, memory, or a card that is behind 152; the page waits, for the card or the screen 19
+   175 ms  a deed, after 0.4 s: the browser: layout, memory, or a card that is behind 79; the page waits, for the card or the screen 39; visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh 39; visit.frame > view.render > stage.render 9.7
+   174 ms  a deed, after 8.4 s: the browser: layout, memory, or a card that is behind 111; visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh 34; the page waits, for the card or the screen 17
+   173 ms  a deed, after 1.0 s: the browser: layout, memory, or a card that is behind 144; the page waits, for the card or the screen 17
+   168 ms  a deed, after 8.7 s: the browser: layout, memory, or a card that is behind 113; visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh 33; visit.frame > view.render > stage.render 8.0
+   167 ms  a deed, after 1.3 s: the browser: layout, memory, or a card that is behind 141; the page waits, for the card or the screen 19
+   166 ms  another luck, after 12.5 s: the page waits, for the card or the screen 107; visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh 51; visit.frame > view.render > stage.render 7.5
+   165 ms  a deed, after 1.1 s: the browser: layout, memory, or a card that is behind 141; the page waits, for the card or the screen 15
+   163 ms  a deed, after 1.8 s: the browser: layout, memory, or a card that is behind 143; the page waits, for the card or the screen 14
+   163 ms  a deed, after 2.4 s: the browser: layout, memory, or a card that is behind 140; the page waits, for the card or the screen 17
 
 The slowest answers:
-    50 ms  a deed, click on "Stop the years"
-    44 ms  a deed, click on "Year 1"
-    31 ms  another luck, click on "Maren"
-    24 ms  land on Maren, click on "Settle here"
-    19 ms  another luck, click on "Other luck"
-    15 ms  a deed, click on "Storm"
-     3 ms  a deed, click on "Step in"
+    48 ms  a deed, click on "Stop the years"
+    33 ms  a deed, click on "Step in"
+    23 ms  a deed, click on "Storm"
+    23 ms  a deed, click on "Year 1"
+    23 ms  land on Maren, click on "Settle here"
+    21 ms  another luck, click on "Other luck"
+    13 ms  another luck, click on "Maren"
 
-The most on the card: 120 MB in 2 of 140 x 140 x 768 of 0x8058; 67 MB in 1 of 4096 x 4096 of 0x81a6; 47 MB in 2 of 2268 x 1290 of 0x881a; 45 MB in 1 of 4096 x 2048 of 0x822f; 38 MB in 1 of 768 x 768 x 6 of 0x881a; 37 MB in 4 of 1429 x 813 of 0x881a
+The most on the card: 120 MB in 2 of 140 x 140 x 768 of 0x8058; 67 MB in 1 of 4096 x 4096 of 0x81a6; 64 MB in 4 of 1882 x 1071 of 0x881a; 47 MB in 2 of 2268 x 1290 of 0x881a; 45 MB in 1 of 4096 x 2048 of 0x822f; 38 MB in 1 of 768 x 768 x 6 of 0x881a
 
-land on Maren: stalls is 21 and may be 5
-another luck: slow is 104 and may be 100
-a deed: slow is 154 and may be 100
+another luck: slow is 102 and may be 100
+a deed: stalls is 6.0 and may be 5
+a deed: slow is 165 and may be 100
 
 .-out/flow.json
