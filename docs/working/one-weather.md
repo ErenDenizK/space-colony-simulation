@@ -163,7 +163,7 @@ What stood in the way, and was repaired at its root:
 - **A storm was a pale blue sheet.** The air below its deck was lit by the full star, as if there were no deck. It gets none now, and what comes through is gray.
 - **No star could ever come under a storm.** The standing cloud closed the sky from the first day to the last. It tears now.
 - **Evenings were yellow.** The planet of the picture is small, so the ray of a low star left its air after four tenths of the true way on Maren. `airOnWay` in `src/view/air.ts` counts the gas on that ray as over the real planet.
-- **A third of an evening sky was white.** The contrast that lets the land sink before a low star also doubled every bright stop, so the picture got worse the more the eye closed. That contrast now fades above the middle tones.
+- **A third of an evening sky was white.** The contrast that lets the land sink before a low star also doubled every bright stop, so the picture got worse the more the eye closed. That contrast now fades above the middle tones, and since the repair below it holds them back.
 - **Clouds right overhead looked like strokes of a brush.** Soft lumps and frayed rims take the place of the creases there.
 
 **How often somebody meets it** who comes for ten minutes every evening, which is 28 hours of the colony each time. `node tools/storm-light.ts` works it out from the same lists that the page asks:
@@ -198,6 +198,18 @@ The first column but one comes from 360 visits for each world, so it is good to 
 | Under a storm, the steam over the lava lake stood there like a lamp, cut off by a line full of grains | It got the full star, as if there were no deck, and it was either all before a cloud or all behind it. Now it is gray there and red from its lake, and part of it stands before the cloud |
 | Water and ground lit up before the sky did | They looked for the low star at a nearer place in the cloud than the air did |
 | The same moment had other flashes when the days ran backward | A flash took its place from the moment that asked first. Now the start of its two seconds decides |
+
+**A third round, after the join,** won back two loved frames. `volcano-morning` had turned from pale blue and cream to mustard, and three walkers in `shore-walk` had sunk into the dark. Switching the parts off one by one showed three causes, and the ray of the low star was the smallest:
+
+| Part | What it did | Now |
+| --- | --- | --- |
+| The eye closed twice for a low star | About 0.8 stops darker in `volcano-morning`, on top of the new contrast. That contrast alone keeps the sky from burning out | It closes once, nearly as on the main line, and the bright sky is held back as far as the land is lowered |
+| In a storm, it closed once more for the glow, even with a house before the star | It hid the walkers | Only an eye that looks straight at the star does |
+| The ray of a low star crosses the air of the real planet | Less blue, as it should be. Without it, the frame stayed as dark | It stays, and an eye under an open sky forgets four tenths of the color of a low star (`adaptedToLowStar`). A sunset and a storm keep theirs |
+
+- Mean brightness on the main line, after the join, and now, of 255: `volcano-morning` 143, 99, 125, and `shore-walk` 87, 49, 65. The walkers stay darker than on the main line, because a storm hangs over them that had no weight there.
+- Tried and not taken: bending the drawn light rays as little as the real planet does. Away from the star the sky got bluer in numbers, and in the picture the yellow near the star grew.
+- `volcano-evening` has less glow in its upper right corner since the steam of the crater stands before the clouds (`9f853afe`, by the dates of the pictures; the part was not switched off). It was so before this round.
 
 Weak, and left as it is:
 
