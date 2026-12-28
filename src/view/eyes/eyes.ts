@@ -11,6 +11,7 @@ import {
   NearestFilter,
   RawShaderMaterial,
   WebGLRenderTarget,
+  type BufferGeometry,
   type IUniform,
   type Material,
   type Mesh,
@@ -24,13 +25,14 @@ import type { ObjectModel } from '../objects/model.ts';
 import { SCREEN_VERTEX } from '../shaders/passes.ts';
 import type { ShownColony } from '../shown.ts';
 import type { Town } from '../town.ts';
+import type { Job, Work } from '../work.ts';
 import { GroundSight } from './ground-sight.ts';
 import { HeatSight } from './heat-sight.ts';
 import type { Moment, Sight } from './sight.ts';
 import { StoresSight } from './stores-sight.ts';
 
 /** The eyes that there are. */
-type EyeName = 'heat' | 'stores' | 'ground';
+export type EyeName = 'heat' | 'stores' | 'ground';
 /**
  * What a visitor can open: an eye, or one with another look of its picture after a colon. The heat eye
  * shows grays from cold to warm, `heat:iron` the same in the colors of real cameras, and `heat:loss`
@@ -66,6 +68,15 @@ interface Drawer {
   drawn: WebGLRenderTarget | null;
 }
 
+/** All materials that an eye draws with. */
+interface Worn {
+  kind: EyeName;
+  inside: readonly RawShaderMaterial[];
+  /** What it adds to the scene, and how the corners of that lie in memory. */
+  extra: { materials: readonly RawShaderMaterial[]; corners: BufferGeometry | null };
+  over: RawShaderMaterial;
+}
+
 export class Eyes {
   private readonly renderer: WebGLRenderer;
   private readonly shared: Record<string, IUniform>;
@@ -73,7 +84,20 @@ export class Eyes {
   private readonly made: Record<EyeName, () => Sight>;
   private readonly drawers = new Map<EyeName, Drawer>();
   private kind: EyeName | null = null;
+  /** Whether something can be drawn with a material without waiting for the card. */
+  isReady: (material: Material) => boolean = () => true;
+  /** Called when somebody opens an eye before all that it draws with is ready. */
+  onWish: (kind: EyeName) => void = () => {};
+  /** What the ordinary picture is drawn with in this world, as far as it is known ahead. */
+  private seen: readonly RawShaderMaterial[] = [];
   private look: string | undefined;
+  /** Where long work is done between pictures, for whoever draws them one after the other. */
+  work: Work | null = null;
+  /** Whether somebody has asked for something since the last picture. */
+  private isTouched = false;
+  /** The eye that has all that it needs to tell about the colonies, and the work for the next. */
+  private prepared: EyeName | null = null;
+  private preparing: { kind: EyeName; job: Job<unknown> } | null = null;
   /** Eyes that are at least a little open. A new one opens over the one before. */
   private readonly open: { kind: EyeName; share: number }[] = [];
   /** Two images that take turns as the picture. */
@@ -89,7 +113,7 @@ export class Eyes {
     this.renderer = renderer;
     this.shared = shared;
     this.made = {
-      heat: () => new HeatSight(materials, shared),
+      heat: () => new HeatSight(materials, shared, () => this.work),
       stores: () => new StoresSight(materials, shared),
       ground: () => new GroundSight(),
     };
@@ -100,7 +124,9 @@ export class Eyes {
     const [name, look] = wanted?.split(':') ?? [];
     const kind = (name as EyeName | undefined) ?? null;
     this.kind = kind;
+    this.isTouched = !now;
     if (kind) this.look = look;
+    if (kind && !now && !this.canOpen(kind)) this.onWish(kind);
     if (now) this.open.splice(0, Infinity, ...(kind ? [{ kind, share: 1 }] : []));
     this.tidy();
   }
@@ -110,13 +136,33 @@ export class Eyes {
     return this.open.length > 0;
   }
 
+  /** The eye that somebody has opened, whether it is ready or not. */
+  get wished(): EyeName | null {
+    return this.kind;
+  }
+
+  /** Whether it is not ready yet. */
+  get isWaiting(): boolean {
+    return this.kind !== null && !this.open.some(({ kind }) => kind === this.kind);
+  }
+
+  /** Whether an open eye reads the map of prints and pebbles around it. */
+  get readsFloor(): boolean {
+    return this.open.some(({ kind }) => kind !== 'stores');
+  }
+
   /** Lets eyes open or shut further. Returns whether anything changed. */
   advance(seconds: number): boolean {
-    const { open, kind } = this;
+    const { open, kind, work } = this;
+    // The page first shows what was touched. The first picture through another eye takes longer.
+    if (work && this.isTouched) {
+      this.isTouched = false;
+      return false;
+    }
     const step = seconds / OPENING_SECONDS;
     const top = open.at(-1);
     if (top?.kind === kind) {
-      if (!top || top.share >= 1) return false;
+      if (!top || top.share >= 1) return top ? this.isChanging(top.kind) : false;
       top.share = Math.min(1, top.share + step);
       if (top.share >= 1) {
         open.splice(0, open.length - 1);
@@ -127,6 +173,8 @@ export class Eyes {
     // Whoever changes their mind goes back the way that they came.
     const isBelow = kind === null || open.some((one) => one.kind === kind);
     if (!isBelow) {
+      // Opened now, it would stop the picture until the card has made its programs.
+      if (!this.canOpen(kind) || (work && this.prepared !== kind)) return false;
       open.push({ kind, share: Math.min(1, step) });
       return true;
     }
@@ -135,6 +183,11 @@ export class Eyes {
     if (top.share <= 0) open.pop();
     this.tidy();
     return true;
+  }
+
+  /** Whether an open eye still learns something that changes its picture. */
+  private isChanging(kind: EyeName): boolean {
+    return this.drawer(kind).sight.isUnfinished ?? false;
   }
 
   /** Gives back what only an open eye needs. Its programs stay, because making them takes longest. */
@@ -153,7 +206,7 @@ export class Eyes {
 
   /** Brings what the open eyes know of each colony to a moment. */
   follow(colonies: readonly ShownColony[], moment: Moment): void {
-    for (const { kind, share } of this.open) {
+    for (const { kind } of this.open) {
       const { sight, towns } = this.drawer(kind);
       if (kind === this.kind) sight.wear?.(this.look);
       sight.look?.(moment);
@@ -163,10 +216,40 @@ export class Eyes {
           towns.delete(town);
         }
       for (const colony of colonies) {
-        sight.tell(colony, moment, share >= 1);
+        // What was true a moment ago stays until somebody has worked out the new state.
+        if (this.work && towns.has(colony.town) && sight.prepare?.(colony, moment)) continue;
+        sight.tell(colony, moment);
         towns.add(colony.town);
       }
     }
+    if (this.work) this.prepare(this.work, colonies, moment);
+  }
+
+  /** Has what the wanted eye needs to know about these colonies worked out between pictures. */
+  private prepare(work: Work, colonies: readonly ShownColony[], moment: Moment): void {
+    const { kind, preparing } = this;
+    if (preparing && preparing.kind !== kind) {
+      this.preparing = null;
+      preparing.job.stop();
+    }
+    if (!kind || this.preparing) return;
+    const { sight } = this.drawer(kind);
+    const open = colonies.flatMap((colony) => sight.prepare?.(colony, moment) ?? []);
+    if (open.length === 0) {
+      this.prepared = kind;
+      return;
+    }
+    this.prepared = null;
+    const does = (function* () {
+      for (const one of open) yield* one;
+    })();
+    const job = work.add({ name: `what the eye for ${kind} needs`, rank: 'now', does });
+    const mine = (this.preparing = { kind, job });
+    void job.done.then(() => {
+      if (this.preparing !== mine) return;
+      this.preparing = null;
+      this.prepared = kind;
+    });
   }
 
   /** Lays the open eyes over the picture, and returns what they have made of it. */
@@ -191,6 +274,49 @@ export class Eyes {
       before = target.texture;
     });
     return before;
+  }
+
+  /** Takes what the ordinary picture of a world is drawn with, so that eyes can be made ready for it. */
+  expect(materials: readonly Material[]): void {
+    this.seen = materials.filter((one) => 'vertexShader' in one) as RawShaderMaterial[];
+  }
+
+  /** What every eye draws the scene with, what it adds to the scene, and then its last pass. */
+  *foreseen(): Generator<Worn> {
+    for (const kind of Object.keys(this.made) as EyeName[]) yield this.wornBy(kind);
+  }
+
+  private wornBy(kind: EyeName): Worn {
+    const drawer = this.drawer(kind);
+    const inside = this.seen.flatMap((one) => this.wornFor(drawer, one) ?? []);
+    const { drawsExtra: materials = [], extraCorners: corners = null } = drawer.sight;
+    return { kind, inside, extra: { materials, corners }, over: drawer.over };
+  }
+
+  private materialsOf(kind: EyeName): RawShaderMaterial[] {
+    const { inside, extra, over } = this.wornBy(kind);
+    return [...inside, ...extra.materials, over];
+  }
+
+  private canOpen(kind: EyeName): boolean {
+    return this.materialsOf(kind).every((one) => this.isReady(one));
+  }
+
+  /** What an eye uses in place of an ordinary material, or null for what it does not show. */
+  private wornFor({ sight, materials }: Drawer, material: Material): RawShaderMaterial | null {
+    let other = materials.get(material);
+    const { defines } = material as RawShaderMaterial;
+    // Another planet may have built other things into the program that this one goes with.
+    if (other && other.userData.fits !== defines) {
+      other.dispose();
+      other = undefined;
+    }
+    if (other === undefined) {
+      other = sight.materialFor(material as RawShaderMaterial);
+      if (other) other.userData.fits = defines;
+      materials.set(material, other);
+    }
+    return other;
   }
 
   private drawer(kind: EyeName): Drawer {
@@ -220,27 +346,18 @@ export class Eyes {
 
   /** Draws the scene in the materials of an eye. What it does not show stays away for that long. */
   private drawScene(
-    { sight, materials }: Drawer,
+    drawer: Drawer,
     { scene, camera, each }: Drawing,
     target: WebGLRenderTarget,
   ): void {
     const { renderer } = this;
     const before: [Mesh, Material | Material[]][] = [];
     const hidden: Mesh[] = [];
+    const { sight } = drawer;
+    // A thing that is new to this eye stays away until its program is there, as in the ordinary picture.
     const inside = (material: Material): RawShaderMaterial | null => {
-      let other = materials.get(material);
-      const { defines } = material as RawShaderMaterial;
-      // Another planet may have built other things into the program that this one goes with.
-      if (other && other.userData.fits !== defines) {
-        other.dispose();
-        other = undefined;
-      }
-      if (other === undefined) {
-        other = sight.materialFor(material as RawShaderMaterial);
-        if (other) other.userData.fits = defines;
-        materials.set(material, other);
-      }
-      return other;
+      const worn = this.wornFor(drawer, material);
+      return worn && this.isReady(worn) ? worn : null;
     };
     scene.traverse((one) => {
       const mesh = one as Mesh;
@@ -281,17 +398,22 @@ export class Eyes {
     const [across, up] = [wide! * finer, high! * finer];
     if (drawer.drawn?.width !== across || drawer.drawn.height !== up) {
       drawer.drawn?.dispose();
-      drawer.drawn = new WebGLRenderTarget(across, up, {
-        type: HalfFloatType,
-        samples,
-        // The coarser copies are what its last pass sees of the surroundings of a point.
-        generateMipmaps: true,
-        minFilter: LinearMipmapLinearFilter,
-        magFilter: NearestFilter,
-      });
+      drawer.drawn = this.imageForScene(across, up);
       drawer.drawn.texture.name = 'eye';
     }
     return drawer.drawn;
+  }
+
+  /** An image that an eye draws the scene into. */
+  imageForScene(width: number, height: number): WebGLRenderTarget {
+    return new WebGLRenderTarget(width, height, {
+      type: HalfFloatType,
+      samples: this.samples,
+      // The coarser copies are what its last pass sees of the surroundings of a point.
+      generateMipmaps: true,
+      minFilter: LinearMipmapLinearFilter,
+      magFilter: NearestFilter,
+    });
   }
 
   private imagesOf(width: number, height: number): [WebGLRenderTarget, WebGLRenderTarget] {
