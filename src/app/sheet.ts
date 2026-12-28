@@ -157,6 +157,7 @@ export class Sheet implements Face {
       (target) => visit.jumpTo(target),
       shared ? null : (question) => void visit.ask(question),
       (life) => visit.follow(life),
+      shared ? null : visit.doubt,
     );
     this.over = new Over(visit);
     this.build();

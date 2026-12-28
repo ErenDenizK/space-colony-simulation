@@ -2,6 +2,11 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { chooseBeats } from '../../src/app/beats.ts';
 import { Story } from '../../src/app/story.ts';
 import { Timeline } from '../../src/app/timeline.ts';
+import { runColony } from '../../src/core/colony/engine.ts';
+import { writeReport } from '../../src/core/colony/report.ts';
+import { undoingOf } from '../../src/core/colony/undo.ts';
+import { createExperiment } from '../../src/core/experiment.ts';
+import { findPreset } from '../../src/core/planet/presets.ts';
 import { rehearsalOf, SharedLife } from '../../src/core/shared.ts';
 import { buttonsIn, standIn } from './stand-in.ts';
 
@@ -31,6 +36,35 @@ describe('the story of a colony that still lives', () => {
     const shared = buttonsOf(new Story(nothing, null, nothing));
     expect(shared).toContain(beats.at(-1)!.text);
     expect(shared).not.toContain('What if');
+  });
+});
+
+describe('the story of a colony that has ended', () => {
+  const { state: ended, ...rest } = runColony(createExperiment(findPreset('mars'), 1));
+  const report = writeReport({ state: ended, ...rest });
+  const nothing = (): void => {};
+
+  it('lets a visitor doubt the end and every cause that can be taken out', () => {
+    const asked: string[] = [];
+    const story = new Story(nothing, null, nothing, {
+      why: () => void asked.push('why'),
+      whether: (event) => void asked.push(ended.log[event]!.kind),
+      stop: nothing,
+    });
+    story.show(ended, report, chooseBeats(ended));
+    const words = buttonsIn(story.node);
+    expect(words.filter((word) => word === 'What decided it?')).toHaveLength(1);
+    const doubtful = report.chain.filter(
+      ({ event }) => event !== null && undoingOf(ended, ended.log[event]!) !== null,
+    );
+    expect(doubtful.length).toBeGreaterThan(1);
+    expect(words.filter((word) => word === 'Did this decide it?')).toHaveLength(doubtful.length);
+  });
+
+  it('asks nothing where nobody can try it', () => {
+    const story = new Story(nothing, null, nothing);
+    story.show(ended, report, chooseBeats(ended));
+    expect(buttonsIn(story.node).join()).not.toContain('decide');
   });
 });
 
