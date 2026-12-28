@@ -1,0 +1,46 @@
+{
+  "pages": {
+    "ms": 70,
+    "eye": [
+      21091,
+      33174,
+      17790
+    ],
+    "star": 0.65,
+    "error": 0,
+    "triangles": 2500254,
+    "calls": 462,
+    "textures": 15,
+    "pages": {
+      "kept": 488,
+      "drawn": 532,
+      "tr": [
+        "1,1024,1,0,1,1",
+        "1,1024,1,0,1,1",
+        "1,1024,1,0,1,1",
+        "1,1024,1,0,1,1"
+      ],
+      "tc": {
+        "none:shore:{\"SEA\":1,\"WETTED\":1}": 360,
+        "none:surf:{}": 208,
+        "none:openSea:{\"DEEP\":1}": 336,
+        "none:land:{\"WETTED\":1}": 288,
+        "none:blocks:{\"BLOCK\":1,\"WETTED\":1}": 40
+      },
+      "tn": "none,true,nearLand,nearShore,nearSea"
+    }
+  },
+  "pixels": {
+    "ms": 77,
+    "eye": [
+      21091,
+      33174,
+      17790
+    ],
+    "star": 0.65,
+    "error": 0,
+    "triangles": 2500254,
+    "calls": 462,
+    "textures": 15
+  }
+}
