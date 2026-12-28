@@ -6,9 +6,10 @@
  */
 
 import type { ColonyParameters, Party } from './colony/types.ts';
+import { enterable, readPoint, writePoint } from './land/point.ts';
 import { clamp } from './math.ts';
 import { hasGiant, settle } from './planet/neighbors.ts';
-import { PARAMETER_DEFINITIONS, type PlanetParameters } from './planet/parameters.ts';
+import { PARAMETER_DEFINITIONS, type PlanetParameters, type Point } from './planet/parameters.ts';
 import { GAS_NAMES } from './planet/physics.ts';
 
 /** Limits of everything that can be chosen about a colony. */
@@ -26,8 +27,11 @@ export const PARTIES: readonly Party[] = ['crew', 'families'];
 const COLONY_KEYS = Object.keys(COLONY_LIMITS) as ColonyKey[];
 
 export interface Choices {
+  /** Those of the planet before anybody has chosen a place on it. */
   parameters: PlanetParameters;
   colony: ColonyParameters;
+  /** Where to land. A link says it as `at_-12.4_133.1`, in degrees north and east. */
+  at?: Point | undefined;
 }
 
 /** Everything in `now` that differs from `before`. Empty when nothing does. */
@@ -50,6 +54,7 @@ export function writeChanges(before: Choices, now: Choices): string {
   for (const key of COLONY_KEYS) {
     if (now.colony[key] !== before.colony[key]) parts.push(`${key}_${now.colony[key]}`);
   }
+  if (now.at) parts.push(`at_${writePoint(now.at)}`);
   const { party = 'crew' } = now.colony;
   if (party !== (before.colony.party ?? 'crew')) parts.push(`party_${party}`);
   return parts.join('*');
@@ -59,9 +64,11 @@ export function writeChanges(before: Choices, now: Choices): string {
 export function readChanges(text: string, before: Choices): Choices {
   const parameters = { ...before.parameters };
   const colony = { ...before.colony };
+  let { at } = before;
   for (const part of text.split('*')) {
     const [key = '', ...words] = part.split('_');
     const party = PARTIES.find((one) => one === words[0]);
+    if (key === 'at') at = readPoint(words.join('_')) ?? at;
     if (key === 'party' && party && words.length === 1) colony.party = party;
     const values = words.map((word) => (word === '' ? NaN : Number(word)));
     const [value] = values;
@@ -84,7 +91,8 @@ export function readChanges(text: string, before: Choices): Choices {
       parameters.air = air;
     }
   }
-  return { parameters: settle(parameters), colony };
+  const settled = settle(parameters);
+  return { parameters: settled, colony, ...(at && { at: enterable(at, settled) }) };
 }
 
 /** Presets that sent another crew under earlier rules, up to and with the version that is named. */
