@@ -95,8 +95,6 @@ export interface LabShot {
   scale?: number;
   /** Rain that falls, or that has fallen. A trial. */
   rain?: RainMoment;
-  /** Times pictures with parts left out. */
-  time?: { times: number; rounds: number; sets: string[] };
   /** Seconds that everything has been moving: the sea, people, doors, and rotors. */
   seconds?: number;
   /** Hours that the wind has carried the clouds on, so that two pictures do not share one sky. */
@@ -537,27 +535,6 @@ export const lab = {
     view.render(aspect, pose);
     const gl = view.stage.renderer.getContext();
     gl.finish();
-    let timed: Record<string, string> | undefined;
-    if (shot.time) {
-      const { times, rounds, sets } = shot.time;
-      const all: Record<string, number[]> = {};
-      const pixel = new Uint8Array(4);
-      const tris: Record<string, number> = {};
-      for (let round = 0; round < rounds; round += 1)
-        for (const set of sets) {
-          (globalThis as unknown as { trial: string }).trial = set;
-          for (let i = 0; i < times + 2; i += 1) {
-            const from = performance.now();
-            view.render(aspect, pose);
-            gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
-            if (i >= 2) (all[set] ??= []).push(performance.now() - from);
-          }
-          tris[set] = view.stage.renderer.info.render.triangles;
-        }
-      (globalThis as unknown as { trial: string }).trial = shot.time.sets[0]!;
-      timed = Object.fromEntries(Object.entries(all).map(([set, ms]) => { ms.sort((a, b) => a - b); return [set || 'all', `${ms[Math.floor(ms.length / 2)]!.toFixed(1)} (${ms[Math.floor(ms.length / 5)]!.toFixed(1)} to ${ms[Math.floor(ms.length * 0.8)]!.toFixed(1)}), ${tris[set]} triangles`]; }));
-      view.render(aspect, pose);
-    }
     const own = view.pose(aspect);
     const textures = view.stage.mostTextures();
     if (textures > 16) console.error(`A program reads ${textures} textures. Many cards allow 16.`);
@@ -565,7 +542,6 @@ export const lab = {
     if (broken > 0) console.error(`${broken} pixels are darker than black or not a number.`);
     return {
       ms: Math.round(performance.now() - t0),
-      ...(timed && { timed }),
       eye: own ? own.position.toArray().map(Math.round) : null,
       ...(shot.first && own && { lens: { fieldOfView: own.fieldOfView, shift: own.shift } }),
       ...(own?.hand && { hand: `${view.camera.at.scale}, ${own.hand.size.toFixed(1)} m` }),

@@ -128,7 +128,6 @@ import {
   type Progress,
   type Use,
 } from './first-draws.ts';
-import { trialList } from './trial-lists.ts';
 import { landCorners } from './land-corners.ts';
 import { chopImages, NOISE_SIDE, noiseBlock, type ChopImage } from './patterns.ts';
 import { sendOnlyNew } from './only-new.ts';
@@ -704,7 +703,6 @@ export class Stage {
   private readonly cloudsFromGround: IUniform<Vector4> = { value: new Vector4() };
   private readonly terrainDepth = new Group();
   private readonly nearGround: NearGround;
-  private flat: RawShaderMaterial | null = null;
   /** Rain, and the water that it has left. A trial: only the lab asks for it. */
   readonly rainfall: Rainfall;
   private craters: Craters | null = null;
@@ -1492,25 +1490,18 @@ export class Stage {
     const { corners, index } = landCorners(mesh);
     // A deck of clouds is no surface. The pass that draws the air draws it.
     const { terrain, smooth, blocks, dryLand, shore, surf, openSea, terrainDepth } = this.materials;
-    const asked = new URLSearchParams(location.search).get('trial');
-    const names = ['halves', 'joined', 'every', 'coarse', 'beach'];
-    const trials = look.cloudWorld ? [mesh] : [mesh, ...names.map((one) => (asked === null || asked === one ? trialList(mesh, one) : mesh))];
-    for (const [pass, { patches, indices }] of (look.cloudWorld ? [] : trials).entries()) {
-    const trialIndex = pass === 0 ? index : new BufferAttribute(indices, 1);
-    if (pass > 0 && patches === mesh.patches) continue;
-    for (const [i, patch] of patches.entries()) {
-      const isBlocks = pass === 0 ? i >= GROUND_PATCHES : Boolean((patch as { isBlocks?: boolean }).isBlocks);
+    for (const [i, patch] of (look.cloudWorld ? [] : mesh.patches).entries()) {
+      const isBlocks = i >= GROUND_PATCHES;
       const [x, , z] = patch.center;
       const dry = world.sea ? dryLand : this.isCratered(x, z, patch.radius) ? terrain : smooth;
       const [land, edge, near, deep] = patch.kinds ?? [patch.count, 0, 0, 0];
       const ball = new Sphere(new Vector3(...patch.center), patch.radius);
       const draw = (to: Group, name: string, material: Material, from: number, count: number) => {
         if (count === 0) return;
-        if (pass > 0 && to !== this.terrain) return;
         const geometry = new BufferGeometry();
         for (const [attribute, values] of Object.entries(corners))
           geometry.setAttribute(attribute, values);
-        geometry.setIndex(pass === 0 ? index : trialIndex);
+        geometry.setIndex(index);
         geometry.setDrawRange(patch.start + from, count);
         // three.js leaves a patch out of any view, a shadow's too, that misses this ball.
         geometry.boundingSphere = ball;
@@ -1519,7 +1510,6 @@ export class Stage {
         part.name = name;
         part.renderOrder = GROUND_ORDER.wide;
         part.userData.own = material;
-        part.userData.pass = pass;
         to.add(part);
       };
       draw(this.terrain, 'ground', isBlocks ? blocks : dry, 0, land);
@@ -1528,7 +1518,6 @@ export class Stage {
       draw(this.terrain, 'open sea', openSea, land + edge + near, deep);
       // Level water throws no shadow that anybody could see.
       draw(this.terrainDepth, 'ground', terrainDepth, 0, land + edge);
-    }
     }
     this.layPages(world);
     this.buildSpray(world);
@@ -2020,7 +2009,7 @@ export class Stage {
   /** Gives the pages the ground that they show. */
   private layPages(world: WorldData): void {
     if (!this.pages || !world.pageMap) return;
-    const { attributes, index } = (this.terrainDepth.children[0] as Mesh).geometry;
+    const { attributes, index } = (this.terrain.children[0] as Mesh).geometry;
     const geometry = new BufferGeometry();
     geometry.attributes = attributes;
     geometry.setIndex(index);
@@ -3470,34 +3459,13 @@ export class Stage {
     }
     this.point.mesh.visible = company !== null && size < POINT.from;
     this.terrain.visible = near;
-    const wish = String((globalThis as unknown as { trial?: string }).trial ?? new URLSearchParams(location.search).get('trial') ?? '').split(',');
-    const does = (one: string): boolean => wish.includes(one);
-    this.terrain.visible = near && !does('far');
-    this.lines.visible = near;
-    for (const one of this.terrain.children) one.visible = one.userData.pass === (does('halves') ? 1 : does('joined') ? 2 : does('every') ? 3 : does('coarse') ? 4 : does('beach') ? 5 : 0) && !(does('noland') && [this.materials.dryLand, this.materials.smooth, this.materials.terrain].includes(one.userData.own)) && !(does('noshore') && one.userData.own === this.materials.shore) && !(does('nosurf') && one.userData.own === this.materials.surf) && !(does('nodeep') && one.userData.own === this.materials.openSea);
-    if (does('near')) {
-      this.nearGround.mesh.visible = false;
-      (this.shared.uNearGround!.value as Vector4).w = 0;
-    }
-    const gl = this.renderer.getContext();
-    for (const one of [this.nearGround.mesh, ...(this.terrain.children as Mesh[])]) {
-      const dots = does(one === this.nearGround.mesh ? 'dotnear' : 'dotfar');
-      one.onBeforeRender = !dots ? () => {} : () => {
-        gl.enable(gl.SCISSOR_TEST);
-        gl.scissor(0, 0, 1, 1);
-      };
-      one.onAfterRender = !dots ? () => {} : () => {
-        gl.disable(gl.SCISSOR_TEST);
-      };
-      if (does('flat')) one.material = (this.flat ??= new RawShaderMaterial({ glslVersion: GLSL3, vertexShader: TERRAIN_VERTEX, fragmentShader: 'precision highp float; layout(location = 0) out vec4 c; in vec3 vNormal; void main() { c = vec4(0.2 + 0.1 * vNormal, 1.0); }', uniforms: this.shared }));
-    }
     // From far away, spray is part of the white line along the shore.
     this.spray.visible =
       this.spray.geometry.instanceCount > 0 &&
       this.spray.geometry.instanceCount < Infinity &&
       (eye.hand ? eye.hand.size / height < 1 : camera.position.length() < 2500);
-    this.solids.visible = near && !does('solids');
-    this.lines.visible = near && !does('solids');
+    this.solids.visible = near;
+    this.lines.visible = near;
 
     // Two towns share every image, each in its own part. The later steps look a little over the
     // border, so all parts of one image are finished before the next one begins.
