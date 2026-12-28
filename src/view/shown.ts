@@ -229,6 +229,7 @@ export class ShownColony {
   private readonly stores = new Following();
   private readonly shelves = new Steady();
   private readonly heaped = new Following();
+  private isHeapQuiet = false;
   /** How far the ship is away from its pad. */
   private readonly away = new Following();
   private readonly spinning = new Spinning();
@@ -635,8 +636,9 @@ export class ShownColony {
     );
     this.stores.follow(ONLY, [this.storesNow(seconds)], seconds, () => STORES_SECONDS);
     const soil = heapOn(this.day);
-    const isQuiet = !this.watched.playing && Math.abs(soil - this.heap) < LITTLE_SOIL;
-    const heaping = isQuiet ? QUIET_HEAP_SECONDS : HEAP_SECONDS;
+    const isLittle = !this.watched.playing && Math.abs(soil - this.heap) < LITTLE_SOIL;
+    this.isHeapQuiet = isLittle;
+    const heaping = isLittle ? QUIET_HEAP_SECONDS : HEAP_SECONDS;
     this.heaped.follow(ONLY, [soil], seconds, () => heaping);
     this.fallen.follow(
       names,
@@ -655,15 +657,18 @@ export class ShownColony {
 
   /** Whether something in the picture is still on its way to the day that is shown. */
   get isUnfolding(): boolean {
-    return [
-      this.away,
-      this.risen,
-      this.fallen,
-      this.burning,
-      this.stores,
-      this.heaped,
-      this.rooms,
-    ].some(({ isSettled }) => !isSettled);
+    return !this.isStill || !this.heaped.isSettled;
+  }
+
+  /** Whether nothing is on its way that anybody would see, but perhaps a little soil. */
+  get isQuiet(): boolean {
+    return this.isStill && (this.isHeapQuiet || this.heaped.isSettled);
+  }
+
+  /** Whether everything but the heap is where it should be. */
+  private get isStill(): boolean {
+    const { away, risen, fallen, burning, stores, rooms } = this;
+    return [away, risen, fallen, burning, stores, rooms].every(({ isSettled }) => isSettled);
   }
 
   /** The house that the descent ends at. */
