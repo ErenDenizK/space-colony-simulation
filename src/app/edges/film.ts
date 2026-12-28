@@ -122,7 +122,7 @@ export class Film {
       isOpen: () => true,
       isOver: () => true,
       mean: (meant) => this.mean(meant),
-      goTo: (day) => visit.pullTo(day),
+      goTo: (day) => visit.jumpTo(day),
       pick: (light, day) => {
         this.leave();
         visit.jumpTo(day);

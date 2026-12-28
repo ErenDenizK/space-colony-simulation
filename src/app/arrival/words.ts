@@ -25,7 +25,15 @@ export function wordsForStep(step: WorldStep, world: string): string {
   }
 }
 
-export const WORDS_FOR_CARD = 'Preparing the graphics card for the first picture';
+/** The longest step of all. How many of its parts are done is counted, and no promise about the time. */
+export function wordsForCard({ done, all }: { done: number; all: number }): string {
+  const words = 'Preparing the graphics card for the first picture';
+  return done < all ? `${words}: ${done} of ${all}` : words;
+}
 
 /** For whoever has settled before there is land. */
 export const LANDS_BY_ITSELF = 'The colony lands by itself as soon as the planet is there.';
+
+/** For whoever comes to a town that has stood for years. Nobody lands there any more. */
+export const standsSince = (year: number): string =>
+  `The town is being drawn as it stands in year ${Math.floor(year)}.`;

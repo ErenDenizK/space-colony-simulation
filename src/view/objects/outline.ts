@@ -74,15 +74,11 @@ export function setOutline({ levels }: ObjectModel, outline: KnownOutline): void
 export const outlineOf = ({ levels }: Pick<ObjectModel, 'levels'>): KnownOutline | undefined =>
   known.get(levels);
 
-/** Where the first value of a channel stands in an image. */
-const startOf = (channel: number): number =>
-  Math.floor(channel / IN_LAYER) * AREA * IN_LAYER + (channel % IN_LAYER);
-
 /** Puts one image after the other, as far as each value can matter. */
 export function layersOf(channels: readonly ArrayLike<number>[]): Uint16Array {
   const image = new Uint16Array(CONTACT_LAYERS * AREA * IN_LAYER);
   channels.forEach((values, channel) => {
-    const start = startOf(channel);
+    const start = Math.floor(channel / IN_LAYER) * AREA * IN_LAYER + (channel % IN_LAYER);
     for (let i = 0; i < AREA; i += 1)
       image[start + i * IN_LAYER] = DataUtils.toHalfFloat(
         Math.max(-CONTACT_FAR, Math.min(CONTACT_FAR, values[i]!)),
@@ -120,38 +116,21 @@ export function encodeChannels(channels: readonly Float32Array[]): Uint8Array {
   return bytes;
 }
 
-/** Half floats for all steps that a file can hold, from the lowest to the highest. */
-let halves: Uint16Array | null = null;
-
-function halvesOfSteps(): Uint16Array {
-  const most = CONTACT_FAR * STEPS;
-  halves ??= Uint16Array.from({ length: 2 * most + 1 }, (_, i) =>
-    DataUtils.toHalfFloat((i - most) / STEPS),
-  );
-  return halves;
-}
-
-/**
- * The image that `encodeChannels` has written, ready for the graphics card. A town asks for a
- * hundred of them within a moment, so each channel is a piece of work of its own.
- */
-export function* decodingLayers(bytes: Uint8Array): Generator<void, Uint16Array> {
+/** The image that `encodeChannels` has written, ready for the graphics card. */
+export function decodeLayers(bytes: Uint8Array): Uint16Array {
   if (bytes.length !== 2 * CHANNELS * AREA) throw new Error('An outline has the wrong length.');
-  const image = new Uint16Array(CONTACT_LAYERS * AREA * IN_LAYER);
-  const table = halvesOfSteps();
-  const zero = CONTACT_FAR * STEPS;
-  const steps = new Int16Array(AREA);
-  for (let channel = 0; channel < CHANNELS; channel += 1) {
-    if (channel > 0) yield;
-    const start = startOf(channel);
-    const low = channel * AREA;
-    const high = (CHANNELS + channel) * AREA;
-    for (let i = 0; i < AREA; i += 1) {
-      const written = bytes[low + i]! + 256 * bytes[high + i]!;
-      const step = expected(steps, i) + (written % 2 === 1 ? -(written + 1) / 2 : written / 2);
-      steps[i] = step;
-      image[start + i * IN_LAYER] = table[step + zero]!;
-    }
-  }
-  return image;
+  return layersOf(
+    Array.from({ length: CHANNELS }, (_, channel) => {
+      const steps = new Int16Array(AREA);
+      const values = new Float32Array(AREA);
+      for (let i = 0; i < AREA; i += 1) {
+        const written =
+          bytes[channel * AREA + i]! + 256 * bytes[(CHANNELS + channel) * AREA + i]!;
+        steps[i] = expected(steps, i) + (written % 2 === 1 ? -(written + 1) / 2 : written / 2);
+        // `Float32Array.from` with a function takes several times as long as all the rest.
+        values[i] = steps[i]! / STEPS;
+      }
+      return values;
+    }),
+  );
 }

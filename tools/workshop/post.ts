@@ -10,15 +10,7 @@
  */
 
 import { execFile, execFileSync } from 'node:child_process';
-import {
-  copyFileSync,
-  existsSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  statSync,
-  utimesSync,
-} from 'node:fs';
+import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
@@ -158,13 +150,7 @@ export function treeWith(folder: string, job: Job): string {
   const env = { GIT_INDEX_FILE: join(aside, 'index') };
   try {
     const index = resolve(folder, local(folder, ['rev-parse', '--git-path', 'index']));
-    if (existsSync(index)) {
-      copyFileSync(index, env.GIT_INDEX_FILE);
-      // With the time of the copy, git would take a file for unchanged that was edited after the index was
-      // written, in the same second, and to the same length.
-      const { atime, mtime } = statSync(index);
-      utimesSync(env.GIT_INDEX_FILE, atime, mtime);
-    }
+    if (existsSync(index)) copyFileSync(index, env.GIT_INDEX_FILE);
     local(folder, ['add', '-u'], { env });
     const there = SENT.filter((name) => existsSync(join(folder, name)));
     if (there.length > 0) local(folder, ['add', '--', ...there], { env });

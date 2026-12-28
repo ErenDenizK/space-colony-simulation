@@ -30,7 +30,7 @@ import { REST } from './objects/manifest.ts';
 import { outlineOf } from './objects/outline.ts';
 import { POSE, writePose, type Movement } from './objects/motions.ts';
 import type { RaisedModel } from './objects/raising.ts';
-import { inOnePiece, type Work } from './work.ts';
+import type { Work } from './work.ts';
 
 /** Largest error of a mesh on the screen, in device pixels. */
 const ERROR_PIXELS = 1.5;
@@ -449,7 +449,11 @@ export class Copies {
       level.request();
       this.onBuilt(level);
     };
-    void work.add({ name: 'scaffold', rank: 'soon', does: inOnePiece(build) }).done;
+    // eslint-disable-next-line require-yield -- A mesh is one piece of work.
+    const does = (function* (): Generator<void, void> {
+      build();
+    })();
+    void work.add({ name: 'scaffold', rank: 'soon', does }).done;
   }
 
   /** Chooses the mesh of every copy for this eye. `perRadian` is in device pixels. */
