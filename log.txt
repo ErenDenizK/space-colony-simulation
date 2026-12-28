@@ -1,0 +1,16 @@
+{"name":"Nemulin","worldMs":6345,"runMs":254,"outcome":{"kind":"alive","day":14600,"event":1184},"structures":114}
+r19-rest {"ms":214,"eye":[-146,19,305],"star":0.19,"error":0,"triangles":6127961,"calls":873,"textures":14}
+r19-sun {"ms":218,"eye":[34526,42325,6328],"star":0.19,"error":0,"triangles":6121494,"calls":893,"textures":14}
+r19-air {"ms":237,"eye":[34526,42325,6328],"star":0.19,"error":0,"triangles":6306428,"calls":906,"textures":14}
+{"name":"Dashalama","worldMs":6304,"runMs":332,"outcome":{"kind":"alive","day":14600,"event":1402},"structures":212}
+r512-rest {"ms":169,"eye":[280,15,84],"star":0.2,"error":0,"triangles":6565712,"calls":761,"textures":14}
+r512-sun {"ms":205,"eye":[32046,39237,5793],"star":0.2,"error":0,"triangles":6569432,"calls":748,"textures":14}
+r512-air {"ms":213,"eye":[32046,39237,5793],"star":0.2,"error":0,"triangles":6684927,"calls":780,"textures":14}
+{"name":"Monon","worldMs":6240,"runMs":441,"outcome":{"kind":"alive","day":14600,"event":2230},"structures":334}
+r981-rest {"ms":199,"eye":[-349,19,452],"star":0.19,"error":0,"triangles":6340595,"calls":804,"textures":14}
+r981-sun {"ms":623,"eye":[32704,40317,6068],"star":0.19,"error":0,"triangles":6297937,"calls":780,"textures":14}
+r981-air {"ms":344,"eye":[32704,40317,6068],"star":0.19,"error":0,"triangles":6148023,"calls":760,"textures":14}
+{"name":"Ronove","worldMs":4926,"runMs":426,"outcome":{"kind":"alive","day":14600,"event":1871},"structures":296}
+r707-rest {"ms":218,"eye":[93,20,274],"star":1,"error":0,"triangles":6705293,"calls":828,"textures":14}
+r707-sun {"ms":303,"eye":[-24982,30661,4741],"star":1,"error":0,"triangles":6873336,"calls":868,"textures":14}
+r707-air {"ms":209,"eye":[-24982,30661,4741],"star":1,"error":0,"triangles":6769449,"calls":840,"textures":14}
