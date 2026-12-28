@@ -21,14 +21,14 @@
 .years > .told {
   position: absolute;
   bottom: 0;
-  height: var(--bar);
-  line-height: var(--bar);
+  height: 30px;
+  line-height: 30px;
   white-space: nowrap;
   pointer-events: none;
 }
 
 .years > .year {
-  left: var(--year);
+  left: 98px;
   color: var(--quiet);
 }
 
@@ -38,8 +38,8 @@
 }
 
 .years > .told {
-  left: calc(var(--year) + 60px);
-  width: calc(var(--open-width) - var(--year) - 60px - 14px);
+  left: 158px;
+  width: calc(var(--open-width) - 158px - 14px);
   display: flex;
   align-items: center;
   line-height: 14px;
@@ -89,11 +89,6 @@
   color: rgb(255 255 255 / 0.5);
 }
 
-.fingers .key.speed {
-  min-width: 36px;
-  width: 36px;
-}
-
 .key.speed svg {
   fill: none;
   stroke: currentColor;
@@ -120,7 +115,7 @@
   right: 14px;
   bottom: 0;
   width: 116px;
-  height: var(--bar);
+  height: 30px;
   margin: 0;
   opacity: 0;
   pointer-events: none;

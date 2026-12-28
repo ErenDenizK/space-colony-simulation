@@ -8,7 +8,7 @@
 
 import { Vector3 } from 'three';
 import { DEGREES } from '../core/math.ts';
-import { fieldOfViewFor } from './orbit-view.ts';
+import { fieldOfViewFor } from './descent.ts';
 import type { EyePose } from './stage.ts';
 
 /** Where the eye stands and how it looks. Lengths are in meters and angles in degrees. */

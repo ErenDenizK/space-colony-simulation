@@ -27,13 +27,8 @@ const REST_PICTURES = 24;
  * rest was cut at every step, so it counts for little then.
  */
 const MEMORY = { still: 12, moving: 6, resting: 60, beforeRest: 3 };
-/**
- * The eye moves if a direction shifts by more than this share of the picture from one to the next, or
- * the eye itself by so many meters. Less than that is rounding.
- */
-const MOVES = { share: 2e-5, meters: 2e-4 };
-/** How much is sharpened after the smallest pictures. Whole ones need less, and single ones the least. */
-const SHARP = { small: 0.5, whole: 0.35, alone: 0.15 };
+/** How much is sharpened after the smallest pictures. Whole ones need less. */
+const SHARP = { small: 0.5, whole: 0.35 };
 
 /** The sequence of Halton: numbers between 0 and 1 that fill the gaps between those before. */
 export function halton(index: number, base: number): number {
@@ -93,7 +88,6 @@ export class Gathering {
     uShift: { value: new Vector2() },
     uMemory: { value: new Vector3() },
     uRests: { value: 0 },
-    uAlone: { value: 0 },
     uPeople: { value: 0 },
     uPerson: { value: Array.from({ length: MOST_PEOPLE }, () => new Vector4()) },
     uPersonFrom: { value: Array.from({ length: MOST_PEOPLE }, () => new Vector3()) },
@@ -112,23 +106,12 @@ export class Gathering {
   private seen = new Map<number, Vector2>();
   private drawn = 0;
   private rested = 0;
-  /** Whether the pictures have clean edges of their own. */
-  private readonly isClean: boolean;
-
-  constructor(isClean: boolean) {
-    this.isClean = isClean;
-  }
 
   /** Whether another picture of the same moment would be finer. */
   get isUnfinished(): boolean {
     // Only whole rounds of shifts look at each pixel equally often. Else some would stand out.
     const round = Math.max(1, this.shifts.length);
     return this.rested < Math.ceil(REST_PICTURES / round) * round;
-  }
-
-  /** Whether the eye was on its way in the last picture. */
-  get eyeMoves(): boolean {
-    return this.uniforms.uAlone.value > 0;
   }
 
   /** Makes room for a canvas of this size. What was gathered stays if the size does. */
@@ -159,13 +142,10 @@ export class Gathering {
 
   /**
    * How far the samples of the next picture are shifted, in its pixels. `rests` says that nothing
-   * has changed since the last one. While the eye moves, each picture stands for itself.
+   * has changed since the last one.
    */
-  shift(scale: number, rests: boolean, sight: Sight): Vector2 {
-    const moves = !rests && this.before !== null && hasMoved(this.before, sight);
-    this.uniforms.uAlone.value = moves ? (this.isClean ? 1 : 2) : 0;
+  shift(scale: number, rests: boolean): Vector2 {
     this.rested = rests ? this.rested + 1 : 0;
-    if (moves) return this.uniforms.uShift.value.set(0, 0);
     this.drawn += 1;
     if (this.shiftsOf !== scale) [this.shiftsOf, this.shifts] = [scale, shiftsAt(scale)];
     const [x, y] = this.shifts[this.drawn % this.shifts.length]!;
@@ -190,8 +170,8 @@ export class Gathering {
     uniforms.uRests.value = this.rested > 0 ? 1 : 0;
     this.follow(sight);
     sharpening.uImage.value = to.texture;
-    const gathers = SHARP.whole + (SHARP.small - SHARP.whole) * Math.min(1, 2 - 2 * scale);
-    sharpening.uSharp.value = this.eyeMoves ? SHARP.alone : gathers;
+    sharpening.uSharp.value =
+      SHARP.whole + (SHARP.small - SHARP.whole) * Math.min(1, 2 - 2 * scale);
     this.before = { toClip: sight.toClip.clone(), eye: sight.eye.clone() };
     return to;
   }
@@ -225,15 +205,6 @@ export class Gathering {
     }
     this.seen = seen;
   }
-}
-
-function hasMoved(before: Sight, now: Sight): boolean {
-  if (before.eye.distanceTo(now.eye) > MOVES.meters) return true;
-  const { elements } = before.toClip;
-  // The third row is the depth, which says how near and far things may be and not where they are.
-  return now.toClip.elements.some(
-    (value, i) => i % 4 !== 2 && Math.abs(value - elements[i]!) > MOVES.share,
-  );
 }
 
 const AT = new Vector4();

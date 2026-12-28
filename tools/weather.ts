@@ -3,9 +3,11 @@
  *
  *   node tools/weather.ts [planets, with commas] [folder for pictures of the map]
  *
- * The map holds ranks, so the share of it above any threshold has to be what the threshold says. Tests
- * in Node repeat only parts of that sum, and this tool sees what the card really drew.
- * Ends with an error where the cover is off by more than 0.01.
+ * The map holds ranks, so over many days the share of it above any threshold is what the threshold says.
+ * One day has more clouds and another one fewer, so the cover is compared with that of the large weather
+ * on the same day, as `src/view/weather-field.ts` works it out. The two of them have to agree from place
+ * to place as well. Tests in Node see only one of them, and this tool what the card really drew.
+ * Ends with an error where the cover is off by more than 0.02, or a place by more than 0.05 on average.
  */
 
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -13,13 +15,19 @@ import { chromium } from 'playwright';
 import { createServer } from 'vite';
 import { derivePlanet } from '../src/core/planet/physics.ts';
 import { createLook } from '../src/view/look.ts';
+import { WeatherField } from '../src/view/weather-field.ts';
+import { normalOf, rankOf } from '../src/view/weather-ranks.ts';
+import { buildWorld } from '../src/view/world.ts';
 import { planetNamed } from './look/from-orbit.ts';
 import { takeTurn } from './turns.ts';
 
 await takeTurn();
 
 const USUAL = 'maren,undine,trappist-1e,r11,r18,r19,r244';
-const MOST_OFF = 0.01;
+const MOST_OFF = { cover: 0.02, place: 0.05 };
+const DAY = 500.3;
+/** Every so many texels of the large weather are compared, each way. */
+const EVERY = 16;
 const [names = USUAL, folder] = process.argv.slice(2);
 if (folder) mkdirSync(folder, { recursive: true });
 
@@ -35,7 +43,7 @@ const browser = await chromium.launch({
 });
 
 /** Runs in the page. For each level of detail: shares above thresholds, and how uneven depth is. */
-async function readBack({ planet, cover }: { planet: string; cover: number }) {
+async function readBack({ planet, cover, day }: { planet: string; cover: number; day: number }) {
   type Target = { width: number; height: number; texture: { name: string } } | null;
   interface Renderer {
     setRenderTarget(target: Target, ...rest: unknown[]): void;
@@ -53,18 +61,26 @@ async function readBack({ planet, cover }: { planet: string; cover: number }) {
   const { renderer } = lab;
   const set = renderer.setRenderTarget.bind(renderer);
   let map: Target = null;
+  let large: Target = null;
   renderer.setRenderTarget = (target, ...rest) => {
     if (target?.texture.name === 'weather map') map = target;
+    if (target?.texture.name === 'large weather') large = target;
     set(target, ...rest);
   };
   lab.load(load);
-  await lab.prepare({ s: 0 });
-  if (!map) return null;
+  await lab.prepare({ s: 0, day });
+  if (!map || !large) return null;
   let { width, height } = map as NonNullable<Target>;
   const gl = renderer.getContext();
   set(map);
   const texels = new Float32Array(width * height * 4);
   gl.readPixels(0, 0, width, height, gl.RGBA, gl.FLOAT, texels);
+  const small = large as NonNullable<Target>;
+  set(small);
+  gl.readBuffer(gl.COLOR_ATTACHMENT0);
+  const field = new Float32Array(small.width * small.height * 4);
+  gl.readPixels(0, 0, small.width, small.height, gl.RGBA, gl.FLOAT, field);
+  const normals = Array.from({ length: field.length / 4 }, (_, i) => field[i * 4 + 3]!);
   set(null);
 
   const canvas = new OffscreenCanvas(width, height);
@@ -111,35 +127,60 @@ async function readBack({ planet, cover }: { planet: string; cover: number }) {
     width /= 2;
     height /= 2;
   }
-  return { png: btoa(png), levels };
+  return { png: btoa(png), levels, normals, wide: small.width };
 }
 
-console.log('Planet        cover    in the map   worst of 5 to 95 %   cover at levels 1 to 4');
+console.log(
+  'Planet        cover   that day   in the map   cover at levels 1 to 4   off at a place',
+);
 for (const name of names.split(',')) {
   const planet = planetNamed(name);
   const cover = createLook(planet, derivePlanet(planet.parameters)).cloud.coverage;
+  const { clouds } = buildWorld(planet, 48);
   const page = await browser.newPage({ viewport: { width: 320, height: 200 } });
   page.setDefaultTimeout(600_000);
   await page.goto(`http://127.0.0.1:${address.port}/lab.html`);
   await page.waitForFunction(() => 'lab' in window);
-  const read = await page.evaluate(readBack, { planet: name, cover });
+  const read = await page.evaluate(readBack, { planet: name, cover, day: DAY });
   await page.close();
-  if (!read) {
+  if (!read || !clouds) {
     console.log(name.padEnd(12), cover.toFixed(4), '  no map');
     continue;
   }
   const [whole, ...coarser] = read.levels.map(({ above }) => above.at(-1)!);
-  const worst = Math.max(...read.levels[0]!.above.map(Math.abs));
   const { mean, spread } = read.levels[0]!;
+  const { kind, ranks } = clouds;
+  const day = new WeatherField({ ...kind, key: [...kind.key, 1] }, DAY, [], ranks);
+  const high = read.normals.length / read.wide;
+  let [off, places, area, covered] = [0, 0, 0, 0];
+  for (let row = EVERY / 2; row < high; row += EVERY)
+    for (let column = EVERY / 2; column < read.wide; column += EVERY) {
+      // Where the picture is turned by the drift of the day, and the weather is not.
+      const longitude = ((column + 0.5) / read.wide - 0.5) * 2 * Math.PI;
+      const latitude = ((row + 0.5) / high - 0.5) * Math.PI;
+      const flat = Math.cos(latitude);
+      const normal = day.normalAt([
+        flat * Math.cos(longitude),
+        Math.sin(latitude),
+        flat * Math.sin(longitude),
+      ]);
+      off += Math.abs(rankOf(normal) - rankOf(read.normals[row * read.wide + column]!));
+      places += 1;
+      area += flat;
+      if (normal > normalOf(1 - cover)) covered += flat;
+    }
+  const today = covered / area;
   console.log(
     name.padEnd(12),
     cover.toFixed(4),
-    ` ${(cover + whole!).toFixed(4)}`,
-    `      ${worst.toFixed(4)}            `,
-    coarser.map((off) => (cover + off).toFixed(4)).join(' '),
+    ` ${today.toFixed(4)}`,
+    `   ${(cover + whole!).toFixed(4)}      `,
+    coarser.map((more) => (cover + more).toFixed(4)).join(' '),
+    `  ${(off / places).toFixed(4)}`,
     `  depth ${mean.toFixed(3)} +- ${spread.toFixed(3)}`,
   );
-  if (Math.abs(whole!) > MOST_OFF) process.exitCode = 1;
+  if (Math.abs(cover + whole! - today) > MOST_OFF.cover || off / places > MOST_OFF.place)
+    process.exitCode = 1;
   if (folder) writeFileSync(`${folder}/${name}.png`, Buffer.from(read.png, 'base64'));
 }
 await browser.close();
