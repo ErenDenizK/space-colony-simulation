@@ -203,13 +203,16 @@ export interface Look {
   veil: number;
   /** Scale height of the real air, in kilometers. The picture's air is far shallower. */
   scaleHeightKilometers: number;
+  /** Radius of the real planet, in kilometers. That of the picture is far smaller. */
+  radiusKilometers: number;
   /** Share of the light that meets smog on its way to the ground, from 0 to 1. */
   smog: number;
   /** What the dust of a storm adds to the haze for each unit of its optical depth, per meter. */
   storm: Rgb;
   /**
    * Fog that a great storm whips up, as extinction per meter at the ground. 0 where storms carry dust.
-   * Over seas and wet land a storm is made of clouds, and what flies below them is drops.
+   * Over seas and wet land a storm is made of clouds, and what flies below them is drops. Rain washes
+   * the air, so one sees far below its cloud and between two showers. Snow is whirled up again.
    */
   stormFog: number;
   cloud: CloudLook;
@@ -481,10 +484,16 @@ export function createLook(planet: Planet, facts: PlanetFacts): Look {
         smoothstep(330, 290, kelvin) *
         smoothstep(0.02, 0.3, bar),
     scaleHeightKilometers: facts.scaleHeightKilometers,
+    radiusKilometers: facts.radiusKilometers,
     smog: 1 - exp(-facts.site.smogAbove),
     storm: scale(hazeSlope, overhead / haze.scaleHeight),
     // `isDusty` in the colony's environment draws the same line.
-    stormFog: floating || parameters.waterCoverage < 0.3 ? 0 : 0.0013,
+    stormFog:
+      floating || parameters.waterCoverage < 0.3
+        ? 0
+        : footing.liquid
+          ? STORM_FOG.rains
+          : STORM_FOG.snows,
     cloud,
     ground: floating ? cloudDeckGround(cloudColor, facts) : ground,
     climate: methane ? { ...climate, ice: climate.ice.map(() => 0) } : climate,
@@ -616,6 +625,8 @@ function thinForFloating(gas: Medium, facts: PlanetFacts): Medium {
   return { ...gas, extinction: scale(gas.extinction, share * 1.8) };
 }
 
+/** See `Look.stormFog`. Where nothing liquid falls, one sees for a kilometer or two (estimates). */
+const STORM_FOG = { rains: 0.00008, snows: 0.0013 };
 /** Clouds take their color from what condenses in them and from what sunlight makes above them. */
 function cloudDeckGround(cloudColor: Rgb, facts: PlanetFacts): GroundLook {
   const kelvin = facts.site.temperatureKelvin;

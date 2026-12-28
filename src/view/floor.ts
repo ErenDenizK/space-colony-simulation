@@ -35,7 +35,6 @@ import {
 } from 'three';
 import { clamp, smoothstep } from '../core/math.ts';
 import type { Footing } from '../core/planet/footing.ts';
-import { tinyLike, tinySquares } from './first-draws.ts';
 import { lookedAt } from './ground-map.ts';
 import { comesTo, Tracks, walksOf, type InUse, type Square, type Walk } from './prints.ts';
 import type { Placement } from './settlement.ts';
@@ -61,8 +60,6 @@ const FOLLOWS = 0.22;
 const AHEAD = 1.3;
 /** Coarser texels than this do not show prints, in meters. */
 export const SKETCHED_PRINTS = 0.05;
-/** Stones are wider than prints, and still dark at their foot from a hill. */
-const SKETCHED_STONES = 0.17;
 /** A print is lost in texels wider than this, in meters. */
 const PRINT_TEXEL = 0.12;
 /** From more than so many texels of a map above the ground, nobody sees them any more. */
@@ -72,8 +69,6 @@ const SHARP_FROM = 3800;
  * sees it, and the maps are still those of a place that the eye has left.
  */
 const SEEN_FROM = [420, 260] as const;
-/** Pictures for which the maps stay on the graphics card although none of them reads them. */
-const KEPT_FOR = 120;
 const FLAT = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
 
 /** Writes the footing of a world into the uniforms of `FEEL` in the shaders. */
@@ -91,9 +86,6 @@ export function feelUniforms(footing: Footing, bar: number): [Vector4, Vector4, 
     ),
   ];
 }
-
-/** From high above, a pixel is wider, and the maps grow with it. */
-const widerFrom = (height: number): number => 2 ** Math.max(Math.round(Math.log2(height / 16)), 0);
 
 /** One square for each thing that is drawn into a map. */
 function squares(): InstancedBufferGeometry {
@@ -142,14 +134,8 @@ export class Floor {
     uTexel: { value: 1 },
   };
   private stale = true;
-  /** Pictures in a row that have not read the maps. */
-  private unread = 0;
   /** Every print that somebody has looked for. */
   private readonly tracks = new Tracks();
-  /** Squares that `sketch` has drawn without prints, by their middle, and those whose prints are there now. */
-  private readonly unprinted = new Map<string, Vector3>();
-  private readonly newlyPrinted = new Set<string>();
-  private searchesBelow = false;
   /** What `tracks` said about the prints in each map. */
   private readonly printed: Printed[] = Array.from({ length: PRINTED }, () => new Printed());
   /** The prints of each square, as the graphics card has them. */
@@ -244,18 +230,6 @@ export class Floor {
     }
   }
 
-  /** How each of those programs is used, for its first draw. See `first-draws.ts`. */
-  tinyUses(): { material: RawShaderMaterial; corners: BufferGeometry }[] {
-    const [skin, prints, contacts, shades] = this.programs as RawShaderMaterial[];
-    const screen = tinyLike((this.scene.children[0] as Mesh).geometry);
-    return [
-      { material: skin!, corners: screen },
-      { material: shades!, corners: screen },
-      { material: contacts!, corners: tinySquares({ stone: 3 }) },
-      { material: prints!, corners: tinySquares({ spot: 4, press: 4 }) },
-    ];
-  }
-
   /** Something on the ground has changed. */
   forget(): void {
     this.stale = true;
@@ -268,7 +242,6 @@ export class Floor {
     footing: Footing,
   ): void {
     const changed = this.tracks.setWalks(walksOf(homes, ways, footing), footing);
-    if (!changed) this.unprinted.clear();
     this.changedWalks = changed && this.changedWalks ? [...this.changedWalks, ...changed] : null;
   }
 
@@ -299,14 +272,11 @@ export class Floor {
    */
   takeChanges(): ((place: Vector3) => boolean) | null {
     const { changedWalks: walks, newStones: stones } = this;
-    const printed = new Set(this.newlyPrinted);
     this.changedWalks = [];
     this.newStones = [];
-    this.newlyPrinted.clear();
-    if (walks?.length === 0 && stones.length === 0 && printed.size === 0) return null;
+    if (walks?.length === 0 && stones.length === 0) return null;
     return (place) =>
       !walks ||
-      (printed.size > 0 && printed.has(`${place.x} ${place.y}`)) ||
       walks.some((walk) => comesTo(walk, place)) ||
       stones.some(
         ({ x, y: z, z: radius }) =>
@@ -315,51 +285,23 @@ export class Floor {
   }
 
   /**
-   * How far from the eye the widest map can show anything, in meters, for an eye so high above the
-   * ground. It looks ahead, so it does not reach as far behind.
-   */
-  static reach(height: number): number {
-    return HALVES.at(-1)! * widerFrom(height) * 1.55 + height * 2.6;
-  }
-
-  /**
    * Draws the maps that the eye has left behind, or all of them after a change. The eye looks at
-   * `target`, and `ground` is the height of the ground below it. The maps are so many texels wide. With none,
-   * because nothing in the picture reads them, there are none. Unread for a while, also by an eye high up, they
-   * give their room back to the graphics card.
+   * `target`, and `ground` is the height of the ground below it.
    */
-  prepare(
-    renderer: WebGLRenderer,
-    eye: Vector3,
-    target: Vector3,
-    ground: number,
-    size = this.size,
-  ): void {
+  prepare(renderer: WebGLRenderer, eye: Vector3, target: Vector3, ground: number): void {
     const height = Math.max(eye.y - ground, 1);
-    this.left = size > 0 ? smoothstep(...SEEN_FROM, height) : 0;
-    if (this.left === 0) {
-      // The shaders take a map without a width as none at all.
-      if (size === 0) for (const tile of this.tiles) tile.z = 0;
-      this.unread += 1;
-      if (this.unread < KEPT_FOR) return;
-      if (this.unread === KEPT_FOR) this.target.dispose();
-      this.stale = true;
-      return;
-    }
-    this.unread = 0;
-    if (size !== this.target.width) {
-      this.target.setSize(size, size, this.target.depth);
-      this.stale = true;
-    }
+    this.left = smoothstep(...SEEN_FROM, height);
+    if (this.left === 0) return;
     const ahead = { x: target.x - eye.x, z: target.z - eye.z };
     const level = Math.hypot(ahead.x, ahead.z) || 1;
-    const wider = widerFrom(height);
+    // From high above, a pixel is wider, and the maps grow with it.
+    const wider = 2 ** Math.max(Math.round(Math.log2(height / 16)), 0);
     const looked = lookedAt(eye, target, height);
     const due: { layer: number; texel: number }[] = [];
     HALVES.forEach((usual, layer) => {
       const half = usual * wider;
       const tile = this.tiles[layer]!;
-      const texel = (2 * half) / size;
+      const texel = (2 * half) / this.size;
       // From high above, a pixel holds so many texels that the next map says the same.
       if (layer + 1 < HALVES.length && height > SHARP_FROM * texel) {
         tile.z = 0;
@@ -375,7 +317,7 @@ export class Floor {
       const z = eye.z + (ahead.z / level) * far;
       const isLeft = tile.z !== half || Math.hypot(tile.x - x, tile.y - z) >= half * FOLLOWS;
       if (isLeft) tile.set(Math.round(x / texel) * texel, Math.round(z / texel) * texel, half);
-      const hasPrints = layer < PRINTED && texel < ((globalThis as any).tv === 'P' ? 0.17 : PRINT_TEXEL) && this.findPrints(layer, tile);
+      const hasPrints = layer < PRINTED && texel < PRINT_TEXEL && this.findPrints(layer, tile);
       if (this.stale || isLeft || hasPrints) due.push({ layer, texel });
     });
     due.forEach(({ layer, texel }, i) => this.draw(renderer, layer, texel, i === due.length - 1));
@@ -387,7 +329,7 @@ export class Floor {
     (this.own.uTile!.value as Vector3).copy(tile);
     this.own.uTexel!.value = texel;
     const hasPrints =
-      layer < PRINTED && texel < ((globalThis as any).tv === 'P' ? 0.17 : PRINT_TEXEL) && this.layPrints(this.printed[layer]!.squares);
+      layer < PRINTED && texel < PRINT_TEXEL && this.layPrints(this.printed[layer]!.squares);
     const steps = [this.scene];
     if (layer < PRINTED && this.contacts.visible) steps.push(this.contactScene);
     if (hasPrints) steps.push(this.printScene);
@@ -404,8 +346,7 @@ export class Floor {
   /**
    * Draws the skin of any square into a layer of another image: around `place`, whose third number
    * is half the width. What its color needs goes into the second half of the layers. With `isLast`,
-   * coarser copies of all layers follow. Prints that nobody has looked for yet are missing, unless the
-   * caller `isPatient`. Once they are found, `takeChanges` tells it.
+   * coarser copies of all layers follow.
    */
   sketch(
     renderer: WebGLRenderer,
@@ -414,15 +355,13 @@ export class Floor {
     place: Vector3,
     texel: number,
     isLast: boolean,
-    isPatient: boolean,
   ): void {
     (this.own.uTile!.value as Vector3).copy(place);
     this.own.uTexel!.value = texel;
     const steps = [this.scene];
-    if (texel <= SKETCHED_STONES && this.contacts.visible) steps.push(this.contactScene);
     if (texel <= SKETCHED_PRINTS) {
-      if (isPatient || !this.work) atOnce(this.tracks.find(place));
-      else if (!this.tracks.isWhole(place)) this.searchBelow(this.work, place);
+      if (this.contacts.visible) steps.push(this.contactScene);
+      atOnce(this.tracks.find(place));
       if (this.layPrints(this.tracks.over(place))) steps.push(this.printScene);
     }
     target.texture.generateMipmaps = false;
@@ -473,25 +412,6 @@ export class Floor {
     });
   }
 
-  /** Looks for the prints of a square that was drawn without them. */
-  private searchBelow(work: Work, place: Vector3): void {
-    const { tracks, unprinted, newlyPrinted } = this;
-    unprinted.set(`${place.x} ${place.y}`, place.clone());
-    if (this.searchesBelow) return;
-    this.searchesBelow = true;
-    const does = function* (this: Floor): Generator<void, void> {
-      for (const [name, one] of unprinted) {
-        yield* tracks.find({ x: one.x, y: one.y, z: one.z });
-        unprinted.delete(name);
-        newlyPrinted.add(name);
-        this.onChange();
-      }
-    }.call(this);
-    void work.add({ name: 'footprints below', rank: 'soon', does }).done.then(() => {
-      this.searchesBelow = false;
-    });
-  }
-
   /** Whether other squares were found in a map since the last time that somebody asked. */
   private take(printed: Printed, tile: Vector3): boolean {
     printed.revision = this.tracks.revision;
@@ -529,7 +449,6 @@ export class Floor {
     geometry.setAttribute('press', new InstancedBufferAttribute(presses, 4));
     geometry.instanceCount = spots.length / 4;
     const mesh = new Mesh(geometry, this.printMaterial);
-    mesh.name = 'prints';
     mesh.frustumCulled = false;
     return mesh;
   }
