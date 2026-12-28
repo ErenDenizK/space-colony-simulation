@@ -74,7 +74,7 @@ export class WorldRow {
   private readonly visit: Visit;
   private readonly places: Place[] = [];
   /** The planet that was imagined last. It stays in the row, so that one can come back to it. */
-  private readonly imagined = new Globe(LARGE);
+  private readonly imagined: Globe;
   private imaginedPlanet: Planet | null = null;
   private readonly imaginedPlace: Place;
   private readonly unknown: Place;
@@ -93,8 +93,10 @@ export class WorldRow {
   constructor(room: Room, visit: Visit, onArrival: () => void) {
     this.visit = visit;
     this.onArrival = onArrival;
+    const { work } = visit.view;
+    this.imagined = new Globe(LARGE, work);
     for (const planet of PRESETS) {
-      const globe = new Globe(LARGE);
+      const globe = new Globe(LARGE, work);
       globe.show(planet, derivePlanet(planet.parameters), HOUR);
       this.places.push(this.place(planet.name, globe.node, () => planet));
     }
@@ -153,7 +155,8 @@ export class WorldRow {
   private beImagined(planet: Planet): void {
     const { imaginedPlace } = this;
     this.imaginedPlanet = planet;
-    this.imagined.show(planet, derivePlanet(planet.parameters), HOUR);
+    // It flies to its corner soon, so it has to be there.
+    this.imagined.show(planet, derivePlanet(planet.parameters), HOUR, undefined, true);
     mark(imaginedPlace.key, 'aria-label', planet.name);
     show(imaginedPlace.key, true);
     imaginedPlace.born.jump(0);

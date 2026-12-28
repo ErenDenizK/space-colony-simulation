@@ -14,6 +14,7 @@ import {
   InstancedBufferAttribute,
   InstancedInterleavedBuffer,
   InstancedMesh,
+  InterleavedBufferAttribute,
   Matrix4,
   Sphere,
   Vector3,
@@ -22,7 +23,6 @@ import {
 } from 'three';
 import { isTakenApart, TONE_ROOM } from './marks.ts';
 import { isCut, wreckIn } from './neglect.ts';
-import { dropMesh, layPoses, layRest } from './objects/at-rest.ts';
 import { BAR_MOST } from './objects/corners.ts';
 import { meshesOnTheWay, type Arrival } from './objects/library.ts';
 import type { Level, ObjectMesh, ObjectModel } from './objects/model.ts';
@@ -30,7 +30,7 @@ import { REST } from './objects/manifest.ts';
 import { outlineOf } from './objects/outline.ts';
 import { POSE, writePose, type Movement } from './objects/motions.ts';
 import type { RaisedModel } from './objects/raising.ts';
-import type { Work } from './work.ts';
+import { inOnePiece, type Work } from './work.ts';
 
 /** Largest error of a mesh on the screen, in device pixels. */
 const ERROR_PIXELS = 1.5;
@@ -330,7 +330,7 @@ export class Copies {
       for (const mesh of shown ? [...shown.seen, shown.depth] : []) {
         mesh.removeFromParent();
         mesh.dispose();
-        if ('forget' in batch.model) dropMesh(mesh.geometry);
+        if ('forget' in batch.model) mesh.geometry.dispose();
       }
   }
 
@@ -347,8 +347,10 @@ export class Copies {
         geometry.setAttribute(name, attribute);
       geometry.setIndex(mesh.geometry.index);
       geometry.setAttribute('state', state);
-      if (poses) layPoses(geometry, poses);
-      layRest(geometry, capacity);
+      if (poses) {
+        geometry.setAttribute('pose', new InterleavedBufferAttribute(poses, 4, 0));
+        geometry.setAttribute('other', new InterleavedBufferAttribute(poses, 4, 4));
+      }
       for (const { start, count, materialIndex } of mesh.geometry.groups)
         geometry.addGroup(start, count, materialIndex);
       return geometry;
@@ -447,11 +449,7 @@ export class Copies {
       level.request();
       this.onBuilt(level);
     };
-    // eslint-disable-next-line require-yield -- A mesh is one piece of work.
-    const does = (function* (): Generator<void, void> {
-      build();
-    })();
-    void work.add({ name: 'scaffold', rank: 'soon', does }).done;
+    void work.add({ name: 'scaffold', rank: 'soon', does: inOnePiece(build) }).done;
   }
 
   /** Chooses the mesh of every copy for this eye. `perRadian` is in device pixels. */

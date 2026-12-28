@@ -37,7 +37,7 @@ import { isEarthen } from './objects/homes.ts';
 import { MAX_LAMPS } from './objects/model.ts';
 import { figureOf, RESIDENTS } from './objects/people.ts';
 import { PANELS_IN_STACK, withPieces } from './objects/plots.ts';
-import { Reading, type Grounds, type Place } from './reading.ts';
+import { Reading, slopeBelow, type Grounds, type Place } from './reading.ts';
 import { atOnce } from './work.ts';
 import { rotorOf, Spinning, turned, type Rotor } from './rotors.ts';
 import { isSite, rackStep, type Placement, type SettlementPlan } from './settlement.ts';
@@ -1169,19 +1169,12 @@ export class ShownColony {
     return isCovered(this.plan.placements[row]!.kind) ? siteAt(share).built : share;
   }
 
-  /** How steeply the open ground rises below a thing along x and z. */
+  /** See `slopeBelow`. What the plan holds was measured with it. */
   private slopeAt(p: Placement, name: string): readonly [number, number] {
     const { slopes } = this.reading.layout;
     let slope = slopes.get(name);
     if (!slope) {
-      const { world, terrain } = this.place;
-      const { width, depth } = objectModel(p.kind, p.variant);
-      const half = 0.25 * (width + depth) * p.scale;
-      const rise = (dx: number, dz: number): number =>
-        (groundAt(world, terrain, p.x + dx, p.z + dz) -
-          groundAt(world, terrain, p.x - dx, p.z - dz)) /
-        (2 * half);
-      slope = [rise(half, 0), rise(0, half)];
+      slope = slopeBelow(this.place, p);
       slopes.set(name, slope);
     }
     return slope;
