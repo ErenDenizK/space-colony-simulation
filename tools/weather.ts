@@ -15,7 +15,6 @@ import { chromium } from 'playwright';
 import { createServer } from 'vite';
 import { derivePlanet } from '../src/core/planet/physics.ts';
 import { createLook } from '../src/view/look.ts';
-import { DEEP_REACH } from '../src/view/shaders/weather-map.ts';
 import { WeatherField } from '../src/view/weather-field.ts';
 import { normalOf, rankOf } from '../src/view/weather-ranks.ts';
 import { buildWorld } from '../src/view/world.ts';
@@ -44,17 +43,7 @@ const browser = await chromium.launch({
 });
 
 /** Runs in the page. For each level of detail: shares above thresholds, and how uneven depth is. */
-async function readBack({
-  planet,
-  cover,
-  day,
-  reach,
-}: {
-  planet: string;
-  cover: number;
-  day: number;
-  reach: number;
-}) {
+async function readBack({ planet, cover, day }: { planet: string; cover: number; day: number }) {
   type Target = { width: number; height: number; texture: { name: string } } | null;
   interface Renderer {
     setRenderTarget(target: Target, ...rest: unknown[]): void;
@@ -84,8 +73,8 @@ async function readBack({
   let { width, height } = map as NonNullable<Target>;
   const gl = renderer.getContext();
   set(map);
-  const texels = new Uint8Array(width * height * 4);
-  gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, texels);
+  const texels = new Float32Array(width * height * 4);
+  gl.readPixels(0, 0, width, height, gl.RGBA, gl.FLOAT, texels);
   const small = large as NonNullable<Target>;
   set(small);
   gl.readBuffer(gl.COLOR_ATTACHMENT0);
@@ -97,12 +86,9 @@ async function readBack({
   const canvas = new OffscreenCanvas(width, height);
   const context = canvas.getContext('2d')!;
   const picture = context.createImageData(width, height);
-  const read = (channel: number, least: number, most: number): Float32Array =>
-    Float32Array.from(
-      { length: width * height },
-      (_, i) => least + ((most - least) * texels[i * 4 + channel]!) / 255,
-    );
-  let [ranks, depths] = [read(0, 0, 1), read(1, -reach, reach)];
+  let [ranks, depths] = [0, 1].map((channel) =>
+    Float32Array.from({ length: width * height }, (_, i) => texels[i * 4 + channel]!),
+  ) as [Float32Array, Float32Array];
   for (let i = 0; i < ranks.length; i += 1) {
     const at = ((height - 1 - Math.floor(i / width)) * width + (i % width)) * 4;
     picture.data.set([ranks[i]! * 255, 128 + depths[i]! * 40, 128, 255], at);
@@ -155,12 +141,7 @@ for (const name of names.split(',')) {
   page.setDefaultTimeout(600_000);
   await page.goto(`http://127.0.0.1:${address.port}/lab.html`);
   await page.waitForFunction(() => 'lab' in window);
-  const read = await page.evaluate(readBack, {
-    planet: name,
-    cover,
-    day: DAY,
-    reach: DEEP_REACH,
-  });
+  const read = await page.evaluate(readBack, { planet: name, cover, day: DAY });
   await page.close();
   if (!read || !clouds) {
     console.log(name.padEnd(12), cover.toFixed(4), '  no map');

@@ -92,13 +92,6 @@ export const MAPPED = {
   winitzki: 0.147,
 } as const;
 
-/**
- * The map keeps each number in one byte, or it would take twice the memory of the card. Depths go from
- * minus this to this. Each texel is rounded up or down by chance, always in the same way, so that a smooth
- * sky shows no steps.
- */
-export const DEEP_REACH = 5;
-
 /** Each layer lies so many meters further in the noise, for each unit of its shift. */
 const LAYER_METERS = 97;
 
@@ -261,13 +254,6 @@ Drawn drawnBy(vec3 origin, vec3 shift, vec3 here, vec2 texel) {
   return drawn;
 }
 
-/** A number from 0 to 1 for each texel. (D. Hoskins, hash without sine) */
-float chance(vec2 texel) {
-  vec3 p = fract(texel.xyx * 0.1031);
-  p += dot(p, p.yzx + 33.33);
-  return fract((p.x + p.y) * p.z);
-}
-
 void main() {
   float longitude = (vUv.x - 0.5) * 2.0 * PI - uOffset;
   float latitude = (vUv.y - 0.5) * PI;
@@ -323,8 +309,6 @@ void main() {
     + uWeights.y * (${swell('TURN_C', 'two.at', MAPPED.swells[0])} + ${swell('TURN_D', 'two.at', MAPPED.swells[1])}));
   if (drawn > 0.0) deep += drawn * (${swell('TURN_A', 'here', MAPPED.streaks.patches[0])} + ${swell('TURN_B', 'here', MAPPED.streaks.patches[1])});
   // Each half of the map holds a moment, and only one of them is open.
-  vec2 kept = vec2(even, 0.5 + deep / ${2 * DEEP_REACH}.0);
-  kept += (vec2(chance(gl_FragCoord.xy), chance(gl_FragCoord.yx + 71.0)) - 0.5) / 255.0;
-  outColor = kept.xyxy;
+  outColor = vec4(even, deep, even, deep);
 }
 `;
