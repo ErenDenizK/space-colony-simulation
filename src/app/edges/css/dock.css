@@ -11,7 +11,7 @@
 /* A planet is drawn as large as it can become, so it stays sharp when it rises. */
 .globe-key {
   position: relative;
-  width: var(--key);
+  width: var(--pitch, var(--key));
   min-width: 0;
 }
 
@@ -89,7 +89,8 @@
   transition: opacity 0.14s;
 }
 
-.arriving .welcome.on {
+.arriving .welcome.on,
+.holds-corner .welcome.on {
   opacity: 0;
   transition: opacity 0.2s;
 }
@@ -111,6 +112,12 @@
   font-weight: 640;
 }
 
+.fingers .key.main {
+  height: 36px;
+  padding: 0 16px;
+  border-radius: 18px;
+}
+
 .key.main:hover {
   background: rgb(255 255 255 / 0.88);
 }
@@ -122,7 +129,7 @@
 
 .tools .drawer-words {
   top: 0;
-  height: 30px;
+  height: var(--bar);
 }
 
 .tools > .bar {
@@ -136,7 +143,7 @@ p.running {
   display: flex;
   align-items: center;
   gap: 8px;
-  height: 30px;
+  height: var(--bar);
   padding: 0 4px 0 9px;
   color: var(--quiet);
   box-shadow: inset 1px 0 0 -0.5px var(--line);
@@ -196,13 +203,14 @@ p.running {
   }
 }
 
-/* The line of the years on one side and a name on the other leave no room for words in a small window. */
+/* The line of the years on one side and a name on the other leave no room for words in a small window.
+ * Fingers get no name from a sign that they rest on, so there the tools have a row of their own. */
 @media (width < 1100px) {
-  .tools > .bar .key > span {
+  :root:not(.fingers) .tools > .bar .key > span {
     display: none;
   }
 
-  .tools > .bar .key.worded {
+  :root:not(.fingers) .tools > .bar .key.worded {
     padding: 0;
   }
 }
