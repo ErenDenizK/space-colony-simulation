@@ -85,6 +85,17 @@ describe('the answer to a hand', () => {
     expect(hands.end(3000)).toMatchObject([{ ms: 110, isAnswered: true }]);
   });
 
+  it('is not looked for while the eye is still under way from the hand before', () => {
+    hands.end(2010);
+    // By a thousandth in 20 ms, it is slow enough. By a hundredth, nobody can tell what it follows.
+    pictures(2020, 4000, 0.01);
+    listeners['wheel']!({ timeStamp: 4010, target: key });
+    expect(hands.end(5000)).toEqual([]);
+    pictures(5000, 8000, 0);
+    listeners['wheel']!({ timeStamp: 8010, target: key });
+    expect(hands.end(9000)).toMatchObject([{ kind: 'wheel', isAnswered: false }]);
+  });
+
   it('is a leap in the years', () => {
     pictures(2020, 2100);
     hands.look(2120, { eye: [(eye += 0.001)], day: 9000 });

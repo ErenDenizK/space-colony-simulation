@@ -48,6 +48,8 @@ export function watchHands(stepNow: () => string): Hands {
    * last one, so nobody could tell which of them it follows.
    */
   const APART_MS = 1500;
+  /** An eye that is faster than this is still under way. A tenth of the picture a second. */
+  const UNDER_WAY = 1e-4;
   /** The eye has to change its pace by so much a millisecond, whatever it did before. */
   const LEAST_TURN = 2e-6;
   /** Changes that nobody sees. */
@@ -107,7 +109,8 @@ export function watchHands(stepNow: () => string): Hands {
     // A row of clicks is a row of wishes. Everything else goes on.
     if (kind !== 'click') {
       lastMove = at;
-      if (isMore) return;
+      const waits = pending.some((one) => one.kind !== 'click');
+      if (isMore || waits || Math.hypot(...pace) > UNDER_WAY) return;
     }
     pending.push({
       ...{ step: stepNow(), kind, on, at, pace, isSeen: false },
