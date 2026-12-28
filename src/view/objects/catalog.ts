@@ -27,6 +27,7 @@ import { HULL_SLICES, raft, RAFT_VARIANTS, raftLink, shipHull } from './rafts.ts
 import { RESIDENTS } from './people.ts';
 import { LOAD_VARIANTS, panelStack, stakedPlots, stakes } from './plots.ts';
 import { pulpit } from './pulpit.ts';
+import { beside, BESIDE_VARIANTS } from './beside.ts';
 import { boulder, BOULDER_VARIANTS } from './rocks.ts';
 import * as ropes from './ropes.ts';
 import { modelOf, type StandIn } from './stand-in.ts';
@@ -56,6 +57,7 @@ export type SceneryKind =
   | 'sitter'
   | 'pennant'
   | 'grown'
+  | 'beside'
   | 'stores-rack'
   | 'raft-link'
   | 'watch-spar'
@@ -128,6 +130,8 @@ export const CATALOG: Record<ObjectKind, CatalogEntry> = {
   house: designed(...HOUSES),
   // What people added to a crate. It stands on the same spot. `homes.ts` chooses.
   grown: designed(...GROWN_IDS),
+  // What stands outside a home whose shell cannot grow. `src/view/beside.ts` chooses.
+  beside: { variants: BESIDE_VARIANTS, create: beside },
   greenhouse: designed('greenhouse-0', 'greenhouse-1'),
   // One row in seven is half rolled up.
   'solar-field': designed(LONG, SHORT, LONG, REEFED, LONG, SHORT, LONG),
