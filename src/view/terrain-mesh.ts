@@ -20,6 +20,8 @@ import { directionFromSite, type SiteFrame, type Terrain, type Vector } from './
 export interface TerrainMeshData {
   /** Corners in each ring around the town. */
   segments: number;
+  /** Rings of corners, which come right after the middle, from the inside out. */
+  rings: number;
   /** Positions relative to the settlement, in meters. */
   positions: Float32Array<ArrayBuffer>;
   normals: Int16Array<ArrayBuffer>;
@@ -345,6 +347,7 @@ export function buildTerrainMesh(
   }
   return {
     segments,
+    rings,
     positions,
     normals,
     ground,
