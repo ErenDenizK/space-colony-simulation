@@ -9,7 +9,6 @@
 import type { PlanetParameters } from '../core/planet/parameters.ts';
 import { lightThrough } from '../core/planet/physics.ts';
 import {
-  movedBy,
   passedOver,
   spinOf,
   whirlsOf,
@@ -422,10 +421,8 @@ function chooseTurn(data: Float32Array, look: Look, frame: SiteFrame, locked: bo
     .reduce((best, moment) => (moment.around > best.around ? moment : best)).turn;
 }
 
-/** Part of the front that lies over the town on the map. `ARM_MOVED` in the shaders moves it from there. */
-const DRAWN_AT = 0.3;
 /** How far a front has moved past the town where the map shows it, in reaches. */
-export const drawnAt = (front: Front): number => movedBy(front, DRAWN_AT);
+export const DRAWN_AT = 0.25;
 
 /** Size of the whirl of a low, in reaches of its front, and how far it has turned the weather. */
 const LOW = { radius: 0.62, twist: 2.6 };
@@ -465,14 +462,13 @@ export function* withFront(
   way: number,
 ): Generator<void, CloudMap> {
   const { reach, turns, wound } = front;
-  const moved = drawnAt(front);
   const [s, c] = [Math.sin(way), Math.cos(way)];
   const turned = (longitude: number): number => longitude + calm.turn;
   // Places on a map around the town that keeps areas. Angles and short ways are true on it.
   const low = placeOnGlobe(
     frame,
-    moved * reach * s + turns * reach * c,
-    moved * reach * c - turns * reach * s,
+    DRAWN_AT * reach * s + turns * reach * c,
+    DRAWN_AT * reach * c - turns * reach * s,
   );
   const { carry, swirls, even } = weatherOf(look, parameters, {
     ...windingOf({
@@ -503,7 +499,7 @@ export function* withFront(
       if (up < -0.9) continue;
       const wide = Math.sqrt(2 / (1 + up)) / reach;
       const [east, south] = [along(frame.east) * wide, along(frame.south) * wide];
-      const ahead = east * s + south * c - moved;
+      const ahead = east * s + south * c - DRAWN_AT;
       const aside = turns * (east * c - south * s);
       const away = Math.hypot(ahead, aside - 1);
       if (away > ARM_ENDS.to) continue;

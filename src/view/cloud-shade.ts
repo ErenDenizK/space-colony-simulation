@@ -71,15 +71,21 @@ export class CloudShade {
     // Without clouds, nobody reads it.
     if (layer.x <= 0) return;
     const fair = shared.uFair!.value as Vector2;
+    const veil = shared.uVeil!.value as Vector4;
+    const storm = (shared.uShadeLeft!.value as Vector4).w;
     const now: Weather = {
       clouds: shared.uCloudMap!.value as Texture | null,
       layer: layer.clone(),
       drift: (shared.uDrift!.value as Vector3).clone(),
       fair: fair.x,
       fairLeft: fair.y,
-      veil: (shared.uVeil!.value as Vector2).x,
-      front: (shared.uFrontMap!.value as Vector2).x * (shared.uRadius!.value as number),
-      storm: (shared.uFrontMap!.value as Vector2).y,
+      veil: veil.x,
+      front:
+        storm > 0
+          ? ((shared.uShower!.value as Vector4).x / Math.abs(veil.z)) *
+            (shared.uRadius!.value as number)
+          : 0,
+      storm,
     };
     const { target, strips, last } = this;
     const moved = last ? carriedOn(last, now) : 0;

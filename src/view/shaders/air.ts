@@ -3,7 +3,16 @@
 import { CLOSES, OPENS } from '../../core/planet/showers.ts';
 import { ARM } from '../../core/planet/weather-systems.ts';
 import { AIR_TABLES } from '../air.ts';
-import { BEAM, HALFWAY, ROUGHNESS, TATTERED, THICKEST, UNEVEN, UNEVEN_STEEPER } from '../clouds.ts';
+import {
+  BEAM,
+  DRAWN_AT,
+  HALFWAY,
+  ROUGHNESS,
+  TATTERED,
+  THICKEST,
+  UNEVEN,
+  UNEVEN_STEEPER,
+} from '../clouds.ts';
 import { BY_NIGHT, NIGHT, NIGHT_SHADOW } from './night-light.ts';
 
 /** Size of a table, and the first column and row that belong to it. */
@@ -34,28 +43,27 @@ const float = (value: number): string => value.toFixed(4);
  * the numbers. All places are told as the town sees them.
  */
 const SHOWER = /* glsl */ `
-uniform vec4 uFront; // radii of the planet in a reach, or 0 without a front, width of its arm, how tightly that winds, and 1 or -1 for the way in which it does
 uniform vec4 uShower; // reaches that the front has moved past the town, the angle around y toward which it moves, how much of its rain is shown, and the share of light that comes through it
-uniform vec2 uFrontMap; // way that the front has moved on since the map was drawn, in radii, and share of the storm that the map shows
+uniform vec4 uVeil; // share of the sky under high clouds of ice, and their height; and of a front, radii of the planet in a reach, below 0 where weather turns to the right, and how tightly its arm winds
 /** Direction toward which it moves. */
 vec2 showerWay() { return vec2(sin(uShower.y), cos(uShower.y)); }
 /** Meters of its arm that pass over the town, from the first drop to the last. */
-float showerLength() { return uFront.y / max(uFront.x, 1e-3) * uRadius; }
+float showerLength() { return ${float(ARM.band)} / max(abs(uVeil.z), 1e-3) * uRadius; }
 /** Where a place lies from the low, in reaches: along the way of the front, and away from the town. */
 vec2 fromLow(vec3 site) {
   vec3 up = normalize(site - uCenter);
-  vec2 at = up.xz * sqrt(2.0 / max(1.0 + up.y, 0.05)) * uFront.x;
+  vec2 at = up.xz * sqrt(2.0 / max(1.0 + up.y, 0.05)) * abs(uVeil.z);
   vec2 way = showerWay();
-  return vec2(dot(at, way) - uShower.x, uFront.w * dot(at, vec2(way.y, -way.x)) - 1.0);
+  return vec2(dot(at, way) - uShower.x, sign(uVeil.z) * dot(at, vec2(way.y, -way.x)) - 1.0);
 }
 /** Part of the arm that has passed over a place. As \`passedOver\` in \`weather-systems.ts\`. */
 float armPart(vec2 low) {
   float r = max(length(low), ${float(ARM.core)});
   float inward = max(-log(r), 0.0);
   float outward = max(r - 1.0, 0.0);
-  float edge = uFront.z * ((${float(ARM.lags)} + ${float(ARM.winds)} * inward) * inward - (${float(ARM.lags)} + ${float(ARM.bends)} * outward) * outward);
+  float edge = uVeil.w * ((${float(ARM.lags)} + ${float(ARM.winds)} * inward) * inward - (${float(ARM.lags)} + ${float(ARM.bends)} * outward) * outward);
   float behind = mod(edge - atan(low.x, -low.y) + ${float(ARM.before)}, 2.0 * 3.14159265) - ${float(ARM.before)};
-  float width = uFront.y * (r < 1.0 ? pow(r, ${float(ARM.narrows)}) : 1.0 - ${float(ARM.tapers.share)} * smoothstep(${float(ARM.tapers.from)}, ${float(ARM.tapers.to)}, r));
+  float width = ${float(ARM.band)} * (r < 1.0 ? pow(r, ${float(ARM.narrows)}) : 1.0 - ${float(ARM.tapers.share)} * smoothstep(${float(ARM.tapers.from)}, ${float(ARM.tapers.to)}, r));
   return behind * r / width;
 }
 /** Part of the shower that has passed over a place. */
@@ -116,14 +124,13 @@ uniform highp sampler3D uNoise;
 uniform vec3 uDrift;
 uniform vec4 uCloud; // coverage, optical depth per meter, base, top
 uniform vec4 uCloudColor; // and how clouds grow from edge to core, see \`cloudGrowth\` in \`clouds.ts\`
-uniform vec3 uShadeLeft; // share of the shade of the clouds that reaches the ground, less than 1 where they have opened for a free eye, and 1 while the star flies over the sky, so that nobody could follow a shadow; and how far the clouds have turned around the planet
+uniform vec4 uShadeLeft; // share of the shade of the clouds that reaches the ground, less than 1 where they have opened for a free eye, and 1 while the star flies over the sky, so that nobody could follow a shadow; and how far the clouds have turned around the planet; and the share of the storm beside the calm weather on the map
 uniform float uCloudWorld;
 uniform float uFar; // 0 near the ground, and 1 for an eye that sees all of the air from outside
 uniform vec4 uSkyHalo; // glow around the star, as a share of its beam, and how many times as much again film takes from the sky, see \`GLOW_ON_FILM\`
 uniform vec4 uSkyFaces; // light of the clear sky on an upright face that looks toward the star, away from it, and neither, as shares of that on level ground; and how much of everything that stands outside hides under dust, which has no place of its own left in the programs for things
 uniform vec4 uDusk; // color of the band above a star that has set, and its share of the light
 uniform vec2 uFair; // share of the ground near the town that small clouds shade, on a fair day, and how much is left of them for an eye high above, where they would lie in the gap as a round patch
-uniform vec2 uVeil; // share of the sky under high clouds of ice, and their height
 uniform vec3 uTurn[3]; // the planet's own axes, so that patterns stay with the planet
 
 const float PI = 3.14159265;
@@ -259,9 +266,9 @@ uniform sampler2D uCloudMap;
  * once. So whoever asks for a place near it is led back to where that weather was then.
  */
 vec3 asDrawn(vec3 up) {
-  if (uFrontMap.x == 0.0) return up;
+  if (uShadeLeft.w <= 0.0) return up;
   vec2 at = up.xz * sqrt(2.0 / max(1.0 + up.y, 1e-3));
-  at -= showerWay() * uFrontMap.x * (1.0 - smoothstep(1.0, 1.9, length(at)));
+  at -= showerWay() * (uShower.x - ${float(DRAWN_AT)}) / abs(uVeil.z) * (1.0 - smoothstep(1.0, 1.9, length(at)));
   float square = min(dot(at, at), 4.0);
   return vec3(at * sqrt(1.0 - 0.25 * square), 1.0 - 0.5 * square).xzy;
 }
@@ -276,7 +283,7 @@ float cloudTexel() { return 2.0 * PI * uRadius / float(textureSize(uCloudMap, 0)
 /** What the map says about the weather, with the storm that is under way. */
 vec2 cloudRead(vec2 uv, float level) {
   vec4 both = textureLod(uCloudMap, uv, level);
-  return mix(both.rg, both.ba, uFrontMap.y);
+  return mix(both.rg, both.ba, uShadeLeft.w);
 }
 /** The same for a place in the picture, where only what is larger than so many meters counts. */
 float cloudSmooth(vec2 uv, float meters) {

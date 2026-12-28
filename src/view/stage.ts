@@ -62,7 +62,7 @@ import { AIR_TABLES, lightAtSite, sidesOf, type AirTables } from './air.ts';
 import { Eyes } from './eyes/eyes.ts';
 import { towersAround } from './aloft.ts';
 import { Bodies, type BodySight, type ShownBody } from './bodies.ts';
-import { cloudGrowth, drawnAt, withFront, type CloudMap } from './clouds.ts';
+import { cloudGrowth, withFront, type CloudMap } from './clouds.ts';
 import type { ModelMaterials } from './copies.ts';
 import { openedFor, openSeaShare } from './exposure.ts';
 import { takeFirstCorner } from './first-corner.ts';
@@ -701,8 +701,9 @@ export class Stage {
   private world: WorldData | null = null;
   private moltenShows = MOLTEN_SHOWS.usual;
   private storms: StormAir = [];
-  /** The front of the storms of this planet, and how far it had moved when the map was drawn. */
-  private front: { shape: Front; drawnAt: number } | null = null;
+  /** The front of the storms of this planet, and whether one of them has asked for its map. */
+  private front: Front | null = null;
+  private isBrought = false;
   private frontJob: Job<CloudMap> | null = null;
   private seaSeconds = 0;
   private readonly airs = new Map<Town, ShownAir>();
@@ -834,7 +835,7 @@ export class Stage {
       uDusk: value(new Vector4(1, 1, 1, 0)),
       uLowColor: value(new Vector3()),
       uShells: value([new Vector3(), new Vector3()]),
-      uVeil: value(new Vector2()),
+      uVeil: value(new Vector4()),
       uCloud: value(new Vector4()),
       uCloudColor: value(new Vector4()),
       uCloudWorld: value(0),
@@ -973,7 +974,7 @@ export class Stage {
       uFree: value(new Vector4(1, 0, 0, 0)),
       uFreeUp: value(new Vector3(0, 1, 0)),
       uOpening: value(new Vector4()),
-      uShadeLeft: value(new Vector3(1, 0, 0)),
+      uShadeLeft: value(new Vector4(1, 0, 0, 0)),
       uSkyTurn: value(new Matrix4()),
       uPixelRatio: value(1),
       uExposure: value(1),
@@ -984,8 +985,6 @@ export class Stage {
       uCloses: value(0),
       uShower: value(new Vector4(0, 0, 0, 1)),
       uShowerSky: value(new Vector4()),
-      uFront: value(new Vector4()),
-      uFrontMap: value(new Vector2()),
       uShelterMatrix: value(new Matrix4()),
       uShelter: value<Texture | null>(null),
     };
@@ -1293,10 +1292,11 @@ export class Stage {
     set('uCloudWorld', look.cloudWorld ? 1 : 0);
     set('uBrightBelow', 1 - openSeaShare(look));
     this.front = null;
+    this.isBrought = false;
     this.frontJob?.stop();
     this.frontJob = null;
     this.weatherMap.setWorld(world.clouds, look.radius, frame.up, cloud.coverage);
-    (this.shared.uShadeLeft!.value as Vector3).z = world.clouds?.turn ?? 0;
+    (this.shared.uShadeLeft!.value as Vector4).z = world.clouds?.turn ?? 0;
     set('uPlain', vector(look.ground.plain));
     set(
       'uDyes',
@@ -2032,17 +2032,21 @@ export class Stage {
     this.storms = storms;
   }
 
+  /** Tells what the front of a storm on this planet is like. */
+  setFront(front: Front): void {
+    this.front = front;
+  }
+
   /**
-   * Tells which front a storm on this planet has, or null for a planet without such storms. Its cloud
-   * is drawn into the weather of the planet once, a little at a time if there is a page.
+   * Draws the front of a storm into the weather of the planet, once, as soon as there is a storm, and a
+   * little at a time if there is a page.
    */
-  setFront(front: Front | null, parameters: PlanetParameters): void {
-    const { world, work } = this;
-    if (!front || !world || front.reach === this.front?.shape.reach) return;
-    this.front = { shape: front, drawnAt: drawnAt(front) };
+  bringFront(parameters: PlanetParameters): void {
+    const { world, work, front } = this;
+    if (!world || !front || this.isBrought) return;
+    this.isBrought = true;
     const { clouds, look, frame, surface } = world;
     if (!clouds) return;
-    this.frontJob?.stop();
     const does = withFront(clouds, look, parameters, frame, front, surface.wind);
     if (!work) {
       this.weatherMap.setStorm(atOnce(does));
@@ -2064,36 +2068,32 @@ export class Stage {
     const { radius, cloud } = world!.look;
     const along = radius * star.y;
     const way = Math.sqrt(along ** 2 + (radius + cloud.base) ** 2 - radius ** 2) - along;
-    const reach = way / radius / front.shape.reach;
+    const reach = way / radius / front.reach;
     const { x: moved, y: angle } = shared.uShower!.value as Vector4;
     const [s, c] = [Math.sin(angle), Math.cos(angle)];
     const ahead = (star.x * s + star.z * c) * reach;
-    const aside = front.shape.turns * (star.x * c - star.z * s) * reach;
-    return lightBeneath(front.shape, moved, ahead, aside);
+    const aside = front.turns * (star.x * c - star.z * s) * reach;
+    return lightBeneath(front, moved, ahead, aside);
   }
 
   /** Tells the shaders where the front of the storm over a town is, and how much of it there is. */
   private moveFront(town: Town): void {
     const { front, shared } = this;
-    const map = shared.uFrontMap!.value as Vector2;
-    const shape = shared.uFront!.value as Vector4;
-    if (!front) {
-      map.set(0, 0);
-      shape.set(0, 1, 0, 1);
-      return;
-    }
-    const { reach, band, wound, turns } = front.shape;
+    const map = shared.uShadeLeft!.value as Vector4;
+    map.w = 0;
+    if (!front) return;
     const shower = this.rainfall.showerOver(town);
     const isRaining = shower !== null && shower.shown > 0;
     const part = isRaining ? shower.part : this.mayRain ? FRONT_RESTS.gone : FRONT_RESTS.over;
-    const moved = movedBy(front.shape, part);
     const strength = wetStorm(this.world!.look, this.airOver(town).depth);
-    const shows = this.weatherMap.showsStorm ? smoothstep(0, FRONT_WHOLE, strength) : 0;
-    shape.set(1 / reach, band, wound, turns);
-    map.set(shows > 0 ? (moved - front.drawnAt) * reach : 0, shows);
+    if (this.weatherMap.showsStorm) map.w = smoothstep(0, FRONT_WHOLE, strength);
+    const shape = shared.uVeil!.value as Vector4;
+    shape.z = front.turns / front.reach;
+    shape.w = front.wound;
     const wind = shared.uWind!.value as Vector2;
     const rain = shared.uShower!.value as Vector4;
-    rain.set(moved, Math.atan2(wind.x, wind.y), rain.z, rain.w);
+    rain.x = movedBy(front, part);
+    rain.y = Math.atan2(wind.x, wind.y);
   }
 
   /** The air over a town. Each has its own, because two futures have different weather. */
@@ -2193,7 +2193,7 @@ export class Stage {
 
   /** How far the shade of single clouds gives way to that of all of them. See `flying-star.ts`. */
   setShadeBlurred(share: number): void {
-    (this.shared.uShadeLeft!.value as Vector3).y = share;
+    (this.shared.uShadeLeft!.value as Vector4).y = share;
   }
 
   /** Moves the haze and the clouds. */
@@ -2566,7 +2566,7 @@ export class Stage {
     shared.uFar!.value = farShare(altitude, look);
     shared.uAfar!.value = afarShare(altitude);
     this.sinkAir(altitude);
-    (shared.uShadeLeft!.value as Vector3).x = air.shade;
+    (shared.uShadeLeft!.value as Vector4).x = air.shade;
     (shared.uFair!.value as Vector2).y =
       1 - smoothstep(FAIR_ENDS[0], FAIR_ENDS[1], air.altitude + frame.distance - look.radius);
     const opening = shared.uOpening!.value as Vector4;
@@ -2586,9 +2586,11 @@ export class Stage {
     const sheet = 1.5 * gas.scaleHeight;
     const clouds = sunkClouds(look.cloud, thinning, heights);
     // The sheet of ice keeps its distance to the clouds that it has come from.
-    (shared.uVeil!.value as Vector2).set(
-      veil,
-      Math.max(sunk(look.cloud.top + sheet, thinning), clouds.top + (0.6 * sheet) / thinning[0]),
+    const ice = shared.uVeil!.value as Vector4;
+    ice.x = veil;
+    ice.y = Math.max(
+      sunk(look.cloud.top + sheet, thinning),
+      clouds.top + (0.6 * sheet) / thinning[0],
     );
     shells.forEach(({ height, thickness, depth }, i) =>
       (shared.uShells!.value as Vector3[])[i]!.set(

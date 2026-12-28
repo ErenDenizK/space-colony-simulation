@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { derivePlanet } from '../../src/core/planet/physics.ts';
 import { frontOf, movedBy } from '../../src/core/planet/weather-systems.ts';
-import { buildCloudMap, cloudFieldOf, drawnAt, withFront } from '../../src/view/clouds.ts';
+import { buildCloudMap, cloudFieldOf, DRAWN_AT, withFront } from '../../src/view/clouds.ts';
 import { createLook } from '../../src/view/look.ts';
 import { frameAt } from '../../src/view/terrain.ts';
 import { atOnce } from '../../src/view/work.ts';
@@ -116,8 +116,8 @@ describe('a storm in the weather of a planet', () => {
     const edge = 1 - look.cloud.coverage;
     expect(southOf(0)).toBeGreaterThan(edge + 0.2);
     // The wind blows to the south here, so what has not come yet lies there.
-    const ahead = drawnAt(front) - movedBy(front, -0.4);
-    const behind = drawnAt(front) - movedBy(front, 1.7);
+    const ahead = DRAWN_AT - movedBy(front, -0.4);
+    const behind = DRAWN_AT - movedBy(front, 1.7);
     expect(southOf(ahead)).toBeLessThan(edge);
     expect(southOf(behind)).toBeLessThan(edge);
   });

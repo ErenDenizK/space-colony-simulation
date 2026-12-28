@@ -42,7 +42,7 @@ import type { Outsider } from './traffic.ts';
 import { lookedAt, poseOn, type Tripod } from './tripod.ts';
 import { WALKERS_REACH } from './walkers.ts';
 import { FlyingStar } from './flying-star.ts';
-import { spellOn } from '../core/planet/weather-systems.ts';
+import { frontOf, spellOn } from '../core/planet/weather-systems.ts';
 import { Rains } from './rains.ts';
 import { stormDepthOn, type StormAir, type StormRecord } from './weather.ts';
 import { groundAt, terrainOf, type WorldData } from './world.ts';
@@ -261,6 +261,7 @@ export class ColonyView {
     this.skyDays = 0;
     this.around.setMoment(this.day, this.clock);
     this.stage.setWorld(world, survey !== null);
+    this.stage.setFront(frontOf(planet.parameters, facts));
     this.stage.setStar(starDirection(planet.parameters, facts, this.clock));
     this.clearRun();
     this.camera.setWorld(this.cameraWorld());
@@ -821,8 +822,8 @@ export class ColonyView {
   private bringFront({ environment }: StormRecord): void {
     const { facts, planet, world } = this.place!;
     if (world.look.stormFog <= 0) return;
-    const spell = spellOn(environment.storms, this.day, planet.parameters, facts);
-    if (spell) this.stage.setFront(spell.front, planet.parameters);
+    if (spellOn(environment.storms, this.day, planet.parameters, facts))
+      this.stage.bringFront(planet.parameters);
   }
 
   /**

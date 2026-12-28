@@ -29,8 +29,6 @@ export interface Whirl {
 export interface Front {
   /** Way from the town to the middle of the low, in radii of the planet. */
   reach: number;
-  /** Width of the arm where it passes over the town. */
-  band: number;
   /** How tightly it winds: 1 is a full whirl, and 0 a straight wall, where the planet hardly turns. */
   wound: number;
   /** 1 where weather turns to the left as seen from above, as in the north of Earth, and else -1. */
@@ -77,8 +75,6 @@ const STORMY_SINE = 0.5;
 const REACHES = 0.6;
 /** Least and most reach, in radii. A smaller one is no weather of a planet, and none is larger than it. */
 const REACH = { least: 0.2, most: 0.44 };
-/** Width of an arm against its reach (from pictures of lows over the Atlantic). */
-const BAND = 0.8;
 
 /**
  * The front of a storm. Its size follows from how far cold air flows before the rotation of the planet
@@ -92,7 +88,6 @@ export function frontOf(parameters: PlanetParameters, facts: PlanetFacts): Front
   const flows = speed / Math.max(turning, 1e-9) / (facts.radiusKilometers * 1000);
   return {
     reach: clamp(REACHES * flows, REACH.least, REACH.most),
-    band: BAND,
     wound: 1 - smoothstep(1, 4, flows),
     turns: sin(parameters.siteAngleDegrees * DEGREES) < 0 ? -1 : 1,
   };
@@ -114,6 +109,8 @@ export function spellOn(
 
 /** Shape of the arm. Near the town it is nearly straight. Inward it winds up, and outward it falls behind. */
 export const ARM = {
+  /** Its width where it passes over the town (from pictures of lows over the Atlantic). */
+  band: 0.8,
   /** Angle by which it falls behind for each reach at the town, and for the square of the way beyond. */
   lags: 0.3,
   bends: 0.1,
@@ -133,11 +130,7 @@ export const ARM = {
  * not come yet. `ahead` and `aside` lie along the way of the front and toward its low, in reaches, and
  * count from where its edge meets the way of the town.
  */
-export function passedOver(
-  { band, wound }: Pick<Front, 'band' | 'wound'>,
-  ahead: number,
-  aside: number,
-): number {
+export function passedOver({ wound }: Pick<Front, 'wound'>, ahead: number, aside: number): number {
   const away = aside - 1;
   const r = Math.max(Math.sqrt(ahead * ahead + away * away), ARM.core);
   const angle = atan2(ahead, -away);
@@ -149,12 +142,13 @@ export function passedOver(
   const turn = (edge - angle + ARM.before) / TAU;
   const behind = (turn - Math.floor(turn)) * TAU - ARM.before;
   const { from, to, share } = ARM.tapers;
-  const width = band * (r < 1 ? exp(-ARM.narrows * inward) : 1 - share * smoothstep(from, to, r));
+  const width =
+    ARM.band * (r < 1 ? exp(-ARM.narrows * inward) : 1 - share * smoothstep(from, to, r));
   return (behind * r) / width;
 }
 
 /** How far a front has moved past the town, in reaches, once this part of its arm is over it. */
-export function movedBy(front: Pick<Front, 'band' | 'wound'>, part: number): number {
+export function movedBy(front: Pick<Front, 'wound'>, part: number): number {
   let [low, high] = [-1.4, 4];
   for (let i = 0; i < 30; i += 1) {
     const middle = (low + high) / 2;
