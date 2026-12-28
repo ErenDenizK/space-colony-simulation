@@ -1,0 +1,43 @@
+open: longest gap 74 ms
+land on Maren: longest gap 143 ms
+another luck: longest gap 229 ms
+a deed: longest gap 321 ms
+
+6b5639b0 on ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Pro, Unspecified Version), Apple M1 Pro, 10 cores
+
+                   first s whole s   still  silent arrives  answer  behind longest    gaps  frozen  stalls    slow   per s  pixels      MB   files heap MB card MB
+open                   6.6     6.6      25    1552       -       -     134      74       1      74       0      20      56     1.5     0.0       0      88     562
+land on Maren            -       -       -       -    2748      72     0.0     143      79    5691       4      75      31     1.2      11     129     214     687
+another luck             -       -       -       -    1149      84     0.0     229     101    8239       6      96      18     1.1     1.1      14     231     718
+a deed                   -       -       -       -       -      59     0.0     321     159   12604       3     107      13     1.0     1.5      12     248     691
+Times without an s are in milliseconds. A stall stands out of the pace.
+
+   321 ms  a deed, after 0.0 s: the browser: layout, memory, or a card that is behind 221; visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh 82
+   233 ms  a deed, after 11.4 s: the browser: layout, memory, or a card that is behind 218
+   229 ms  another luck, after 0.7 s: the browser: layout, memory, or a card that is behind 221
+   218 ms  a deed, after 12.5 s: the page waits, for the card or the screen 198; visit.frame > view.render > stage.render 13
+   212 ms  another luck, after 2.2 s: the browser: layout, memory, or a card that is behind 196
+   205 ms  another luck, after 11.8 s: the browser: layout, memory, or a card that is behind 139; visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh 50; visit.frame > view.render > stage.render 9.5
+   143 ms  land on Maren, after 3.3 s: visit.frame > view.render > stage.render 102; visit.frame > face.update 7.2; visit.frame > face.update > face.updateState 5.8; the page waits, for the card or the screen 5.8
+   134 ms  open, after 5.0 s, behind the still picture: the browser: layout, memory, or a card that is behind 132
+   129 ms  land on Maren, after 11.4 s: the browser: layout, memory, or a card that is behind 106; visit.frame > view.render > stage.render 5.8
+   120 ms  a deed, after 8.4 s: the browser: layout, memory, or a card that is behind 106; the page waits, for the card or the screen 8.8
+   115 ms  a deed, after 9.2 s: the browser: layout, memory, or a card that is behind 102; the page waits, for the card or the screen 8.2
+   113 ms  land on Maren, after 9.1 s: the browser: layout, memory, or a card that is behind 94; the page waits, for the card or the screen 12; visit.frame > view.render > stage.render 4.7
+
+The slowest answers:
+    84 ms  another luck, click on "Other luck"
+    72 ms  land on Maren, click on "Settle here"
+    59 ms  a deed, click on "Stop the years"
+    52 ms  a deed, click on "Year 1"
+    51 ms  another luck, click on "Maren"
+    33 ms  a deed, click on "Storm"
+    18 ms  a deed, click on "Step in"
+
+The most on the card: 120 MB in 2 of 140 x 140 x 768 of 0x8058; 67 MB in 1 of 4096 x 4096 of 0x81a6; 64 MB in 4 of 1882 x 1071 of 0x881a; 47 MB in 2 of 2268 x 1290 of 0x881a; 45 MB in 1 of 4096 x 2048 of 0x822f; 38 MB in 1 of 768 x 768 x 6 of 0x881a
+
+another luck: stalls is 6.0 and may be 5
+a deed: longest is 321 and may be 250
+a deed: slow is 107 and may be 100
+
+.-out/flow.json
