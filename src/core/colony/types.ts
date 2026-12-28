@@ -85,6 +85,8 @@ export type Undoable = Extract<
   | 'election'
   | 'unrest'
   | 'decision'
+  /** What a visitor did on that day, whatever the log calls it. */
+  | 'intervention'
 >;
 
 /**

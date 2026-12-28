@@ -8,7 +8,7 @@
 
 import { COLONY_LIMITS } from '../changes.ts';
 import { foundColony, livingUntil } from './engine.ts';
-import { undoingOf } from './undo.ts';
+import { undoingOf, withoutIt } from './undo.ts';
 import {
   DAYS_PER_YEAR,
   STEP_DAYS,
@@ -110,7 +110,8 @@ export class Past {
     const lastDay = experiment.years * DAYS_PER_YEAR;
     // Nobody knows yet how long it lasts, so half of them are thrown away whenever there are many.
     this.kept.push(copyOf(this.whole, open));
-    for (let gap = 40 * STEP_DAYS; !state.outcome && state.clock.day < lastDay;) {
+    // The last day may lie in the middle of a step, which nobody lives.
+    for (let gap = 40 * STEP_DAYS; !state.outcome && state.clock.day + STEP_DAYS <= lastDay;) {
       livingUntil(this.whole, Math.min(lastDay, state.clock.day + gap));
       this.kept.push(copyOf(this.whole, open));
       if (this.kept.length < 2 * KEPT) continue;
@@ -123,7 +124,9 @@ export class Past {
     const { day, goal, luck: seed } = errand;
     const from = this.beginningOf(errand);
     const luck: Intervention = { day, kind: 'other-luck', seed };
-    const interventions = [...from.experiment.interventions, luck];
+    // What a visitor did later is as unknown on this day as a storm that is still to come.
+    const known = from.experiment.interventions.filter((one) => one.day <= day);
+    const interventions = [...known, luck];
     const { state } = livingUntil(copyOf(from, { ...from.experiment, interventions }), goal);
     return state.outcome
       ? { livesOn: false, day: state.outcome.day, end: endOf(state) }
@@ -155,7 +158,6 @@ export class Past {
     const since = undoing?.day ?? day;
     const from = this.kept.findLast((one) => one.state.clock.day <= since)!;
     const { experiment } = from;
-    const interventions = [...experiment.interventions, ...(undoing ? [undoing.intervention] : [])];
-    return livingUntil(copyOf(from, { ...experiment, interventions }), day);
+    return livingUntil(copyOf(from, undoing ? withoutIt(experiment, undoing) : experiment), day);
   }
 }

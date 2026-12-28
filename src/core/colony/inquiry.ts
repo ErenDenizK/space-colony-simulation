@@ -30,6 +30,7 @@ import {
   type Verdict,
 } from './causes.ts';
 import { LANDINGS, type Errand, type Life, type Past } from './second-lives.ts';
+import { isYours } from './events.ts';
 import { writeReport } from './report.ts';
 import { VOTES_TO_LEAVE } from './systems/society.ts';
 import {
@@ -105,9 +106,12 @@ const OFTEN: Partial<Record<EventKind, number>> = {
   quake: 0.1,
 };
 
+/** What a visitor does is seldom small, and it is what they want to know about first. */
+const OFTEN_YOURS = 0.4;
+
 /** How much an event promises to have decided an end, as long as nobody has lived anything again. */
-export function promiseOf({ kind, weight }: ColonyEvent): number {
-  return (OFTEN[kind] ?? 0) + 0.05 * weight;
+export function promiseOf({ kind, weight, causes }: ColonyEvent): number {
+  return (isYours({ causes }) ? OFTEN_YOURS : (OFTEN[kind] ?? 0)) + 0.05 * weight;
 }
 
 /** What the search does just now. */
@@ -197,13 +201,19 @@ export class Inquiry {
     return [...trial.was.upTo(look), ...trial.now.upTo(look)];
   }
 
+  /** Whether somebody broke off before the next look. Nobody may read or judge such a number. */
+  private isBetweenLooks(trial: Trial): boolean {
+    const { of } = read(trial);
+    return of > 0 && !LOOKS.some((look) => look === of);
+  }
+
   /** What to live to learn more about one event. Empty when enough is known, or nobody can. */
   wantedFor(event: ColonyEvent): Errand[] {
     const undoing = undoingOf(this.town.state, event);
     if (!undoing) return [];
     const trial = this.trialOf(undoing);
     if (read(trial).of < SURE) return this.further(trial, SURE);
-    return isSettled(read(trial)) ? [] : this.further(trial);
+    return isSettled(read(trial)) && !this.isBetweenLooks(trial) ? [] : this.further(trial);
   }
 
   /** What to live next to learn what decided the end. Empty when the search is over. */
@@ -243,7 +253,7 @@ export class Inquiry {
     };
     // Whatever shows no difference in a few pairs waits.
     for (const trial of this.trials.values())
-      if (read(trial).of < GLANCE || this.isWorthMore(trial)) {
+      if (read(trial).of < GLANCE || this.isBetweenLooks(trial) || this.isWorthMore(trial)) {
         const errands = about(trial, this.further(trial));
         if (errands) return errands;
       }
@@ -272,7 +282,9 @@ export class Inquiry {
       read(trial).of < GLANCE ? this.further(trial, GLANCE) : [],
     );
     if (first.length > 0) return first;
-    return this.landings.flatMap((trial) => (this.isWorthMore(trial) ? this.further(trial) : []));
+    return this.landings.flatMap((trial) =>
+      this.isBetweenLooks(trial) || this.isWorthMore(trial) ? this.further(trial) : [],
+    );
   }
 
   /** Every number that somebody may read rests on enough lives. */

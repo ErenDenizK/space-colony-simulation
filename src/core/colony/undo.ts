@@ -19,6 +19,7 @@ import {
   STEP_DAYS,
   type ColonyEvent,
   type ColonyState,
+  type Experiment,
   type ShortageKind,
   type Undo,
 } from './types.ts';
@@ -64,7 +65,6 @@ function theDisease(event: ColonyEvent, otherwise: string): string {
  * throws, because a rule that nobody can take out is a rule that nobody can judge.
  */
 export function undoingOf(state: ColonyState, event: ColonyEvent): Undoing | null {
-  if (isYours(event)) return null;
   const { day, kind } = event;
   const undo = (
     label: string,
@@ -95,6 +95,13 @@ export function undoingOf(state: ColonyState, event: ColonyEvent): Undoing | nul
     }
     return null;
   };
+  if (isYours(event)) {
+    // Several deeds of one day are taken out together, so they are one question.
+    const first = state.log.find((one) => one.day === day && isYours(one))!;
+    return first.id < event.id
+      ? undoingOf(state, first)
+      : undo('Without what you did', 'Did what you did decide it?', {}, 'intervention');
+  }
   switch (kind) {
     case 'storm':
       return without('the storm');
@@ -256,4 +263,21 @@ export function undoingOf(state: ColonyState, event: ColonyEvent): Undoing | nul
       );
     }
   }
+}
+
+/** The experiment in which it does not happen. What a visitor did is not undone, but never done. */
+export function withoutIt(
+  experiment: Experiment,
+  { intervention, day, until }: Undoing,
+): Experiment {
+  const { interventions } = experiment;
+  const isDeed = (one: Experiment['interventions'][number]): boolean =>
+    one.kind !== 'other-luck' && Math.max(one.day, 1) > day && one.day <= until;
+  return {
+    ...experiment,
+    interventions:
+      intervention.what === 'intervention'
+        ? interventions.filter((one) => !isDeed(one))
+        : [...interventions, intervention],
+  };
 }
