@@ -1,0 +1,97 @@
+diff --git a/src/view/shaders/passes.ts b/src/view/shaders/passes.ts
+index 38ae4322..b24e01de 100644
+--- a/src/view/shaders/passes.ts
++++ b/src/view/shaders/passes.ts
+@@ -203,6 +203,10 @@ float highAbove() { return smoothstep(4000.0, 22000.0, length(airEye - uCenter)
+  * the ray and not on the height of the eye, or clouds would change their shape while it sinks.
+  */
+ float lookingDown = 0.0;
++/** Whether the eye is among the clouds or above them, but below orbit, from 0 to 1. */
++float among() {
++  return (1.0 - uFar) * smoothstep(0.0, 0.25, (length(airEye - uCenter) - uRadius - uCloud.z) / (uCloud.w - uCloud.z));
++}
+ /** Share of each step of this ray that goes along the ground. */
+ float across = 1.0;
+ /**
+@@ -364,7 +368,7 @@ vec3 cloudSides(Spot spot, float grain) {
+   if (tears > 0.0) {
+     // The map gives a cloud its outline, the same at every height. Seen from above, that looks like
+     // a shape cut out of a board. These lumps differ with the height as well, so its sides bulge.
+-    float wide = max(pixelAt(spot.from), 0.35 * grain);
++    float wide = max(pixelAt(spot.from), 0.2 * grain);
+     vec3 at = spot.from + uDrift * 1.3;
+     float lumps = 0.62 * noiseLevel(at / 830.0, log2(wide / 6.5)).a + 0.38 * noiseLevel(at / 310.0, log2(wide / 2.4)).a;
+     float moved = TORN * (lumps - 0.5 - TORN_AWAY);
+@@ -538,6 +542,14 @@ vec2 cloudSlopes(vec3 from, vec3 ray, float t0, float t1) {
+ /** Meters after which the lumps of far clouds repeat. */
+ const float LUMPS = 2900.0;
+ 
++/** So many more steps than others takes an eye among the clouds, for those close to it are short. */
++#define MORE_STEPS 14
++/** Length of the step of the march that begins so far away. See \`marchCloud\`. */
++float stepAt(float from, float shortest, float longest, float usual, float aligned) {
++  float grown = shortest * exp2(max(floor(log2(max(from, shortest) / shortest * 0.5)), 0.0));
++  return mix(usual, min(grown, longest), aligned);
++}
++
+ /**
+  * A cloud turns opaque within a few dozen meters, and a step is several times as long. If each step
+  * had the density of one place, the near side of the cloud would lie on a few flat slices, and its
+@@ -551,7 +563,19 @@ Cloud marchCloud(vec3 from, vec3 ray, float t0, float t1, float cosine) {
+   cloud.light = vec3(0.0);
+   cloud.kept = 1.0;
+   if (t1 <= t0) return cloud;
+-  float dt = max((t1 - t0) / float(CLOUD_STEPS), (uCloud.w - uCloud.z) * 0.34);
++  float shortest = (uCloud.w - uCloud.z) * 0.34;
++  float dt = max((t1 - t0) / float(CLOUD_STEPS), shortest);
++  // Rays side by side cross the layer on ways of different lengths. If each had even steps of its own,
++  // every row of the picture would meet a cloud at other places, and it would fall apart into slices.
++  // For an eye among the clouds or above them, all steps end on the same spheres around it, close
++  // together near the eye and farther apart where a cloud is small. Each is twice as long as the next
++  // shorter ones, so those spheres are the same for all lengths.
++  // Clouds at the horizon are too small for slices, and thin layers there need the even steps.
++  float aligned = among() * (1.0 - smoothstep(9000.0, 18000.0, t0));
++  float usual = dt;
++  float longest = shortest * exp2(floor(log2(dt / shortest) + 0.001));
++  dt = stepAt(t0, shortest, longest, usual, aligned);
++  float ends = t0 - aligned * mod(t0, dt);
+   float sum = 0.0;
+   float weight = 0.0;
+   float phase = mix(lobe(0.72, cosine), lobe(-0.2, cosine), 0.35);
+@@ -571,7 +595,10 @@ Cloud marchCloud(vec3 from, vec3 ray, float t0, float t1, float cosine) {
+   vec3 p = from + ray * t0;
+   if (gap > 0.0) {
+     // The rim of that hole is as torn as any other.
+-    float rim = textureLod(uNoise, (p + uDrift * 1.3) / 1900.0, 1.0).r - 0.5;
++    // An eye between the clouds is itself where all rays begin, so the rim is asked for farther out, or
++    // it would be a circle.
++    vec3 rimAt = from + ray * max(t0, 0.4 * length(home)) + uDrift * 1.3;
++    float rim = 0.7 * textureLod(uNoise, rimAt / 1900.0, 1.0).r + 0.3 * textureLod(uNoise, rimAt / 560.0, 1.0).g - 0.5;
+     gap *= 1.3 * (1.0 - smoothstep(100.0, 800.0, length(cross(home, ray)) + rim * 900.0));
+   }
+   lookAtClouds(ray, normalize(p));
+@@ -579,15 +606,19 @@ Cloud marchCloud(vec3 from, vec3 ray, float t0, float t1, float cosine) {
+   // its side even to an eye above it, so it keeps some of them. A closed sky shows only its top.
+   float topped = lookingDown * mix(0.4, 1.0, smoothstep(0.4, 0.8, uCloud.x));
+   int parts = tearing() > 0.0 ? CLOUD_PARTS : 1;
+-  float grain = mix(dt, dt / float(CLOUD_PARTS), tearing());
+   Spot next = cloudSpot(p, dt);
+   next.grain = grainOfParts(next.grain);
+   vec3 after;
+   bool known = false;
+-  for (int i = 0; i < CLOUD_STEPS; i++) {
+-    float start = t0 + float(i) * dt;
+-    float span = min(dt, t1 - start);
+-    if (span <= 0.0) break;
++  for (int i = 0; i < CLOUD_STEPS + MORE_STEPS; i++) {
++    float start = max(ends, t0);
++    if (start >= t1) break;
++    // A hair farther on, or rounding would now and then take the length before the sphere.
++    dt = stepAt(ends + 0.01 * shortest, shortest, longest, usual, aligned);
++    ends += dt;
++    float grain = mix(dt, dt / float(CLOUD_PARTS), tearing());
++    float span = min(ends, t1) - start;
++    if (span <= 0.0) continue;
+     Spot last = next;
+     next = cloudSpot(from + ray * (start + span), dt);
+     next.grain = grainOfParts(next.grain);
