@@ -1,0 +1,272 @@
+{
+  "d2-003": {
+    "ms": 29,
+    "eye": [
+      2442,
+      33178,
+      27366
+    ],
+    "star": -0.21,
+    "clock": 0.77,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1679256,
+    "calls": 256,
+    "textures": 14
+  },
+  "d2-070": {
+    "ms": 31,
+    "eye": [
+      -4906,
+      33178,
+      27039
+    ],
+    "star": 0,
+    "clock": 0.25,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1979969,
+    "calls": 365,
+    "textures": 14
+  },
+  "d2-079": {
+    "ms": 30,
+    "eye": [
+      8777,
+      33178,
+      26026
+    ],
+    "star": 0.14,
+    "clock": 0.717,
+    "rain": 0,
+    "error": 0,
+    "triangles": 2791788,
+    "calls": 438,
+    "textures": 14
+  },
+  "d2-080": {
+    "ms": 81,
+    "eye": [
+      2491,
+      33178,
+      27361
+    ],
+    "star": -0.21,
+    "clock": 0.769,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1674641,
+    "calls": 279,
+    "textures": 14
+  },
+  "b1-006": {
+    "ms": 137,
+    "eye": [
+      -84385,
+      12220,
+      1679
+    ],
+    "star": 0.82,
+    "clock": 0.421,
+    "rain": 0,
+    "error": 0,
+    "triangles": 3286863,
+    "calls": 605,
+    "textures": 15
+  },
+  "b1-018": {
+    "ms": 127,
+    "eye": [
+      -84385,
+      12220,
+      1679
+    ],
+    "star": 0.67,
+    "clock": 0.621,
+    "rain": 0,
+    "error": 0,
+    "triangles": 3382535,
+    "calls": 565,
+    "textures": 15
+  },
+  "b1-023": {
+    "ms": 127,
+    "eye": [
+      -84385,
+      12220,
+      1679
+    ],
+    "star": 0.26,
+    "clock": 0.704,
+    "rain": 0,
+    "error": 0,
+    "triangles": 3968166,
+    "calls": 667,
+    "textures": 15
+  },
+  "b2-000": {
+    "ms": 185,
+    "eye": [
+      -84385,
+      12220,
+      1679
+    ],
+    "star": 0.06,
+    "clock": 0.261,
+    "rain": 0,
+    "error": 0,
+    "triangles": 3960445,
+    "calls": 691,
+    "textures": 15
+  },
+  "b2-020": {
+    "ms": 104,
+    "eye": [
+      -84385,
+      12220,
+      1679
+    ],
+    "star": 0.77,
+    "clock": 0.594,
+    "rain": 0,
+    "error": 0,
+    "triangles": 3246614,
+    "calls": 535,
+    "textures": 15
+  },
+  "c-016": {
+    "ms": 155,
+    "eye": [
+      -84385,
+      12220,
+      1679
+    ],
+    "star": 0.02,
+    "clock": 0.253,
+    "rain": 0,
+    "error": 0,
+    "triangles": 3921166,
+    "calls": 691,
+    "textures": 15
+  },
+  "c-060": {
+    "ms": 101,
+    "eye": [
+      -84385,
+      12220,
+      1679
+    ],
+    "star": 0.93,
+    "clock": 0.497,
+    "rain": 0,
+    "error": 0,
+    "triangles": 3192486,
+    "calls": 531,
+    "textures": 15
+  },
+  "c-075": {
+    "ms": 104,
+    "eye": [
+      -84385,
+      12220,
+      1679
+    ],
+    "star": 0.81,
+    "clock": 0.58,
+    "rain": 0,
+    "error": 0,
+    "triangles": 3183286,
+    "calls": 528,
+    "textures": 15
+  },
+  "c-095": {
+    "ms": 89,
+    "eye": [
+      -84385,
+      12220,
+      1679
+    ],
+    "star": 0.34,
+    "clock": 0.691,
+    "rain": 0,
+    "error": 0,
+    "triangles": 3944246,
+    "calls": 650,
+    "textures": 15
+  },
+  "c-108": {
+    "ms": 125,
+    "eye": [
+      -84385,
+      12220,
+      1679
+    ],
+    "star": -0.19,
+    "clock": 0.763,
+    "rain": 0,
+    "error": 0,
+    "triangles": 3895353,
+    "calls": 689,
+    "textures": 15
+  },
+  "c-110": {
+    "ms": 91,
+    "eye": [
+      -84385,
+      12220,
+      1679
+    ],
+    "star": -0.33,
+    "clock": 0.774,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1492881,
+    "calls": 383,
+    "textures": 15
+  },
+  "c-112": {
+    "ms": 129,
+    "eye": [
+      -84385,
+      12220,
+      1679
+    ],
+    "star": -0.45,
+    "clock": 0.785,
+    "rain": 0,
+    "error": 0,
+    "triangles": 3895353,
+    "calls": 690,
+    "textures": 15
+  },
+  "c-050-up": {
+    "ms": 120,
+    "eye": [
+      -84385,
+      12220,
+      1679
+    ],
+    "star": 0.87,
+    "clock": 0.441,
+    "rain": 0,
+    "error": 0,
+    "triangles": 3213222,
+    "calls": 538,
+    "textures": 15
+  },
+  "c-075-up": {
+    "ms": 96,
+    "eye": [
+      -84385,
+      12220,
+      1679
+    ],
+    "star": 0.81,
+    "clock": 0.58,
+    "rain": 0,
+    "error": 0,
+    "triangles": 3207373,
+    "calls": 517,
+    "textures": 15
+  }
+}
