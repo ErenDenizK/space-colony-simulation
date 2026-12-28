@@ -32,7 +32,6 @@ Checked with Git on the evening of 28 December. Joined from the top, one at a ti
 
 | Branch | What it is | Before it goes in |
 |---|---|---|
-| `work/front` | One weather, steps 1 and 2, and the light of a storm (C28). Decision 0084 | Work in the tree is not committed yet. The storms that Eren loves become loved frames, and the first visit to a world falls on a clear day |
 | `work/places` | Places that the program proposes | [The trap below](#the-trap-beside-proposed-places). Its decision becomes 0086, because 0083 is taken |
 | `claude/mac-small-planets`, `a2845132` | Small planets drawn round, with whole clouds, and points for stars (C29) | Conflicts in `passes.ts` and `stage.ts`. Then the eighteen pictures of C29, a blind judge, the price, and all tests |
 | `claude/mac-noon-shadows`, `439d32b8` and `489a6b6b` | Short shadows reach the ground at noon (C9). `ac82ffa4` adds a dark line where small things stand | It stands on `568bea33`, the trial of noon, and is no quick merge: taken by itself, it conflicts in seven files of `src/view` today. Take it over by hand, without the rest of the trial |
@@ -78,6 +77,10 @@ The Mac session has a graphics card, and the lead has none. It watches the branc
   - **The way, for every world and no case of its own:** the core keeps a few weather systems, each with a place, a size, a way, and a strength. Rotation, wind, warmth of the sea, and dust decide what kind they are. The clouds from space, the sky over the town, rain, wind, and wet ground all read the same list. A front passes, a dust storm begins in one region and sometimes takes the planet, and under a star that never moves the rain stays at its place.
   - **What can be known beforehand:** a front that is on its way is seen from space and by the people about three to five days ahead (our choice, to be tried). How strong it will be here stays rough, and small showers come without a warning. Beyond some ten days, only the season says something. The log never tells how long a storm will last, as today ([0074](../decisions/0074-nobody-knows-the-end.md)).
   - **First gate:** one front on Maren at one moment, from space, from the hill, and from the street. A stranger has to find the town's weather in the picture from space. Then Mars with dust that begins in one region, then TRAPPIST-1e.
+  - **Step 1 is built** (28 December, [0084](../decisions/0084-one-weather.md)): a storm stands over its town as a low with an arm of cloud, on every world whose storms are made of clouds, and each shower is a band that turns around it.
+  - **Step 2, motion, is built as well:** clouds, their shade, their mirror image, and the showers go with one wind and one clock, lows are born and fade, and a storm comes, stands, and leaves. The town no longer lies in a gap for ever, so its days are open, broken, or gray. The first visit to a world rests on a clear day. Open: a sky of its own for each of two futures, and the small globe of the interface. Next is step 3, rain at its place and dust.
+  - **A second round repaired what a stranger and a doubter found** (28 December, listed on [its page](one-weather.md)): showers no longer flash across the view from space, clouds no longer leap when a storm is forgotten or pulse while years race by, and a lamp of the night no longer shines through a closed sky. Eren has to see eight loved frames that moved to clear days, and to say how often a town may be gray.
+  - **The light of a storm is built as well** (28 December, [how it works and how rare it is](one-weather.md#the-light-of-a-storm)): it closes in teal, flashes from within, and opens under a low star, with a bow where rain and star agree. Eren wanted all three. A question for him: ordinary lows bring no rain, so a bow on Maren comes once in thousands of evenings.
   - It is one piece of work with the rain and the wet ground of C25 and begins when the trials that run now have ended.
   - **Beside it, one look for the whole:** the same place at the same moment from space, from the air, and from the street, on several worlds, with a list of what does not agree. The view of the whole system belongs to it: it is true to scale, and today it is almost black.
 - **C29. From near and from afar, one and the same.** The look for the whole that C28 names was done on 27 December: Mars, TRAPPIST-1e, and Maren at one moment, in six pictures each from the planet down to the street, on the Mac. Shape of coast, hills, volcano, and town agree at each step. Besides the weather, [two things did not](../look/near-and-far.jpg). The town that glowed by day is repaired ([upper before, lower after](../look/town-by-day.jpg)). Left:
@@ -281,6 +284,18 @@ First pictures of [the eight features](worlds-worth-choosing.md) on 28 December 
 - **With a free eye about 900 m from the town,** rocks float above the ground.
 - **From space, winter and summer look almost alike.**
 
+### Left by one weather
+
+Found on 28 December by somebody who did not build it. None of it held up the merge.
+
+| What | Where | What is known |
+|---|---|---|
+| Clouds near the horizon end in straight upright edges and combed streaks, and one has a hard diagonal edge | `volcano-noon`, r349 at a low star, `home-trappist-1e` | The clearest flaw of the new sky by day. The main line has softer clouds there. Cause not looked for |
+| The walk on the shore is darker than on the main line: 64 of 255 against 86 on average | `shore-walk` | The storm above takes light. Eren has to see the pair and choose |
+| Pictures near the ground take about a tenth longer | A walk through the built page: 76 ms against 62 to 68 while walking, 97 to 101 against 80 to 84 on the way to a street | Two walks of each. A guess: the longer pass of the air |
+| Single stops of 0.26 to 0.32 s where 0.25 are allowed | Another luck at 12 s, first days at 27 s, another world at 2 s | Each in some walks and not in others. The main line had 0.39 s once on the same day, at another place |
+| The very first visitor waits longer than the 35 s that are allowed | The opening, with a card that knows no program | Not only here, see [one weather](one-weather.md#what-step-2-does) |
+
 ## How sessions work together
 
 [`CLAUDE.md`](../../CLAUDE.md) has the rules. For a session of its own beside the lead:
@@ -296,7 +311,7 @@ Some pages were written for a stage that is over. Where they disagree with this 
 
 - [Batch 1](../batches/01-foundation.md), [batch 1b](../batches/01b-objects.md), and [batch 2](../batches/02-depth.md) tell the story of finished tasks. Their hours, their numbers of helpers, and "no ultracode" no longer apply. Their limits do: nothing goes to `main`, nothing is published, no money is spent, nothing personal is written down, and nobody claims what was not run.
 - The look is settled: [docs/look/choice.md](../look/choice.md) wins over [the art directions](../art-directions.md) and the three directions in [visual-direction](../visual-direction/README.md).
-- The numbers of decisions 0001 to 0039 and 0060 to 0062 are taken. The interface uses 0040 to 0049, the camera and the eyes use 0050 to 0059. 0063 to 0082 are taken as well. 0084 belongs to a branch that is [not joined yet](#finished-and-not-joined), and `work/places` gets 0086, and people in company on the Mac 0087. The next free one is 0088.
+- The numbers of decisions 0001 to 0039 and 0060 to 0062 are taken. The interface uses 0040 to 0049, the camera and the eyes use 0050 to 0059. 0063 to 0082 and 0084 are taken as well. `work/places` gets 0086, and people in company on the Mac 0087. The next free one is 0088.
 
 ## For Eren
 

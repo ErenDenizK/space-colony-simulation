@@ -96,6 +96,8 @@ const NEARLY_THERE = 0.02;
 const WINDOW_SECONDS = 10;
 /** Height of the star once people live there: dusk, so that their windows can be seen. */
 const SETTLED_SINE = -0.1;
+/** Days after a landing among which the page looks for a clear one. */
+const CLEAR_WITHIN_DAYS = 6;
 /** Seconds in which the first evening falls, for an eye on its way down, and for one in place. */
 const EVENING_ON_THE_WAY = 9;
 const EVENING_SECONDS = 4;
@@ -1325,7 +1327,7 @@ export class Visit {
     const tell = (): void => curtain?.say(wordsForCard(view.stage.readiness));
     tell();
     const telling = setInterval(tell, 400);
-    await view.stage.ready();
+    await view.prepared();
     clearInterval(telling);
     if (wanted !== this.planet) return;
     this.worldReady = true;
@@ -1426,6 +1428,17 @@ export class Visit {
     window.history.replaceState(null, '', address);
   }
 
+  /**
+   * The first day after the landing on which the sky before the hill is open, or day 0 if none is near. The
+   * eye comes to rest there, and a gray deck would be the first that somebody sees of a world.
+   */
+  private clearDay(): number {
+    const [, next] = this.telling.beats;
+    // Nothing that the story tells may be passed over.
+    const within = Math.min(CLEAR_WITHIN_DAYS, this.lastDay, (next?.day ?? Infinity) - 1);
+    return this.view.clearDayFrom(0, within);
+  }
+
   /** Lets the star sink after the landing. Where it never moves, nothing happens. */
   private startEvening(): void {
     const { parameters } = this.planet;
@@ -1497,8 +1510,10 @@ export class Visit {
     const person = now.people[this.sharedLife ?? -1];
     this.sharedLife = null;
     const asked = options.has('still') || Boolean(question) || person !== undefined;
-    this.opening.begin({ world: this.base.id, asked, calm: this.view.calm });
-    this.moveTo((this.stillYear ?? 0) * DAYS_PER_YEAR);
+    const arrival = { world: this.base.id, asked, calm: this.view.calm };
+    const isFree = !this.shared && this.opening.choosesDay(arrival);
+    this.opening.begin(arrival);
+    this.moveTo(isFree ? this.clearDay() : (this.stillYear ?? 0) * DAYS_PER_YEAR);
     if (this.opening.isOn) this.chooseWindow();
     this.playFrom(this.opening.isOn ? 1 : 'rest');
     if (!options.has('hour')) this.startEvening();
