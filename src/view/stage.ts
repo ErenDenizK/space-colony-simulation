@@ -78,7 +78,7 @@ import { PAGE_VERTEX } from './shaders/pages.ts';
 import { UNSEEN_FRAGMENT } from './shaders/unseen.ts';
 import { climateAt, pressed, type ClimateLook, type Look, type Medium, type Rgb } from './look.ts';
 import { wallsAround } from './objects/frame.ts';
-import { onArrival } from './objects/library.ts';
+import { askForPlainest, onArrival } from './objects/library.ts';
 import { MOTIONS } from './objects/motions.ts';
 import { MAX_LAMPS, type ObjectModel } from './objects/model.ts';
 import { Town, NO_ROOM } from './town.ts';
@@ -997,8 +997,8 @@ export class Stage {
       return [solid, torn, bars, lines, films];
     });
     this.town = this.addTown();
-    onArrival(() => {
-      for (const town of this.towns) town.forget();
+    onArrival((what) => {
+      if (what) for (const town of this.towns) town.arrive(what);
       this.onChange();
     });
     this.scene.matrixWorldAutoUpdate = false;
@@ -1400,6 +1400,7 @@ export class Stage {
     // three.js would ask for errors at the first use and wait for the answer. `Programs` asks when
     // the card is done.
     this.renderer.debug.checkShaderErrors = false;
+    askForPlainest();
   }
 
   /** Resolves when the first picture of this planet can be drawn, or at once if the page waits. */
@@ -2668,7 +2669,9 @@ export class Stage {
     for (const { town } of parts) {
       town.hold();
       this.float(town);
-      if (near) town.prepare(this.world, eye, ground);
+      if (near) town.prepare(this.world, eye, ground, !this.foresees);
+      // Whoever draws only on demand has to come back for the rest.
+      if (near && town.isBehind) this.onChange();
     }
     this.layNearGround(nearPatch(eye, ground), near);
     this.freezeSea(eye);
@@ -2791,7 +2794,7 @@ export class Stage {
     each(this.sceneTarget, () => {
       if (near)
         for (const { town } of parts)
-          if (town.solids.visible) town.choose(camera, perRadian / this.scale);
+          if (town.solids.visible) town.choose(camera, perRadian / this.scale, this.foresees);
       renderer.setRenderTarget(this.sceneTarget);
       renderer.setClearColor(0x000000, 0);
       renderer.clear(true, true, false);
