@@ -13,20 +13,19 @@ import { clamp, lerp, smoothstep } from '../core/math.ts';
 import { RandomStream } from '../core/random.ts';
 import { namesOnRail, overlook, planAtSea, type Fleet, type Overlook } from './afloat.ts';
 import { DECK, DECK_STEP, Rafts, type Watch } from './aloft.ts';
-import { blocksInSteps } from './blocks.ts';
-import { stonesInSteps, type Remembered } from './graves.ts';
+import { scatterBlocks } from './blocks.ts';
+import { layStones, type Remembered } from './graves.ts';
 import { keptOnDecks } from './deck-life.ts';
 import { planDeckWays, type AtRail } from './deck-ways.ts';
-import { heapAt, lookoutInSteps, standOn, type Lookout } from './lookout.ts';
+import { chooseLookout, heapAt, standOn, type Lookout } from './lookout.ts';
 import type { Pattern } from './look.ts';
 import { layLines } from './moorings.ts';
 import { objectModel, type ObjectKind } from './objects/catalog.ts';
 import { CRATES, dugDepth } from './objects/homes.ts';
 import type { Movement } from './objects/motions.ts';
 import { RACK_STEPS } from './objects/racks.ts';
-import { planPathsInSteps, type WornPath } from './paths.ts';
+import { planPaths, type WornPath } from './paths.ts';
 import type { Pad } from './settling.ts';
-import { atOnce } from './work.ts';
 import type { Blocks } from './terrain.ts';
 
 export interface Placement {
@@ -63,9 +62,6 @@ export interface Placement {
   from?: number;
   /** Row of the house that it is a part of. It rises and vanishes with it. */
   on?: number;
-  /** Which place beside that house it takes, and the day on which something first stood there. */
-  spot?: 'stay' | 'work';
-  since?: number;
   /** Row of the house whose lamps light it, for people indoors. */
   host?: number;
   /** For what moves outside: whether its lamps are off, and how neglected it looks, packed. */
@@ -75,6 +71,8 @@ export interface Placement {
   person?: number;
   /** It stands on the heap of soil, so what is heaped around it has that color too. */
   dug?: boolean;
+  /** For what moves outside: how much of it is there, from 0 to 1. Without it, that is all. */
+  built?: number;
   /** Colors of a person indoors, as `figureOf` packs them. */
   dyes?: number;
 }
@@ -97,6 +95,8 @@ export interface SettlementPlan {
   crossed?: ReadonlyMap<number, readonly number[]>;
   /** The same place on a town in the air, with everything that hangs around it. */
   aloft?: Watch;
+  /** The middle of the edge of the yard from which people come, with the direction into it. */
+  gate?: { spot: readonly [x: number, z: number]; heading: number };
   /** Ground that people leveled for more than one thing, or around it. */
   leveled?: readonly Pad[];
 }
@@ -598,11 +598,7 @@ function groundSlots(
   };
 }
 
-export const planSettlement = (...town: Parameters<typeof settlementInSteps>): SettlementPlan =>
-  atOnce(settlementInSteps(...town));
-
-/** The same, with room for a picture after every few buildings. */
-export function* settlementInSteps(
+export function planSettlement(
   structures: readonly Structure[],
   probe: GroundProbe,
   /** Null where decks float in the air. */
@@ -614,12 +610,12 @@ export function* settlementInSteps(
   /** Where the wind comes from, as an angle around y. */
   windward = front + 0.5 + Math.PI,
   homes: Homes = new Map(),
-): Generator<void, SettlementPlan> {
+): SettlementPlan {
   if (pattern === 'sea')
     return planOnRafts(structures, front, (x, z) => probe(x, z).y, homes, heap.stones);
   return pattern === null
     ? planFloating(structures, front, key, homes)
-    : yield* planOnGround(structures, probe, pattern, front, windward, key, heap, homes);
+    : planOnGround(structures, probe, pattern, front, windward, key, heap, homes);
 }
 
 /** A place straight ahead of somebody on the heap, in meters from its edge. */
@@ -637,7 +633,7 @@ interface Circle {
   r: number;
 }
 
-function* planOnGround(
+function planOnGround(
   structures: readonly Structure[],
   probe: GroundProbe,
   pattern: Pattern,
@@ -646,7 +642,7 @@ function* planOnGround(
   key: string,
   heap: HeapPlan,
   homes: Homes,
-): Generator<void, SettlementPlan> {
+): SettlementPlan {
   const slots = groundSlots(pattern, front, windward, probe, key);
   const heightAt = (x: number, z: number): number => probe(x, z).y;
   const { growing = false } = heap;
@@ -654,10 +650,9 @@ function* planOnGround(
   const scale = growing ? ROOM.scale : heap.scale;
   const room = growing ? ROOM.stones : heap.stones.length;
   const expected = growing ? townToCome(structures) : structures;
-  yield;
-  let town = yield* layTown(expected, homes, probe, pattern, front, slots, []);
+  let town = layTown(expected, homes, probe, pattern, front, slots, []);
   const { found } = town;
-  const lookout = yield* lookoutInSteps(
+  const lookout = chooseLookout(
     town.placements.map(({ kind, variant, x, y, z }) => {
       const { width, depth } = objectModel(kind, variant);
       return { x, y, z, radius: Math.hypot(width, depth) / 2, home: kind === 'house' };
@@ -671,7 +666,6 @@ function* planOnGround(
     heap.giant,
     heap.bySea ? heap.scale : null,
   );
-  yield;
   let inView: Partial<Record<Shown, Slot>> = {};
   const reserved: Circle[] = [];
   const scenery: Placement[] = [];
@@ -684,11 +678,11 @@ function* planOnGround(
       r: 34 * scale,
     }));
     // The heap needs its room, and so does whoever looks over its edge.
-    inView = yield* placesInView(town, under, lookout, scale, probe);
-    town = yield* layTown(expected, homes, probe, pattern, front, slots, under, inView, found);
+    inView = placesInView(town, under, lookout, scale, probe);
+    town = layTown(expected, homes, probe, pattern, front, slots, under, inView, found);
     const { fixed } = town;
-    const field = (stones: readonly Remembered[]): Generator<void, Placement[]> =>
-      stonesInSteps(
+    const field = (stones: readonly Remembered[]): Placement[] =>
+      layStones(
         stones,
         lookout,
         scale,
@@ -700,11 +694,11 @@ function* planOnGround(
         key,
         room,
       );
-    const stones = yield* field(heap.stones);
+    const stones = field(heap.stones);
     // Nobody builds on the field, or in front of it, or right below the eyes of whoever looks at the
     // town. So the homes find their places once more.
     const kept = growing
-      ? yield* field(Array.from({ length: room }, () => ({ day: 0, size: 1 })))
+      ? field(Array.from({ length: room }, () => ({ day: 0, size: 1 })))
       : stones;
     const below = [30, 62].map((far) => ({ ...away(lookout, far), r: 0.55 * far }));
     const lanes = kept.flatMap(({ x, z }) =>
@@ -724,18 +718,16 @@ function* planOnGround(
   if (growing) {
     // Rocks lie where they lie. Whoever builds there clears them away.
     const land = [...town.taken, ...reserved];
-    yield* blocksInSteps(boulders, probe, (x, z, r) => isFree(land, x, z, r), key);
+    scatterBlocks(boulders, probe, (x, z, r) => isFree(land, x, z, r), key);
   }
   if (growing || lookout)
-    town = yield* layTown(structures, homes, probe, pattern, front, slots, reserved, inView, found);
+    town = layTown(structures, homes, probe, pattern, front, slots, reserved, inView, found);
   const { placements, taken } = town;
   placements.push(...scenery);
-  yield;
-  const paths = yield* planPathsInSteps(placements, key);
-  yield;
+  const paths = planPaths(placements, key);
   if (growing)
     placements.push(...boulders.filter(({ x, z, scale: size }) => isFree(taken, x, z, size + 7)));
-  else yield* blocksInSteps(placements, probe, (x, z, r) => isFree(taken, x, z, r), key);
+  else scatterBlocks(placements, probe, (x, z, r) => isFree(taken, x, z, r), key);
   return { placements, paths, front, lookout };
 }
 
@@ -775,13 +767,13 @@ function sizeOf(kind: Shown): { width: number; depth: number; height: number; re
  * Places for the shelves with spare parts, the first greenhouse, and the first workshop, in front of
  * the homes or beside them. All others lie behind the homes, where nobody on the heap sees them.
  */
-function* placesInView(
+function placesInView(
   town: { placements: readonly Placement[]; fixed: readonly Circle[] },
   heap: readonly Circle[],
   lookout: Lookout,
   scale: number,
   probe: GroundProbe,
-): Generator<void, Partial<Record<Shown, Slot>>> {
+): Partial<Record<Shown, Slot>> {
   // Homes make room for them, because the town is laid out once more.
   const taken: Circle[] = [...town.fixed, ...heap];
   // From a heap that is still growing, more is hidden.
@@ -803,8 +795,7 @@ function* placesInView(
     const { width, depth, height, reach } = sizeOf(kind);
     let best: Slot | null = null;
     let bestSide = 0;
-    for (let far = NEAREST; far <= 280; far += 5) {
-      yield;
+    for (let far = NEAREST; far <= 280; far += 5)
       for (let step = -ASIDE.most; step <= ASIDE.most; step += 0.02) {
         const at = place(lookout.heading, step, far);
         const [x, z] = [lookout.x + at.x, lookout.z + at.z];
@@ -835,7 +826,6 @@ function* placesInView(
         best = slot;
         bestSide = own.aside < 0 ? 0 : 1;
       }
-    }
     if (!best) continue;
     places[kind] = best;
     taken.push({ x: best.x, z: best.z, r: reach + 4 });
@@ -844,17 +834,8 @@ function* placesInView(
   return places;
 }
 
-interface TownLaid {
-  placements: Placement[];
-  /** Which structure found which place in its district. */
-  found: Map<number, Slot>;
-  /** Ground that is not free, and the part of it that was so before the first house. */
-  taken: Circle[];
-  fixed: Circle[];
-}
-
 /** Finds a place for every structure of a town, in the order in which they were built. */
-function* layTown(
+function layTown(
   structures: readonly Structure[],
   homes: Homes,
   probe: GroundProbe,
@@ -866,7 +847,14 @@ function* layTown(
   chosenPlaces: Partial<Record<Shown, Slot>> = {},
   /** Places from the first time the town was laid out. Whatever is not in the way stays there. */
   before: ReadonlyMap<number, Slot> = new Map<number, Slot>(),
-): Generator<void, TownLaid> {
+): {
+  placements: Placement[];
+  /** Which structure found which place in its district. */
+  found: Map<number, Slot>;
+  /** Ground that is not free, and the part of it that was so before the first house. */
+  taken: Circle[];
+  fixed: Circle[];
+} {
   const next: Record<District, number> = {
     homes: 0,
     works: 0,
@@ -1012,7 +1000,6 @@ function* layTown(
     }
     // On a narrow beach, a wet floor is still better than no home.
     const chosen = choose(structure, false) ?? choose(structure, true);
-    yield;
     if (!chosen) continue;
     used.add(chosen);
     found.set(structure.id, chosen);

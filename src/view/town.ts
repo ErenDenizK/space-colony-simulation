@@ -45,7 +45,7 @@ import { GroundMap, nearPatch, NOTHING } from './ground-map.ts';
 import { beamOf, KeptDepths, partsOf } from './kept-depths.ts';
 import type { Rgb } from './look.ts';
 import { dazzledBy, landShare, type Pane } from './night.ts';
-import { isTakenApart, TONE_ROOM, withBuilt } from './marks.ts';
+import { isTakenApart, TONE_ROOM, toneBuilt, withBuilt } from './marks.ts';
 import { standing } from './unfolding.ts';
 import { wreckIn } from './neglect.ts';
 import { objectModel, type ObjectKind } from './objects/catalog.ts';
@@ -278,7 +278,6 @@ export class Town {
   private placements: readonly Placement[] = [];
   private grown: number[] = [];
   private worn: number[] = [];
-  private tones: readonly number[] = [];
   /** What the past has left on each building, packed. */
   private marks: number[] = [];
   private aprons: number[] = [];
@@ -462,11 +461,6 @@ export class Town {
     this.floor.forget();
   }
 
-  /** What draws the map of heaped and trodden ground. See `GroundMap.layers`. */
-  get settledLayers(): readonly Mesh[] {
-    return this.settled.layers;
-  }
-
   /** All programs that draw the maps of its ground. */
   get programs(): RawShaderMaterial[] {
     return [...this.settled.programs, ...this.floor.programs];
@@ -613,13 +607,6 @@ export class Town {
     this.copiesStale = true;
   }
 
-  /** How much light the walls of each thing throw back, against the design. By row, like the wear. */
-  setTones(tones: readonly number[]): void {
-    if (tones.every((value, row) => value === this.tones[row])) return;
-    this.tones = tones;
-    this.copiesStale = true;
-  }
-
   /** Hands every copy to the graphics card. */
   private arrangeCopies(): void {
     this.copiesStale = false;
@@ -647,7 +634,7 @@ export class Town {
           this.worn[row]!,
           random.uniform(),
           p.dyes ??
-            random.between(0.9, 1.06) * (this.tones[row] ?? 1) +
+            random.between(0.9, 1.06) +
               TONE_ROOM * withBuilt(this.marks[row]!, built, this.aprons[row]!),
         ],
         scale: p.scale,
@@ -655,6 +642,22 @@ export class Town {
       });
     });
     this.copies.set(copies);
+  }
+
+  /**
+   * Changes a few rows of `setSettlement`: how much of each stands, and which version it is. Nothing
+   * is laid out anew for that, so people may do it in any picture.
+   */
+  restate(rows: ReadonlyMap<number, { variant: number; grown: number }>): void {
+    if (rows.size === 0) return;
+    this.placements = this.placements.map((p, row) => {
+      const now = rows.get(row);
+      if (!now) return p;
+      this.grown[row] = now.grown;
+      return now.variant === p.variant ? p : { ...p, variant: now.variant };
+    });
+    this.copiesStale = true;
+    this.shadowsStale = true;
   }
 
   /**
@@ -693,7 +696,7 @@ export class Town {
         raisedRow(this.placements.length + (p.dark ? 1 : 0), p.up),
         p.neglect ?? 0,
         luckOf(p),
-        p.dug ? 2 : 1,
+        toneBuilt(p.dug ? 2 : 1, p.built ?? 1),
       ],
       scale: p.scale,
       motion: p.motion,
@@ -723,7 +726,7 @@ export class Town {
     this.strewn.set(
       this.stones.map((p) => ({
         model: objectModel(p.kind, p.variant),
-        matrix: placed(p, turn, p.flat),
+        matrix: placed(p, turn),
         state: [this.placements.length, 0, p.chance, 1],
         scale: p.scale,
         motion: undefined,

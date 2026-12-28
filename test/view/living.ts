@@ -13,8 +13,7 @@ import { isTakenApart } from '../../src/view/marks.ts';
 import { wreckIn } from '../../src/view/neglect.ts';
 import { MAX_LAMPS } from '../../src/view/objects/model.ts';
 import type { Movement } from '../../src/view/objects/motions.ts';
-import type { Place } from '../../src/view/reading.ts';
-import { atOnce } from '../../src/view/work.ts';
+import { atOnce, type Place } from '../../src/view/reading.ts';
 import type { WornPath } from '../../src/view/paths.ts';
 import type { Placement, SettlementPlan } from '../../src/view/settlement.ts';
 import { padLift, trampled, type Settling } from '../../src/view/settling.ts';
@@ -68,13 +67,21 @@ export class Told {
     this.wear = rows.map(wear);
     this.marks = rows.map(marks);
   }
+  restate(rows: ReadonlyMap<number, { variant: number; grown: number }>): void {
+    const growth = [...this.growth];
+    this.placements = this.placements.map((p, row) => {
+      const now = rows.get(row);
+      if (!now) return p;
+      growth[row] = now.grown;
+      return { ...p, variant: now.variant };
+    });
+    this.growth = growth;
+  }
   tread(seconds: number | null): boolean {
     const stretches = this.streets.at(seconds);
     if (stretches) this.stretches = stretches;
     return stretches !== null;
   }
-  setTones(): void {}
-
   setWear(wear: readonly number[]): void {
     this.wear = wear;
   }
