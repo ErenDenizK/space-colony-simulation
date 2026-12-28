@@ -480,3 +480,8 @@ An entry is a few lines: what happened, why, and what it cost or saved. Name the
 - **A browser without a window never hides a page.** Another tab in front, a minimized window, and a frozen page changed nothing. The walk now tells the page itself.
 - **The first picture after a click is no answer, and neither is the first change.** Clocks and lists change all the time, and an eye in flight follows the hand before. Only what had kept still counts, and a hand counts only from rest.
 - **Whoever wraps the page into another one loses what the page does first.** The start page opened the program inside of itself, and would have hidden the still picture just where Eren enters.
+
+## 2026-12-28: Five branches against freezing become one
+
+- **The place where a page waits is not always the cause.** A profile put 413 ms into the small globe, because it asked the card for something. It draws without the card now and takes 6 ms, and the same stop came back at the same moment, 660 ms long. Walk again after a repair before calling it one.
+- **Join first, then look for what is left.** Two of the longest stops, the search for a window and a slow way to fill an array, belonged to none of the branches. They showed only once the larger ones were gone.
