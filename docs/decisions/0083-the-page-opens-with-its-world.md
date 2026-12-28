@@ -18,7 +18,7 @@ After the first picture, more stops came. On Apple cards, a finished program sti
 
 **The live picture comes when the card has drawn it,** not when it was asked for. It fades in from the same eye. A visitor who has asked for less motion gets the same short fade.
 
-**No click is lost.** A colony needs no land to be computed, so "Settle here" begins at once, and the page says that the colony lands by itself. The same holds for an address with `settle`.
+**No click is lost.** A colony needs no land to be computed, so "Settle here" begins at once, and the page says that the colony lands by itself. The same holds for an address with `settle`. Until its town has landed, the address stays as it was asked for, so that a reload in between does not lose the town.
 
 **Each program draws once out of sight** (`src/view/first-draws.ts`): one triangle without size, into a tiny image of the same kind, with corners that lie in memory the same way. Most of it happens behind the still picture, and the rest while nobody touches anything or while the eye waits on its way down. There is one at a time, and the next waits until the card is done with the last.
 
@@ -34,7 +34,7 @@ After the first picture, more stops came. On Apple cards, a finished program sti
 
 **A long draw never follows a long one,** as far as there are short ones to come between them. While the card builds a program, the whole graphics process of Chrome stands still, also with everything that moves by CSS alone. A film of the opening showed it: in each long gap, no new frame came to the screen. So no sign can move by itself, and the order has to give one: after every draw above 40 ms, the page gets 20 ms to show the count, and 100 ms between two long ones.
 
-**An eye meets one new kind of object in each picture.** The first real draw with a material still takes the M1 Pro 45 to 75 ms, although a triangle without size was drawn with exactly the same settings before. Why is not known. Five in one picture stood still for a third of a second. While an eye opens, its picture is still faint, so what comes a moment later is hardly seen. Of four stops of 0.27 to 0.34 s, one of 0.26 to 0.29 s is left, when somebody opens the first eye. Its first picture draws only the ground, and that did not make it shorter.
+**An eye meets one new program in each picture.** The first real draw with a program still takes the M1 Pro 45 to 75 ms, although a triangle without size was drawn with exactly the same settings before. Why is not known. Five in one picture stood still for a third of a second. At first it counted materials. Every design has its own, but nearly all share a few programs, so a town came in piece by piece over more than a hundred pictures. While an eye opens, its picture is still faint, so what comes a moment later is hardly seen. Of four stops of 0.27 to 0.34 s, one of 0.26 to 0.29 s is left, when somebody opens the first eye. Its first picture draws only the ground, and that did not make it shorter.
 
 **In the live picture, a first draw comes only when somebody waits for it or when nobody is there.** Once a draw has shown that the card is new, the rest waits until nobody has touched anything for three seconds, time stands still, and no way is under way. A card that has shown nothing of the kind goes on as before, in calm moments, because each draw takes it some milliseconds.
 
@@ -45,6 +45,8 @@ After the first picture, more stops came. On Apple cards, a finished program sti
 **Rain comes later.** A shower needs programs of its own, and ground that knows of water. Until all of them have drawn once, no drop falls, and the ground stays dry.
 
 **The shore goes first.** Its program holds land, waves, water, and ice, and its first draw takes an M1 Pro 1.7 s, while plain ground takes 0.46 s and an object 0.8. Nothing that runs beside it makes it longer, and no single part of it is to blame: without the light of the water, it would still take 1.4 s. So it is drawn behind the still picture. The one with the land from far above in it does all of the way down. The smaller ones would only make each picture a little cheaper, so a card that takes more than 0.4 s for a first draw never gets to them. Whoever puts more into this program should measure that time.
+
+**Only a page in front learns about its card.** A browser slows a hidden page down, and one slow draw in it would make a known card look like a new one. So the page forgets the times of draws during which it was hidden (`src/view/front.ts`).
 
 **Until a program is warm, a picture does without it.** The ground takes the next larger program (`drawersOf` in `src/view/afar.ts`), the maps of the town stay as they were, and things of the town are left out as long as the eye waits high above them.
 
