@@ -78,7 +78,7 @@ import { PAGE_VERTEX } from './shaders/pages.ts';
 import { UNSEEN_FRAGMENT } from './shaders/unseen.ts';
 import { climateAt, pressed, type ClimateLook, type Look, type Medium, type Rgb } from './look.ts';
 import { wallsAround } from './objects/frame.ts';
-import { askForPlainest, decodeWith, onArrival } from './objects/library.ts';
+import { askForPlainest, onArrival } from './objects/library.ts';
 import { MOTIONS } from './objects/motions.ts';
 import { MAX_LAMPS, type ObjectModel } from './objects/model.ts';
 import { Town, NO_ROOM } from './town.ts';
@@ -533,10 +533,15 @@ function climateTexture(climate: ClimateLook): DataTexture {
   return texture;
 }
 
-function layTexture(lay: WorldData['lay']): DataTexture {
-  const { values, size } = lay ?? { values: new Float32Array(4), size: 1 };
-  const half = Uint16Array.from(values, (value) => DataUtils.toHalfFloat(value));
-  const texture = new DataTexture(half, size, size, RGBAFormat, HalfFloatType);
+function layTexture({ lay, layHalves }: Pick<WorldData, 'lay' | 'layHalves'>): DataTexture {
+  const size = lay?.size ?? 1;
+  const texture = new DataTexture(
+    layHalves ?? new Uint16Array(4),
+    size,
+    size,
+    RGBAFormat,
+    HalfFloatType,
+  );
   texture.minFilter = LinearFilter;
   texture.magFilter = LinearFilter;
   texture.unpackAlignment = 1;
@@ -628,8 +633,8 @@ function wholeScreen(): BufferGeometry {
 }
 
 /** Whether pages can hold the skin of a world. Clouds have none. */
-function isKeepable({ look }: WorldData): boolean {
-  return !look.cloudWorld && !look.landless;
+function isKeepable({ pageMap }: WorldData): boolean {
+  return pageMap !== null;
 }
 
 /** Farther from the town, or for a wider piece of ground, nobody looks whether it has craters. */
@@ -1376,7 +1381,7 @@ export class Stage {
     set('uSeam', new Vector4(...look.ground.seamColor, look.landforms.plates));
     set('uDuneShade', look.duneShade);
     set('uSoil', new Vector3(...world.soil));
-    this.layTexture = layTexture(world.lay);
+    this.layTexture = layTexture(world);
     set('uLay', this.layTexture);
     set('uLayHalf', world.lay?.half ?? 0);
     // Loaded now. In the middle of the first shadow pass, three.js would draw with the wrong map.
@@ -1457,11 +1462,9 @@ export class Stage {
     this.foresees = true;
     this.work = work;
     for (const town of this.towns) town.work = work;
-    this.eyes.work = work;
     // three.js would ask for errors at the first use and wait for the answer. `Programs` asks when
     // the card is done.
     this.renderer.debug.checkShaderErrors = false;
-    decodeWith(work);
     askForPlainest();
   }
 
@@ -1741,13 +1744,14 @@ export class Stage {
 
   /** Gives the pages the ground that they show. */
   private layPages(world: WorldData): void {
-    if (!this.pages || !isKeepable(world)) return;
+    if (!this.pages || !world.pageMap) return;
     const { attributes, index } = (this.terrain.children[0] as Mesh).geometry;
     const geometry = new BufferGeometry();
     geometry.attributes = attributes;
     geometry.setIndex(index);
-    const { look, frame, mesh } = world;
-    this.pages.setGround(mesh, { radius: look.radius, distance: frame.distance }, geometry);
+    const { look, frame, mesh, pageMap } = world;
+    const planet = { radius: look.radius, distance: frame.distance };
+    this.pages.setGround(mesh, pageMap, planet, geometry);
   }
 
   /** Lets the ground read its pages, or work everything out for each pixel, and look as it does from orbit. */

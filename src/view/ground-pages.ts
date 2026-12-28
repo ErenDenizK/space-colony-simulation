@@ -35,29 +35,20 @@ import { smoothstep } from '../core/math.ts';
 import { drawnGround } from './drawn-ground.ts';
 import { SKETCHED_PRINTS } from './floor.ts';
 import { touches, type GroundMap } from './ground-map.ts';
-import {
-  PageBook,
-  onMap,
-  parentOf,
-  squareAt,
-  texelOf,
-  widthOf,
-  type Page,
-  type Square,
-} from './pages.ts';
+import { PageBook, parentOf, texelOf, widthOf, type Page, type Square } from './pages.ts';
 import {
   PAGE_LEVELS,
   PAGE_SIDE,
   PAGE_STRETCH,
-  PAGE_VERTEX,
   SKETCHED_TO,
   SKETCHES,
   SKETCH_SIDE,
   TABLE_SIDE,
-  packedPage,
-} from './shaders/pages.ts';
+} from './page-sizes.ts';
+import { PAGE_VERTEX, packedPage } from './shaders/pages.ts';
 import { TERRAIN_FRAGMENT } from './shaders/terrain.ts';
-import { GROUND_PATCHES, type TerrainMeshData } from './terrain-mesh.ts';
+import { hasLand, type Corner, type Piece, type PageMap } from './page-map.ts';
+import type { TerrainMeshData } from './terrain-mesh.ts';
 import type { Town } from './town.ts';
 
 /** Pages with finer texels than this show what the light of the hour does to small relief, in meters. */
@@ -96,8 +87,6 @@ const FLAT = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
 /** What the pages have to know about the town that they lie under. */
 export type Skin = Pick<Town, 'floor' | 'settled'>;
 
-type Corner = [x: number, z: number];
-
 export class GroundPages {
   /** Draws all pages at once, however long that takes, instead of a few in each picture. */
   isPatient = false;
@@ -128,7 +117,7 @@ export class GroundPages {
   private eye = new Vector3();
   /** The whole ground. Its groups are the pieces that the next page needs. */
   private readonly ground = new Mesh();
-  private pieces: Piece[] = [];
+  private pieces: readonly Piece[] = [];
   /** The town whose ground the pages show, and up to which change of it. */
   private town: { settled: GroundMap; version: number } | null = null;
   /** What the pages were last chosen for. */
@@ -196,21 +185,21 @@ export class GroundPages {
   }
 
   /**
-   * Takes the ground of another planet: `geometry` holds the corners and indices of its mesh. Of a
-   * world with a sea, only the land that no wave reaches is read from pages.
+   * Takes the ground of another planet: `geometry` holds the corners and indices of its mesh, and `map`
+   * says where they lie. Of a world with a sea, only the land that no wave reaches is read from pages.
    */
   setGround(
     mesh: TerrainMeshData,
+    map: PageMap,
     { radius, distance }: { radius: number; distance: number },
     geometry: BufferGeometry,
   ): void {
-    const corners = cornersOnMap(mesh, distance);
-    const isAtSea = mesh.patches.some(({ kinds }) => kinds);
-    const isLand = isAtSea ? dryPlaces(mesh, corners) : null;
-    this.pieces = piecesOf(mesh, corners, radius);
+    const { land } = map;
+    this.pieces = map.pieces;
     this.ground.geometry = geometry;
-    this.ground.material = [isAtSea ? this.materials.dryLand : this.materials.land];
+    this.ground.material = [land ? this.materials.dryLand : this.materials.land];
     const heightAt = drawnGround(mesh, radius * 0.88);
+    const isLand = land && ((square: Square) => hasLand(land, square));
     this.last = null;
     this.book.setGround({ radius, distance, heightAt, ...(isLand && { isLand }) });
     this.shades.clear();
@@ -492,124 +481,4 @@ function settledSquare(page: Square): Square {
 function middleOf({ level, x, z }: Square): Corner {
   const width = widthOf(level);
   return [(x + 0.5) * width, (z + 0.5) * width];
-}
-
-/** Where each corner of the mesh lies on the map, two numbers for each. */
-export function cornersOnMap(
-  { positions }: Pick<TerrainMeshData, 'positions'>,
-  distance: number,
-): Float32Array {
-  const corners = new Float32Array((positions.length / 3) * 2);
-  for (let i = 0; i < positions.length / 3; i += 1)
-    corners.set(
-      onMap(positions[i * 3]!, positions[i * 3 + 1]!, positions[i * 3 + 2]!, distance),
-      i * 2,
-    );
-  return corners;
-}
-
-/** Some neighboring triangles of the mesh, and their edges on the map. */
-export interface Piece {
-  /** First index, and how many follow. */
-  start: number;
-  count: number;
-  low: Corner;
-  high: Corner;
-}
-
-/** Indices in each piece. A page near the town needs only some of the triangles in a whole patch. */
-const PIECE = 3 * 256;
-
-/**
- * Cuts the ground into pieces. The point opposite the town has no place on the map: it is the whole
- * rim. The triangles around it would cover all pages, so they are left out.
- */
-export function piecesOf(
-  { indices, patches }: Pick<TerrainMeshData, 'indices' | 'patches'>,
-  corners: Float32Array,
-  radius: number,
-): Piece[] {
-  const pieces: Piece[] = [];
-  for (const { start, count } of patches.slice(0, GROUND_PATCHES)) {
-    let piece: Piece | null = null;
-    for (let i = start; i < start + count; i += 3) {
-      const [a, b, c] = [indices[i]! * 2, indices[i + 1]! * 2, indices[i + 2]! * 2];
-      const [ax, bx, cx] = [corners[a]!, corners[b]!, corners[c]!];
-      const [az, bz, cz] = [corners[a + 1]!, corners[b + 1]!, corners[c + 1]!];
-      const low: Corner = [Math.min(ax, bx, cx), Math.min(az, bz, cz)];
-      const high: Corner = [Math.max(ax, bx, cx), Math.max(az, bz, cz)];
-      if (Math.max(high[0] - low[0], high[1] - low[1]) > radius) {
-        piece = null;
-        continue;
-      }
-      if (!piece || piece.count >= PIECE) pieces.push((piece = { start: i, count: 0, low, high }));
-      piece.count += 3;
-      for (const axis of [0, 1] as const) {
-        piece.low[axis] = Math.min(piece.low[axis], low[axis]);
-        piece.high[axis] = Math.max(piece.high[axis], high[axis]);
-      }
-    }
-  }
-  return pieces;
-}
-
-/** Tells whether a square of the map holds any land that no wave reaches. */
-function dryPlaces(
-  { indices, patches }: Pick<TerrainMeshData, 'indices' | 'patches'>,
-  corners: Float32Array,
-): (square: Square) => boolean {
-  const squares = landSquares();
-  for (const { start, count, kinds } of patches.slice(0, GROUND_PATCHES))
-    for (let i = start; i < start + (kinds?.[0] ?? count); i += 3) {
-      const [a, b, c] = [indices[i]! * 2, indices[i + 1]! * 2, indices[i + 2]! * 2];
-      const [ax, bx, cx] = [corners[a]!, corners[b]!, corners[c]!];
-      const [az, bz, cz] = [corners[a + 1]!, corners[b + 1]!, corners[c + 1]!];
-      squares.add(
-        [Math.min(ax, bx, cx), Math.min(az, bz, cz)],
-        [Math.max(ax, bx, cx), Math.max(az, bz, cz)],
-      );
-    }
-  return squares.has;
-}
-
-/**
- * Finds the squares that hold land, from triangles. `add` takes the corners of one on the map, and
- * `has` says whether a square holds any of them.
- */
-export function landSquares(): {
-  add: (low: Readonly<Corner>, high: Readonly<Corner>) => void;
-  has: (square: Square) => boolean;
-} {
-  /** Squares that a triangle of their own size reaches, and squares with smaller ones in them. */
-  const reached = new Set<number>();
-  const holding = new Set<number>();
-  const widest = PAGE_LEVELS - 1;
-  return {
-    add: (low, high) => {
-      const wide = Math.max(high[0] - low[0], high[1] - low[1]);
-      let level = 0;
-      while (widthOf(level) < wide && level < widest) level += 1;
-      const width = widthOf(level);
-      for (let x = Math.floor(low[0] / width); x <= Math.floor(high[0] / width); x += 1)
-        for (let z = Math.floor(low[1] / width); z <= Math.floor(high[1] / width); z += 1) {
-          let square = squareAt(level, x, z);
-          if (reached.has(square.key)) continue;
-          reached.add(square.key);
-          while (!holding.has(square.key)) {
-            holding.add(square.key);
-            if (square.level === widest) break;
-            square = parentOf(square);
-          }
-        }
-    },
-    has: (square) => {
-      if (holding.has(square.key)) return true;
-      let one = square;
-      while (one.level < widest) {
-        one = parentOf(one);
-        if (reached.has(one.key)) return true;
-      }
-      return false;
-    },
-  };
 }

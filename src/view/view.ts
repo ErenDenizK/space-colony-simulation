@@ -518,13 +518,10 @@ export class ColonyView {
     this.turned = 0;
   }
 
-  /**
-   * Stays at the window of one person through all homes and years, or lets go of them. `isMoving` if
-   * `setMoment` comes at once, because bringing a large town up to date twice takes twice as long.
-   */
-  follow(person: number | null, isMoving = false): void {
+  /** Stays at the window of one person through all homes and years, or lets go of them. */
+  follow(person: number | null): void {
     this.colonies[0]?.follow(person);
-    if (!isMoving) this.refresh();
+    this.refresh();
   }
 
   /** Points the way down at one window, which has to stand in every future that is shown. */

@@ -11,8 +11,8 @@ import * as playwright from 'playwright';
 import type { BrowserContext, CDPSession, Page } from 'playwright';
 import type {} from '../../src/app/main.ts';
 import type { Answered } from './answers.ts';
-import { causesOf, paceOf, silentIn, type Freeze, type Step } from './numbers.ts';
-import { GAP_MS, hideProbe, probeFor, type Flow, type Noted } from './probe.ts';
+import { causesOf, paceOf, silentIn, usesIn, type Freeze, type Step } from './numbers.ts';
+import { GAP_MS, hideProbe, probeFor, type FirstUse, type Flow, type Noted } from './probe.ts';
 import { hotIn, namerFor, type Profile } from './profile.ts';
 import { countAt, serveBuild, type Road, type Served } from './serve.ts';
 import { STEPS } from './steps.ts';
@@ -53,6 +53,8 @@ export interface Visited {
   answers: Answered[];
   /** The largest images on the card, at the step after which there was the most. */
   largest: Noted['largest'];
+  /** What the card did for the first time, by the time since the step began. Only with causes. */
+  uses?: (FirstUse & { step: string })[];
   /** What the page or the server complained about, and steps that did not come to their end. */
   troubles: string[];
 }
@@ -216,7 +218,7 @@ class Visitor {
       await this.page.addInitScript(() =>
         Object.defineProperty(navigator, 'maxTouchPoints', { get: () => 5 }),
       );
-    await this.page.addInitScript(hideProbe, probeFor(wish.isBlind));
+    await this.page.addInitScript(hideProbe, probeFor(wish.isBlind, wish.profiles));
     this.devtools = isChromium ? await this.context.newCDPSession(this.page) : null;
     if (wish.profiles && this.devtools) {
       await this.devtools.send('Profiler.enable');
@@ -271,10 +273,16 @@ class Visitor {
       result.largest = noted.largest;
     result.steps.push(made);
     result.answers.push(...noted.answers);
+    if (wish.profiles)
+      result.uses = [
+        ...(result.uses ?? []),
+        ...noted.uses.map((one) => ({ ...one, step: name, at: one.at - noted.began })),
+      ];
     for (const gap of noted.gaps) {
       const freeze: Freeze = {
         ...{ step: name, after: Math.max(0, gap.at - noted.began), ms: gap.ms },
         causes: causesOf(gap, noted.tasks),
+        ...(noted.uses.length > 0 && { uses: usesIn(gap, noted.uses) }),
       };
       if (profile) {
         const { self, whole } = hotIn(profile, synced, gap.at, gap.at + gap.ms, this.nameOf);
