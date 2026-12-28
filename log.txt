@@ -1,0 +1,46 @@
+{"name":"Mars","worldMs":4556,"runMs":992,"outcome":{"kind":"alive","day":21900,"event":6979},"structures":683}
+1-blue-heart-mars {"ms":79,"eye":[5875,25866,20642],"star":0.11,"error":0,"triangles":6210500,"calls":838,"textures":14,"pages":{"kept":925,"drawn":1102}}
+1-blue-heart-mars-today {"ms":68,"eye":[5875,25866,20642],"star":0.11,"error":0,"triangles":1491957,"calls":333,"textures":14,"pages":{"kept":925,"drawn":1102}}
+x-mars-near {"ms":73,"eye":[6001,25866,20606],"star":0.12,"error":0,"triangles":6328669,"calls":868,"textures":14,"pages":{"kept":1024,"drawn":1239}}
+x-mars-near-today {"ms":65,"eye":[6001,25866,20606],"star":0.12,"error":0,"triangles":1546369,"calls":325,"textures":14,"pages":{"kept":1024,"drawn":1239}}
+x-mars-later {"ms":71,"eye":[4610,25866,20954],"star":0.04,"error":0,"triangles":6359932,"calls":854,"textures":14,"pages":{"kept":1024,"drawn":1820}}
+x-mars-later-today {"ms":62,"eye":[4610,25866,20954],"star":0.04,"error":0,"triangles":1500662,"calls":339,"textures":14,"pages":{"kept":1024,"drawn":1820}}
+x-mars-away {"ms":78,"eye":[3592,25866,21147],"star":-0.06,"error":0,"triangles":6168534,"calls":815,"textures":14,"pages":{"kept":1024,"drawn":2646}}
+x-mars-away-today {"ms":65,"eye":[3592,25866,21147],"star":-0.05,"error":0,"triangles":1516457,"calls":313,"textures":14,"pages":{"kept":1024,"drawn":2646}}
+x-mars-noon {"ms":69,"eye":[20617,25866,6139],"star":0.73,"error":0,"triangles":5467373,"calls":681,"textures":14,"pages":{"kept":1024,"drawn":3499}}
+x-mars-noon-today {"ms":65,"eye":[20617,25866,6139],"star":0.73,"error":0,"triangles":1453990,"calls":284,"textures":14,"pages":{"kept":1024,"drawn":3499}}
+{"name":"Undine","worldMs":2871,"runMs":354,"outcome":{"kind":"alive","day":21900,"event":1363},"structures":77}
+2-shadow-undine {"ms":66,"eye":[4437,34164,27915],"star":-0.19,"error":0,"triangles":923841,"calls":257,"textures":15,"pages":{"kept":0,"drawn":0}}
+2-shadow-undine-today {"ms":65,"eye":[4437,34164,27915],"star":-0.14,"error":0,"triangles":923865,"calls":281,"textures":15,"pages":{"kept":0,"drawn":0}}
+3-last-fire-undine {"ms":75,"eye":[4078,34164,27968],"star":-0.27,"error":0,"triangles":2216103,"calls":480,"textures":15,"pages":{"kept":0,"drawn":0}}
+3-last-fire-undine-today {"ms":65,"eye":[4078,34164,27968],"star":-0.21,"error":0,"triangles":980911,"calls":263,"textures":15,"pages":{"kept":0,"drawn":0}}
+x-undine-8 {"ms":113,"eye":[4078,34164,27968],"star":-0.27,"error":0,"triangles":2203068,"calls":514,"textures":15,"pages":{"kept":0,"drawn":0}}
+x-undine-8-today {"ms":63,"eye":[4078,34164,27968],"star":-0.21,"error":0,"triangles":972943,"calls":273,"textures":15,"pages":{"kept":0,"drawn":0}}
+{"name":"Maren","worldMs":6181,"runMs":249,"outcome":{"kind":"alive","day":21900,"event":967},"structures":56}
+3-last-fire-maren {"ms":132,"eye":[-84357,12220,1726],"star":-0.16,"error":0,"triangles":3951335,"calls":634,"textures":15,"pages":{"kept":681,"drawn":857}}
+3-last-fire-maren-today {"ms":114,"eye":[-84357,12220,1726],"star":-0.15,"error":0,"triangles":1051180,"calls":293,"textures":15,"pages":{"kept":681,"drawn":857}}
+3-last-fire-maren-west {"ms":171,"eye":[-84357,12220,1726],"star":-0.23,"error":0,"triangles":3934169,"calls":640,"textures":15,"pages":{"kept":861,"drawn":1180}}
+3-last-fire-maren-west-today {"ms":157,"eye":[-84357,12220,1726],"star":-0.21,"error":0,"triangles":916066,"calls":293,"textures":15,"pages":{"kept":861,"drawn":1180}}
+{"name":"Venysk","worldMs":3998,"runMs":955,"outcome":{"kind":"alive","day":21900,"event":6889},"structures":498}
+1-heart-r172 {"ms":71,"eye":[5369,34393,28035],"star":0.09,"error":0,"triangles":5556675,"calls":638,"textures":14,"pages":{"kept":896,"drawn":1235}}
+1-heart-r172-today {"ms":64,"eye":[5369,34393,28035],"star":0.09,"error":0,"triangles":1350849,"calls":240,"textures":14,"pages":{"kept":896,"drawn":1235}}
+{"name":"Veshanyne","worldMs":3974,"runMs":164,"outcome":{"kind":"died-out","day":7400,"event":1027},"structures":108}
+1-heart-r11 {"ms":80,"eye":[8224,32927,26006],"star":0.1,"error":0,"triangles":4837877,"calls":733,"textures":14,"pages":{"kept":973,"drawn":1300}}
+1-heart-r11-today {"ms":81,"eye":[8224,32927,26006],"star":0.1,"error":0,"triangles":1178301,"calls":270,"textures":14,"pages":{"kept":973,"drawn":1300}}
+{"name":"Morigota","worldMs":3601,"runMs":403,"outcome":{"kind":"alive","day":21900,"event":3012},"structures":122}
+2-shadow-r100 {"ms":96,"eye":[4912,32795,-26719],"star":-0.06,"error":0,"triangles":4808714,"calls":695,"textures":14,"pages":{"kept":899,"drawn":1197}}
+2-shadow-r100-today {"ms":124,"eye":[4912,32795,-26719],"star":-0.04,"error":0,"triangles":4801751,"calls":696,"textures":14,"pages":{"kept":899,"drawn":1197}}
+{"name":"Danydun","worldMs":3917,"runMs":380,"outcome":{"kind":"alive","day":21900,"event":2611},"structures":154}
+2-shadow-r157 {"ms":66,"eye":[5322,36805,30070],"star":-0.06,"error":0,"triangles":4989763,"calls":694,"textures":14,"pages":{"kept":913,"drawn":1159}}
+2-shadow-r157-today {"ms":57,"eye":[5322,36805,30070],"star":-0.04,"error":0,"triangles":4989847,"calls":695,"textures":14,"pages":{"kept":913,"drawn":1159}}
+{"name":"Orver","worldMs":3979,"runMs":220,"outcome":{"kind":"alive","day":14600,"event":1264},"structures":83}
+1-heart-r123 {"ms":60,"eye":[106,17,201],"star":0.09,"error":0,"triangles":5210979,"calls":716,"textures":14,"pages":{"kept":950,"drawn":1209}}
+1-heart-r123-today {"ms":57,"eye":[106,17,201],"star":0.09,"error":0,"triangles":1284126,"calls":295,"textures":14,"pages":{"kept":950,"drawn":1209}}
+x-loved-wind-low-sun {"ms":48,"eye":[32784,40295,6075],"star":0.09,"error":0,"triangles":4893522,"calls":580,"textures":14,"pages":{"kept":1024,"drawn":1777}}
+x-loved-wind-low-sun-today {"ms":45,"eye":[32784,40295,6075],"star":0.09,"error":0,"triangles":1023411,"calls":167,"textures":14,"pages":{"kept":1024,"drawn":1777}}
+{"name":"TRAPPIST-1e","worldMs":5349,"runMs":174,"outcome":{"kind":"alive","day":21900,"event":805},"structures":34}
+1-star-trappist-1e {"ms":111,"eye":[12,12,226],"star":0.16,"error":0,"triangles":3769864,"calls":630,"textures":14,"pages":{"kept":674,"drawn":823}}
+1-star-trappist-1e-today {"ms":115,"eye":[12,12,226],"star":0.16,"error":0,"triangles":869914,"calls":281,"textures":14,"pages":{"kept":674,"drawn":823}}
+{"name":"Maren","worldMs":5930,"runMs":390,"outcome":{"kind":"alive","day":36500,"event":1975},"structures":74}
+x-loved-volcano-evening {"ms":110,"eye":[-225,7,-90],"star":-0.16,"error":0,"triangles":4228660,"calls":689,"textures":15,"pages":{"kept":907,"drawn":1040}}
+x-loved-volcano-evening-today {"ms":103,"eye":[-225,7,-90],"star":-0.15,"error":0,"triangles":1205553,"calls":335,"textures":15,"pages":{"kept":907,"drawn":1040}}
