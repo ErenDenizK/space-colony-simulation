@@ -509,7 +509,9 @@ Skin skinOf(vec3 p, vec3 up, vec3 land, float cover, float worn, float firm, flo
   }
   // Around each puddle the ground is wet and dark. A pixel that holds both water and bank shows a
   // share of each.
-  float bank = 1.0 - 0.55 * smoothstep(0.08, 0.62, soaked);
+  // From far off, that ground and the water in it are one soft stain.
+  float far = smoothstep(0.12, 0.5, skin.foot);
+  float bank = 1.0 - mix(0.55, 0.36, far) * smoothstep(0.08, 0.62, soaked);
   color *= bank;
   float mixed = clamp(0.5 * fwidth(pool), 0.0, 0.4);
   skin.film = smoothstep(0.6 - mixed, 0.76 + mixed, pool) * mix(1.0, 0.75, smoothstep(0.02, 0.12, skin.foot));
@@ -563,9 +565,11 @@ Skin skinOf(vec3 p, vec3 up, vec3 land, float cover, float worn, float firm, flo
       }
     }
     // What has stood there before the rain does not go away in it.
-    wetness = wetAt(max(rained, stood), soft, 0.0, 0.03, 0.0, 0.45, soak);
+    // From far off, a pixel holds water, bank, and damp ground. With the hard border that one sees from
+    // nearby, a puddle would be a dark hole cut out of the land.
+    wetness = wetAt(max(rained, stood), soft + 0.02 * far, 0.02 * far, 0.03 + 0.05 * far, 0.0, 0.45, soak);
     // The height knows of the stones already, so those that lie below the water stay below it.
-    wetness.under = max(smoothstep(-soft, soft, rained) * lies * (1.0 - cover), skin.film);
+    wetness.under = max(smoothstep(-soft - 0.02 * far, soft + 0.02 * far, rained) * lies * (1.0 - cover), skin.film);
     wetness.gloss *= lies * (1.0 - cover) * (1.0 - stone);
     // Snow soaks the rain up, and does not turn to mud.
     wetness.moist *= 1.0 - cover;
@@ -1345,7 +1349,8 @@ void main() {
     Light level_ = light;
     if (wetness.under > 0.01) level_ = lightAt(vPosition, up, openSea, uPlain);
     // Rain on mud stirs it up, so a puddle in a street hides its own ground until the mud has settled.
-    vec3 body = uPlain * 0.3;
+    // Whoever looks at it from far off sees that mud, and hardly his own image of the sky.
+    vec3 body = uPlain * mix(0.3, 0.5, smoothstep(0.12, 0.5, pixel));
     vec3 swallow = vec3(mix(9.0, 45.0, smoothstep(0.0, 1.5, told)));
 #ifdef SEA
     level_.beam *= mix(1.0, starFree(), bedShare(vPosition.xz));
