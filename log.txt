@@ -1,0 +1,21 @@
+{"name":"Mars","worldMs":3485,"runMs":952,"outcome":{"kind":"alive","day":21900,"event":6979},"structures":683}
+node:internal/modules/run_main:111
+    triggerUncaughtException(
+    ^
+
+page.evaluate: ReferenceError: skyToward is not defined
+    at http://127.0.0.1:53238/src/view/stage.ts:3187:107
+    at Array.flatMap (<anonymous>)
+    at light (http://127.0.0.1:53238/src/view/stage.ts:3187:47)
+    at brightest (http://127.0.0.1:53238/src/view/stage.ts:3188:18)
+    at Stage.setForLight (http://127.0.0.1:53238/src/view/stage.ts:3201:15)
+    at Stage.adapt (http://127.0.0.1:53238/src/view/stage.ts:2985:23)
+    at Stage.render (http://127.0.0.1:53238/src/view/stage.ts:3611:8)
+    at ColonyView.render (http://127.0.0.1:53238/src/view/view.ts:1455:14)
+    at Object.shoot (http://127.0.0.1:53238/src/app/lab.ts:379:8)
+    at Object.tryToShoot (http://127.0.0.1:53238/src/app/lab.ts:194:19)
+    at ./tools/shoot.ts:97:27 {
+  log: []
+}
+
+Node.js v26.15.0
