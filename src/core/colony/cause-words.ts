@@ -21,6 +21,9 @@ import type { Phase } from './inquiry.ts';
 import type { Life } from './second-lives.ts';
 import { DAYS_PER_YEAR, type DeathCause } from './types.ts';
 
+/** Whoever has lived this long was not lost on the first day, however few such towns go on. */
+const LONG_DAYS = 25 * DAYS_PER_YEAR;
+
 /** The town that is asked about. */
 export interface Ended {
   readonly name: string;
@@ -198,17 +201,21 @@ export function sayFindings(findings: Findings, town: Ended, isDone: boolean): T
       const { lives } = answer.chance;
       const [most] = endsOf(lives);
       const isBetter = most && most.year < yearOf(town.day) * 0.7;
+      const isLong = town.day >= LONG_DAYS;
       const lived =
-        town.day >= DAYS_PER_YEAR && ` ${name} went on living for ${spokenDays(town.day)}`;
+        town.day >= DAYS_PER_YEAR &&
+        ` ${name} ${isLong ? 'itself lived' : 'went on living'} for ${spokenDays(town.day)}`;
       return {
         headline: !isDone
           ? ''
-          : shareOf(lives) <= LOST
-            ? `${name} was lost on the day it landed.`
-            : `${name} never had much of a chance.`,
+          : isLong
+            ? `Few towns like ${name} last much longer.`
+            : shareOf(lives) <= LOST
+              ? `${name} was lost on the day it landed.`
+              : `${name} never had much of a chance.`,
         lines: [
           tellBeginning(answer.chance),
-          `${tellEnds(lives)}${lived ? `${lived}${isBetter ? ', so its people did better than most.' : ' all the same.'}` : ''}`,
+          `${tellEnds(lives)}${lived ? `${lived}${isBetter ? ', so its people did better than most.' : isLong ? '.' : ' all the same.'}` : ''}`,
           ...tellLandings(answer.saves.length > 0 ? answer.saves : findings.landings, isDone),
         ],
       };

@@ -227,6 +227,13 @@ describe('the answer in words', () => {
     );
   });
 
+  it('does not call a town lost at its landing that lived for more than 25 years', () => {
+    const findings = { ...nothing, chances: [chance(0, 1)] };
+    const { headline, lines } = sayFindings(findings, { ...town, day: 52 * 365 }, true);
+    expect(headline).toBe('Few towns like Kestrel last much longer.');
+    expect(lines[1]).toContain('Kestrel itself lived for 52 years');
+  });
+
   it('names the year in which a town was lost, and how many years it went on living', () => {
     const chances = [chance(0, 18), chance(730, 1), chance(2000, 0)];
     const { headline, lines } = sayFindings(
