@@ -1,5 +1,0 @@
-
-> space-colony-simulation@0.0.0 shaders
-> node tools/shaders.ts
-
-268 of 268 programs compile and link, with 15 textures at most, in 33 s (121 s for 4 browsers together).
