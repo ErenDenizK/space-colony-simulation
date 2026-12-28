@@ -178,6 +178,11 @@ class Visitor {
       if (message.type() === 'error' && !message.text().startsWith('Failed to load resource'))
         this.complain(`error: ${message.text().slice(0, 300)}`);
     });
+    // The browser stands in for a tablet with a single finger, and no tablet feels only one.
+    if (DEVICES[wish.device].touch)
+      await this.page.addInitScript(() =>
+        Object.defineProperty(navigator, 'maxTouchPoints', { get: () => 5 }),
+      );
     await this.page.addInitScript(hideProbe, probeFor(wish.isBlind));
     this.devtools = isChromium ? await this.context.newCDPSession(this.page) : null;
     if (wish.profiles && this.devtools) {

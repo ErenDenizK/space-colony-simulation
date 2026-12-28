@@ -114,16 +114,14 @@ import {
 } from './shaders/terrain.ts';
 import { GROUND_PATCHES, LEAST_STEP } from './terrain-mesh.ts';
 import { Craters, RAYS, craterNumbers } from './craters.ts';
-import { fieldOfViewFor } from './orbit-view.ts';
+import { fieldOfViewFor } from './descent.ts';
 import { freeAir, type FreeAir } from './free-air.ts';
 import { clearShare, clearnessAt, gloryOf } from './cloud-deck.ts';
 import { nearPatch, NEAR_HALF, type NearPatch } from './ground-map.ts';
 import { NearGround } from './near-ground.ts';
-import { FirstDraws, tinyCopies, tinyLike, type Use } from './first-draws.ts';
-import { chopImages, NOISE_SIDE, noiseBlock, type ChopImage } from './patterns.ts';
 import { Programs } from './programs.ts';
 import { NOT_THINNED, sunk, sunkClouds, thinningAt, type Thinning } from './rim.ts';
-import { SWELL_WAVES } from './sea.ts';
+import { buildChop, SWELL_WAVES } from './sea.ts';
 import { SHADOW_HALVES } from './shadow-areas.ts';
 import { SEA_LAMPS } from './shaders/sea.ts';
 import { MirroredSky } from './mirrored-sky.ts';
@@ -150,13 +148,13 @@ import { WeatherMap } from './weather-map.ts';
 import { RIDE_CELLS } from './riding.ts';
 import { SURF_STEP } from './shore-mesh.ts';
 import { directionFromSite } from './terrain.ts';
-import { MAX_VENTS, ventNumbers } from './vents.ts';
+import { ventNumbers } from './vents.ts';
 import { afarPart, afarShare, type AfarPart } from './afar.ts';
-import { FINE_SEGMENTS, type WorldData } from './world.ts';
+import { FINE_SEGMENTS, noiseBlock, type WorldData } from './world.ts';
 
 /** How much work a frame may take. */
 export interface Quality {
-  name: 'low' | 'medium' | 'high';
+  name: 'low' | 'tablet' | 'medium' | 'high';
   /** Largest number of device pixels per CSS pixel. */
   pixelRatio: number;
   /** Most pixels in one picture, in millions, so that a huge screen does not become slow. */
@@ -216,6 +214,25 @@ export const QUALITIES: Record<Quality['name'], Quality> = {
     settledSize: 1024,
     nearStep: 0.3125,
     pages: 768,
+    weatherSize: 4096,
+  },
+  // Between the two in what it takes, but above all in memory: where that runs out, a tablet ends the
+  // page without a word. Its screen is held closer, so the pixels are the last thing to go.
+  tablet: {
+    name: 'tablet',
+    pixelRatio: 1.25,
+    megapixels: 2.4,
+    samples: 2,
+    airScale: 0.5,
+    airSteps: 22,
+    cloudSteps: 9,
+    deckSteps: 26,
+    shadowSize: 2048,
+    floorSize: 1024,
+    terrainSegments: 560,
+    settledSize: 1024,
+    nearStep: 0.3125,
+    pages: 384,
     weatherSize: 4096,
   },
   high: {
@@ -385,14 +402,13 @@ function lampStrength(room: number, windows: ObjectModel['windows']): number {
   return windows.length === 0 || windows.some((one) => one.room === room) ? 1 : PASSAGE_LAMP;
 }
 
-/** Lamps and openings of a model, or none for a sample that stands for all models. */
-function lampUniforms(model: ObjectModel | null): {
+function lampUniforms(model: ObjectModel): {
   uOutside: IUniform<number>;
   uLamps: IUniform<Vector4[]>;
   uLampShape: IUniform<Vector4[]>;
   uVents: IUniform<Vector4[]>;
 } {
-  const { lamps, windows, outside } = model ?? { lamps: [], windows: [] };
+  const { lamps, windows, outside } = model;
   const list = Array.from({ length: MAX_LAMPS }, (_, i) => lamps[i]);
   return {
     uOutside: { value: outside ?? -1 },
@@ -408,11 +424,7 @@ function lampUniforms(model: ObjectModel | null): {
         return new Vector4(r * strength, g * strength, b * strength, lamp?.reach ?? 0);
       }),
     },
-    uVents: {
-      value: model
-        ? ventNumbers(model).map((vent) => new Vector4(...vent))
-        : Array.from({ length: MAX_VENTS }, () => new Vector4()),
-    },
+    uVents: { value: ventNumbers(model).map((vent) => new Vector4(...vent)) },
   };
 }
 
@@ -521,8 +533,12 @@ function layTexture(lay: WorldData['lay']): DataTexture {
 
 /** The texture of short waves, half a megabyte. All seas share it. */
 function chopTexture(): DataTexture {
-  const levels = chopImages();
-  const [{ data, width, height }] = levels as [ChopImage];
+  const levels = buildChop().map(({ size, data }) => ({
+    data: Uint16Array.from(data, (value) => DataUtils.toHalfFloat(value)),
+    width: size,
+    height: size,
+  }));
+  const [{ data, width, height }] = levels as [(typeof levels)[number]];
   const texture = new DataTexture(data, width, height, RGBAFormat, HalfFloatType);
   texture.mipmaps = levels as unknown as DataTexture['mipmaps'];
   texture.generateMipmaps = false;
@@ -655,14 +671,6 @@ export class Stage {
   /** Makes programs while the page goes on. */
   readonly programs: Programs;
   private foresees = false;
-  /** Draws once with each program before a picture needs it. */
-  private readonly firstDraws: FirstDraws;
-  /** Tiny images of each kind that something is drawn into, and tiny corners of each layout. */
-  private tiny: ReturnType<Stage['tinyThings']> | null = null;
-  /** Whether the programs of the other eyes have been asked for in this world. */
-  private eyesAsked = false;
-  /** The noise that all shaders share. It is empty until there is a world. */
-  private readonly noise: Data3DTexture;
   private readonly towns = new Set<Town>();
   /** The settlement, and the only one unless two futures are compared. */
   readonly town: Town;
@@ -708,7 +716,7 @@ export class Stage {
   private readonly developMaterial: RawShaderMaterial;
   private readonly finishMaterial: RawShaderMaterial;
   /** Small pictures that add up to one of the size of the canvas, as long as it `gathers`. */
-  private readonly gathering = new Gathering();
+  private readonly gathering: Gathering;
   private gathers = false;
   private readonly gatherMaterial: RawShaderMaterial;
   private readonly sharpenMaterial: RawShaderMaterial;
@@ -741,6 +749,7 @@ export class Stage {
 
   constructor(canvas: HTMLCanvasElement, quality: Quality) {
     this.quality = quality;
+    this.gathering = new Gathering(quality.samples > 0);
     this.renderer = new WebGLRenderer({
       canvas,
       antialias: false,
@@ -749,11 +758,6 @@ export class Stage {
     });
     this.programs = new Programs(this.renderer);
     this.programs.onReady = () => this.onChange();
-    this.firstDraws = new FirstDraws(
-      this.renderer,
-      (one) => this.programs.isReady(one),
-      (one) => this.programs.numberOf(one),
-    );
     this.programs.onRefusal = (reason) => this.onRefusal(reason);
     takeFirstCorner(this.renderer.getContext());
     this.renderer.autoClear = false;
@@ -772,15 +776,15 @@ export class Stage {
       takeFirstCorner(this.renderer.getContext());
       for (const town of this.towns) town.forget();
       this.weatherMap.forget();
+      this.mirroredSky.forget();
       for (const shade of this.shades.values()) shade.forget();
       MOTIONS.forget();
       this.pages?.forget();
       this.programs.forget();
-      this.firstDraws.forget();
-      if (this.foresees && this.world) this.getReadyFor(this.world);
+      if (this.foresees && this.world) this.programs.prepare(this.allPrograms(this.world));
     });
 
-    const noise = new Data3DTexture(null, NOISE_SIDE, NOISE_SIDE, NOISE_SIDE);
+    const noise = new Data3DTexture(noiseBlock(), 64, 64, 64);
     noise.format = RGBAFormat;
     noise.type = UnsignedByteType;
     noise.wrapS = noise.wrapT = noise.wrapR = RepeatWrapping;
@@ -788,7 +792,7 @@ export class Stage {
     noise.magFilter = LinearFilter;
     noise.generateMipmaps = true;
     noise.unpackAlignment = 1;
-    this.noise = noise;
+    noise.needsUpdate = true;
 
     const value = <T>(initial: T): IUniform<T> => ({ value: initial });
     this.shared = {
@@ -1296,11 +1300,6 @@ export class Stage {
     set('uSeaColor', vector(look.sea.color));
     set('uIceColor', vector(look.sea.iceColor));
     if (world.sea) this.shared.uChop!.value ??= chopTexture();
-    if (!this.noise.image.data) {
-      // Not before the first world, because the page is still waiting for the worker that makes it.
-      this.noise.image.data = noiseBlock();
-      this.noise.needsUpdate = true;
-    }
     const { footing, wind, windMetersPerSecond, middle } = world.surface;
     const [feel, snowFeel, windFeel] = feelUniforms(footing, look.surfaceBar);
     set('uFeel', feel);
@@ -1409,7 +1408,7 @@ export class Stage {
           : this.materials.nearTerrain,
       );
     for (const town of this.towns) town.forget();
-    if (this.foresees) this.getReadyFor(world);
+    if (this.foresees) this.programs.prepare(this.allPrograms(world));
   }
 
   /**
@@ -1424,103 +1423,6 @@ export class Stage {
     this.renderer.debug.checkShaderErrors = false;
   }
 
-  /** Sends all programs of a world to the card, and has each of them draw once when it is done. */
-  private getReadyFor(world: WorldData): void {
-    this.programs.prepare(this.allPrograms(world));
-    this.firstDraws.expect(this.firstUses(world));
-    this.eyes.expect([...this.groundPrograms(world), ...this.samples]);
-    this.eyesAsked = false;
-    this.eyes.isReady = (one) => this.canDraw(one);
-    this.eyes.onWish = (materials) => this.programs.prepare(materials);
-  }
-
-  /**
-   * Draws out of sight with up to so many programs that no picture has used yet. The page calls it after
-   * each picture, once the first one is there. When the world is ready, the other eyes follow.
-   */
-  warmUp(most: number): void {
-    const { world, firstDraws, programs, eyes } = this;
-    if (!world || !this.foresees) return;
-    if (firstDraws.draw(most) > 0 || this.eyesAsked || programs.isBusy || firstDraws.isCold) return;
-    this.eyesAsked = true;
-    const { eye, laid, ground, copies, screen } = (this.tiny ??= this.tinyThings());
-    const uses: Use[] = [];
-    for (const { inside, over } of eyes.foreseen()) {
-      programs.prepare([...inside, over]);
-      const isThing = (one: RawShaderMaterial): boolean =>
-        one.vertexShader.includes('in vec4 trait;');
-      for (const material of inside)
-        for (const corners of isThing(material) ? copies : [ground])
-          uses.push({ material, corners, way: isThing(material) ? 'many' : 'one', into: eye });
-      uses.push({ material: over, corners: screen, way: 'one', into: laid });
-    }
-    firstDraws.expect(uses);
-  }
-
-  private tinyThings() {
-    const picture = { type: HalfFloatType, depthBuffer: false };
-    const { nearGround, quality } = this;
-    return {
-      scene: new WebGLRenderTarget(8, 8, {
-        type: HalfFloatType,
-        samples: quality.samples,
-        depthTexture: new DepthTexture(8, 8, FloatType),
-      }),
-      eye: this.eyes.imageForScene(8, 8),
-      laid: new WebGLRenderTarget(8, 8, picture),
-      composed: new WebGLRenderTarget(8, 8, { ...picture, depthBuffer: true }),
-      shadow: this.depthTarget(8, 8),
-      ground: tinyLike(nearGround.mesh.geometry),
-      copies: tinyCopies(),
-      screen: tinyLike(wholeScreen()),
-      layers: new Map(
-        this.town.settledLayers.map((one) => [one.material as Material, tinyLike(one.geometry)]),
-      ),
-    };
-  }
-
-  /** How each program of a world is used, in the order in which the eye comes to it. */
-  private firstUses(world: WorldData): Use[] {
-    const { scene, laid, composed, shadow, ground, copies, screen, layers } = (this.tiny ??=
-      this.tinyThings());
-    const { terrainDepth } = this.materials;
-    const things = [...this.samples, this.depthSample];
-    const isLine = (one: Material): boolean => (one as RawShaderMaterial).defines?.BAR === 'FAR';
-    return [
-      ...this.groundPrograms(world).map((material): Use => ({
-        material,
-        corners: ground,
-        way: 'one',
-        into: scene,
-      })),
-      { material: terrainDepth, corners: ground, way: 'one', into: shadow },
-      ...things.flatMap((material) =>
-        copies.map((corners): Use => ({
-          ...{ material, corners, way: 'many' },
-          into: material === this.depthSample ? shadow : isLine(material) ? composed : scene,
-        })),
-      ),
-      ...[...layers].map(([material, corners]): Use => ({
-        material,
-        corners,
-        way: 'one',
-        into: laid,
-      })),
-      { material: this.lensMaterial, corners: screen, way: 'one', into: composed },
-    ];
-  }
-
-  /** What draws the ground of a world, from far away and from nearby. */
-  private groundPrograms(world: WorldData): Material[] {
-    const all = this.allPrograms(world) as RawShaderMaterial[];
-    const { terrainDepth } = this.materials;
-    return all.filter(
-      (one) =>
-        one !== terrainDepth &&
-        (one.vertexShader === TERRAIN_VERTEX || one.vertexShader === OPEN_SEA_VERTEX),
-    );
-  }
-
   /** Resolves when the first picture of this planet can be drawn, or at once if the page waits. */
   async ready(): Promise<void> {
     const { world, weatherMap } = this;
@@ -1530,23 +1432,6 @@ export class Stage {
       this.drawWeather(WEATHER_STRIPS);
       await new Promise((done) => setTimeout(done));
     }
-  }
-
-  /**
-   * Resolves when the card has drawn everything that it was asked for, or after `most` milliseconds.
-   * What it has not drawn yet would come into the picture late, on a page that already shows it.
-   */
-  async drawn(most = 3000): Promise<void> {
-    const gl = this.renderer.getContext() as WebGL2RenderingContext;
-    const mark = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
-    if (!mark) return;
-    gl.flush();
-    const end = performance.now() + most;
-    while (performance.now() < end && !gl.isContextLost()) {
-      await new Promise((done) => setTimeout(done, 10));
-      if (gl.getSyncParameter(mark, gl.SYNC_STATUS) === gl.SIGNALED) break;
-    }
-    gl.deleteSync(mark);
   }
 
   private drawWeather(strips?: number): void {
@@ -1560,12 +1445,6 @@ export class Stage {
       !this.foresees ||
       this.allPrograms(this.world).every((one) => this.canDraw(one))
     );
-  }
-
-  /** Whether each of those programs has also drawn once, so that no picture on the way waits for one. */
-  get isWarm(): boolean {
-    // The other eyes may still be on their way.
-    return !this.foresees || this.eyesAsked || !this.firstDraws.isCold;
   }
 
   /** Whether a picture may use a material. If not, its program is asked for, so the answer changes. */
@@ -1800,7 +1679,7 @@ export class Stage {
       ...{ uSize, uWalls },
       uSuited: { value: 'suited' in model ? 1 : 0 },
       uHood: { value: 'suited' in model ? hoodOf(model) : new Vector2(-1, 0) },
-      ...(!model.hosted && lampUniforms('levels' in model ? model : null)),
+      ...(!model.hosted && 'levels' in model && lampUniforms(model)),
     };
     const material = (
       defines: Record<string, string | number>,
@@ -2209,6 +2088,16 @@ export class Stage {
   /** Whether more pictures of the same moment would still make it finer. See `render`. */
   get isUnfinished(): boolean {
     return this.waitsForPages || (this.gathers && this.gathering.isUnfinished);
+  }
+
+  /** Whether the eye was on its way in the last picture, so that a change of its size would show. */
+  get eyeMoves(): boolean {
+    return this.gathers && this.gathering.eyeMoves;
+  }
+
+  /** Pixels of a whole picture for one point of the page. */
+  get sharpness(): number {
+    return this.canvasSize.ratio;
   }
 
   /** Makes the images of all steps, as large as the pictures are now. */
@@ -2857,7 +2746,7 @@ export class Stage {
       eye: (this.town.flotilla ? pose : eye).position,
     };
     if (gathers) {
-      const { x, y } = gathering.shift(this.scale, rests && !this.waitsForPages);
+      const { x, y } = gathering.shift(this.scale, rests && !this.waitsForPages, sight);
       camera.projectionMatrix.elements[8]! -= (2 * x) / width;
       camera.projectionMatrix.elements[9]! -= (2 * y) / height;
     }
