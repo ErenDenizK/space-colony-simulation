@@ -2421,7 +2421,10 @@ export class Stage {
       const open = arriving;
       if (stands > 0) {
         const below = airs.reduce((sum, air) => sum + this.lightUnderStorm(air, sine, beneath), 0);
-        arriving = lerp(open, (star.irradiance * share * below) / airs.length, stands);
+        const closed = (star.irradiance * share * below) / airs.length;
+        // The cloud before a low star is far brighter than the one above, and an eye turned there closes.
+        const faces = smoothstep(0.2, 0.9, toward) * smoothstep(0.65, 0.35, sine);
+        arriving = lerp(open, Math.max(closed, 0.85 * faces * open), stands);
       }
       if (closes > 0) {
         const [r, g, b] = this.lightOnGround();

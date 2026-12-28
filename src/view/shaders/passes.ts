@@ -252,12 +252,12 @@ float grainAt(vec3 from, float grain) {
 float bendLevel() { return SMOOTH_BEND * lookingDown; }
 /**
  * How far the pattern of the clouds is bent at a place, in meters, so that they end in tatters.
- * \`lumps\` is the noise there, at 3,900 m. Right above the town, the map keeps its word about the gap
- * there: bent by more than its own size, a small cloud close by would fold into ripples.
+ * \`lumps\` is the noise there, at 3,900 m. Right above the town, they are bent by a
+ * quarter of that: bent by more than its own size, a small cloud close by would fold into ripples.
  */
 vec3 bentBy(vec3 lumps, vec3 from) {
   float free = smoothstep(1200.0, 6000.0, length(from + uCenter));
-  return vec3(lumps.r - 0.5, 0.5 - lumps.g, lumps.g - lumps.r) * mix(2600.0, 800.0, lookingDown) * free;
+  return vec3(lumps.r - 0.5, 0.5 - lumps.g, lumps.g - lumps.r) * mix(2600.0, 800.0, lookingDown) * mix(0.25, 1.0, free);
 }
 
 /** How far heaps rise above a cloud and hollows sink into it, as a share of the layer. */
@@ -329,7 +329,8 @@ Spot cloudSpot(vec3 from, float grain) {
   float free = smoothstep(1200.0, 6000.0, length(from + uCenter));
   spot.onSphere = normalize(from + bentBy(lumps.rgb, from)) * uRadius;
   // Bent like this, the pattern changes faster along the ray than it does on the map.
-  spot.grain = mix(grain * mix(1.0, 3.0, free), sharp, lookingDown);
+  // On a steep way up, a step hardly moves over the map, so clouds overhead show all that it knows.
+  spot.grain = mix(max(grain * across, 40.0) * mix(1.0, 3.0, free), sharp, lookingDown);
   spot.weather = cloudWeather(spot.onSphere, spot.grain);
   // Curls and lumps move the border by no more than this. See \`cloudBorder\` and \`cloudSides\`.
   float n = spot.weather.x + (spot.grain < CURLS.y ? 0.5 * CURLS.z : 0.0);
@@ -576,7 +577,8 @@ Cloud marchCloud(vec3 from, vec3 ray, float t0, float t1, float cosine) {
   float soft = mix(lobe(0.3, cosine), 1.0 / (4.0 * PI), 0.5);
   vec2 slopes = vec2(-1.0, 0.0);
   float shade = 0.0;
-  int shaded = -1; // the step that \`shade\` belongs to
+  float comesIn = 1.0;
+  int shaded = -1; // the step that both of them belong to
   float high = highAbove();
   // Optical depth of the whole layer, as \`Stage.breathe\` spreads it over its height.
   float whole = uCloud.y * (uCloud.w - uCloud.z) * 0.62;
@@ -718,6 +720,12 @@ Cloud marchCloud(vec3 from, vec3 ray, float t0, float t1, float cosine) {
           if (min(spot.most.x, spot.most.y) > 0.0) shade += smoothstep(0.0, 1.0, least(cloudSides(spot, reach * 3.0)));
         }
         shade *= uCloud.y * reach * 0.8;
+        // A star that stands low, or has just set, shines on a cloud from below and through a gap far away.
+        // Under a sky that is closed as far as that, no evening glows.
+        if (sine < 0.35 && uFar < 1.0 && high < 1.0) {
+          float away = smoothstep(1000.0, 5000.0, sine > 0.0 ? 300.0 / max(sine, 0.03) : 10000.0 - 2.0 * sine * r);
+          comesIn = mix(1.0, mix(0.12, 1.0, openFor(p)), away * smoothstep(0.35, 0.2, sine) * (1.0 - high));
+        }
       }
       vec3 direct = uStarLight * starlightAt(height, sine);
       float body = 1.0;
@@ -728,7 +736,7 @@ Cloud marchCloud(vec3 from, vec3 ray, float t0, float t1, float cosine) {
         body = mix(1.0, body, aside * mix(1.0, 0.6 * heap, topped));
       }
       // Two terms stand for light that crossed the cloud once and light that bounced around in it.
-      vec3 lit = direct * slopes.x * body * pow(grown, 0.3) * (0.8 + 0.4 * torn) * (phase * exp(-shade) + soft * bounced * exp(-shade * 0.22));
+      vec3 lit = direct * mix(comesIn, 1.0, uFar) * slopes.x * body * pow(grown, 0.3) * (0.8 + 0.4 * torn) * (phase * exp(-shade) + soft * bounced * exp(-shade * 0.22));
       float h = clamp((height - uCloud.z) / (uCloud.w - uCloud.z), 0.0, 1.0);
       vec3 sky = uStarLight * skyAt(height, sine) / PI;
       vec3 around = (body * sky * (0.45 + 0.75 * h) + uNight * (0.5 + 0.7 * h)) * 0.55;
