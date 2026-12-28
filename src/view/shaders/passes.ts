@@ -182,6 +182,18 @@ float shaftsAt(vec3 site, float t) {
   return mix(1.0, 0.45 + 1.1 * smoothstep(0.25, 0.75, dense), smoothstep(200.0, 2500.0, t));
 }
 
+/**
+ * Share of the star's light that gets past the clouds to a place below them, seen from the center of the
+ * planet. As \`openToward\` in \`clouds.ts\`, which tells the eye.
+ */
+float openFor(vec3 p) {
+  float along = dot(p, uStarDirection);
+  float over = uRadius + 0.5 * (uCloud.z + uCloud.w);
+  float way = sqrt(max(along * along + over * over - dot(p, p), 0.0)) - along;
+  float n = cloudWeather(p + uStarDirection * way, 700.0).x;
+  return 1.0 - smoothstep(0.0, 0.7, (n - 1.0 + uCloud.x + 0.06) / 0.46);
+}
+
 float farShadow(vec3 p) {
   if (uShadowOn < 0.5 || uNightBeam.w > 0.0) return 1.0;
   vec3 at = (uShadowMatrix[3] * vec4(p, 1.0)).xyz;
@@ -1250,7 +1262,12 @@ void main() {
       float under = 1.0 - smoothstep(0.9, 1.3, height / uCloud.z);
       dims = mix(1.0, uShower.w, closedOver(site) * under);
       falls = uShowerSky.w * rainsOver(site) * under * shaftsAt(site, t);
-      if (under > 0.0) hides = starShut(site) * under;
+      if (under > 0.0) {
+        hides = starShut(site);
+        // Rain glows only where a gap in the rest of the storm lets the star in.
+        if (hides < 1.0 && uCloud.x > 0.0) hides = max(hides, 1.0 - openFor(p));
+        hides *= under;
+      }
     }
     vec3 direct = starlightAt(height, sine) * farShadow(site) * (1.0 - hides);
     vec3 many = scatteredAt(height, sine, bright) * filtered * dims;
