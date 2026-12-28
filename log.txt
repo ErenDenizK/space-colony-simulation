@@ -1,0 +1,61 @@
+{"name":"Mars","worldMs":4575,"runMs":36,"outcome":{"kind":"abandoned","day":1560,"event":60},"structures":36}
+mars-sunrise-shadows-all {"ms":194,"timed":{"all":"34.6 (34.6 to 34.6), 996775 triangles"},"eye":[-4830,25867,20869],"star":0.06,"error":0,"triangles":996775,"calls":184,"textures":14,"pages":{"kept":948,"drawn":1217}}
+mars-sunrise-shadows-careful {"ms":244,"timed":{"halves":"53.8 (53.8 to 53.8), 655586 triangles"},"eye":[-4830,25867,20869],"star":0.06,"error":0,"triangles":655586,"calls":190,"textures":14,"pages":{"kept":948,"drawn":1217}}
+mars-low-star-hills-all {"ms":153,"timed":{"all":"28.5 (28.5 to 28.5), 1113813 triangles"},"eye":[4233,25867,20997],"star":0.02,"error":0,"triangles":1113813,"calls":183,"textures":14,"pages":{"kept":1024,"drawn":2157}}
+mars-low-star-hills-careful {"ms":146,"timed":{"halves":"27.7 (27.7 to 27.7), 867925 triangles"},"eye":[4233,25867,20997],"star":0.02,"error":0,"triangles":867925,"calls":192,"textures":14,"pages":{"kept":1024,"drawn":2157}}
+mars-foot-all {"ms":143,"timed":{"all":"24.6 (24.6 to 24.6), 1069812 triangles"},"eye":[-16798,25867,13271],"star":0.62,"error":0,"triangles":1069812,"calls":147,"textures":14,"pages":{"kept":1024,"drawn":2704}}
+mars-foot-careful {"ms":129,"timed":{"halves":"23.9 (23.9 to 23.9), 758725 triangles"},"eye":[-16798,25867,13271],"star":0.62,"error":0,"triangles":758725,"calls":148,"textures":14,"pages":{"kept":1024,"drawn":2704}}
+mars-row0-all {"ms":202,"timed":{"all":"38.5 (38.5 to 38.5), 1117530 triangles"},"eye":[-20499,25867,6129],"star":0.73,"error":0,"triangles":1117530,"calls":207,"textures":14,"pages":{"kept":1024,"drawn":3587}}
+mars-row0-careful {"ms":189,"timed":{"halves":"35.7 (35.7 to 35.7), 746117 triangles"},"eye":[-20499,25867,6129],"star":0.73,"error":0,"triangles":746117,"calls":213,"textures":14,"pages":{"kept":1024,"drawn":3587}}
+mars-row1-all {"ms":214,"timed":{"all":"38.4 (38.4 to 38.4), 1113747 triangles"},"eye":[-20499,25867,6129],"star":0.73,"error":0,"triangles":1113747,"calls":207,"textures":14,"pages":{"kept":1024,"drawn":3596}}
+mars-row1-careful {"ms":187,"timed":{"halves":"35.8 (35.8 to 35.8), 742334 triangles"},"eye":[-20499,25867,6129],"star":0.73,"error":0,"triangles":742334,"calls":213,"textures":14,"pages":{"kept":1024,"drawn":3596}}
+mars-row2-all {"ms":224,"timed":{"all":"38.6 (38.6 to 38.6), 1114785 triangles"},"eye":[-20499,25867,6129],"star":0.73,"error":0,"triangles":1114785,"calls":207,"textures":14,"pages":{"kept":1024,"drawn":3601}}
+mars-row2-careful {"ms":189,"timed":{"halves":"35.8 (35.8 to 35.8), 743372 triangles"},"eye":[-20499,25867,6129],"star":0.73,"error":0,"triangles":743372,"calls":213,"textures":14,"pages":{"kept":1024,"drawn":3601}}
+mars-row3-all {"ms":211,"timed":{"all":"39.0 (39.0 to 39.0), 1117699 triangles"},"eye":[-20499,25867,6129],"star":0.73,"error":0,"triangles":1117699,"calls":208,"textures":14,"pages":{"kept":1024,"drawn":3601}}
+mars-row3-careful {"ms":188,"timed":{"halves":"35.9 (35.9 to 35.9), 746286 triangles"},"eye":[-20499,25867,6129],"star":0.73,"error":0,"triangles":746286,"calls":214,"textures":14,"pages":{"kept":1024,"drawn":3601}}
+mars-row4-all {"ms":201,"timed":{"all":"38.6 (38.6 to 38.6), 1120115 triangles"},"eye":[-20499,25867,6129],"star":0.73,"error":0,"triangles":1120115,"calls":208,"textures":14,"pages":{"kept":1024,"drawn":3607}}
+mars-row4-careful {"ms":189,"timed":{"halves":"35.7 (35.7 to 35.7), 748702 triangles"},"eye":[-20499,25867,6129],"star":0.73,"error":0,"triangles":748702,"calls":214,"textures":14,"pages":{"kept":1024,"drawn":3607}}
+mars-down0-all {"ms":209,"timed":{"all":"40.0 (40.0 to 40.0), 1480623 triangles"},"eye":[-13380,16006,4014],"star":0.73,"error":0,"triangles":1480623,"calls":180,"textures":14,"pages":{"kept":1024,"drawn":3935}}
+mars-down0-careful {"ms":173,"timed":{"halves":"31.5 (31.5 to 31.5), 826755 triangles"},"eye":[-13380,16006,4014],"star":0.73,"error":0,"triangles":826755,"calls":196,"textures":14,"pages":{"kept":1024,"drawn":3935}}
+mars-down1-all {"ms":794,"timed":{"all":"44.1 (44.1 to 44.1), 1338159 triangles"},"eye":[-4456,4208,1566],"star":0.73,"error":0,"triangles":1338159,"calls":170,"textures":14,"pages":{"kept":1024,"drawn":4283}}
+mars-down1-careful {"ms":181,"timed":{"halves":"32.6 (32.6 to 32.6), 735301 triangles"},"eye":[-4456,4208,1566],"star":0.73,"error":0,"triangles":735301,"calls":181,"textures":14,"pages":{"kept":1024,"drawn":4283}}
+mars-down2-all {"ms":638,"timed":{"all":"48.4 (48.4 to 48.4), 1112155 triangles"},"eye":[-1091,942,1143],"star":0.73,"error":0,"triangles":1112155,"calls":154,"textures":14,"pages":{"kept":1024,"drawn":4748}}
+mars-down2-careful {"ms":201,"timed":{"halves":"36.6 (36.6 to 36.6), 646056 triangles"},"eye":[-1091,942,1143],"star":0.73,"error":0,"triangles":646056,"calls":167,"textures":14,"pages":{"kept":1024,"drawn":4748}}
+mars-down3-all {"ms":948,"timed":{"all":"66.3 (66.3 to 66.3), 910912 triangles"},"eye":[374,126,384],"star":0.73,"error":0,"triangles":910912,"calls":162,"textures":14,"pages":{"kept":1024,"drawn":5518}}
+mars-down3-careful {"ms":313,"timed":{"halves":"70.2 (70.2 to 70.2), 550173 triangles"},"eye":[374,126,384],"star":0.73,"error":0,"triangles":550173,"calls":169,"textures":14,"pages":{"kept":1024,"drawn":5518}}
+mars-down4-all {"ms":168,"timed":{"all":"30.9 (30.9 to 30.9), 1048400 triangles"},"eye":[136,1,-24],"star":0.73,"error":0,"triangles":1048400,"calls":185,"textures":14,"pages":{"kept":1024,"drawn":6252}}
+mars-down4-careful {"ms":173,"timed":{"halves":"30.2 (30.2 to 30.2), 760873 triangles"},"eye":[136,1,-24],"star":0.73,"error":0,"triangles":760873,"calls":188,"textures":14,"pages":{"kept":1024,"drawn":6252}}
+mars-down5-all {"ms":170,"timed":{"all":"31.3 (31.3 to 31.3), 1058360 triangles"},"eye":[20,6,77],"star":0.73,"error":0,"triangles":1058360,"calls":164,"textures":14,"pages":{"kept":1024,"drawn":7109}}
+mars-down5-careful {"ms":155,"timed":{"halves":"29.3 (29.3 to 29.3), 768844 triangles"},"eye":[20,6,77],"star":0.73,"error":0,"triangles":768844,"calls":168,"textures":14,"pages":{"kept":1024,"drawn":7109}}
+mars-down6-all {"ms":148,"timed":{"all":"27.0 (27.0 to 27.0), 1018295 triangles"},"eye":[-1,3,51],"star":0.73,"error":0,"triangles":1018295,"calls":144,"textures":14,"pages":{"kept":1024,"drawn":7515}}
+mars-down6-careful {"ms":141,"timed":{"halves":"26.4 (26.4 to 26.4), 744355 triangles"},"eye":[-1,3,51],"star":0.73,"error":0,"triangles":744355,"calls":152,"textures":14,"pages":{"kept":1024,"drawn":7515}}
+mars-down7-all {"ms":143,"timed":{"all":"27.1 (27.1 to 27.1), 992241 triangles"},"eye":[-2,2,43],"star":0.73,"error":0,"triangles":992241,"calls":141,"textures":14,"pages":{"kept":1024,"drawn":7637}}
+mars-down7-careful {"ms":142,"timed":{"halves":"26.7 (26.7 to 26.7), 718301 triangles"},"eye":[-2,2,43],"star":0.73,"error":0,"triangles":718301,"calls":149,"textures":14,"pages":{"kept":1024,"drawn":7637}}
+{"name":"Maren","worldMs":5942,"runMs":48,"outcome":{"kind":"alive","day":2920,"event":71},"structures":29}
+maren-shore-low-all {"ms":148,"timed":{"all":"26.3 (26.3 to 26.3), 830748 triangles"},"eye":[-84313,12219,1767],"star":0.29,"error":0,"triangles":830748,"calls":140,"textures":15,"pages":{"kept":921,"drawn":981}}
+maren-shore-low-careful {"ms":135,"timed":{"halves":"25.5 (25.5 to 25.5), 605999 triangles"},"eye":[-84313,12219,1767],"star":0.29,"error":0,"triangles":605999,"calls":147,"textures":15,"pages":{"kept":921,"drawn":981}}
+maren-far-side-hill-all {"ms":1086,"timed":{"all":"64.5 (64.5 to 64.5), 975530 triangles"},"eye":[-84313,12219,1767],"star":0.29,"error":0,"triangles":975530,"calls":247,"textures":15,"pages":{"kept":1024,"drawn":1428}}
+maren-far-side-hill-careful {"ms":326,"timed":{"halves":"63.9 (63.9 to 63.9), 799740 triangles"},"eye":[-84313,12219,1767],"star":0.29,"error":0,"triangles":799740,"calls":256,"textures":15,"pages":{"kept":1024,"drawn":1428}}
+maren-low-star-all {"ms":187,"timed":{"all":"33.5 (33.5 to 33.5), 972013 triangles"},"eye":[-84313,12219,1767],"star":0.04,"error":0,"triangles":972013,"calls":198,"textures":15,"pages":{"kept":1024,"drawn":1947}}
+maren-low-star-careful {"ms":224,"timed":{"halves":"48.5 (48.5 to 48.5), 899409 triangles"},"eye":[-84313,12219,1767],"star":0.04,"error":0,"triangles":899409,"calls":220,"textures":15,"pages":{"kept":1024,"drawn":1947}}
+{"name":"TRAPPIST-1e","worldMs":5397,"runMs":170,"outcome":{"kind":"alive","day":21900,"event":805},"structures":34}
+trap-low-star-all {"ms":343,"timed":{"all":"66.1 (66.1 to 66.1), 1068185 triangles"},"eye":[27715,33928,5076],"star":0.16,"error":0,"triangles":1068185,"calls":273,"textures":14,"pages":{"kept":480,"drawn":638}}
+trap-low-star-careful {"ms":334,"timed":{"halves":"65.8 (65.8 to 65.8), 968007 triangles"},"eye":[27715,33928,5076],"star":0.16,"error":0,"triangles":968007,"calls":300,"textures":14,"pages":{"kept":480,"drawn":638}}
+trap-street-all {"ms":249,"timed":{"all":"46.5 (46.5 to 46.5), 845935 triangles"},"eye":[12,12,226],"star":0.16,"error":0,"triangles":845935,"calls":221,"textures":14,"pages":{"kept":801,"drawn":959}}
+trap-street-careful {"ms":242,"timed":{"halves":"46.1 (46.1 to 46.1), 769429 triangles"},"eye":[12,12,226],"star":0.16,"error":0,"triangles":769429,"calls":240,"textures":14,"pages":{"kept":801,"drawn":959}}
+{"name":"Orgovel","worldMs":4980,"runMs":90,"outcome":{"kind":"alive","day":4380,"event":196},"structures":65}
+r45-wall-foot-all {"ms":497,"timed":{"all":"95.6 (95.6 to 95.6), 960970 triangles"},"eye":[21553,33174,-17222],"star":0.76,"error":0,"triangles":960970,"calls":270,"textures":15,"pages":{"kept":328,"drawn":368}}
+r45-wall-foot-careful {"ms":488,"timed":{"halves":"95.5 (95.5 to 95.5), 878691 triangles"},"eye":[21553,33174,-17222],"star":0.76,"error":0,"triangles":878691,"calls":276,"textures":15,"pages":{"kept":328,"drawn":368}}
+r45-other-all {"ms":649,"timed":{"all":"126.9 (126.9 to 126.9), 1039766 triangles"},"eye":[-104,33174,-27416],"star":0.25,"error":0,"triangles":1039766,"calls":287,"textures":15,"pages":{"kept":676,"drawn":756}}
+r45-other-careful {"ms":647,"timed":{"halves":"128.2 (128.2 to 128.2), 979852 triangles"},"eye":[-104,33174,-27416],"star":0.25,"error":0,"triangles":979852,"calls":301,"textures":15,"pages":{"kept":676,"drawn":756}}
+{"name":"The starless planet","worldMs":6690,"runMs":240,"outcome":{"kind":"alive","day":14600,"event":1373},"structures":90}
+starless-hill-all {"ms":347,"timed":{"all":"66.5 (66.5 to 66.5), 1155815 triangles"},"eye":[25744,39860,-20786],"star":1,"error":0,"triangles":1155815,"calls":286,"textures":14,"pages":{"kept":920,"drawn":1317}}
+starless-hill-careful {"ms":324,"timed":{"halves":"61.9 (61.9 to 61.9), 963998 triangles"},"eye":[25744,39860,-20786],"star":1,"error":0,"triangles":963998,"calls":298,"textures":14,"pages":{"kept":920,"drawn":1317}}
+{"name":"Undine","worldMs":2863,"runMs":119,"outcome":{"kind":"alive","day":7300,"event":346},"structures":68}
+undine-side-all {"ms":217,"timed":{"all":"40.7 (40.7 to 40.7), 1234103 triangles"},"eye":[9297,34164,-26697],"star":0.74,"error":0,"triangles":1234103,"calls":227,"textures":15,"pages":{"kept":0,"drawn":0}}
+undine-side-careful {"ms":211,"timed":{"halves":"40.5 (40.5 to 40.5), 1220663 triangles"},"eye":[9297,34164,-26697],"star":0.74,"error":0,"triangles":1220663,"calls":234,"textures":15,"pages":{"kept":0,"drawn":0}}
+undine-low-all {"ms":178,"timed":{"all":"33.0 (33.0 to 33.0), 1077716 triangles"},"eye":[6213,34164,27582],"star":0.09,"error":0,"triangles":1077716,"calls":138,"textures":15,"pages":{"kept":0,"drawn":0}}
+undine-low-careful {"ms":173,"timed":{"halves":"33.3 (33.3 to 33.3), 1076885 triangles"},"eye":[6213,34164,27582],"star":0.09,"error":0,"triangles":1076885,"calls":145,"textures":15,"pages":{"kept":0,"drawn":0}}
+{"name":"Venus, 54 km up","worldMs":1291,"runMs":89,"outcome":{"kind":"died-out","day":5150,"event":376},"structures":60}
+venus-side-all {"ms":102,"timed":{"all":"18.0 (18.0 to 18.0), 385841 triangles"},"eye":[-11751,33961,26762],"star":0.8,"error":0,"triangles":385841,"calls":122,"textures":14,"pages":{"kept":0,"drawn":0}}
+venus-side-careful {"ms":100,"timed":{"halves":"18.1 (18.1 to 18.1), 385841 triangles"},"eye":[-11751,33961,26762],"star":0.8,"error":0,"triangles":385841,"calls":122,"textures":14,"pages":{"kept":0,"drawn":0}}
