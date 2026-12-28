@@ -122,12 +122,15 @@ export function decodeLayers(bytes: Uint8Array): Uint16Array {
   return layersOf(
     Array.from({ length: CHANNELS }, (_, channel) => {
       const steps = new Int16Array(AREA);
+      const values = new Float32Array(AREA);
       for (let i = 0; i < AREA; i += 1) {
         const written =
           bytes[channel * AREA + i]! + 256 * bytes[(CHANNELS + channel) * AREA + i]!;
         steps[i] = expected(steps, i) + (written % 2 === 1 ? -(written + 1) / 2 : written / 2);
+        // `Float32Array.from` with a function takes several times as long as all the rest.
+        values[i] = steps[i]! / STEPS;
       }
-      return Float32Array.from(steps, (step) => step / STEPS);
+      return values;
     }),
   );
 }
