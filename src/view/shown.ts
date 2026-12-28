@@ -5,7 +5,13 @@ import { clamp, lerp, smoothstep } from '../core/math.ts';
 import { tradeOn } from '../core/colony/colony.ts';
 import { STRUCTURE_TYPES } from '../core/colony/content.ts';
 import { shareDone } from '../core/colony/sites.ts';
-import { DAYS_PER_YEAR, type ColonyState, type Project, type Site } from '../core/colony/types.ts';
+import {
+  DAYS_PER_YEAR,
+  STEP_DAYS,
+  type ColonyState,
+  type Project,
+  type Site,
+} from '../core/colony/types.ts';
 import { lightShip, loadOn, unloadedBy } from './aboard.ts';
 import { companyOf, lifeAtHome, placeFor, poseOf, skinOf } from './household.ts';
 import { BELLY, DECK, DECK_TOP, blockedBy, inFrame, levelAt } from './aloft.ts';
@@ -350,6 +356,8 @@ export class ShownColony {
     }
     // Until the next moment, everything is what it was, under its new row.
     this.moveTo(this.day, this.clock, this.passed);
+    // A page that slept knows the day before it knows what has happened. Nobody does all of that again.
+    if (this.day > before.state.clock.day + STEP_DAYS + LEAP) this.isJump = true;
   }
 
   /** Everything about this moment that gives something to hear. */

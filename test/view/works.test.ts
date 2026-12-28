@@ -263,6 +263,12 @@ describe('ways around what stands close together', () => {
   });
 });
 
+/** How many panels lie beside the first house. */
+const pileOf = ({ told }: Living): number =>
+  told.placements
+    .filter(({ kind, plot }) => kind === 'panels' && plot === PLOT)
+    .reduce((sum, { variant }) => sum + piecesOn(variant), 0);
+
 describe('a house that people build act by act', { timeout: 240_000 }, () => {
   it('gets its panels on a cart, and its pile grows only when one is set down', () => {
     const living = townOn(4.2);
@@ -271,9 +277,7 @@ describe('a house that people build act by act', { timeout: 240_000 }, () => {
     let set = 0;
     const seen = watchClosely(living, 1);
     living.watch(900, () => {
-      const pile = living.told.placements
-        .filter(({ kind, plot }) => kind === 'panels' && plot === PLOT)
-        .reduce((sum, { variant }) => sum + piecesOn(variant), 0);
+      const pile = pileOf(living);
       const { state } = living.colony;
       const project = state.projects.find(({ plot }) => plot === PLOT)!;
       const loose = moving(living, 'loose-piece').length;
@@ -368,6 +372,20 @@ describe('a house that people build act by act', { timeout: 240_000 }, () => {
     living.day = 57.2;
     living.watch(5);
     expect(isCovered()).toBe(false);
+  });
+
+  it('is as far as the state says when a page has slept for weeks and learns of that later', () => {
+    const living = townOn(10.2);
+    // The clock is there at once, and the state of that day half a minute after it.
+    living.day = 54.45;
+    living.watch(30);
+    living.grow(stateOn(50));
+    living.watch(5);
+    const { plan } = living.colony;
+    const row = plan.placements.findIndex(({ kind, plot }) => kind === 'house' && plot === PLOT);
+    // The house stands behind its cloth, and nobody brings its panels once more.
+    expect(living.told.growth[row]).toBe(1);
+    expect(pileOf(living)).toBe(0);
   });
 
   it('gets its people from the ship, who have one home at any moment', () => {
