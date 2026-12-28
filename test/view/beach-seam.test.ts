@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { generatePlanet } from '../../src/core/planet/generate.ts';
 import { PRESETS } from '../../src/core/planet/presets.ts';
+import { LAND_FRAGMENT } from '../../src/view/shaders/land.ts';
 import { TERRAIN_FRAGMENT } from '../../src/view/shaders/terrain.ts';
 import { climbAt, coastAt, type Surf } from '../../src/view/shore.ts';
 import { GROUND_PATCHES } from '../../src/view/terrain-mesh.ts';
@@ -154,5 +155,38 @@ describe.each(WORLDS)('the beach of %s', (_, world) => {
     );
     expect(apart.length).toBeGreaterThan(300);
     expect(Math.max(...apart)).toBeGreaterThan(0.1);
+  });
+});
+
+describe('snow on a paged slope beside the sea', () => {
+  it('faces a low star as the shore beside it does', () => {
+    const [line] = /vec3 evened = .*;/.exec(preprocessed(LAND_FRAGMENT, {}))!;
+    const source = `${LAND_FRAGMENT}
+vec3 paged_(vec3 broad, vec3 up, float vSea, float away) {
+  ${line}
+  return evened;
+}`;
+    const { paged_ } = shaderFunctions(source, ['evenedBySea', 'paged_']);
+    const up = [0, 1, 0];
+    // A slope of 8 % that falls away from a star 3 degrees above the horizon.
+    const slope = [0.08, 1, 0].map((part) => part / Math.hypot(0.08, 1));
+    const star = [-Math.cos(0.052), Math.sin(0.052), 0];
+    const faces = (n: number[]): number => n.reduce((sum, part, i) => sum + part * star[i]!, 0);
+    const { levels } = RULES[0]!;
+    for (const [still, away] of [
+      [0.5, 200],
+      [1.5, 700],
+      [2.8, 1400],
+      [3.4, 100],
+    ] as const) {
+      const share = levels(still, still, away);
+      const mixed = slope.map((part, i) => part + (up[i]! - part) * share);
+      const shore = mixed.map((part) => part / Math.hypot(...mixed));
+      const paged = paged_!(slope, up, still, away) as number[];
+      expect(faces(paged)).toBeCloseTo(faces(shore), 9);
+      expect(faces(paged)).toBeGreaterThan(faces(slope));
+    }
+    // Land without a sea has a height of 100 m there, and keeps the slope of its triangles.
+    expect(faces(paged_!(slope, up, 100, 200) as number[])).toBeCloseTo(faces(slope), 12);
   });
 });
