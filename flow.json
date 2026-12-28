@@ -1,0 +1,8438 @@
+{
+ "commit": "e8bc6733",
+ "at": "2026-12-28T01:45:34.432Z",
+ "machine": "Apple M1 Pro, 10 cores",
+ "wish": {
+  "engine": "chromium",
+  "device": "laptop",
+  "query": "ui=edges",
+  "isBlind": false,
+  "profiles": false,
+  "until": "to a street"
+ },
+ "card": "ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Pro, Unspecified Version)",
+ "browser": "159.0.8154.113",
+ "steps": [
+  {
+   "name": "open",
+   "firstSeconds": 6.020800000190735,
+   "completeSeconds": 6.954200000047684,
+   "answer": null,
+   "longest": 469.69999980926514,
+   "gaps": 2,
+   "frozen": 633.2999997138977,
+   "stalls": 2,
+   "rate": 55.93462861882044,
+   "slow": 18,
+   "seconds": 8.456300000190735,
+   "megabytes": 1.060754,
+   "requests": 16,
+   "heapMegabytes": 93.254147,
+   "cardMegabytes": 506.52556733333336
+  },
+  {
+   "name": "another world",
+   "firstSeconds": 2.675399999856949,
+   "completeSeconds": 3.673199999809265,
+   "answer": 6.400000095367432,
+   "longest": 67,
+   "gaps": 1,
+   "frozen": 67,
+   "stalls": 0,
+   "rate": 53.23651686354577,
+   "slow": 46.09999990463257,
+   "seconds": 5.315900000095367,
+   "megabytes": 0,
+   "requests": 0,
+   "heapMegabytes": 166.657762,
+   "cardMegabytes": 501.5793413333334
+  },
+  {
+   "name": "land",
+   "firstSeconds": null,
+   "completeSeconds": null,
+   "answer": 13,
+   "longest": 7392.399999856949,
+   "gaps": 3,
+   "frozen": 7865.899999856949,
+   "stalls": 2,
+   "rate": 13.276049637499387,
+   "slow": 46.299999952316284,
+   "seconds": 10.84660000014305,
+   "megabytes": 3.677703,
+   "requests": 30,
+   "heapMegabytes": 249.441397,
+   "cardMegabytes": 534.9335333333333
+  },
+  {
+   "name": "first days",
+   "firstSeconds": null,
+   "completeSeconds": null,
+   "answer": null,
+   "longest": 455,
+   "gaps": 377,
+   "frozen": 39949.999999284744,
+   "stalls": 35,
+   "rate": 10.40085320629681,
+   "slow": 246.90000009536743,
+   "seconds": 41.63119999980926,
+   "megabytes": 3.785143,
+   "requests": 39,
+   "heapMegabytes": 648.191781,
+   "cardMegabytes": 801.0165913333334
+  },
+  {
+   "name": "to a street",
+   "firstSeconds": null,
+   "completeSeconds": null,
+   "answer": 828.5,
+   "longest": 430.09999990463257,
+   "gaps": 58,
+   "frozen": 6917.60000038147,
+   "stalls": 3,
+   "rate": 9.04624719890256,
+   "slow": 216.79999995231628,
+   "seconds": 7.185300000190735,
+   "megabytes": 3.826261,
+   "requests": 17,
+   "heapMegabytes": 452.353496,
+   "cardMegabytes": 821.1455973333334
+  }
+ ],
+ "freezes": [
+  {
+   "step": "open",
+   "after": 136.80000019073486,
+   "ms": 469.69999980926514,
+   "causes": [
+    {
+     "name": "script without a mark: import.then",
+     "ms": 466.30000019073486
+    }
+   ]
+  },
+  {
+   "step": "open",
+   "after": 5220.900000095367,
+   "ms": 163.59999990463257,
+   "causes": [
+    {
+     "name": "view.setWorld > stage.setWorld",
+     "ms": 114.20000004768372
+    },
+    {
+     "name": "view.setWorld",
+     "ms": 30.99999976158142
+    }
+   ]
+  },
+  {
+   "step": "another world",
+   "after": 2358.699999809265,
+   "ms": 67,
+   "causes": [
+    {
+     "name": "view.setWorld > stage.setWorld",
+     "ms": 45.299999952316284
+    },
+    {
+     "name": "view.setWorld > stage.setWorld > stage.isCratered",
+     "ms": 10.300000190734863
+    },
+    {
+     "name": "view.setWorld",
+     "ms": 5.400000095367432
+    }
+   ]
+  },
+  {
+   "step": "land",
+   "after": 1896.5,
+   "ms": 7392.399999856949,
+   "causes": [
+    {
+     "name": "visit.show > visit.build > view.grow",
+     "ms": 7172.800000190735
+    }
+   ]
+  },
+  {
+   "step": "land",
+   "after": 9288.899999856949,
+   "ms": 75.20000004768372,
+   "causes": [
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 16.700000047683716
+    },
+    {
+     "name": "visit.frame > visit.passRooms > view.refresh",
+     "ms": 11.600000143051147
+    },
+    {
+     "name": "visit.frame > face.update",
+     "ms": 10.700000047683716
+    },
+    {
+     "name": "visit.frame > face.update > face.updateState",
+     "ms": 9.899999856948853
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 8.5
+    },
+    {
+     "name": "visit.frame > visit.passRooms > view.refresh > view.updatePath",
+     "ms": 3.799999952316284
+    },
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 3.299999952316284
+    }
+   ]
+  },
+  {
+   "step": "land",
+   "after": 9477.299999952316,
+   "ms": 398.2999999523163,
+   "causes": [
+    {
+     "name": "visit.frame > view.render",
+     "ms": 373.2999999523163
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 539.5999999046326,
+   "ms": 50.09999990463257,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 34.39999985694885
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 7.800000190734863
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh > view.updatePath",
+     "ms": 3.299999952316284
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 2.3000004291534424
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 2.09999942779541
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 589.6999998092651,
+   "ms": 50.10000014305115,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 25.299999952316284
+    },
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 13.600000143051147
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 6.700000047683716
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh > view.updatePath",
+     "ms": 3
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 689.5,
+   "ms": 51.09999990463257,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 32.200000047683716
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 9.09999966621399
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.4000000953674316
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.200000047683716
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh > view.updatePath",
+     "ms": 3.1000001430511475
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 740.5999999046326,
+   "ms": 52.700000047683716,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 34.60000014305115
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 9.100000143051147
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.000000238418579
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh > view.updatePath",
+     "ms": 3
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 2.8999996185302734
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 793.2999999523163,
+   "ms": 52,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 32.90000009536743
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 9.199999809265137
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh > view.updatePath",
+     "ms": 3.799999952316284
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.200000047683716
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 2.8000001907348633
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 845.2999999523163,
+   "ms": 54.39999985694885,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 37
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 8.5
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 2.9000000953674316
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh > view.updatePath",
+     "ms": 2.8999998569488525
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 899.6999998092651,
+   "ms": 54.30000019073486,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 36.10000014305115
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 9
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh > view.updatePath",
+     "ms": 3.5
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 2.8000001907348633
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 2.799999952316284
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 954,
+   "ms": 53.59999990463257,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 36.200000047683716
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 8
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.799999713897705
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh > view.updatePath",
+     "ms": 2.9000000953674316
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 2.500000238418579
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 1007.5999999046326,
+   "ms": 55.299999952316284,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 29.299999952316284
+    },
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 13.700000047683716
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 7.099999904632568
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh > view.updatePath",
+     "ms": 2.8000001907348633
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 2.3999998569488525
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 1062.8999998569489,
+   "ms": 56.40000009536743,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 41.200000047683716
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 7.8999998569488525
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh > view.updatePath",
+     "ms": 3.200000047683716
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 1119.2999999523163,
+   "ms": 58.89999985694885,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 43.49999976158142
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 7.599999904632568
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh > view.updatePath",
+     "ms": 3.5
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 1178.1999998092651,
+   "ms": 58.80000019073486,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 37.50000023841858
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 10.300000190734863
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 4.100000381469727
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh > view.updatePath",
+     "ms": 3.3999998569488525
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.3999996185302734
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 1237,
+   "ms": 62.89999985694885,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 39.49999976158142
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 11
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 6.199999809265137
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh > view.updatePath",
+     "ms": 3.200000047683716
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 2.8000001907348633
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 1299.8999998569489,
+   "ms": 66.60000014305115,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 43.30000019073486
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 10
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.700000286102295
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh > view.updatePath",
+     "ms": 3.299999952316284
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 3
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 1366.5,
+   "ms": 74.19999980926514,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 56.40000009536743
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 8.699999809265137
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.3999998569488525
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh > view.updatePath",
+     "ms": 3
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 1440.6999998092651,
+   "ms": 80,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 61.799999952316284
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 9.300000190734863
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 1520.6999998092651,
+   "ms": 84.10000014305115,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 63.200000047683716
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 10.099999904632568
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh > view.updatePath",
+     "ms": 3.9000000953674316
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.499999523162842
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 1604.7999999523163,
+   "ms": 88,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 73.5
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 6.8999998569488525
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 1692.7999999523163,
+   "ms": 90.79999995231628,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 72.20000004768372
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 9.900000095367432
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 1783.5999999046326,
+   "ms": 92.09999990463257,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 75.89999985694885
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 7.700000047683716
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh > view.updatePath",
+     "ms": 3.799999952316284
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 1875.6999998092651,
+   "ms": 96.30000019073486,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 78.30000019073486
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 9.200000047683716
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 1972,
+   "ms": 95.39999985694885,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 76.40000009536743
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 9.5
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh > view.updatePath",
+     "ms": 4.099999904632568
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 2067.399999856949,
+   "ms": 99.10000014305115,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 82.09999990463257
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 10.5
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 2166.5,
+   "ms": 100,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 62.90000009536743
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 13.399999856948853
+    },
+    {
+     "name": "visit.frame > visit.passRooms > view.advance > view.refresh",
+     "ms": 10.299999952316284
+    },
+    {
+     "name": "visit.frame > visit.passRooms > view.advance > view.refresh > view.updatePath",
+     "ms": 4
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 2266.5,
+   "ms": 98.89999985694885,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 67.99999976158142
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 9.599999904632568
+    },
+    {
+     "name": "visit.frame > visit.passRooms > view.advance > view.refresh",
+     "ms": 9.099999904632568
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 2365.399999856949,
+   "ms": 98.29999995231628,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 82
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 9
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 2463.699999809265,
+   "ms": 108.90000009536743,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 74.59999990463257
+    },
+    {
+     "name": "visit.frame > visit.passRooms > view.advance > view.refresh",
+     "ms": 10.700000047683716
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 9.600000143051147
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh > view.updatePath",
+     "ms": 4.599999904632568
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 2572.5999999046326,
+   "ms": 104.5,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 74.20000004768372
+    },
+    {
+     "name": "visit.frame > visit.passRooms > view.advance > view.refresh",
+     "ms": 9.400000095367432
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 8.099999904632568
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 2677.0999999046326,
+   "ms": 106.40000009536743,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 80.20000004768372
+    },
+    {
+     "name": "visit.frame > visit.passRooms > view.advance > view.refresh",
+     "ms": 8
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 6.400000095367432
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 2783.5,
+   "ms": 106.79999995231628,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 76.20000004768372
+    },
+    {
+     "name": "visit.frame > visit.passRooms > view.advance > view.refresh",
+     "ms": 10.5
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 6.599999904632568
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 2890.2999999523163,
+   "ms": 108.89999985694885,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 77.39999985694885
+    },
+    {
+     "name": "visit.frame > visit.passRooms > view.advance > view.refresh",
+     "ms": 9.5
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 9.100000143051147
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 2999.199999809265,
+   "ms": 108.5,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 79.89999985694885
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 8.700000047683716
+    },
+    {
+     "name": "visit.frame > visit.passRooms > view.advance > view.refresh",
+     "ms": 8.299999952316284
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 3107.699999809265,
+   "ms": 107.5,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 91.2999997138977
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 8
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 3215.199999809265,
+   "ms": 108.30000019073486,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 95.40000009536743
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 6.200000047683716
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 3323.5,
+   "ms": 108.09999990463257,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 71.90000009536743
+    },
+    {
+     "name": "visit.frame > visit.passRooms > view.advance > view.refresh",
+     "ms": 11
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 8.09999966621399
+    },
+    {
+     "name": "visit.frame > visit.passRooms > view.advance > view.refresh > view.updatePath",
+     "ms": 4.799999952316284
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh > view.updatePath",
+     "ms": 4.5
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 3431.5999999046326,
+   "ms": 107.59999990463257,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 76.90000009536743
+    },
+    {
+     "name": "visit.frame > visit.passRooms > view.advance > view.refresh",
+     "ms": 9.799999952316284
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 8.400000095367432
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 3539.199999809265,
+   "ms": 104.60000014305115,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 89
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 8.799999952316284
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 3643.7999999523163,
+   "ms": 105.20000004768372,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 87
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 9.100000143051147
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh > view.updatePath",
+     "ms": 4.3999998569488525
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 3749,
+   "ms": 105,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 82.70000004768372
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 11.799999952316284
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh > view.updatePath",
+     "ms": 4.700000047683716
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 3854,
+   "ms": 104.19999980926514,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 73.69999980926514
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 12.5
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 6.399999618530273
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh > view.updatePath",
+     "ms": 4.3999998569488525
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 3958.199999809265,
+   "ms": 398.90000009536743,
+   "causes": [
+    {
+     "name": "visit.frame > view.render",
+     "ms": 373.80000019073486
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 4386.799999952316,
+   "ms": 82.89999985694885,
+   "causes": [
+    {
+     "name": "visit.frame > view.render",
+     "ms": 65.69999980926514
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 6.5
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.000000476837158
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 4469.699999809265,
+   "ms": 92.80000019073486,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 65.80000019073486
+    },
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 14.5
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 6.800000190734863
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 4562.5,
+   "ms": 102.59999990463257,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 86.09999990463257
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 8.099999904632568
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 4665.099999904633,
+   "ms": 107.79999995231628,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 90.09999990463257
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 8.299999952316284
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 4772.899999856949,
+   "ms": 98.90000009536743,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 79.5
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 9.399999856948853
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh > view.updatePath",
+     "ms": 4.1000001430511475
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 4871.799999952316,
+   "ms": 100.59999990463257,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 78.59999990463257
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 10.700000047683716
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.500000238418579
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh > view.updatePath",
+     "ms": 4.5
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 4972.399999856949,
+   "ms": 97.29999995231628,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 69.09999990463257
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 10.900000095367432
+    },
+    {
+     "name": "visit.frame > visit.passRooms > view.advance",
+     "ms": 7.3999998569488525
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh > view.updatePath",
+     "ms": 4
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 5069.699999809265,
+   "ms": 97.30000019073486,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 69.70000004768372
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 13.599999904632568
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 6.200000286102295
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh > view.updatePath",
+     "ms": 4.299999952316284
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 5167,
+   "ms": 169.5,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 143.900000333786
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 8.599999904632568
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 5336.5,
+   "ms": 150.39999985694885,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 132.19999980926514
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 10.5
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 5486.899999856949,
+   "ms": 99.60000014305115,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 67
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 13.200000047683716
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 7.099999904632568
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh > view.updatePath",
+     "ms": 5.099999904632568
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 5586.5,
+   "ms": 149.89999985694885,
+   "causes": [
+    {
+     "name": "visit.frame > view.render",
+     "ms": 85.19999980926514
+    },
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 27.699999809265137
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 10.400000095367432
+    },
+    {
+     "name": "visit.frame > visit.passRooms > view.advance > view.refresh",
+     "ms": 10.099999904632568
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 5736.399999856949,
+   "ms": 410.2000000476837,
+   "causes": [
+    {
+     "name": "visit.frame > view.render > stage.render > card.texSubImage3D",
+     "ms": 217.30000019073486
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 171.20000004768372
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 6193.799999952316,
+   "ms": 217.79999995231628,
+   "causes": [
+    {
+     "name": "visit.frame > view.render",
+     "ms": 129.39999985694885
+    },
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 70
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 6411.599999904633,
+   "ms": 127.29999995231628,
+   "causes": [
+    {
+     "name": "visit.frame > view.render",
+     "ms": 108.10000014305115
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 6.700000286102295
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.900000333786011
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 6555.199999809265,
+   "ms": 107.70000004768372,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 82.20000004768372
+    },
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 14
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 6.400000095367432
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 6662.899999856949,
+   "ms": 402.2000000476837,
+   "causes": [
+    {
+     "name": "visit.frame > view.render",
+     "ms": 260.40000009536743
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > card.texSubImage3D",
+     "ms": 117
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 7065.099999904633,
+   "ms": 90.79999995231628,
+   "causes": [
+    {
+     "name": "visit.frame > view.render",
+     "ms": 69.79999995231628
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 6.999999761581421
+    },
+    {
+     "name": "visit.frame > visit.passEvening > view.setMoment > view.refresh",
+     "ms": 6.5
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 7204.899999856949,
+   "ms": 335.60000014305115,
+   "causes": [
+    {
+     "name": "visit.frame > view.render",
+     "ms": 301.90000009536743
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 7584.199999809265,
+   "ms": 84.80000019073486,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 48.60000014305115
+    },
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 19.300000190734863
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 9.299999952316284
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.499999761581421
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 7669,
+   "ms": 243.19999980926514,
+   "causes": [
+    {
+     "name": "visit.frame > view.render",
+     "ms": 221.5
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 10.500000238418579
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 7959.099999904633,
+   "ms": 77.29999995231628,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 26.90000033378601
+    },
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 26.299999952316284
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 11.399999856948853
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 9.699999809265137
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 8036.399999856949,
+   "ms": 401.7999999523163,
+   "causes": [
+    {
+     "name": "visit.frame > view.render",
+     "ms": 194
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > card.texSubImage3D",
+     "ms": 183.29999995231628
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 17.300000429153442
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 8485.799999952316,
+   "ms": 269.59999990463257,
+   "causes": [
+    {
+     "name": "visit.frame > view.render",
+     "ms": 140.70000004768372
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > card.texSubImage3D",
+     "ms": 105.59999990463257
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 15.399999856948853
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 8755.399999856949,
+   "ms": 237.29999995231628,
+   "causes": [
+    {
+     "name": "visit.frame > view.render",
+     "ms": 210.39999985694885
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 14.90000033378601
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 9044.299999952316,
+   "ms": 287.59999990463257,
+   "causes": [
+    {
+     "name": "visit.frame > view.render > stage.render > card.texSubImage3D",
+     "ms": 174.29999995231628
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 89.90000009536743
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 15.799999713897705
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 9331.899999856949,
+   "ms": 135,
+   "causes": [
+    {
+     "name": "visit.frame > view.render",
+     "ms": 102.79999995231628
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 13.799999475479126
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > card.texSubImage3D",
+     "ms": 11.300000190734863
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 9526.199999809265,
+   "ms": 303.10000014305115,
+   "causes": [
+    {
+     "name": "visit.frame > view.render > stage.render > card.texSubImage3D",
+     "ms": 157.5
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 110.69999980926514
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 24.299999475479126
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 9829.299999952316,
+   "ms": 179.89999985694885,
+   "causes": [
+    {
+     "name": "visit.frame > view.render",
+     "ms": 149
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 18.800000429153442
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 10052.199999809265,
+   "ms": 224,
+   "causes": [
+    {
+     "name": "visit.frame > view.render",
+     "ms": 144.5
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > card.texSubImage3D",
+     "ms": 52.299999952316284
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 21.199999809265137
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 10317.299999952316,
+   "ms": 72.5,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 36.799999952316284
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 20
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 10.400000095367432
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > stage.layNearGround",
+     "ms": 3
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 10389.799999952316,
+   "ms": 295.2999999523163,
+   "causes": [
+    {
+     "name": "visit.frame > view.render",
+     "ms": 162.09999990463257
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > card.texSubImage3D",
+     "ms": 101.70000004768372
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 26.200000047683716
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 10725.599999904633,
+   "ms": 77.40000009536743,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 33.799999952316284
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 22.199999570846558
+    },
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 11.700000524520874
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 6.700000047683716
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 10803,
+   "ms": 328.69999980926514,
+   "causes": [
+    {
+     "name": "visit.frame > view.render > stage.render > card.texSubImage3D",
+     "ms": 185.09999990463257
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 103.19999980926514
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 33.700000047683716
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 11179.399999856949,
+   "ms": 80.20000004768372,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 40.799999952316284
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 25.799999713897705
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 9.099999904632568
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 11259.599999904633,
+   "ms": 99.40000009536743,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 61.5
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 25.40000009536743
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 6.700000047683716
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 11359,
+   "ms": 383.39999985694885,
+   "causes": [
+    {
+     "name": "visit.frame > view.render > stage.render > card.texSubImage3D",
+     "ms": 228.20000004768372
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 112.20000004768372
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 36.59999990463257
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 11785.599999904633,
+   "ms": 313.5,
+   "causes": [
+    {
+     "name": "visit.frame > view.render > stage.render > card.texSubImage3D",
+     "ms": 158.10000014305115
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 101.09999966621399
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 45.799999952316284
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 12145.199999809265,
+   "ms": 84.10000014305115,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 41.30000114440918
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 37.09999918937683
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 12229.299999952316,
+   "ms": 409.2999999523163,
+   "causes": [
+    {
+     "name": "visit.frame > view.render > stage.render > card.texSubImage3D",
+     "ms": 234.40000009536743
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 123.69999980926514
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 45.600000619888306
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 12676.099999904633,
+   "ms": 113.90000009536743,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 86.50000023841858
+    },
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 14.599999904632568
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 5.200000047683716
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.599999904632568
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 12790,
+   "ms": 349.59999990463257,
+   "causes": [
+    {
+     "name": "visit.frame > view.render > stage.render > card.texSubImage3D",
+     "ms": 170.39999985694885
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 120.90000009536743
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 51.99999976158142
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 13174.099999904633,
+   "ms": 359.5,
+   "causes": [
+    {
+     "name": "visit.frame > view.render > stage.render > card.texSubImage3D",
+     "ms": 220.60000014305115
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 88.60000014305115
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 44.09999966621399
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 13556.899999856949,
+   "ms": 122.79999995231628,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 112.49999976158142
+    },
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 6
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 13679.699999809265,
+   "ms": 87.30000019073486,
+   "causes": [
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 49.30000019073486
+    },
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 23
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 9.700000047683716
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 13767,
+   "ms": 88.69999980926514,
+   "causes": [
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 45.200000047683716
+    },
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 32.59999990463257
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 7.300000190734863
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 13855.699999809265,
+   "ms": 85,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 61.5
+    },
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 12.900000095367432
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 5.700000047683716
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.8999998569488525
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 13940.699999809265,
+   "ms": 455,
+   "causes": [
+    {
+     "name": "visit.frame > view.render > stage.render > card.texSubImage3D",
+     "ms": 283.2999999523163
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 120.70000004768372
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 45.00000071525574
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 14420.5,
+   "ms": 120.59999990463257,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 116.10000038146973
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 14541.099999904633,
+   "ms": 90.29999995231628,
+   "causes": [
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 50.799999952316284
+    },
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 29.700000047683716
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 7
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 14631.399999856949,
+   "ms": 90.10000014305115,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 62.5
+    },
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 14.799999952316284
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 5.099999904632568
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.700000286102295
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 14721.5,
+   "ms": 88.79999995231628,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 71.70000004768372
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 6.299999952316284
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.299999952316284
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 14810.299999952316,
+   "ms": 157.70000004768372,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 139.79999995231628
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 6.599999904632568
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 14968,
+   "ms": 92,
+   "causes": [
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 55.40000081062317
+    },
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 21.90000009536743
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 8.800000190734863
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 15060,
+   "ms": 392.19999980926514,
+   "causes": [
+    {
+     "name": "visit.frame > view.render > stage.render > card.texSubImage3D",
+     "ms": 234.20000004768372
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 104.20000004768372
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 47.59999966621399
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 15486.299999952316,
+   "ms": 94.09999990463257,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 89.20000004768372
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 15580.399999856949,
+   "ms": 96,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 89.29999995231628
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 15676.399999856949,
+   "ms": 71.60000014305115,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 54.700000286102295
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 6.200000047683716
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.200000524520874
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > stage.layNearGround",
+     "ms": 3.1000001430511475
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 15748,
+   "ms": 74,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 66.70000004768372
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > stage.layNearGround",
+     "ms": 3
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 15822,
+   "ms": 71.59999990463257,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 52.700000047683716
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 8.099999904632568
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 6.200000286102295
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 15893.599999904633,
+   "ms": 71.40000009536743,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 69
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 15965,
+   "ms": 64.89999985694885,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 46.39999985694885
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 8.799999952316284
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 6
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 16029.899999856949,
+   "ms": 64.60000014305115,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 62.50000023841858
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 16094.5,
+   "ms": 59.89999985694885,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 53.09999990463257
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.700000047683716
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 2.999999761581421
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 16154.399999856949,
+   "ms": 61.700000047683716,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 44.69999980926514
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 7.500000238418579
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 7.099999904632568
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 16216.099999904633,
+   "ms": 57.09999990463257,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 49.59999990463257
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > stage.layNearGround",
+     "ms": 3
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 2.700000047683716
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 16273.199999809265,
+   "ms": 57.700000047683716,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 50.700000047683716
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > stage.layNearGround",
+     "ms": 3
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 16330.899999856949,
+   "ms": 88.5,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 76.89999985694885
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.299999952316284
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 16419.39999985695,
+   "ms": 60.60000014305115,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 41.90000009536743
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 7.8999998569488525
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 6.800000190734863
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 16480,
+   "ms": 64.19999980926514,
+   "causes": [
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 59.40000009536743
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 16544.199999809265,
+   "ms": 54.700000047683716,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 52.09999990463257
+    },
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 2.6000001430511475
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 16598.89999985695,
+   "ms": 62.700000047683716,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 61.299999952316284
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 16661.599999904633,
+   "ms": 128.09999990463257,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 125.50000023841858
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 16789.699999809265,
+   "ms": 59,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 50.89999985694885
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.000000238418579
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 16848.699999809265,
+   "ms": 65.60000014305115,
+   "causes": [
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 54.90000009536743
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 8.200000047683716
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 16914.299999952316,
+   "ms": 53.299999952316284,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 49.700000047683716
+    },
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 2.5999999046325684
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 16967.599999904633,
+   "ms": 61.700000047683716,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 59.00000047683716
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 2.6999995708465576
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 17029.299999952316,
+   "ms": 128.09999990463257,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 126.59999966621399
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 17157.39999985695,
+   "ms": 59.200000047683716,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 53.5
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.700000286102295
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 17216.599999904633,
+   "ms": 59.5,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 58.40000009536743
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 17276.099999904633,
+   "ms": 58.5,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 55.59999990463257
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 2.8000001907348633
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 17334.599999904633,
+   "ms": 61.299999952316284,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 60.200000047683716
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 17395.89999985695,
+   "ms": 59.700000047683716,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 57
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 2.700000047683716
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 17455.599999904633,
+   "ms": 60.5,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 59.39999985694885
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 17516.099999904633,
+   "ms": 59.799999952316284,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 58.5
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 17575.89999985695,
+   "ms": 60,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 50.299999952316284
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 4.6000001430511475
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.3000001907348633
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 17635.89999985695,
+   "ms": 60,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 58.60000014305115
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 17695.89999985695,
+   "ms": 61.60000014305115,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 58.90000009536743
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 2.700000047683716
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 17757.5,
+   "ms": 64.09999990463257,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 63
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 17821.599999904633,
+   "ms": 59.5,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 56.700000524520874
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 2.6999995708465576
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 17881.099999904633,
+   "ms": 62.09999990463257,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 56.59999990463257
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 2.5
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 17943.199999809265,
+   "ms": 65,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 63.70000076293945
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 18008.199999809265,
+   "ms": 65.5,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 57.299999952316284
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.9000000953674316
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 18073.699999809265,
+   "ms": 65.30000019073486,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 64.00000023841858
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 18139,
+   "ms": 67.69999980926514,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 60.89999985694885
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.6000001430511475
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 18206.699999809265,
+   "ms": 64.5,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 61.30000019073486
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 18271.199999809265,
+   "ms": 67.90000009536743,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 62.59999990463257
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.000000238418579
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 18339.099999904633,
+   "ms": 66,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 63.10000014305115
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 18405.099999904633,
+   "ms": 66.40000009536743,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 59.60000014305115
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.6000001430511475
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 18471.5,
+   "ms": 64.5,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 61.49999976158142
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 18536,
+   "ms": 62.09999990463257,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 58.99999976158142
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 18598.099999904633,
+   "ms": 61.700000047683716,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 58.69999957084656
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 18659.799999952316,
+   "ms": 63.89999985694885,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 60.299999952316284
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 18723.699999809265,
+   "ms": 66.70000004768372,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 60.5
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.4000000953674316
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 18790.39999985695,
+   "ms": 64.70000004768372,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 59.40000009536743
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 2.5999999046325684
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 18855.099999904633,
+   "ms": 65.59999990463257,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 57.89999985694885
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.599999904632568
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 18920.699999809265,
+   "ms": 68.80000019073486,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 66.09999990463257
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 18989.5,
+   "ms": 65.5,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 58
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.300000429153442
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 19055,
+   "ms": 67.59999990463257,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 61.59999990463257
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 19122.599999904633,
+   "ms": 63.700000047683716,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 57.59999990463257
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.200000047683716
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 19186.299999952316,
+   "ms": 58.700000047683716,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 57.299999713897705
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 19245,
+   "ms": 59.69999980926514,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 57.59999990463257
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 19304.699999809265,
+   "ms": 61.10000014305115,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 54.10000014305115
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.699999809265137
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 19365.799999952316,
+   "ms": 65,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 61.89999985694885
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 19430.799999952316,
+   "ms": 66.20000004768372,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 58.10000014305115
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.800000190734863
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 19497,
+   "ms": 67,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 64.30000019073486
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 19564,
+   "ms": 67.5,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 59.10000014305115
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.200000047683716
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 19631.5,
+   "ms": 67,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 65
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 19698.5,
+   "ms": 66.29999995231628,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 57.799999952316284
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.6999993324279785
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 19764.799999952316,
+   "ms": 70.09999990463257,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 64.7999997138977
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 19834.89999985695,
+   "ms": 66.10000014305115,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 60.80000019073486
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.000000476837158
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 19901,
+   "ms": 71.39999985694885,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 65.19999980926514
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 19972.39999985695,
+   "ms": 66,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 62.89999985694885
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 20038.39999985695,
+   "ms": 65,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 58.5
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.600000381469727
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 20103.39999985695,
+   "ms": 63.799999952316284,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 54
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.299999952316284
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 2.799999952316284
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 20167.199999809265,
+   "ms": 68.10000014305115,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 65.09999990463257
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 20235.299999952316,
+   "ms": 61.200000047683716,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 59.39999985694885
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 20296.5,
+   "ms": 64.39999985694885,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 61.700000286102295
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 2.5999996662139893
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 20360.89999985695,
+   "ms": 62.10000014305115,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 60.80000019073486
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 20423,
+   "ms": 60.89999985694885,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 58.49999952316284
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 20483.89999985695,
+   "ms": 61.40000009536743,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 61.30000019073486
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 20545.299999952316,
+   "ms": 59.299999952316284,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 56.99999976158142
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 20604.599999904633,
+   "ms": 60.59999990463257,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 59.299999713897705
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 20665.199999809265,
+   "ms": 63.30000019073486,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 61.700000047683716
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 20728.5,
+   "ms": 62.299999952316284,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 59.700000047683716
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 20790.799999952316,
+   "ms": 62.09999990463257,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 60.700000047683716
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 20852.89999985695,
+   "ms": 60.10000014305115,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 57.59999966621399
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 20913,
+   "ms": 62.59999990463257,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 61.200000286102295
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 20975.599999904633,
+   "ms": 62.09999990463257,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 59.00000023841858
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 2.999999761581421
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 21037.699999809265,
+   "ms": 62.700000047683716,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 59.700000286102295
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 21100.39999985695,
+   "ms": 61.60000014305115,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 59.90000009536743
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 21162,
+   "ms": 64.69999980926514,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 62.09999942779541
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 21226.699999809265,
+   "ms": 61.40000009536743,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 59.59999990463257
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 21288.099999904633,
+   "ms": 61.700000047683716,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 55.60000014305115
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.399999618530273
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 21349.799999952316,
+   "ms": 61.299999952316284,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 58.90000009536743
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 21411.099999904633,
+   "ms": 60.40000009536743,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 57.39999985694885
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 2.9000000953674316
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 21471.5,
+   "ms": 65.59999990463257,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 64.49999976158142
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 21537.099999904633,
+   "ms": 66.40000009536743,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 59.200000047683716
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.000000238418579
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 2.8999998569488525
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 21603.5,
+   "ms": 58.89999985694885,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 33.5
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 13
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh > view.updatePath",
+     "ms": 6.5
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.0999999046325684
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 2.5999999046325684
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 21662.39999985695,
+   "ms": 60.799999952316284,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 55.19999957084656
+    },
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 4
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 21723.199999809265,
+   "ms": 63.60000014305115,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 43.700000047683716
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 10.299999713897705
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh > view.updatePath",
+     "ms": 4.300000190734863
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 2.8000001907348633
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 21786.799999952316,
+   "ms": 63,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 57.5
+    },
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 4.200000047683716
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 21849.799999952316,
+   "ms": 61,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 44.10000014305115
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 8.200000047683716
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh > view.updatePath",
+     "ms": 3.299999952316284
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 2.799999952316284
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 21910.799999952316,
+   "ms": 61.89999985694885,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 57
+    },
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 3.5
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 21972.699999809265,
+   "ms": 63,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 44.299999952316284
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 9.300000190734863
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh > view.updatePath",
+     "ms": 4
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 2.999999761581421
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 22035.699999809265,
+   "ms": 61.60000014305115,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 56.200000524520874
+    },
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 4
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 22097.299999952316,
+   "ms": 61.799999952316284,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 41.90000009536743
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 10.299999952316284
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh > view.updatePath",
+     "ms": 4
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.4000000953674316
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 22159.099999904633,
+   "ms": 62.40000009536743,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 52.799999952316284
+    },
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 6.200000047683716
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.4000000953674316
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 22221.5,
+   "ms": 60.299999952316284,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 43
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 7.799999952316284
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh > view.updatePath",
+     "ms": 4
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.499999523162842
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 22281.799999952316,
+   "ms": 60.200000047683716,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 49.90000033378601
+    },
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 6.3999998569488525
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.8999998569488525
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 22342,
+   "ms": 62,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 39
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 11.799999713897705
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh > view.updatePath",
+     "ms": 5.200000047683716
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.200000047683716
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 22404,
+   "ms": 62.299999952316284,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 52.700000047683716
+    },
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 6.099999904632568
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.5
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 22466.299999952316,
+   "ms": 62.09999990463257,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 48.09999990463257
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 6.700000047683716
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh > view.updatePath",
+     "ms": 2.9000000953674316
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 2.5999996662139893
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 22528.39999985695,
+   "ms": 62.5,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 60.39999961853027
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 22590.89999985695,
+   "ms": 61.799999952316284,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 39.799999952316284
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 11.899999856948853
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh > view.updatePath",
+     "ms": 4.200000047683716
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.299999713897705
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 2.6000003814697266
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 22652.699999809265,
+   "ms": 63.5,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 58.49999952316284
+    },
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 3.3000001907348633
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 22716.199999809265,
+   "ms": 60.40000009536743,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 29.09999990463257
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 13.700000047683716
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 6.299999952316284
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh > view.updatePath",
+     "ms": 4.599999904632568
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.3000006675720215
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 22776.599999904633,
+   "ms": 61.59999990463257,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 57.799999713897705
+    },
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 2.799999952316284
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 22838.199999809265,
+   "ms": 60.30000019073486,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 36.80000019073486
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 12.5
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh > view.updatePath",
+     "ms": 4.799999952316284
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.299999952316284
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 2.8000001907348633
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 22898.5,
+   "ms": 63.69999980926514,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 58.299999713897705
+    },
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 3.6999998092651367
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 22962.199999809265,
+   "ms": 61.10000014305115,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 38.5
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 11.100000143051147
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh > view.updatePath",
+     "ms": 5.5
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.6000003814697266
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 23023.299999952316,
+   "ms": 63.5,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 55.40000009536743
+    },
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 5.200000047683716
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 2.8999998569488525
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 23086.799999952316,
+   "ms": 57.700000047683716,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 43
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 7.200000047683716
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh > view.updatePath",
+     "ms": 2.9000000953674316
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 2.799999952316284
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 23144.5,
+   "ms": 59.5,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 52.200000524520874
+    },
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 4.5
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 2.799999475479126
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 23204,
+   "ms": 59.59999990463257,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 43.39999985694885
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 6.799999952316284
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.500000476837158
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh > view.updatePath",
+     "ms": 2.799999952316284
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 23263.599999904633,
+   "ms": 62.90000009536743,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 55.40000009536743
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.899999618530273
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 23326.5,
+   "ms": 62.09999990463257,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 38.90000009536743
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 12.799999952316284
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh > view.updatePath",
+     "ms": 4.700000047683716
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.6999995708465576
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 23388.599999904633,
+   "ms": 59.59999990463257,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 47.200000286102295
+    },
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 7
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.999999523162842
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 23448.199999809265,
+   "ms": 59.200000047683716,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 27.700000047683716
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 13.400000095367432
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 5.799999952316284
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh > view.updatePath",
+     "ms": 5
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.700000047683716
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 2.5999999046325684
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 23507.39999985695,
+   "ms": 62.299999952316284,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 56.40000009536743
+    },
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 4
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 23569.699999809265,
+   "ms": 60.200000047683716,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 45
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 7.299999713897705
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh > view.updatePath",
+     "ms": 3.200000047683716
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 2.8999998569488525
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 23629.89999985695,
+   "ms": 63.200000047683716,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 58.799999952316284
+    },
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 3
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 23693.099999904633,
+   "ms": 59,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 44
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 6.900000095367432
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh > view.updatePath",
+     "ms": 2.9000000953674316
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 2.6999998092651367
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 23752.099999904633,
+   "ms": 61.799999952316284,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 57.09999990463257
+    },
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 3.0999999046325684
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 23813.89999985695,
+   "ms": 59.90000009536743,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 37.700000047683716
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 8
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 4.5
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.299999713897705
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh > view.updatePath",
+     "ms": 3.1999998092651367
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 23873.799999952316,
+   "ms": 60.200000047683716,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 50.700000286102295
+    },
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 5.799999952316284
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.6999998092651367
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 23934,
+   "ms": 61.09999990463257,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 45.39999985694885
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 7.799999952316284
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh > view.updatePath",
+     "ms": 3.299999952316284
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 2.6000001430511475
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 23995.099999904633,
+   "ms": 61.700000047683716,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 58.99999976158142
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 2.700000286102295
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 24056.799999952316,
+   "ms": 59.700000047683716,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 30.100000143051147
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 7.900000095367432
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 7.5
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 5
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh > view.updatePath",
+     "ms": 3.5
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > stage.layNearGround",
+     "ms": 3
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 24116.5,
+   "ms": 58.799999952316284,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 44.799999952316284
+    },
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 8
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > stage.layNearGround",
+     "ms": 3
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 24175.299999952316,
+   "ms": 58.59999990463257,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 37.299999952316284
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 8.900000095367432
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh > view.updatePath",
+     "ms": 4.299999952316284
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.3000004291534424
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > stage.layNearGround",
+     "ms": 2.5
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 24233.89999985695,
+   "ms": 86.70000004768372,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 81.89999985694885
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 24320.599999904633,
+   "ms": 59.09999990463257,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 29.299999952316284
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 10.900000095367432
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 5.3999998569488525
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.299999952316284
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh > view.updatePath",
+     "ms": 4
+    },
+    {
+     "name": "visit.frame > visit.passRooms > view.advance",
+     "ms": 2.5999999046325684
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 24379.699999809265,
+   "ms": 58.5,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 53.59999990463257
+    },
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 3.6000001430511475
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 24438.199999809265,
+   "ms": 59.60000014305115,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 36.60000014305115
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 10.5
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 3.999999761581421
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.4000000953674316
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh > view.updatePath",
+     "ms": 2.8000001907348633
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 24497.799999952316,
+   "ms": 65.39999985694885,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 58.799999952316284
+    },
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 5
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 24563.199999809265,
+   "ms": 59.30000019073486,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 28.90000009536743
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 10.600000143051147
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 7.199999809265137
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 5.8999998569488525
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh > view.updatePath",
+     "ms": 4.799999952316284
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 24622.5,
+   "ms": 64,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 35.49999976158142
+    },
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 15.299999952316284
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.700000286102295
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 4.5
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > stage.layNearGround",
+     "ms": 3
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 24686.5,
+   "ms": 64.39999985694885,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 45.10000014305115
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 7.299999952316284
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh > view.updatePath",
+     "ms": 3.299999952316284
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 3.0999999046325684
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > stage.layNearGround",
+     "ms": 3
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 24750.89999985695,
+   "ms": 90.40000009536743,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 75.00000023841858
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 5
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.799999952316284
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 24841.299999952316,
+   "ms": 66.70000004768372,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 46.10000014305115
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 7.3999998569488525
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 6.699999570846558
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh > view.updatePath",
+     "ms": 3.700000047683716
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 24908,
+   "ms": 65.69999980926514,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 52.69999980926514
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 5
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.599999904632568
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 24973.699999809265,
+   "ms": 69.90000009536743,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 48
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 8.900000095367432
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 6.1000001430511475
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh > view.updatePath",
+     "ms": 3.700000047683716
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 2.8999998569488525
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 25043.599999904633,
+   "ms": 107.70000004768372,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 94
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 5.800000190734863
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.699999570846558
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 25151.299999952316,
+   "ms": 84.20000004768372,
+   "causes": [
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 43.99999976158142
+    },
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 19.300000190734863
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 6.8999998569488525
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 5.599999904632568
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 25235.5,
+   "ms": 112.89999985694885,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 85.29999995231628
+    },
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 15.199999809265137
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 25348.39999985695,
+   "ms": 93.20000004768372,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 66.2999997138977
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 7
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.199999809265137
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 5.1000001430511475
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh > view.updatePath",
+     "ms": 4
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 25441.599999904633,
+   "ms": 119.79999995231628,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 92.20000004768372
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 7.6000001430511475
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 5.3999998569488525
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.800000190734863
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 25561.39999985695,
+   "ms": 95.40000009536743,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 66.50000023841858
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 8.899999856948853
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 5.5
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh > view.updatePath",
+     "ms": 4.5
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.199999570846558
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 25656.799999952316,
+   "ms": 96.79999995231628,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 69.29999995231628
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 6.8999998569488525
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 5.799999952316284
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.300000190734863
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 25753.599999904633,
+   "ms": 94,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 65.20000004768372
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 7.499999761581421
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 6.200000047683716
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.100000381469727
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh > view.updatePath",
+     "ms": 3.9000000953674316
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 25847.599999904633,
+   "ms": 101.79999995231628,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 80.29999995231628
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 9.000000238418579
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 5.8999998569488525
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 25949.39999985695,
+   "ms": 90.90000009536743,
+   "causes": [
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 35.5
+    },
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 35.30000019073486
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 7.299999952316284
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 4.800000190734863
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 26040.299999952316,
+   "ms": 94.70000004768372,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 66.70000004768372
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 7.299999713897705
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 6.8999998569488525
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 5
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 26135,
+   "ms": 118.39999985694885,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 103
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 5.400000095367432
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 26253.39999985695,
+   "ms": 113.79999995231628,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 77.7999997138977
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 10.199999809265137
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 8
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 7.800000190734863
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh > view.updatePath",
+     "ms": 4.799999952316284
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 26367.199999809265,
+   "ms": 121.70000004768372,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 89.29999995231628
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 8.099999904632568
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 7.900000333786011
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 6.700000047683716
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 26488.89999985695,
+   "ms": 89.60000014305115,
+   "causes": [
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 37.299999713897705
+    },
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 26.700000047683716
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 9.399999856948853
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 7.200000047683716
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh > view.updatePath",
+     "ms": 4.099999904632568
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 26578.5,
+   "ms": 114.09999990463257,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 75.89999961853027
+    },
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 20
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 8.000000238418579
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 7.200000047683716
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 26692.599999904633,
+   "ms": 113.09999990463257,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 79.69999980926514
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 10
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 7.900000095367432
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 6.799999952316284
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 26805.699999809265,
+   "ms": 132.40000009536743,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 79.59999990463257
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 28.499999523162842
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 9.100000143051147
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 7
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 26938.099999904633,
+   "ms": 111.09999990463257,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 81
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 8.299999952316284
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 7.5
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.800000190734863
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 27049.199999809265,
+   "ms": 106.5,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 55.5
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 25.100000143051147
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 9.100000143051147
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 7.999999761581421
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 27155.699999809265,
+   "ms": 125.5,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 94.19999980926514
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 9.599999904632568
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 7.5
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.599999904632568
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 27281.199999809265,
+   "ms": 105.30000019073486,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 55
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 23.399999856948853
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 11.900000095367432
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 6.3999998569488525
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 27386.5,
+   "ms": 125.59999990463257,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 92.90000009536743
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 11.099999904632568
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 7.8999998569488525
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.299999952316284
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 27512.099999904633,
+   "ms": 124.29999995231628,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 74.29999995231628
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 20.90000033378601
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 12.299999952316284
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 8.099999904632568
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 27636.39999985695,
+   "ms": 129.90000009536743,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 100.79999995231628
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 9.199999809265137
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 6.699999809265137
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 27766.299999952316,
+   "ms": 108.89999985694885,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 68
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 16.99999976158142
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 10.299999952316284
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 6.3999998569488525
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 27875.199999809265,
+   "ms": 125.5,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 95.09999990463257
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 9.400000095367432
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 7.3999998569488525
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 28000.699999809265,
+   "ms": 104.80000019073486,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 65.79999995231628
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 15.40000057220459
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 9.000000238418579
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 6.6000001430511475
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 28105.5,
+   "ms": 121.19999980926514,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 52
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 19.49999976158142
+    },
+    {
+     "name": "visit.frame > visit.passRooms > view.refresh",
+     "ms": 11.100000143051147
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 8.400000095367432
+    },
+    {
+     "name": "visit.frame > visit.passRooms > view.follow > view.refresh",
+     "ms": 6.5
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 6.3999998569488525
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 28226.699999809265,
+   "ms": 100.10000014305115,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 63.30000019073486
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 10.299999952316284
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 9.000000238418579
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 6.199999809265137
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 28326.799999952316,
+   "ms": 121.5,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 77.79999995231628
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 15.90000057220459
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 9.5
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 8.5
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 28448.299999952316,
+   "ms": 142.29999995231628,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 105.10000014305115
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 10.700000047683716
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 10.100000143051147
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 7.000000238418579
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 28590.599999904633,
+   "ms": 100.5,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 64.89999985694885
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 10.600000143051147
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 9.300000190734863
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 6.200000047683716
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh > view.updatePath",
+     "ms": 4.099999904632568
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 28691.099999904633,
+   "ms": 122.59999990463257,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 88.19999980926514
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 11.299999952316284
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 9.099999904632568
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 6.5
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 28813.699999809265,
+   "ms": 97.30000019073486,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 65
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 8.699999809265137
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 8.399999856948853
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 6.099999666213989
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 28911,
+   "ms": 97.29999995231628,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 66.29999995231628
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 8.5
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 8.200000047683716
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.400000095367432
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 29008.299999952316,
+   "ms": 117.29999995231628,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 83.80000019073486
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 10.499999761581421
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 8.200000047683716
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 7.299999952316284
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 29125.599999904633,
+   "ms": 94.20000004768372,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 63.299999952316284
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 9.099999904632568
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 8
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.099999904632568
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 29219.799999952316,
+   "ms": 95.09999990463257,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 66.79999995231628
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 8.400000095367432
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 6.400000095367432
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.699999809265137
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 29314.89999985695,
+   "ms": 117.79999995231628,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 99.59999990463257
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 7.900000095367432
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.5
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 29432.699999809265,
+   "ms": 95.5,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 62.19999980926514
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 10.099999904632568
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 8.199999570846558
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 6.599999904632568
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 29528.199999809265,
+   "ms": 100.70000004768372,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 69.99999976158142
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 8.799999952316284
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 7.799999952316284
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.999999523162842
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 29628.89999985695,
+   "ms": 98.5,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 73.09999990463257
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 6.700000047683716
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 6.6000001430511475
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.6000001430511475
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 29727.39999985695,
+   "ms": 117.40000009536743,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 91.10000014305115
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 7.200000047683716
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 6.699999809265137
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 29844.799999952316,
+   "ms": 98.70000004768372,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 61.5
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 11.700000047683716
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 7.8999998569488525
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 7.200000047683716
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 29943.5,
+   "ms": 170.59999990463257,
+   "causes": [
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 100.29999995231628
+    },
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 42.59999990463257
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 12.100000381469727
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 30114.099999904633,
+   "ms": 97.09999990463257,
+   "causes": [
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 52.60000014305115
+    },
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 17.09999990463257
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 10.200000047683716
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 7.700000047683716
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 30211.199999809265,
+   "ms": 115.40000009536743,
+   "causes": [
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 47.89999985694885
+    },
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 42.60000014305115
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 9.09999966621399
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 6.5
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 30326.599999904633,
+   "ms": 136,
+   "causes": [
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 106
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 14.799999713897705
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 6.200000047683716
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 30462.599999904633,
+   "ms": 101.20000004768372,
+   "causes": [
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 70.80000019073486
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 11.799999952316284
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 6.700000047683716
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 30563.799999952316,
+   "ms": 80.39999985694885,
+   "causes": [
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 42.299999952316284
+    },
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 11.899999856948853
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 9.59999966621399
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 6.700000047683716
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.700000047683716
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 30662.5,
+   "ms": 64.79999995231628,
+   "causes": [
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 42.200000047683716
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 14.199999570846558
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 4.700000286102295
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh > view.updatePath",
+     "ms": 3.200000047683716
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 30727.299999952316,
+   "ms": 78.79999995231628,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 52.40000009536743
+    },
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 14.399999856948853
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 6.700000047683716
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.299999952316284
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 30806.099999904633,
+   "ms": 99.40000009536743,
+   "causes": [
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 45.200000047683716
+    },
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 22.5
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 16.799999952316284
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 5.700000047683716
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 30905.5,
+   "ms": 132.59999990463257,
+   "causes": [
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 71.60000014305115
+    },
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 31.59999990463257
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 14.000000238418579
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 5.8999998569488525
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 31038.099999904633,
+   "ms": 212,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 102
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 80.10000014305115
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 13.899999380111694
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 31250.099999904633,
+   "ms": 133.70000004768372,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 57.89999985694885
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 45.59999990463257
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 14.599999189376831
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 5.900000095367432
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 31383.799999952316,
+   "ms": 131.79999995231628,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 62.09999990463257
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 42.700000047683716
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 15.899999856948853
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 31515.599999904633,
+   "ms": 133.20000004768372,
+   "causes": [
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 54.80000019073486
+    },
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 48.59999990463257
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 14.500000715255737
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 5.900000095367432
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 31648.799999952316,
+   "ms": 134.70000004768372,
+   "causes": [
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 70.39999985694885
+    },
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 36.5
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 14.59999966621399
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 6.8999998569488525
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 31783.5,
+   "ms": 140,
+   "causes": [
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 60
+    },
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 57.50000023841858
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 12.59999942779541
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 31923.5,
+   "ms": 133.79999995231628,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 64.40000009536743
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 48
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 12.90000033378601
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 32057.299999952316,
+   "ms": 131.39999985694885,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 53.5
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 46.200000047683716
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 11.600000381469727
+    },
+    {
+     "name": "visit.frame > visit.passRooms > view.follow > view.refresh",
+     "ms": 7
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 32188.699999809265,
+   "ms": 130.60000014305115,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 60.700000047683716
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 52
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 7.200000286102295
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 32319.299999952316,
+   "ms": 133.89999985694885,
+   "causes": [
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 72.60000014305115
+    },
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 46.799999952316284
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 7.099999904632568
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 32453.199999809265,
+   "ms": 131.10000014305115,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 61.60000014305115
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 50.59999990463257
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 12
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 32584.299999952316,
+   "ms": 133,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 70.20000004768372
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 47.40000009536743
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 8.599999189376831
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 32717.299999952316,
+   "ms": 286.5,
+   "causes": [
+    {
+     "name": "visit.frame > view.render > stage.render > card.texSubImage3D",
+     "ms": 134.40000009536743
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 131.5
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 33003.799999952316,
+   "ms": 75.70000004768372,
+   "causes": [
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 58.09999990463257
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 8.299999952316284
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.4000000953674316
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 33121.699999809265,
+   "ms": 130.90000009536743,
+   "causes": [
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 61.700000047683716
+    },
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 45.09999990463257
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 16.40000033378601
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 33252.59999990463,
+   "ms": 73.70000004768372,
+   "causes": [
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 43.5
+    },
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 11.100000143051147
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 8.899999856948853
+    },
+    {
+     "name": "visit.frame > visit.passRooms > view.advance",
+     "ms": 3.8000001907348633
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 33336.39999985695,
+   "ms": 124.40000009536743,
+   "causes": [
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 71.70000052452087
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 42.39999985694885
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 33460.799999952316,
+   "ms": 90.09999990463257,
+   "causes": [
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 65.29999995231628
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 13.5
+    },
+    {
+     "name": "visit.frame > visit.passRooms > view.advance",
+     "ms": 3.9000000953674316
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 33550.89999985695,
+   "ms": 68.20000004768372,
+   "causes": [
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 66.10000014305115
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 33619.09999990463,
+   "ms": 129.90000009536743,
+   "causes": [
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 78.50000047683716
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 44.10000014305115
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 33749,
+   "ms": 126.59999990463257,
+   "causes": [
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 83.59999990463257
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 34.200000047683716
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 33875.59999990463,
+   "ms": 76.5,
+   "causes": [
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 44.40000009536743
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 25.100000143051147
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.6999998092651367
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 33952.09999990463,
+   "ms": 134.40000009536743,
+   "causes": [
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 131.099999666214
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 34086.5,
+   "ms": 89.39999985694885,
+   "causes": [
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 67.59999990463257
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 13.099999904632568
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 4.200000047683716
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh > view.updatePath",
+     "ms": 3.700000047683716
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 34175.89999985695,
+   "ms": 113.5,
+   "causes": [
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 111.10000038146973
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 34289.39999985695,
+   "ms": 209.70000004768372,
+   "causes": [
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 132.80000066757202
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 42.69999980926514
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > card.bufferSubData",
+     "ms": 26.399999856948853
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 34499.09999990463,
+   "ms": 83.5,
+   "causes": [
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 59.59999990463257
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 10.600000143051147
+    },
+    {
+     "name": "visit.frame > visit.passRooms > view.advance > view.weather > stage.setStorm",
+     "ms": 4.1000001430511475
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.799999713897705
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh > view.updatePath",
+     "ms": 3.4000000953674316
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 34582.59999990463,
+   "ms": 133,
+   "causes": [
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 127.79999995231628
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 34715.59999990463,
+   "ms": 133.09999990463257,
+   "causes": [
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 73.20000004768372
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 47.90000009536743
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 34848.699999809265,
+   "ms": 81,
+   "causes": [
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 41.80000019073486
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 28.399999618530273
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 4.800000190734863
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 34929.699999809265,
+   "ms": 133.60000014305115,
+   "causes": [
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 127.00000023841858
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 35063.299999952316,
+   "ms": 129.5,
+   "causes": [
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 86.09999918937683
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 31.5
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 35192.799999952316,
+   "ms": 101.59999990463257,
+   "causes": [
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 68.89999985694885
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 16.399999618530273
+    },
+    {
+     "name": "visit.frame > visit.passRooms > view.advance",
+     "ms": 6.5
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 35294.39999985695,
+   "ms": 108,
+   "causes": [
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 54.60000014305115
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 42.40000104904175
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 4.699998617172241
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 35402.39999985695,
+   "ms": 284.2999999523163,
+   "causes": [
+    {
+     "name": "visit.frame > view.render > stage.render > card.texSubImage3D",
+     "ms": 117.60000014305115
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 102.29999995231628
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 35.09999966621399
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 18.09999990463257
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 35686.699999809265,
+   "ms": 74.5,
+   "causes": [
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 44.10000014305115
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 15.100000619888306
+    },
+    {
+     "name": "visit.frame > visit.passRooms > view.advance",
+     "ms": 3.200000047683716
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.099999189376831
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 35761.199999809265,
+   "ms": 51.60000014305115,
+   "causes": [
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 46.59999966621399
+    },
+    {
+     "name": "visit.frame > visit.passRooms > view.advance > view.weather > stage.setStorm",
+     "ms": 2.3000001907348633
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 35812.799999952316,
+   "ms": 226.59999990463257,
+   "causes": [
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 148.10000014305115
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > card.texSubImage3D",
+     "ms": 50.90000009536743
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 17.199999570846558
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 36039.39999985695,
+   "ms": 78.70000004768372,
+   "causes": [
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 56.5
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 10.199999570846558
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.200000047683716
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 36118.09999990463,
+   "ms": 54.59999990463257,
+   "causes": [
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 49.700000286102295
+    },
+    {
+     "name": "visit.frame > visit.passRooms > view.advance > view.weather > stage.setStorm",
+     "ms": 2.4000000953674316
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 36172.699999809265,
+   "ms": 128.20000004768372,
+   "causes": [
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 61.90000009536743
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 50.700000047683716
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 36300.89999985695,
+   "ms": 88.40000009536743,
+   "causes": [
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 58.10000014305115
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 16.100000143051147
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 4.6000001430511475
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 36389.299999952316,
+   "ms": 275.09999990463257,
+   "causes": [
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 120.90000009536743
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > card.texSubImage3D",
+     "ms": 120.90000009536743
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 19
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 36664.39999985695,
+   "ms": 72.60000014305115,
+   "causes": [
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 45.5
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 16.000000476837158
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.799999475479126
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh > view.updatePath",
+     "ms": 3
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 36737,
+   "ms": 61.69999980926514,
+   "causes": [
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 55.700000047683716
+    },
+    {
+     "name": "visit.frame > visit.passRooms > view.advance > view.weather > stage.setStorm",
+     "ms": 3.0999999046325684
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 36798.699999809265,
+   "ms": 139.60000014305115,
+   "causes": [
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 84.10000014305115
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 43.5
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 36938.299999952316,
+   "ms": 243.20000004768372,
+   "causes": [
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 156.7999997138977
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > card.texSubImage3D",
+     "ms": 52
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 19.00000023841858
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 37181.5,
+   "ms": 68.89999985694885,
+   "causes": [
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 38.89999985694885
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 18.30000066757202
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 5.199999570846558
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh > view.updatePath",
+     "ms": 2.799999952316284
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 37250.39999985695,
+   "ms": 203.5,
+   "causes": [
+    {
+     "name": "visit.frame > view.render",
+     "ms": 129.79999995231628
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > card.texSubImage3D",
+     "ms": 50.90000009536743
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 16.59999966621399
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 37453.89999985695,
+   "ms": 92.70000004768372,
+   "causes": [
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 51.59999966621399
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 21.200000524520874
+    },
+    {
+     "name": "visit.frame > visit.passRooms > view.advance",
+     "ms": 5
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 37590.199999809265,
+   "ms": 126.60000014305115,
+   "causes": [
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 65.09999990463257
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 50.700000286102295
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 37716.799999952316,
+   "ms": 239.09999990463257,
+   "causes": [
+    {
+     "name": "visit.frame > view.render",
+     "ms": 121.40000009536743
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 80.09999990463257
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 18.799999713897705
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 37955.89999985695,
+   "ms": 119.90000009536743,
+   "causes": [
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 63.90000009536743
+    },
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 28.300000190734863
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 17.59999942779541
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 38075.799999952316,
+   "ms": 135.70000004768372,
+   "causes": [
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 75.10000014305115
+    },
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 32.799999952316284
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 17.899999618530273
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 38211.5,
+   "ms": 175.19999980926514,
+   "causes": [
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 113.39999985694885
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > card.texSubImage3D",
+     "ms": 23.299999952316284
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 17.40000009536743
+    },
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 10.5
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 38386.699999809265,
+   "ms": 50.40000009536743,
+   "causes": [
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 18.699999570846558
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 16.700000047683716
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 4.700000524520874
+    },
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 4.400000095367432
+    },
+    {
+     "name": "visit.frame > visit.passRooms > view.advance > view.weather > stage.setStorm",
+     "ms": 2.8999998569488525
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh > view.updatePath",
+     "ms": 2.799999952316284
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 38437.09999990463,
+   "ms": 216.20000004768372,
+   "causes": [
+    {
+     "name": "visit.frame > view.render",
+     "ms": 110.09999990463257
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > card.texSubImage3D",
+     "ms": 82.70000004768372
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 12.499999523162842
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 38653.299999952316,
+   "ms": 50.39999985694885,
+   "causes": [
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 20.200000524520874
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 12.700000047683716
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 5.199999570846558
+    },
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 3.6999998092651367
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh > view.updatePath",
+     "ms": 3.5
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 2.799999952316284
+    },
+    {
+     "name": "visit.frame > visit.passRooms > view.advance > view.weather > stage.setStorm",
+     "ms": 2.0999999046325684
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 38719.799999952316,
+   "ms": 256.89999985694885,
+   "causes": [
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 179.7000002861023
+    },
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 72.7999997138977
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 38976.699999809265,
+   "ms": 60.40000009536743,
+   "causes": [
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 22.99999976158142
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 16.799999952316284
+    },
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 5.599999904632568
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh > view.updatePath",
+     "ms": 5
+    },
+    {
+     "name": "visit.frame > visit.passRooms > view.advance > view.weather > stage.setStorm",
+     "ms": 3.6000001430511475
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 2.500000238418579
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 39070.5,
+   "ms": 119.59999990463257,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 44.59999990463257
+    },
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 34.40000033378601
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 17.199999809265137
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 16.699999809265137
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 39190.09999990463,
+   "ms": 246.90000009536743,
+   "causes": [
+    {
+     "name": "visit.frame > view.render",
+     "ms": 116.79999995231628
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > card.texSubImage3D",
+     "ms": 84.80000019073486
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 19.99999976158142
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 11.800000190734863
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 39486.299999952316,
+   "ms": 74.89999985694885,
+   "causes": [
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 69.80000019073486
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 39561.199999809265,
+   "ms": 123.30000019073486,
+   "causes": [
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 96.69999980926514
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 16.09999990463257
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 39684.5,
+   "ms": 78.79999995231628,
+   "causes": [
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 51.100001096725464
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 16.5
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 4.9999988079071045
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 39763.299999952316,
+   "ms": 137.89999985694885,
+   "causes": [
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 132.30000019073486
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 39901.199999809265,
+   "ms": 128.20000004768372,
+   "causes": [
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 94.50000047683716
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 19.800000190734863
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 40029.39999985695,
+   "ms": 89.10000014305115,
+   "causes": [
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 61.100000619888306
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 13.599999904632568
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 40118.5,
+   "ms": 150.19999980926514,
+   "causes": [
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 140.89999985694885
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 40268.699999809265,
+   "ms": 229.80000019073486,
+   "causes": [
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 138.10000014305115
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > card.texSubImage3D",
+     "ms": 61.39999985694885
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 18.799999952316284
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 40498.5,
+   "ms": 160.59999990463257,
+   "causes": [
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 125.09999990463257
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 18.300000429153442
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > card.texSubImage3D",
+     "ms": 7.099999904632568
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 40699.39999985695,
+   "ms": 89.10000014305115,
+   "causes": [
+    {
+     "name": "visit.frame > view.render > stage.render > card.bufferSubData",
+     "ms": 66.19999980926514
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 17.40000009536743
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 40788.5,
+   "ms": 136.89999985694885,
+   "causes": [
+    {
+     "name": "visit.frame > view.render > stage.render > card.bufferSubData",
+     "ms": 87.99999976158142
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 21.800000190734863
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 13.900000095367432
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 40925.39999985695,
+   "ms": 138.90000009536743,
+   "causes": [
+    {
+     "name": "visit.frame > view.render > stage.render > card.bufferSubData",
+     "ms": 89.3000009059906
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 24.399999380111694
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 14.699999809265137
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 41064.299999952316,
+   "ms": 130.39999985694885,
+   "causes": [
+    {
+     "name": "visit.frame > view.render > stage.render > card.bufferSubData",
+     "ms": 84.10000014305115
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 21.799998998641968
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 14.100000143051147
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 41194.699999809265,
+   "ms": 137.30000019073486,
+   "causes": [
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 111.30000042915344
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 16
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 41332,
+   "ms": 140.09999990463257,
+   "causes": [
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 114.29999923706055
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 14.200000047683716
+    }
+   ]
+  },
+  {
+   "step": "first days",
+   "after": 41472.09999990463,
+   "ms": 127.59999990463257,
+   "causes": [
+    {
+     "name": "visit.frame > view.render > stage.render > card.bufferSubData",
+     "ms": 88.39999985694885
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 17.299999713897705
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 13.900000095367432
+    }
+   ]
+  },
+  {
+   "step": "to a street",
+   "after": 0,
+   "ms": 84.30000019073486,
+   "causes": [
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 57.799999952316284
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 15.300000190734863
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh > view.updatePath",
+     "ms": 3.6999998092651367
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.5999999046325684
+    }
+   ]
+  },
+  {
+   "step": "to a street",
+   "after": 0.10000014305114746,
+   "ms": 132.79999995231628,
+   "causes": [
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 130.40000009536743
+    }
+   ]
+  },
+  {
+   "step": "to a street",
+   "after": 132.90000009536743,
+   "ms": 131.59999990463257,
+   "causes": [
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 104
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 15.900000095367432
+    }
+   ]
+  },
+  {
+   "step": "to a street",
+   "after": 264.5,
+   "ms": 80.79999995231628,
+   "causes": [
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 59.60000038146973
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 12.300000190734863
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh > view.updatePath",
+     "ms": 3.5999999046325684
+    }
+   ]
+  },
+  {
+   "step": "to a street",
+   "after": 345.2999999523163,
+   "ms": 133.30000019073486,
+   "causes": [
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 130.50000023841858
+    }
+   ]
+  },
+  {
+   "step": "to a street",
+   "after": 478.60000014305115,
+   "ms": 82,
+   "causes": [
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 53.6999990940094
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 18
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.6000001430511475
+    }
+   ]
+  },
+  {
+   "step": "to a street",
+   "after": 560.6000001430511,
+   "ms": 84.19999980926514,
+   "causes": [
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 81.90000009536743
+    }
+   ]
+  },
+  {
+   "step": "to a street",
+   "after": 644.7999999523163,
+   "ms": 129.70000004768372,
+   "causes": [
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 106.50000023841858
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 14.799999952316284
+    }
+   ]
+  },
+  {
+   "step": "to a street",
+   "after": 774.5,
+   "ms": 87.70000004768372,
+   "causes": [
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 64.39999985694885
+    },
+    {
+     "name": "visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh",
+     "ms": 12.999999761581421
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.90000057220459
+    }
+   ]
+  },
+  {
+   "step": "to a street",
+   "after": 862.2000000476837,
+   "ms": 138,
+   "causes": [
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 106.70000052452087
+    },
+    {
+     "name": "visit.frame > visit.passRooms > view.advance > view.refresh",
+     "ms": 11.599999904632568
+    },
+    {
+     "name": "visit.frame > visit.passRooms > view.advance",
+     "ms": 6.099999904632568
+    }
+   ]
+  },
+  {
+   "step": "to a street",
+   "after": 1000.2000000476837,
+   "ms": 216.79999995231628,
+   "causes": [
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 117.50000023841858
+    },
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 78.5
+    },
+    {
+     "name": "visit.frame > visit.passRooms > view.advance > view.refresh",
+     "ms": 12.799999952316284
+    }
+   ]
+  },
+  {
+   "step": "to a street",
+   "after": 1260.7000000476837,
+   "ms": 66.59999990463257,
+   "causes": [
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 52.299999952316284
+    },
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 9.699999809265137
+    }
+   ]
+  },
+  {
+   "step": "to a street",
+   "after": 1360.2999999523163,
+   "ms": 136.30000019073486,
+   "causes": [
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 117.29999995231628
+    },
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 16.59999990463257
+    }
+   ]
+  },
+  {
+   "step": "to a street",
+   "after": 1496.6000001430511,
+   "ms": 97,
+   "causes": [
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 43.60000038146973
+    },
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 15.40000033378601
+    },
+    {
+     "name": "visit.frame > visit.passRooms > view.advance > view.refresh",
+     "ms": 12.5
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 6.199999809265137
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 5.799999475479126
+    },
+    {
+     "name": "visit.frame > visit.passRooms > view.advance",
+     "ms": 5.5
+    }
+   ]
+  },
+  {
+   "step": "to a street",
+   "after": 1593.6000001430511,
+   "ms": 175.29999995231628,
+   "causes": [
+    {
+     "name": "visit.frame > view.render",
+     "ms": 118.20000004768372
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 22.59999966621399
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > card.texSubImage3D",
+     "ms": 11.099999904632568
+    },
+    {
+     "name": "visit.frame > visit.passRooms > view.advance > view.refresh",
+     "ms": 10.399999856948853
+    }
+   ]
+  },
+  {
+   "step": "to a street",
+   "after": 1813.7999999523163,
+   "ms": 93.60000014305115,
+   "causes": [
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 83.89999985694885
+    }
+   ]
+  },
+  {
+   "step": "to a street",
+   "after": 1907.4000000953674,
+   "ms": 98.79999995231628,
+   "causes": [
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 73.20000052452087
+    },
+    {
+     "name": "visit.frame > visit.passRooms > view.advance > view.refresh",
+     "ms": 12
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 4.499999523162842
+    }
+   ]
+  },
+  {
+   "step": "to a street",
+   "after": 2006.2000000476837,
+   "ms": 78.29999995231628,
+   "causes": [
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 47.20000076293945
+    },
+    {
+     "name": "visit.frame > visit.passRooms > view.advance > view.refresh",
+     "ms": 12.999999761581421
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 4.700000047683716
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 4.6999993324279785
+    },
+    {
+     "name": "visit.frame > visit.passRooms > view.advance > view.refresh > view.updatePath",
+     "ms": 3.200000047683716
+    }
+   ]
+  },
+  {
+   "step": "to a street",
+   "after": 2084.5,
+   "ms": 394.90000009536743,
+   "causes": [
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 200.20000004768372
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 151.60000014305115
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > card.texSubImage3D",
+     "ms": 33.200000047683716
+    }
+   ]
+  },
+  {
+   "step": "to a street",
+   "after": 2479.4000000953674,
+   "ms": 430.09999990463257,
+   "causes": [
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 224.99999928474426
+    },
+    {
+     "name": "visit.frame > visit.passRooms > view.refresh",
+     "ms": 122.59999990463257
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 41.299999952316284
+    }
+   ]
+  },
+  {
+   "step": "to a street",
+   "after": 2909.5,
+   "ms": 204.40000009536743,
+   "causes": [
+    {
+     "name": "visit.frame > view.render",
+     "ms": 152.60000014305115
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 18.700000047683716
+    },
+    {
+     "name": "visit.frame > visit.passRooms > view.advance > view.refresh",
+     "ms": 10
+    }
+   ]
+  },
+  {
+   "step": "to a street",
+   "after": 3113.9000000953674,
+   "ms": 192.5,
+   "causes": [
+    {
+     "name": "visit.frame > view.render",
+     "ms": 135.70000004768372
+    },
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 14.5
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 14.200001001358032
+    },
+    {
+     "name": "visit.frame > visit.passRooms > view.advance > view.refresh",
+     "ms": 10.900000095367432
+    }
+   ]
+  },
+  {
+   "step": "to a street",
+   "after": 3392.4000000953674,
+   "ms": 237.09999990463257,
+   "causes": [
+    {
+     "name": "visit.frame > view.render",
+     "ms": 133.30000019073486
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > card.texSubImage3D",
+     "ms": 82.19999980926514
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 14.699999570846558
+    }
+   ]
+  },
+  {
+   "step": "to a street",
+   "after": 3673,
+   "ms": 61.60000014305115,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 26.200000047683716
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 12.800000190734863
+    },
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 11.699999809265137
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 7.900000095367432
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > stage.layNearGround",
+     "ms": 3
+    }
+   ]
+  },
+  {
+   "step": "to a street",
+   "after": 3734.600000143051,
+   "ms": 88.69999980926514,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 24.5
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 24.100000143051147
+    },
+    {
+     "name": "visit.frame > visit.passRooms > view.advance > view.refresh",
+     "ms": 13.899999856948853
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 11.800000190734863
+    },
+    {
+     "name": "visit.frame > visit.passRooms > view.advance > view.refresh > view.updatePath",
+     "ms": 6
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 4.299999713897705
+    }
+   ]
+  },
+  {
+   "step": "to a street",
+   "after": 3823.2999999523163,
+   "ms": 132.20000004768372,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 92.59999990463257
+    },
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 20.300000190734863
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 10.099999904632568
+    }
+   ]
+  },
+  {
+   "step": "to a street",
+   "after": 3955.5,
+   "ms": 130.5,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 82.69999980926514
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 16.300000429153442
+    },
+    {
+     "name": "visit.frame > visit.passRooms > view.advance > view.refresh",
+     "ms": 13.699999809265137
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 7.6000001430511475
+    }
+   ]
+  },
+  {
+   "step": "to a street",
+   "after": 4086,
+   "ms": 93.5,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 51.299999952316284
+    },
+    {
+     "name": "visit.frame > visit.passRooms > view.advance > view.refresh",
+     "ms": 13.399999856948853
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 11.800000429153442
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 6
+    }
+   ]
+  },
+  {
+   "step": "to a street",
+   "after": 4179.5,
+   "ms": 111.20000004768372,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 61.00000023841858
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 16.40000009536743
+    },
+    {
+     "name": "visit.frame > visit.passRooms > view.advance > view.refresh",
+     "ms": 11.200000047683716
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 9.799999952316284
+    }
+   ]
+  },
+  {
+   "step": "to a street",
+   "after": 4290.700000047684,
+   "ms": 76.90000009536743,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 30.5
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 13.099999904632568
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 11.999999761581421
+    },
+    {
+     "name": "visit.frame > visit.passRooms > view.advance > view.refresh",
+     "ms": 10.899999856948853
+    },
+    {
+     "name": "visit.frame > visit.passRooms > view.advance > view.refresh > view.updatePath",
+     "ms": 3.299999952316284
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > stage.layNearGround",
+     "ms": 3.0999999046325684
+    }
+   ]
+  },
+  {
+   "step": "to a street",
+   "after": 4384.200000047684,
+   "ms": 77.20000004768372,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 37.700000047683716
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 11.699999332427979
+    },
+    {
+     "name": "visit.frame > visit.passRooms > view.advance > view.refresh",
+     "ms": 10.299999952316284
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 5.699999809265137
+    },
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 5.200000762939453
+    },
+    {
+     "name": "visit.frame > visit.passRooms > view.advance > view.refresh > view.updatePath",
+     "ms": 3.6000001430511475
+    }
+   ]
+  },
+  {
+   "step": "to a street",
+   "after": 4461.400000095367,
+   "ms": 125.79999995231628,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 105.60000014305115
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 9.299999952316284
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.899999380111694
+    }
+   ]
+  },
+  {
+   "step": "to a street",
+   "after": 4587.200000047684,
+   "ms": 71.70000004768372,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 29.399999856948853
+    },
+    {
+     "name": "visit.frame > visit.passRooms > view.advance > view.refresh",
+     "ms": 13.299999952316284
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 11.400000095367432
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 8.200000047683716
+    },
+    {
+     "name": "visit.frame > view.render > stage.render > stage.layNearGround",
+     "ms": 3
+    }
+   ]
+  },
+  {
+   "step": "to a street",
+   "after": 4658.900000095367,
+   "ms": 85.29999995231628,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 64.10000014305115
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 9.200000047683716
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 6.699999809265137
+    }
+   ]
+  },
+  {
+   "step": "to a street",
+   "after": 4744.200000047684,
+   "ms": 93.70000004768372,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 46.799999952316284
+    },
+    {
+     "name": "visit.frame > visit.passRooms > view.advance > view.refresh",
+     "ms": 16
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 12.799999952316284
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 7.200000047683716
+    },
+    {
+     "name": "visit.frame > visit.passRooms > view.advance > view.refresh > view.updatePath",
+     "ms": 4
+    }
+   ]
+  },
+  {
+   "step": "to a street",
+   "after": 4837.900000095367,
+   "ms": 82.59999990463257,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 66
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 6.800000190734863
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 4.799999713897705
+    }
+   ]
+  },
+  {
+   "step": "to a street",
+   "after": 4920.5,
+   "ms": 112.90000009536743,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 70
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 11.999999761581421
+    },
+    {
+     "name": "visit.frame > visit.passRooms > view.advance > view.refresh",
+     "ms": 11.800000190734863
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 8
+    }
+   ]
+  },
+  {
+   "step": "to a street",
+   "after": 5033.400000095367,
+   "ms": 134.29999995231628,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 93.50000023841858
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 11.999999761581421
+    },
+    {
+     "name": "visit.frame > visit.passRooms > view.advance > view.refresh",
+     "ms": 11.700000047683716
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 7.200000047683716
+    }
+   ]
+  },
+  {
+   "step": "to a street",
+   "after": 5167.700000047684,
+   "ms": 86.70000004768372,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 43.19999980926514
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 12.700000286102295
+    },
+    {
+     "name": "visit.frame > visit.passRooms > view.advance > view.refresh",
+     "ms": 12.700000047683716
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 7.599999904632568
+    },
+    {
+     "name": "visit.frame > visit.passRooms > view.advance > view.refresh > view.updatePath",
+     "ms": 3.6000001430511475
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.5999996662139893
+    }
+   ]
+  },
+  {
+   "step": "to a street",
+   "after": 5254.400000095367,
+   "ms": 105.09999990463257,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 83.90000009536743
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 8.300000190734863
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 7.900000095367432
+    }
+   ]
+  },
+  {
+   "step": "to a street",
+   "after": 5359.5,
+   "ms": 90.10000014305115,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 46.700000286102295
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 12.700000286102295
+    },
+    {
+     "name": "visit.frame > visit.passRooms > view.advance > view.refresh",
+     "ms": 12.599999904632568
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 8.099999904632568
+    }
+   ]
+  },
+  {
+   "step": "to a street",
+   "after": 5449.600000143051,
+   "ms": 107.29999995231628,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 89.80000019073486
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 6.799999952316284
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.299999952316284
+    }
+   ]
+  },
+  {
+   "step": "to a street",
+   "after": 5556.900000095367,
+   "ms": 120.09999990463257,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 72.39999985694885
+    },
+    {
+     "name": "visit.frame > visit.passRooms > view.advance > view.refresh",
+     "ms": 15.700000047683716
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 12.400000095367432
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 9
+    }
+   ]
+  },
+  {
+   "step": "to a street",
+   "after": 5677,
+   "ms": 87.79999995231628,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 47.5
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 11.999999523162842
+    },
+    {
+     "name": "visit.frame > visit.passRooms > view.advance > view.refresh",
+     "ms": 11.100000143051147
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 6.800000190734863
+    },
+    {
+     "name": "visit.frame > visit.passRooms > view.advance > view.refresh > view.updatePath",
+     "ms": 4.099999904632568
+    }
+   ]
+  },
+  {
+   "step": "to a street",
+   "after": 5764.799999952316,
+   "ms": 86.5,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 68.2999997138977
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 7.800000190734863
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5
+    }
+   ]
+  },
+  {
+   "step": "to a street",
+   "after": 5851.299999952316,
+   "ms": 108.70000004768372,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 60.69999980926514
+    },
+    {
+     "name": "visit.frame > visit.passRooms > view.advance > view.refresh",
+     "ms": 23.800000190734863
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 11.100000143051147
+    },
+    {
+     "name": "visit.frame > visit.passRooms > view.advance > view.refresh > view.updatePath",
+     "ms": 6.5
+    }
+   ]
+  },
+  {
+   "step": "to a street",
+   "after": 5960,
+   "ms": 89.40000009536743,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 57.90000009536743
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 11.499999761581421
+    },
+    {
+     "name": "visit.frame > visit.passRooms > view.advance > view.refresh",
+     "ms": 10.600000143051147
+    }
+   ]
+  },
+  {
+   "step": "to a street",
+   "after": 6049.400000095367,
+   "ms": 86.79999995231628,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 72.39999985694885
+    },
+    {
+     "name": "visit.frame > view.render",
+     "ms": 7.099999904632568
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 5.199999809265137
+    }
+   ]
+  },
+  {
+   "step": "to a street",
+   "after": 6136.200000047684,
+   "ms": 93,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 60.69999980926514
+    },
+    {
+     "name": "visit.frame > visit.passRooms > view.advance > view.refresh",
+     "ms": 13.5
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 10
+    }
+   ]
+  },
+  {
+   "step": "to a street",
+   "after": 6229.200000047684,
+   "ms": 94.5,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 62.700000047683716
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 13.299999952316284
+    },
+    {
+     "name": "visit.frame > visit.passRooms > view.advance > view.refresh",
+     "ms": 12.299999952316284
+    }
+   ]
+  },
+  {
+   "step": "to a street",
+   "after": 6323.700000047684,
+   "ms": 88.20000004768372,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 85.29999995231628
+    }
+   ]
+  },
+  {
+   "step": "to a street",
+   "after": 6411.900000095367,
+   "ms": 93.59999990463257,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 59.49999976158142
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 12.300000190734863
+    },
+    {
+     "name": "visit.frame > visit.passRooms > view.advance > view.refresh",
+     "ms": 9.400000095367432
+    },
+    {
+     "name": "visit.frame > visit.passRooms > view.advance",
+     "ms": 6.8999998569488525
+    }
+   ]
+  },
+  {
+   "step": "to a street",
+   "after": 6505.5,
+   "ms": 93.79999995231628,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 90.7999997138977
+    }
+   ]
+  },
+  {
+   "step": "to a street",
+   "after": 6599.299999952316,
+   "ms": 87.40000009536743,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 59.09999990463257
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 11.600000381469727
+    },
+    {
+     "name": "visit.frame > visit.passRooms > view.advance > view.refresh",
+     "ms": 9.5
+    },
+    {
+     "name": "visit.frame > visit.passRooms > view.advance > view.refresh > view.updatePath",
+     "ms": 3.700000047683716
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 3.499999761581421
+    }
+   ]
+  },
+  {
+   "step": "to a street",
+   "after": 6686.700000047684,
+   "ms": 143.59999990463257,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 142.39999985694885
+    }
+   ]
+  },
+  {
+   "step": "to a street",
+   "after": 6830.299999952316,
+   "ms": 89.10000014305115,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 62.50000071525574
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 12.09999942779541
+    },
+    {
+     "name": "visit.frame > visit.passRooms > view.advance > view.refresh",
+     "ms": 10.800000190734863
+    },
+    {
+     "name": "visit.frame > visit.passRooms > view.advance > view.refresh > view.updatePath",
+     "ms": 3.6999998092651367
+    }
+   ]
+  },
+  {
+   "step": "to a street",
+   "after": 6919.400000095367,
+   "ms": 95.09999990463257,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 94.09999990463257
+    }
+   ]
+  },
+  {
+   "step": "to a street",
+   "after": 7014.5,
+   "ms": 86.60000014305115,
+   "causes": [
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 49.09999942779541
+    },
+    {
+     "name": "visit.frame > visit.passRooms > view.advance > view.refresh",
+     "ms": 14.900000095367432
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 12.90000057220459
+    },
+    {
+     "name": "visit.frame > visit.passRooms > view.advance > view.refresh > view.updatePath",
+     "ms": 4.700000047683716
+    },
+    {
+     "name": "visit.frame > visit.passRooms > view.advance",
+     "ms": 4
+    }
+   ]
+  }
+ ],
+ "largest": [
+  {
+   "name": "1536 x 1536 x 6 of 0x881a",
+   "count": 1,
+   "bytes": 150994944
+  },
+  {
+   "name": "2268 x 1290 of 0x881a with 4 samples",
+   "count": 1,
+   "bytes": 93623040
+  },
+  {
+   "name": "2268 x 1290 of 0x881a",
+   "count": 4,
+   "bytes": 93623040
+  },
+  {
+   "name": "4096 x 4096 of 0x81a6",
+   "count": 1,
+   "bytes": 67108864
+  },
+  {
+   "name": "2268 x 1290 of 0x8cac with 4 samples",
+   "count": 1,
+   "bytes": 46811520
+  },
+  {
+   "name": "4096 x 2048 of 0x822f",
+   "count": 1,
+   "bytes": 44739242.666666664
+  },
+  {
+   "name": "4096 x 2048 of 0x81a6",
+   "count": 1,
+   "bytes": 33554432
+  },
+  {
+   "name": "128 x 128 x 248 of 0x881a",
+   "count": 1,
+   "bytes": 32505856
+  },
+  {
+   "name": "1134 x 645 of 0x881a",
+   "count": 4,
+   "bytes": 23405760
+  },
+  {
+   "name": "2268 x 1290 of 0x81a6",
+   "count": 2,
+   "bytes": 23405760
+  },
+  {
+   "name": "4096 x 4096 of 0x8229",
+   "count": 1,
+   "bytes": 16777216
+  },
+  {
+   "name": "2048 x 1024 of 0x81a6",
+   "count": 2,
+   "bytes": 16777216
+  }
+ ],
+ "troubles": []
+}
