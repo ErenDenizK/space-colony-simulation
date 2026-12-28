@@ -140,10 +140,13 @@ uniform vec3 uCenter;
 uniform float uRadius;
 uniform vec4 uAirShape; // heights in meters: of the top of the air, and over which gas and haze thin out; and 1 where a deck of clouds is all that one sees of the planet, or 0
 uniform vec4 uThin; // see \`airHeight\`: how many times thinner the air looks, meters, how far it has come, and the mean height of land and sea
+uniform vec4 uTrue; // direction to the star over the real planet, which sinks slower than the drawn one, and radius of a planet that is as round for this air as the real one
+uniform float uPace; // how many times faster the drawn star sinks
 uniform vec3 uGas;
 uniform vec3 uHaze;
 uniform vec3 uHazeAlbedo;
 uniform vec3 uHazeForward;
+uniform vec4 uHazeBent; // how strongly the edges of its grains throw light forward, and the share of the light that only bends around them
 uniform vec3 uStarDirection;
 uniform vec3 uStarLight;
 uniform vec3 uNight;
@@ -160,6 +163,7 @@ uniform vec4 uShadeLeft; // share of the shade of the clouds that reaches the gr
 uniform float uFar; // 0 near the ground, and 1 for an eye that sees all of the air from outside
 uniform vec4 uSkyHalo; // glow around the star, as a share of its beam, and how many times as much again film takes from the sky, see \`GLOW_ON_FILM\`
 uniform vec4 uSkyFaces; // light of the clear sky on an upright face that looks toward the star, away from it, and neither, as shares of that on level ground; and how much of everything that stands outside hides under dust, which has no place of its own left in the programs for things
+uniform vec3 uFire; // light of the clouds that still burn on the side of a star that has set, on an upright face that looks there
 uniform vec4 uDusk; // color of the band above a star that has set, and its share of the light
 uniform vec2 uFair; // share of the ground near the town that small clouds shade, on a fair day, and how much is left of them for an eye high above, where they would lie in the gap as a round patch
 uniform vec3 uTurn[3]; // the planet's own axes, so that patterns stay with the planet
@@ -281,11 +285,16 @@ vec3 duskOver(vec3 n, vec3 up, float clear) {
 }
 vec3 hazePhase(float cosine) {
   float back = 0.18 * lobe(-0.25, cosine);
-  return vec3(
+  vec3 through = vec3(
     0.82 * lobe(uHazeForward.r, cosine) + back,
     0.82 * lobe(uHazeForward.g, cosine) + back,
     0.82 * lobe(uHazeForward.b, cosine) + back
   );
+  if (uHazeBent.w <= 0.0) return through;
+  // Light that bends around a grain never enters it, so it keeps the color of the star. All that a grain
+  // swallows is missing in the rest. The narrower the ring of a color, the brighter it is in the middle.
+  vec3 around = vec3(lobe(uHazeBent.r, cosine), lobe(uHazeBent.g, cosine), lobe(uHazeBent.b, cosine));
+  return (uHazeBent.w * around + max(uHazeAlbedo - uHazeBent.w, 0.0) * through) / max(uHazeAlbedo, vec3(0.05));
 }
 `;
 
@@ -862,6 +871,13 @@ Light lightIn(Weather weather, vec3 p, vec3 n, float open, vec3 ground) {
   // Snow and pale dust send some of the night back up.
   light.night += (light.level + nightSky() * PI * evenShare() * key.night) * ground * (0.4 - 0.4 * upward) * open;
   light.sky = uStarLight * (sky * skyOver(n, up, sine, weather.overcast) + bounce * 0.8) * open + light.night;
+  if (uFire.r > 0.0) {
+    // Clouds that the star still reaches are the largest lamp of that hour, low above the place where it went
+    // down. Walls, edges, and blades that look there take on their color, and level ground hardly any.
+    vec3 level = normalize(uStarDirection - up * sine);
+    float faces = max(dot(n, normalize(level + 0.22 * up)), 0.0);
+    light.sky += uStarLight * uFire * faces * open;
+  }
   if (uFlashLight.g > 0.0) {
     // One part comes straight from the bright place in the cloud, and the other from all of the cloud.
     vec3 way;
