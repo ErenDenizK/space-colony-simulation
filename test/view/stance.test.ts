@@ -9,8 +9,15 @@ import { findPreset, PRESETS } from '../../src/core/planet/presets.ts';
 import { ErrandRecord, type Errand } from '../../src/view/errands.ts';
 import { Places } from '../../src/view/places.ts';
 import { planSettlement } from '../../src/view/settlement.ts';
-import { apartAt, apartBy, apartInLine, bondsOn, openArc, STRANGERS } from '../../src/view/stance.ts';
-import { companyFor } from '../../src/view/together.ts';
+import {
+  apartAt,
+  apartBy,
+  apartInLine,
+  bondsOn,
+  openArc,
+  STRANGERS,
+} from '../../src/view/stance.ts';
+import { companyFor, regrouped, type Spot } from '../../src/view/together.ts';
 import { Traffic, type Outsider } from '../../src/view/traffic.ts';
 import { statusAt } from '../../src/view/windows.ts';
 
@@ -54,6 +61,14 @@ function sendOut(
     () => ({ ageYears: 30, height: 1, shade: 0.5 }),
   );
   return (seconds) => traffic.at(seconds).filter(({ kind }) => kind === 'walker');
+}
+
+/** A town at sea, where people stand along the rail. */
+function seaTown(): { plan: typeof plan; places: Places; state: typeof state } {
+  const sea = runColony(createExperiment(findPreset('undine'), 1, {}, 60)).state;
+  const level = (): { y: number; steep: boolean } => ({ y: 0, steep: false });
+  const town = planSettlement(sea.structures, level, 'sea', 0.7, 'undine');
+  return { plan: town, places: new Places(town, [], flat), state: sea };
 }
 
 /** Everybody who has stood at a goal for long enough to turn, once there are so many of them. */
@@ -203,7 +218,7 @@ describe('people who go together', () => {
     }
   });
 
-  it('walk as close as they are to each other, and never closer than their suits', () => {
+  it('walk as close as they are to each other where nobody else is', () => {
     const kinds = new Set<string>();
     for (const { errand, day } of [...groupsOn('square', 700), ...groupsOn('visit', 700)].slice(
       0,
@@ -232,6 +247,67 @@ describe('people who go together', () => {
     }
     expect(kinds).toContain('partner');
   }, 60_000);
+
+  it('turn around their middle where they change sides', () => {
+    const [from, to] = [
+      [
+        [-0.35, 0],
+        [0.35, 0],
+      ],
+      [
+        [5.35, 1],
+        [4.65, 1],
+      ],
+    ] as const;
+    for (const near of [3, -3])
+      for (let share = 0; share <= 1; share += 0.05) {
+        const [a, b] = regrouped(from, to, share, near) as [Spot, Spot];
+        expect(Math.hypot(a[0] - b[0], a[1] - b[1])).toBeCloseTo(0.7, 6);
+        // They go around on the side that was asked for.
+        if (share > 0.1 && share < 0.9) expect(Math.sign(b[1] - a[1])).toBe(Math.sign(near));
+      }
+  });
+
+  it('neither walk through each other nor shoot to their place when many are out', () => {
+    let [pairs, there] = [0, 0];
+    for (const where of [{ plan, places, state }, seaTown()]) {
+      const last = where.state.clock.day;
+      const log = new ErrandRecord(where.state, []);
+      for (const day of [last - 1, last - 2000, last - 4000]) {
+        const { homes } = log.on(day, 0.5);
+        const houses = new Map<number, number[]>();
+        for (const [id, house] of homes)
+          if (house >= 0) houses.set(house, [...(houses.get(house) ?? []), id]);
+        const errands = [...houses]
+          .filter(([, people]) => people.length > 1)
+          .slice(0, 20)
+          .map(([home, people]): Errand => ({
+            ...{ kind: 'square', people: people.slice(0, 2), home, to: { place: 'square' } },
+          }));
+        const groupOf = new Map(errands.flatMap(({ people }, i) => people.map((id) => [id, i])));
+        const look = sendOut(errands, day, where);
+        let before = new Map<number, Outsider>();
+        for (let step = 0; step < 2400; step += 1) {
+          const now = new Map(look(step / 10).map((one) => [one.person, one]));
+          for (const [person, one] of now) {
+            const old = before.get(person);
+            // People walk at about 1.2 m/s, and whoever is on the outside of a turn a bit faster.
+            const what = `${person} on day ${day} at ${step / 10} s`;
+            if (old) expect(metersFrom(old, one) * 10, what).toBeLessThan(2.5);
+            there += Number(one.there !== null);
+            const [, other] = errands[groupOf.get(person)!]!.people;
+            const beside = other === person ? undefined : now.get(other!);
+            if (!beside) continue;
+            pairs += 1;
+            expect(metersFrom(one, beside), what).toBeGreaterThan(0.4);
+          }
+          before = now;
+        }
+      }
+    }
+    expect(pairs).toBeGreaterThan(10_000);
+    expect(there).toBeGreaterThan(5000);
+  }, 120_000);
 });
 interface At3 {
   left: number;
@@ -388,23 +464,16 @@ describe('people who have arrived', () => {
     }
   });
 
-  it('stand in a row at a rail, look out, and never leave the walk along it', () => {
-    const sea = runColony(createExperiment(findPreset('undine'), 1, {}, 60)).state;
-    const town = planSettlement(
-      sea.structures,
-      () => ({ y: 0, steep: false }),
-      'sea',
-      0.7,
-      'undine',
-    );
+  it('stand in a row at a rail, look out, and go to another side when theirs is full', () => {
+    const { plan: town, places: goals, state: sea } = seaTown();
     const day = sea.clock.day - 1;
-    const goals = new Places(town, [], flat);
     const { homes } = new ErrandRecord(sea, []).on(day, 0.5);
     const grown = [...homes].filter(
       ([id, house]) => house >= 0 && (day - sea.people[id]!.bornDay) / 365 > 16,
     );
     let [seen, crowded] = [0, 0];
-    for (const [row, at] of town.rail!.entries()) {
+    const bondOf = bondsOn(sea, day);
+    for (const row of town.rail!.keys()) {
       // Two times two people whom chance sends to the same place at the rail.
       const same = grown.filter(([id]) => goals.of({ place: 'square' }, id)!.key === `rail ${row}`);
       const errands = [0, 1].flatMap((i): Errand[] => {
@@ -417,20 +486,30 @@ describe('people who have arrived', () => {
       const there = onceThere(sendOut(errands, day, { plan: town, places: goals, state: sea }), 4);
       if (there.length < 4) continue;
       crowded += 1;
-      const { across } = at;
       for (const one of there) {
         seen += 1;
-        const [dx, dz] = [one.x - at.x, one.z - at.z];
-        // Nobody is pushed over the rail or into the way behind.
-        expect(Math.abs(dx * Math.sin(across) + dz * Math.cos(across))).toBeLessThan(0.02);
-        const along = -dx * Math.cos(across) + dz * Math.sin(across);
-        expect(along).toBeGreaterThan(-at.room[0] - 0.01);
-        expect(along).toBeLessThan(at.room[1] + 0.01);
-        expect(between(one.heading, at.heading)).toBeLessThan(0.6);
+        // Nobody is pushed over the rail or into the way behind, whichever side they stand at.
+        const isAtRail = town.rail!.some(({ x, z, across, room, heading }) => {
+          const [dx, dz] = [one.x - x, one.z - z];
+          const along = -dx * Math.cos(across) + dz * Math.sin(across);
+          return (
+            Math.abs(dx * Math.sin(across) + dz * Math.cos(across)) < 0.02 &&
+            along > -room[0] - 0.01 &&
+            along < room[1] + 0.01 &&
+            between(one.heading, heading) < 0.6
+          );
+        });
+        expect(isAtRail, `${one.person} at rail ${row}`).toBe(true);
       }
       for (const [i, one] of there.entries())
-        for (const other of there.slice(i + 1))
-          expect(metersFrom(one, other)).toBeGreaterThan(0.69);
+        for (const other of there.slice(i + 1)) {
+          const isStranger = bondOf(one.person, other.person).kind === 'stranger';
+          const isTogether = errands.some(
+            ({ people }) => people.includes(one.person) && people.includes(other.person),
+          );
+          const least = isStranger && !isTogether ? 1.9 : 0.69;
+          expect(metersFrom(one, other)).toBeGreaterThan(least);
+        }
     }
     expect(crowded).toBeGreaterThan(1);
     expect(seen).toBeGreaterThan(7);

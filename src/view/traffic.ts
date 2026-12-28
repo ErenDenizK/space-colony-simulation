@@ -15,7 +15,7 @@ import { RandomStream } from '../core/random.ts';
 import { figureFor, growthOf, isChild, type Appearance } from './appearance.ts';
 import { apartInLine, apartOnTheWay, STRANGERS, type BondOf } from './stance.ts';
 import { placeFor, standsFor } from './arriving.ts';
-import { companyFor, IN_LINE, inCompany, shortestOrder, type Spot } from './together.ts';
+import { companyFor, IN_LINE, inCompany, middleOf, shortestOrder, type Spot } from './together.ts';
 import { makeRoom, type Advice, type Body } from './crowd.ts';
 import { INNER_DOOR, momentOf, tripSeconds, type Trip } from './doors.ts';
 import { Doorways } from './doorways.ts';
@@ -301,16 +301,19 @@ export class Traffic {
     change();
     // Whoever goes on as before does not get anywhere anew.
     if (walk.line === line && walk.figures.every((one, i) => before.get(one)?.row === i)) return;
+    for (const figure of walk.figures)
+      Object.assign(figure, { shift: NO_SHIFT, aside: 0, drift: 0 });
+    const after = walk.figures.map((_, i) => drawn(walk, i, seconds));
+    const [x, z] = middleOf(after.map((now) => [now.x, now.z]));
     walk.figures.forEach((figure, i) => {
       const { was } = before.get(figure)!;
-      Object.assign(figure, { shift: NO_SHIFT, aside: 0, drift: 0 });
-      const now = drawn(walk, i, seconds);
+      const now = after[i]!;
+      const from = now.walked - figure.walked;
       figure.walked += was.walked - now.walked;
       if (was.hidden || now.hidden) return;
       figure.shift = {
-        ...{ x: was.x - now.x, z: was.z - now.z, heading: turnTo(now.heading, was.heading) },
-        ...{ from: now.walked - figure.walked + was.walked - now.walked, since: seconds },
-        isStanding: !walk.trip.moving,
+        ...{ x: was.x - x, z: was.z - z, heading: turnTo(now.heading, was.heading) },
+        ...{ from, since: seconds, isStanding: !walk.trip.moving },
       };
     });
   }
