@@ -132,6 +132,7 @@ ${LAY}
 uniform vec4 uCrater; // middle of the lava lake that the town sees, and its radius, or 0
 uniform vec3 uCraterLean; // way that its steam drifts for each meter it rises
 uniform vec3 uCraterLight; // what the lake gives off
+uniform float uGap; // how far they make way for an eye that comes down: 1, or 0 in a storm
 uniform vec4 uOpening; // where a free eye looks through the clouds, and how wide they open for it, or 0
 in vec2 vUv;
 layout(location = 0) out vec4 outLight;
@@ -282,7 +283,7 @@ float grainOfParts(float grain) {
 /** Height of a deck's upper side, as a share of the layer, for someone who asks every \`grain\` meters. */
 float deckTop(vec3 from, float high, float grain) {
   float over = smoothstep(0.4, 0.8, uCloud.x);
-  vec3 q = from + uDrift * 1.3;
+  vec3 q = adrift(from);
   vec3 wide = textureLod(uNoise, q / 3900.0, bendLevel()).rgb;
   float lumps = (wide.b - 0.5) * 0.5 * mix(1.0, 0.16, high)
     + (textureLod(uNoise, q / 1050.0, 0.0).g - 0.5) * 0.2 * (1.0 - high);
@@ -323,7 +324,7 @@ Spot cloudSpot(vec3 from, float grain) {
   spot.height = (length(from) - uRadius - uCloud.z) / (uCloud.w - uCloud.z);
   float sharp = grainAt(from, grain);
   // Waves as short as two steps would come and go from step to step and draw a comb.
-  vec4 lumps = noiseLevel((from + uDrift * 1.3) / 3900.0, max(log2(sharp / 30.0), bendLevel()));
+  vec4 lumps = noiseLevel(adrift(from) / 3900.0, max(log2(sharp / 30.0), bendLevel()));
   spot.large = lumps.b;
   float free = smoothstep(1200.0, 6000.0, length(from + uCenter));
   spot.onSphere = normalize(from + bentBy(lumps.rgb, from)) * uRadius;
@@ -382,7 +383,7 @@ vec3 cloudSides(Spot spot, float grain) {
     // The map gives a cloud its outline, the same at every height. Seen from above, that looks like
     // a shape cut out of a board. These lumps differ with the height as well, so its sides bulge.
     float wide = max(pixelAt(spot.from), 0.35 * grain);
-    vec3 at = spot.from + uDrift * 1.3;
+    vec3 at = adrift(spot.from);
     float lumps = 0.62 * noiseLevel(at / 830.0, log2(wide / 6.5)).a + 0.38 * noiseLevel(at / 310.0, log2(wide / 2.4)).a;
     float moved = TORN * (lumps - 0.5 - TORN_AWAY);
     // Deep inside they take less, or they would punch round holes. Far outside they add nothing, or
@@ -400,7 +401,7 @@ vec3 cloudSides(Spot spot, float grain) {
   // line between two samples would end it too early.
   float scale = max(tall, 0.12);
   float base = 0.16 * (1.0 - large) * over;
-  float small = noiseLevel((spot.from + uDrift * 1.3) / 1050.0, log2(grainAt(spot.from, grain) / 8.0)).g;
+  float small = noiseLevel(adrift(spot.from) / 1050.0, log2(grainAt(spot.from, grain) / 8.0)).g;
   float detail = mix(large, small, mix(0.5, 0.75, uFar));
   // On the way up, small lumps would look like wool. The large shapes stay, until clouds are lit as
   // a photograph from orbit shows them, and then the small ones tell how rough they are.
@@ -575,7 +576,8 @@ Cloud marchCloud(vec3 from, vec3 ray, float t0, float t1, float cosine) {
   float soft = mix(lobe(0.3, cosine), 1.0 / (4.0 * PI), 0.5);
   vec2 slopes = vec2(-1.0, 0.0);
   float shade = 0.0;
-  int shaded = -1; // the step that \`shade\` belongs to
+  float comesIn = 1.0;
+  int shaded = -1; // the step that both of them belong to
   float high = highAbove();
   // Optical depth of the whole layer, as \`Stage.breathe\` spreads it over its height.
   float whole = uCloud.y * (uCloud.w - uCloud.z) * 0.62;
@@ -585,11 +587,11 @@ Cloud marchCloud(vec3 from, vec3 ray, float t0, float t1, float cosine) {
   // A storm stays shut, for a hole in it would tell of the eye and not of the weather.
   vec3 home = -uCenter - from;
   float above = smoothstep(uCloud.z, uCloud.w, length(from) - uRadius) * (1.0 - high);
-  float gap = above * (1.0 - uShadeLeft.w) * step(0.0, dot(home, ray));
+  float gap = above * uGap * step(0.0, dot(home, ray));
   vec3 p = from + ray * t0;
   if (gap > 0.0) {
     // The rim of that hole is as torn as any other.
-    float rim = textureLod(uNoise, (p + uDrift * 1.3) / 1900.0, 1.0).r - 0.5;
+    float rim = textureLod(uNoise, adrift(p) / 1900.0, 1.0).r - 0.5;
     gap *= 1.3 * (1.0 - smoothstep(100.0, 800.0, length(cross(home, ray)) + rim * 900.0));
   }
   lookAtClouds(ray, normalize(p));
@@ -670,13 +672,13 @@ Cloud marchCloud(vec3 from, vec3 ray, float t0, float t1, float cosine) {
       vec3 up = p / r;
       // At a flat angle they lie closer together than pixels do.
       float flat_ = max(abs(dot(ray, up)), 0.04);
-      vec4 tatters = textureLod(uNoise, (p + uDrift * 1.3) / 690.0, log2(max(t / (2900.0 * flat_), 1.0)));
+      vec4 tatters = textureLod(uNoise, adrift(p) / 690.0, log2(max(t / (2900.0 * flat_), 1.0)));
       // Lumps with creases between them suit a cloud beside or over the eye. Seen from above, the
       // creases would run together to a net of cracks.
       // Even roughness all over would look like felt, so heaps are rough and hollows are smooth.
       float torn = tatters.b;
       if (lookingDown > 0.0) {
-        float finer = textureLod(uNoise, (p + uDrift * 1.3) / 190.0, log2(max(t / (800.0 * flat_), 1.0))).a;
+        float finer = textureLod(uNoise, adrift(p) / 190.0, log2(max(t / (800.0 * flat_), 1.0))).a;
         float rough = 0.15 + 0.85 * smoothstep(-0.8, 1.4, weather.y);
         finer = 0.6 * tatters.a + 0.4 * finer;
         torn = mix(torn, 0.5 + rough * (finer - 0.5), lookingDown);
@@ -688,7 +690,7 @@ Cloud marchCloud(vec3 from, vec3 ray, float t0, float t1, float cosine) {
       float distant = smoothstep(4000.0, 14000.0, t);
       torn = mix(0.5, torn, max(1.0 - distant, uFar));
       float aside = max(distant, 1.0 - smoothstep(0.15, 0.45, flat_)) * (1.0 - high);
-      vec3 lump = (p + uDrift * 1.3) / LUMPS;
+      vec3 lump = adrift(p) / LUMPS;
       float fine = log2(max(t / (LUMPS * 2.5), 1.0));
       // Seen from above, lumps of one size with creases between them would lie side by side like crumbs.
       // There, a pattern of several sizes without creases takes their place, strong on heaps and weak in
@@ -717,6 +719,12 @@ Cloud marchCloud(vec3 from, vec3 ray, float t0, float t1, float cosine) {
           if (min(spot.most.x, spot.most.y) > 0.0) shade += smoothstep(0.0, 1.0, least(cloudSides(spot, reach * 3.0)));
         }
         shade *= uCloud.y * reach * 0.8;
+        // A star that stands low, or has just set, shines on a cloud from below and through a gap far away.
+        // Under a sky that is closed as far as that, no evening glows.
+        if (sine < 0.35 && uFar < 1.0 && high < 1.0) {
+          float away = smoothstep(1000.0, 5000.0, sine > 0.0 ? 300.0 / max(sine, 0.03) : 10000.0 - 2.0 * sine * r);
+          comesIn = mix(1.0, mix(0.12, 1.0, openFor(p)), away * smoothstep(0.35, 0.2, sine) * (1.0 - high));
+        }
       }
       vec3 direct = uStarLight * starlightAt(height, sine);
       float body = 1.0;
@@ -727,7 +735,7 @@ Cloud marchCloud(vec3 from, vec3 ray, float t0, float t1, float cosine) {
         body = mix(1.0, body, aside * mix(1.0, 0.6 * heap, topped));
       }
       // Two terms stand for light that crossed the cloud once and light that bounced around in it.
-      vec3 lit = direct * slopes.x * body * pow(grown, 0.3) * (0.8 + 0.4 * torn) * (phase * exp(-shade) + soft * bounced * exp(-shade * 0.22));
+      vec3 lit = direct * mix(comesIn, 1.0, uFar) * slopes.x * body * pow(grown, 0.3) * (0.8 + 0.4 * torn) * (phase * exp(-shade) + soft * bounced * exp(-shade * 0.22));
       float h = clamp((height - uCloud.z) / (uCloud.w - uCloud.z), 0.0, 1.0);
       vec3 sky = uStarLight * skyAt(height, sine) / PI;
       vec3 around = (body * sky * (0.45 + 0.75 * h) + uNight * (0.5 + 0.7 * h)) * 0.55;

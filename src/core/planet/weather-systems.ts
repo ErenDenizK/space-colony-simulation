@@ -1,32 +1,18 @@
 /**
- * The large weather of a planet: which systems there are on a day, where, and what each is like.
+ * What the storms of a planet are like: how large they are, how tightly they wind, and the shape of the
+ * arm of cloud that winds out of a low. When they come and where they go is in `weather-course.ts`.
  *
- * Whirls belong to the planet and stand where they are. A storm in the record of a colony is one more
- * of them: a low that stands beside the town for as long as the record says that there is a storm. An
- * arm of cloud winds out of it and lies over the town all that time. Each shower is a band of deeper
- * cloud with the same shape. It turns around the low and sweeps over the town, and the rain in the
- * street falls from it. So whoever looks at the planet from space sees the weather of the town, and
- * there is only one of it.
+ * Each shower of a storm is a band of deeper cloud with the shape of that arm. It turns around the low
+ * and sweeps over the town, and the rain in the street falls from it. So whoever looks at the planet
+ * from space sees the weather of the town, and there is only one of it.
  *
- * All lengths of a front count in its reach: the way from the town to the middle of the low.
+ * All lengths of a front count in its reach: the way from the town to the middle of a low that passes.
  */
 
 import { atan2, clamp, DEGREES, exp, log, sin, smoothstep, TAU } from '../math.ts';
-import { RandomStream } from '../random.ts';
 import type { PlanetParameters } from './parameters.ts';
 import type { PlanetFacts } from './physics.ts';
 import { COMES_BEFORE, LEAVES_AFTER, OPENS } from './showers.ts';
-
-/** A place around which weather winds up. */
-export interface Whirl {
-  /** In radians. The map of a world whose star never moves has the star over its pole. */
-  latitude: number;
-  longitude: number;
-  /** In radii of the planet. */
-  radius: number;
-  /** How far its middle has turned the weather, in radians. */
-  twist: number;
-}
 
 /** What the arm of cloud that winds out of a low is like, and the bands of rain that turn around it. */
 export interface Front {
@@ -38,37 +24,9 @@ export interface Front {
   turns: 1 | -1;
 }
 
-/** A storm of the record, as weather that has a place. */
-export interface Spell {
-  kind: 'spell';
-  /** Day of the record on which it begins. */
-  begins: number;
-  front: Front;
-}
-
-/** A storm as the record tells it. */
-export interface StormOnRecord {
-  startDay: number;
-  opticalDepth: number;
-}
-
 /** How fast a planet turns, for its clouds: 1 is a day of 24 hours. */
 export const spinOf = ({ tidallyLocked, rotationHours }: PlanetParameters): number =>
   tidallyLocked ? 0.15 : clamp(24 / Math.max(rotationHours, 6), 0.05, 2.2);
-
-/** The whirls of a planet. `key` is its own, so each planet has others. */
-export function whirlsOf(random: RandomStream, parameters: PlanetParameters): Whirl[] {
-  const count = Math.round(4 + 9 * smoothstep(0.1, 1.6, spinOf(parameters)));
-  return Array.from({ length: count }, (_, i) => {
-    const latitude = random.between(0.25, 1.05) * (i % 2 === 0 ? 1 : -1);
-    return {
-      latitude,
-      longitude: random.between(0, Math.PI * 2),
-      radius: random.between(0.16, 0.42),
-      twist: random.between(1.6, 3.4) * (latitude > 0 ? 1 : -1),
-    };
-  });
-}
 
 /** Share of the speed of thin waves of cold air that is left in moist air full of storms (estimate). */
 const STEADY = 0.5;
@@ -100,20 +58,6 @@ export function frontOf(parameters: PlanetParameters, facts: PlanetFacts): Front
   };
 }
 
-/** The storm of the record that is under way on a day, as weather with a place, or null. */
-export function spellOn(
-  storms: readonly StormOnRecord[],
-  day: number,
-  parameters: PlanetParameters,
-  facts: PlanetFacts,
-): Spell | null {
-  // The page may not tell the end of a storm before it has come, so nobody asks for it here.
-  const storm = storms.findLast(({ startDay }) => startDay <= day);
-  return storm
-    ? { kind: 'spell', begins: storm.startDay, front: frontOf(parameters, facts) }
-    : null;
-}
-
 /** Shape of the arm. Near the town it is nearly straight. Inward it winds up, and outward it falls behind. */
 export const ARM = {
   /** Its width where it passes over the town (from pictures of lows over the Atlantic). */
@@ -133,11 +77,6 @@ export const ARM = {
   /** Beyond so many reaches from the middle of the low, it is gone. */
   ends: { from: 2.2, to: 3 },
 } as const;
-
-/** Part of the standing arm that lies over the town. */
-const STANDS = 0.5;
-/** Parts between which the standing arm begins, and ends. Its border is wide, so that it frays. */
-const STANDING = { begins: [-0.42, 0.12], ends: [0.88, 1.42] } as const;
 
 /** Angle around the low by which a band has turned past the town once this part of it is over the town. */
 export const turnedBy = (part: number): number => part * ARM.band;
@@ -168,18 +107,6 @@ export function passedOver(
     ARM.band * (r < 1 ? exp(-ARM.narrows * inward) : 1 - share * smoothstep(from, to, r));
   return (behind * r) / width;
 }
-
-/** The same for the arm that stands over the town as long as the storm lasts. */
-export const standingPart = (front: Pick<Front, 'wound'>, ahead: number, aside: number): number =>
-  passedOver(front, ahead, aside, turnedBy(STANDS));
-
-/** How far that arm covers a place at a part of it, from 0 to 1. */
-export const standsAt = (part: number): number =>
-  smoothstep(...STANDING.begins, part) * (1 - smoothstep(...STANDING.ends, part));
-
-/** How far a place that is so many reaches away from the low still belongs to its storm, from 0 to 1. */
-export const withinStorm = (away: number): number =>
-  1 - smoothstep(ARM.ends.from, ARM.ends.to, away);
 
 /**
  * How much of a band is there while so much of it has passed over the town, from 0 to 1. It gathers

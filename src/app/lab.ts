@@ -92,7 +92,7 @@ export interface LabShot {
   rain?: RainMoment;
   /** Seconds that everything has been moving: the sea, people, doors, and rotors. */
   seconds?: number;
-  /** Hours that the wind has carried the clouds on, so that two pictures do not share one sky. */
+  /** Hours for which the wind has blown. Fog goes with it, and clouds go with `day`. */
   blown?: number;
   /** The dial of the photographer: how many times the light is doubled, or halved below zero. */
   stops?: number;

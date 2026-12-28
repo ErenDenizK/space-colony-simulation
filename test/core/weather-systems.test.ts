@@ -6,14 +6,9 @@ import {
   bandAt,
   lightBeneath,
   passedOver,
-  spellOn,
-  standingPart,
-  standsAt,
   turnedBy,
-  whirlsOf,
   type Front,
 } from '../../src/core/planet/weather-systems.ts';
-import { RandomStream } from '../../src/core/random.ts';
 
 const fronts = PRESETS.map(({ id, parameters }): [string, Front] => [
   id,
@@ -27,13 +22,6 @@ describe('the front of a storm', () => {
     for (const [name, front] of fronts)
       for (const part of [-0.8, -0.2, 0, 0.3, 0.83, 1, 1.9])
         expect(passedOver(front, 0, 0, turnedBy(part)), `${name} ${part}`).toBeCloseTo(part, 4);
-  });
-
-  it('stands over the town as long as the storm lasts', () => {
-    for (const [name, front] of fronts) {
-      expect(standsAt(standingPart(front, 0, 0)), name).toBe(1);
-      expect(standsAt(standingPart(front, -0.1, 0)), name).toBe(1);
-    }
   });
 
   it('shows no band where one could see it leap', () => {
@@ -78,27 +66,5 @@ describe('the front of a storm', () => {
     expect(lightBeneath(front, 0.8, 0, 0)).toBe(0);
     // Behind a band that has nearly passed, the sky is open.
     expect(lightBeneath(front, 0.8, -0.5, 0)).toBe(1);
-  });
-});
-
-describe('spellOn', () => {
-  const storms = [
-    { startDay: 100, opticalDepth: 2 },
-    { startDay: 300, opticalDepth: 4 },
-  ];
-
-  it('knows no storm before it begins', () => {
-    expect(spellOn(storms, 99, maren.parameters, facts)).toBeNull();
-    expect(spellOn(storms, 299, maren.parameters, facts)!.begins).toBe(100);
-    expect(spellOn(storms, 300, maren.parameters, facts)!.begins).toBe(300);
-  });
-});
-
-describe('whirlsOf', () => {
-  it('gives a planet its own whirls, the same ones every time', () => {
-    const drawn = (key: number): unknown =>
-      whirlsOf(new RandomStream(key, 'clouds'), maren.parameters);
-    expect(drawn(1)).toEqual(drawn(1));
-    expect(drawn(1)).not.toEqual(drawn(2));
   });
 });

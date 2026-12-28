@@ -113,7 +113,7 @@ uniform highp sampler3D uNoise;
 uniform vec3 uDrift;
 uniform vec4 uCloud; // coverage, optical depth per meter, base, top
 uniform vec4 uCloudColor; // and how clouds grow from edge to core, see \`cloudGrowth\` in \`clouds.ts\`
-uniform vec4 uShadeLeft; // share of the shade of the clouds that reaches the ground, less than 1 where they have opened for a free eye, and 1 while the star flies over the sky, so that nobody could follow a shadow; and how far the clouds have turned around the planet; and the share of the storm beside the calm weather on the map
+uniform vec4 uShadeLeft; // share of the shade of the clouds that reaches the ground, less than 1 where they have opened for a free eye, and 1 while the star flies over the sky, so that nobody could follow a shadow; and how far the clouds have turned around the planet; and the share of the second of the two moments that the map holds
 uniform float uCloudWorld;
 uniform float uFar; // 0 near the ground, and 1 for an eye that sees all of the air from outside
 uniform vec4 uSkyHalo; // glow around the star, as a share of its beam, and how many times as much again film takes from the sky, see \`GLOW_ON_FILM\`
@@ -256,9 +256,20 @@ vec2 cloudPlace(vec3 onSphere) {
   return vec2((atan(d.z, d.x) + uShadeLeft.z) / (2.0 * PI) + 0.5, asin(clamp(d.y, -1.0, 1.0)) / PI + 0.5);
 }
 
+/**
+ * A place that goes along with the clouds, seen from the center of the planet. All that is too small for
+ * the map of the weather is asked for here, so it moves by the same wind and stands when the clock does.
+ */
+vec3 adrift(vec3 p) {
+  p = uTurn[0] * p.x + uTurn[1] * p.y + uTurn[2] * p.z;
+  float s = sin(uShadeLeft.z);
+  float c = cos(uShadeLeft.z);
+  return vec3(p.x * c - p.z * s, p.y, p.x * s + p.z * c);
+}
+
 /** Width of a texel of that map, in meters. */
 float cloudTexel() { return 2.0 * PI * uRadius / float(textureSize(uCloudMap, 0).x); }
-/** What the map says about the weather, with the storm that is under way. */
+/** What the map says about the weather. It holds two moments, and the picture goes from one to the other. */
 vec2 cloudRead(vec2 uv, float level) {
   vec4 both = textureLod(uCloudMap, uv, level);
   return mix(both.rg, both.ba, uShadeLeft.w);
@@ -344,25 +355,25 @@ vec2 cloudBorder(vec3 onSphere, float grain, float weather) {
   float n = weather;
   float edge = 1.0 - uCloud.x;
   // The map ends at about a hundred meters. Whoever looks down from near enough sees borders curl in
-  // one smaller step, except around the town, where the map has promised a gap.
+  // one smaller step.
   vec3 q = normalize(onSphere) * uRadius;
   float free = smoothstep(900.0, 5200.0, length(q + uCenter));
   float fine = log2(max(grain, 1.0));
   float fair = -1.0;
   fairHeap = 1.0;
   if (uFair.x * uFair.y > 0.0 && free < 1.0) {
-    // Small clouds of a fair day drift through that gap, and their shade wanders over the land.
-    vec3 adrift = q + uDrift * 1.3;
-    float puffs = noiseLevel(adrift / 3100.0, fine - 5.6).r * 0.65 + noiseLevel(adrift / 1150.0, fine - 4.2).g * 0.35;
+    // Small clouds of a fair day drift through the gaps, and their shade wanders over the land.
+    vec3 along = adrift(q);
+    float puffs = noiseLevel(along / 3100.0, fine - 5.6).r * 0.65 + noiseLevel(along / 1150.0, fine - 4.2).g * 0.35;
     float inside = puffs - 0.63 + 0.15 * uFair.x;
     fair = min(inside / 0.13, 0.72) - free * 2.0 - (1.0 - uFair.y);
     // Where the weather has a cloud of its own, that one counts.
     fairHeap = max(inside, 0.5 * (n - edge + 0.06)) + 0.4 * free;
   }
-  free *= 1.0 - smoothstep(CURLS.x, CURLS.y, grain);
-  if (free > 0.0) {
-    float curl = (noiseLevel(q / 1500.0, fine - 4.5).a - 0.5) * CURLS.z;
-    n += free * curl * (1.0 - 0.8 * smoothstep(edge + 0.1, edge + 0.45, n));
+  float curls = 1.0 - smoothstep(CURLS.x, CURLS.y, grain);
+  if (curls > 0.0) {
+    float curl = (noiseLevel(adrift(q) / 1500.0, fine - 4.5).a - 0.5) * CURLS.z;
+    n += curls * curl * (1.0 - 0.8 * smoothstep(edge + 0.1, edge + 0.45, n));
   }
   // The map is spread evenly between 0 and 1, so the cover matches the parameter.
   // Thin veils surround thick cores.

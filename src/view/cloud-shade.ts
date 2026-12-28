@@ -7,9 +7,8 @@ import {
   HalfFloatType,
   LinearFilter,
   RGBAFormat,
-  Vector2,
-  Vector3,
   Vector4,
+  type Vector2,
   WebGLRenderTarget,
   type IUniform,
   type Texture,
@@ -26,19 +25,22 @@ const STRIPS = 8;
  */
 const ROUND = 8;
 /** From this change of the cover on, or if the clouds have drifted so far, all of it is drawn at once. */
-const JUMP = { cover: 0.004, meters: 25, left: 0.2, storm: 0.04 };
+const JUMP = { cover: 0.004, meters: 25, left: 0.2, band: 0.04, share: 0.25 };
 
 /** What the map was drawn for. */
 interface Weather {
   clouds: Texture | null;
   layer: Vector4;
-  drift: Vector3;
+  /** How far the clouds have gone around the planet, in radians, and how many meters one is. */
+  turn: number;
+  radius: number;
   fair: number;
   /** Share of the small clouds that is left for an eye as high as this one. */
   fairLeft: number;
   veil: number;
-  /** How much of a storm there is, and of a band of its rain, and how far that has moved, in meters. */
-  storm: number;
+  /** Share of the second moment on the map of the weather. */
+  share: number;
+  /** How much of a band of rain there is, and how far that has moved, in meters. */
   band: number;
   moved: number;
 }
@@ -73,15 +75,17 @@ export class CloudShade {
     if (layer.x <= 0) return;
     const fair = shared.uFair!.value as Vector2;
     const veil = shared.uVeil!.value as Vector4;
+    const weather = shared.uShadeLeft!.value as Vector4;
     const { x: turned, z: band } = shared.uShower!.value as Vector4;
     const now: Weather = {
       clouds: shared.uCloudMap!.value as Texture | null,
       layer: layer.clone(),
-      drift: (shared.uDrift!.value as Vector3).clone(),
+      turn: weather.z,
+      radius: shared.uRadius!.value as number,
       fair: fair.x,
       fairLeft: fair.y,
       veil: veil.x,
-      storm: (shared.uShadeLeft!.value as Vector4).w,
+      share: weather.w,
       band,
       moved: band > 0 ? (turned / Math.abs(veil.z)) * (shared.uRadius!.value as number) : 0,
     };
@@ -114,7 +118,7 @@ export class CloudShade {
 /** Meters that the clouds have moved between two pictures. */
 const carriedOn = (before: Weather, now: Weather): number =>
   Math.max(
-    now.fair > 0 ? before.drift.distanceTo(now.drift) : 0,
+    Math.abs(Math.sin((now.turn - before.turn) / 2)) * 2 * now.radius,
     now.band > 0 && before.band > 0 ? Math.abs(now.moved - before.moved) : 0,
   );
 
@@ -125,8 +129,8 @@ function hasJumped(before: Weather, now: Weather): boolean {
     Math.abs(before.layer.x - now.layer.x) > JUMP.cover ||
     Math.abs(before.fair - now.fair) > JUMP.cover ||
     Math.abs(before.fairLeft - now.fairLeft) > JUMP.left ||
-    Math.abs(before.storm - now.storm) > JUMP.storm ||
-    Math.abs(before.band - now.band) > JUMP.storm ||
+    Math.abs(before.share - now.share) > JUMP.share ||
+    Math.abs(before.band - now.band) > JUMP.band ||
     carriedOn(before, now) > JUMP.meters
   );
 }
@@ -136,7 +140,7 @@ function isSame(before: Weather, now: Weather): boolean {
     before.layer.x === now.layer.x &&
     before.fair === now.fair &&
     before.fairLeft === now.fairLeft &&
-    before.storm === now.storm &&
+    before.share === now.share &&
     before.band === now.band &&
     carriedOn(before, now) === 0
   );
