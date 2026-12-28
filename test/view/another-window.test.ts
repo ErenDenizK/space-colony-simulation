@@ -8,7 +8,7 @@ import { derivePlanet } from '../../src/core/planet/physics.ts';
 import { findPreset } from '../../src/core/planet/presets.ts';
 import type { Flotilla } from '../../src/view/flotilla.ts';
 import { MOST_TURNING } from '../../src/view/camera/turning.ts';
-import { MAX_LAMPS } from '../../src/view/objects/model.ts';
+import { MAX_LAMPS, type ObjectModel } from '../../src/view/objects/model.ts';
 import { objectModel } from '../../src/view/objects/catalog.ts';
 import type { TargetWindow } from '../../src/view/town.ts';
 import type { Placement } from '../../src/view/settlement.ts';
@@ -23,6 +23,8 @@ import { Told } from './living.ts';
 /** A town that nobody draws. It knows where its windows are, and counts how often it is laid out. */
 class Plain extends Told {
   laid = 0;
+  /** What stands in the room that the eye comes to. */
+  room: readonly ObjectModel[] = [];
 
   override setSettlement(...told: Parameters<Told['setSettlement']>): void {
     this.laid += 1;
@@ -37,8 +39,8 @@ class Plain extends Told {
       .multiplyScalar(scale)
       .add(new Vector3(x, y, z));
   }
-  modelsAt(): [] {
-    return [];
+  modelsAt(): readonly ObjectModel[] {
+    return this.room;
   }
 }
 
@@ -253,6 +255,36 @@ function roomLeft({ planetId, years }: { planetId: string; years: number }, seco
   for (let i = 0; i < 5 * PICTURES; i += 1) view.advance(1 / PICTURES);
   return { before, during, after: shown(), darkest, twice };
 }
+
+/** How long a turn takes to a window whose room is there, or never comes. */
+function secondsTo(isThere: boolean): number {
+  const planet = findPreset('undine');
+  const { state } = runColony(createExperiment(planet, 3, {}, 20));
+  const view = new ColonyView({} as HTMLCanvasElement, QUALITIES.high);
+  view.setWorld(planet, buildWorld(planet, 60));
+  view.setRun(state);
+  view.furnished = true;
+  view.position = 1;
+  view.setMoment(20 * DAYS_PER_YEAR, 0.85);
+  const { colonies } = view as unknown as { colonies: readonly [ShownColony] };
+  const nothing = { levels: [{ error: 0.001, mesh: null, request: () => {} }] };
+  if (!isThere) (colonies[0].town as unknown as Plain).room = [nothing as unknown as ObjectModel];
+  view.retarget(true);
+  let seconds = 0;
+  for (; view.isTurning && seconds < 30; seconds += 1 / PICTURES) {
+    view.advance(1 / PICTURES);
+    view.pose(1.6);
+  }
+  return seconds;
+}
+
+describe('a room that is not there yet', () => {
+  it('lets the eye come slowly, but not wait forever', () => {
+    const late = secondsTo(false) - secondsTo(true);
+    expect(late).toBeGreaterThan(3);
+    expect(late).toBeLessThan(7);
+  }, 120_000);
+});
 
 describe('the room that the eye leaves', () => {
   let left: Left;
