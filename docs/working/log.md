@@ -516,3 +516,4 @@ An entry is a few lines: what happened, why, and what it cost or saved. Name the
 - **Look for what makes a thing impossible before building it.** No bow could ever have stood, because the cloud of a storm never opened. The old pictures of the bow had used a sky that the rules do not have.
 - **A count found what no picture could.** Lightning flashed from places without a cloud, and at the wrong lows, because the list did not use the seed of the colony. The pictures had shown the moments that were searched for.
 - **Say how rare a thing is, and compute it.** The first guess for a bow was a few in a year of visits. It is one in eleven years on Maren.
+- **Look at one frame at full size before drawing two hundred.** A straight line swept over the land for two frames of a film. The sheet of small pictures showed it only as a change of tone, and it was older than this work: the shade of a front waited for the sky to close first.

@@ -180,10 +180,13 @@ The first column but one comes from 360 visits for each world, so it is good to 
 
 **For people whom flashes harm:** one flash at most in two seconds for all of the sky above a town, two peaks in it, and no picture that turns white. Whoever asks the browser for less motion gets a slow glow instead.
 
+**What it costs:** single pictures of 1600 by 900 on the Mac, four of each view, took as long as before: 219 and 222 ms at noon in a storm, 161 and 162 ms in a shower. By night with lightning they took 180 and 196 ms, from orbit 67 and 74 ms. That is the middle of four numbers that differ by a third among themselves, and it holds all the work for one picture from nothing. What a moving page loses has not been measured.
+
 Weak, and left as it is:
 
 - Lightning in a low over the town comes without rain, because rain belongs to the record (step 4).
 - The sound of thunder is missing.
+- Under a white star in heavy rain, the light inside of a bow still looks like a pale plate.
 - Water worlds of red dwarfs in the lot all keep one face to their star, which stands too high or too low there for a good bow. The best red bow is one of methane.
 
 ## What speaks against it
