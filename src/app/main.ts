@@ -37,10 +37,15 @@ const sheet = (): Promise<(visit: Visit) => Face> =>
   );
 let face: Face | null = null;
 const makeFace = await (FACES[options.get('ui') ?? ''] ?? sheet)();
-const visit = new Visit(document.querySelector<HTMLCanvasElement>('#view')!, options, (made) => {
-  face = makeFace(made);
-  return face;
-});
+const visit = new Visit(
+  document.querySelector<HTMLCanvasElement>('#view')!,
+  options,
+  (made) => {
+    face = makeFace(made);
+    return face;
+  },
+  window.arrival,
+);
 visit.open();
 
 /** For tools that drive the page. */
