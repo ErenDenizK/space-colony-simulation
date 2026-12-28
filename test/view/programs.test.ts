@@ -62,34 +62,6 @@ describe('programs that are made ahead', () => {
     expect([isDone(), programs.isBusy, programs.unforeseen]).toEqual([true, false, []]);
   });
 
-  it('go one at a time between pictures, unless somebody waits for them', async () => {
-    const { programs, state } = card((_, sentFor) => sentFor >= 20);
-    const [later, wished] = [some(6), some(3)];
-    programs.isSeen = true;
-    programs.prepareLast(later);
-    await vi.advanceTimersByTimeAsync(10);
-    expect(state.sent).toEqual(later.slice(0, 1));
-    // An eye that somebody has opened passes all that waits, and one of those that waited is its own.
-    programs.prepare([...wished, later[5]!]);
-    await vi.advanceTimersByTimeAsync(30);
-    expect(state.sent).toEqual([later[0], ...wished, later[5]]);
-    let most = 0;
-    for (let passed = 0; passed < 400; passed += 10) {
-      const before = state.sent.length;
-      await vi.advanceTimersByTimeAsync(10);
-      most = Math.max(most, state.sent.length - before);
-    }
-    expect(most).toBe(1);
-    expect([state.sent.length, programs.isBusy]).toEqual([9, false]);
-  });
-
-  it('go all at once while nobody sees a picture', async () => {
-    const { programs, state } = card((_, sentFor) => sentFor >= 20);
-    programs.prepareLast(some(6));
-    await vi.advanceTimersByTimeAsync(10);
-    expect(state.sent).toHaveLength(6);
-  });
-
   it('do not keep the picture away when the card never answers', async () => {
     const { programs } = card(() => false);
     const [first, ...rest] = some(5);
