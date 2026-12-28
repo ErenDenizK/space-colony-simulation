@@ -6,7 +6,7 @@
  *   node tools/causes.ts ends  [planets=20] [lucks=1] [seconds=60] [file=output/ends.jsonl]
  *
  * `kinds` takes the heaviest event of each kind out of each town, whether the town ended or not,
- * and compares how many are still there twenty years later. `ends` searches for what decided each
+ * and compares how many are still there ten years later. `ends` searches for what decided each
  * end, and whether the first thing that the report names is among it. Both stop after some seconds
  * and go on from the file when they are called again.
  */
@@ -23,17 +23,17 @@ import { PRESETS } from '../src/core/planet/presets.ts';
 import { RandomStream } from '../src/core/random.ts';
 
 /** Years after an event in which a town has to hold on, and years that a town is followed. */
-const AFTER = 20;
-const FOLLOWED = 60;
-/** Pairs for each event. Only where they differ, more of them follow. */
-const PAIRS = 8;
+const AFTER = 10;
+const FOLLOWED = 40;
+/** Pairs that every event gets. Its cost is taken from these alone, so that no event counts more. */
+const PAIRS = 5;
 const MOST_LIVES = 400;
 
 interface Row {
   town: string;
   kind: string;
   /** For `kinds`: what one event cost. */
-  pairs?: { of: number; saved: number; spoiled: number };
+  cost?: number;
   verdict?: string;
   isGift?: boolean;
   /** For `ends`: the answer, and what became of the first thing that the report names. */
@@ -85,18 +85,20 @@ function weighKinds({ town, planet, luck }: (typeof towns)[number]): void {
       byKind.set(nameOf(event), [...(byKind.get(nameOf(event)) ?? []), event]);
   }
   for (const [kind, events] of byKind) {
+    if (known.has(`${town} ${kind}`)) continue;
+    if (Date.now() > until) return;
     const heaviest = Math.max(...events.map(({ weight }) => weight));
     const event = new RandomStream(town, kind).pick(
       events.filter(({ weight }) => weight === heaviest),
     );
-    for (let i = 0; i < 2 * PAIRS && inquiry.ask(event); i += 1);
-    const differs = ({ saved, spoiled }: { saved: number; spoiled: number }): boolean =>
-      Math.abs(saved - spoiled) > 1;
-    while (differs(inquiry.causeOf(event)!.pairs) && inquiry.ask(event));
-    const { pairs, verdict, undoing } = inquiry.causeOf(event)!;
-    keep({ town, kind, pairs, verdict, isGift: undoing.isGift });
+    while ((inquiry.causeOf(event)?.pairs.of ?? 0) < PAIRS && inquiry.ask(event));
+    const { cost, pairs } = inquiry.causeOf(event)!;
+    // One pair that differs may be luck. From two on, more of them have to tell.
+    if (Math.abs(pairs.saved - pairs.spoiled) > 1) while (inquiry.ask(event));
+    const { verdict, undoing } = inquiry.causeOf(event)!;
+    keep({ town, kind, cost, verdict, isGift: undoing.isGift });
   }
-  if (byKind.size === 0) keep({ town, kind: 'nothing' });
+  keep({ town, kind: 'done' });
 }
 
 function findEnd({ town, planet, luck }: (typeof towns)[number]): void {
@@ -131,15 +133,21 @@ function findEnd({ town, planet, luck }: (typeof towns)[number]): void {
   });
 }
 
-const known = new Set(rows.map(({ town }) => town));
-const open = towns.filter(({ town }) => !known.has(town));
-let done = 0;
-for (const one of open) {
+/** What is done already: whole towns, and kinds of events in a town that is not finished. */
+const known = new Set(
+  rows.flatMap(({ town, kind }) =>
+    mode === 'ends' || kind === 'done' ? [town] : `${town} ${kind}`,
+  ),
+);
+const isDone = ({ town }: { town: string }): boolean =>
+  rows.some((row) => row.town === town && (mode === 'ends' || row.kind === 'done'));
+for (const one of towns) {
+  if (known.has(one.town)) continue;
   if (Date.now() > until) break;
   if (mode === 'kinds') weighKinds(one);
   else findEnd(one);
-  done += 1;
 }
+const finished = towns.filter(isDone).length;
 
 const percent = (part: number, all: number): string =>
   `${Math.round((100 * part) / Math.max(1, all))}%`;
@@ -151,11 +159,12 @@ function countBy(names: readonly string[]): [name: string, count: number][] {
 }
 
 if (mode === 'kinds') {
-  console.log(`What ${AFTER} more years cost, over ${known.size + done} towns:\n`);
-  for (const [kind, events] of countBy(rows.filter(({ pairs }) => pairs).map((row) => row.kind))) {
+  console.log(`What ${AFTER} more years cost, over ${finished} towns:\n`);
+  for (const [kind, events] of countBy(
+    rows.filter(({ cost }) => cost !== undefined).map((row) => row.kind),
+  )) {
     const same = rows.filter((row) => row.kind === kind);
-    // Each event counts the same, however many pairs it took.
-    const cost = same.reduce((sum, { pairs: p }) => sum + (p!.saved - p!.spoiled) / p!.of, 0);
+    const cost = same.reduce((sum, row) => sum + row.cost!, 0);
     const decided = same.filter(({ verdict }) => verdict === 'decided').length;
     console.log(
       `${kind.padEnd(26)} ${String(events).padStart(4)} tried, ${percent(decided, events).padStart(4)} decided, ` +
@@ -177,4 +186,4 @@ if (mode === 'kinds') {
   for (const [label, count] of countBy(ended.flatMap((row) => row.saves!)))
     console.log(`  ${label}`.padEnd(30), count);
 }
-console.log(`\nleft ${open.length - done}`);
+console.log(`\nleft ${towns.length - finished}`);
