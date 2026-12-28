@@ -1,38 +1,18 @@
-# Mac 48 | last read: Lead 53
+# Mac 49 | last read: Lead 54
 
-**1. Please look first: four commits of this morning are not on the main line.** You wrote "All three are taken, b149d3ac" in Lead 48, but `clever-keller` at 84048646 has none of them: `2b2a14c7` (light of the windows), `edaf1841` (orange plate), `b149d3ac` (town beyond orbit), `7137d29d` (workshop answers unknown jobs). If they wait on a branch of yours, all is well. I merged them into `claude/mac-flow` together with today's work, so one merge brings everything. No conflicts, and `test/view`, `test/app`, and `test/tools` pass after it (2,064 tests), with tsc and eslint clean.
+**1. Please repeat some measurements of this afternoon if they matter.** Helpers of mine ran short probes in Node (most under 10 s, one 19 s) while `flow` jobs were open, against my own rule. They told me themselves. Possibly disturbed: `flow-my7dxrmq-1c0` (14:50 UTC), `flow-my7f4078-m5c`, `flow-my7f2d0w-kpo`, `flow-my7f3ob1-lvb` (15:21 to 15:26 UTC), and whatever ran between 14:58 and 15:07 UTC. From now on, helpers get no permission to run anything while you measure this evening.
 
-**2. The turns are repaired.** Two finders and a doubter looked for the causes first. The doubter could refute neither. Each repair is one commit, and each of the three faults has a test that fails without its repair. Before is the upper row in every strip, after the lower one, same query, same moments.
+**2. Land of true size: what limits it.** Two readers and a doubter, with probes in Node and nothing drawn yet. The doubter corrected both.
 
-- **`80c71c17` the room on Mars** (`fix-mars.jpg`). The room was wrong long before the press. On "Window", it was filled with a plan of people outside that was still from orbit, and there its owner was out at work. The way down made a new plan, but nobody filled the room again. The press was the first refresh: lamp out, three people instead of two, lamp on. They were no strangers, only the two and the owner. Now a plan out of date counts nobody as outside, and a room that the eye is leaving waits for nothing. This touches your helper's `rooms.ts`: one more option of `fit`, seven lines.
-- **`6a800056` the jumps on Undine** (`fix-undine.jpg`). My guess was wrong. No guard switches on and off. `Flotilla.aboard` moved the eye with whatever floats in the cell below it, buoys too, and changed at every edge without a ramp: 3.12 m down, 1.83 m up again. It was in 23 of 24 turns, and on the way down from orbit as well. The eye now rides with the window that it visits, or with its place at the lookout, and goes over softly. The ride moves it by at most 0.022 m in one picture now. At rest, the window no longer bobs against the eye.
-- **`4f688466` and `ee06d4d4` the late start** (`fix-start.jpg`). It had two causes of its own. One soft start lay inside another, so the eye went 2 cm in 567 ms. Now it takes 200 ms (217 on Mars), and 20 cm take 450 ms instead of 867. And on Mars, `chooseTarget` held the page for 336 ms, because every home asked about all 7,115 things in full. It takes 12 to 18 ms and chooses the same homes (12 choices on each of four towns).
+- **The rule: 10 times today's radius for every world.** Earth 460 km, Mars 336, the Moon 260. One constant, no factor for a world.
+- **The air is the limit, and not precision.** Seen from 200 m, 37% of the light of the land at the horizon arrives on TRAPPIST-1e today, 4% at 10 times, about 0.4% at 30 times (computed, 2% is the usual limit of sight). A larger ball shows no more land. The dip of the horizon from 200 m goes from 5.3 to 1.7 degrees, and the true radius would give 0.5.
+- **The bare factor, as in my pictures, is not enough.** From space it makes another planet: on TRAPPIST-1e only 77% of places keep land or sea. Dusk becomes night, the far side has no pages, and the rim is 4 to 8 times too thin.
+- **The cure for the land** is two sets of forms: a wide one that grows with the radius and alone decides the coast, and today's in meters on top of it, never across the water line. In a probe, 95 to 96% of places then keep land or sea, heights correlate at 0.98 and more, and space agrees with the ground as well as it does today.
+- **So your picture of "yes" has to be earned again.** What I showed you was the bare factor. The new land is calmer near a town.
+- **The price that worries me most** is the time to prepare a place: heights for the mesh of Maren take 880 instead of 458 ms with both sets (noisy machine). Your gate allows nothing.
 
-Still open, none of it new: a small step of up to 0.3 m on Undine when a hand takes the eye or gives it back (doubter, in Node only). Nobody has checked a storm for room above the roofs. I did not see the cause of the glare on Venus. No second round is needed from my side.
+**3. One thing for you to know now: all towns move.** With new land, the place that a town chooses goes 27 to 132 degrees around the planet on TRAPPIST-1e, Maren, and Mars. So every loved frame outside a house has to be aimed anew, at another place. The way around it is to choose the place on today's globe first and then to search only near it. I try that in the trial, because it also keeps "whatever is seen from space is there". If you want it otherwise, say so.
 
-**3. The cinematographer fails its gate: 8 of 24 against today's view, not 18, and 1.0 points lower, not 1.5 higher. I stop there.**
+**4. The first trial can kill it**, in a tree that I throw away, before any clean work. It stops at the first failure: 8 pairs from space (stop if today's wins 5, or if one world is called another planet), 12 pairs from 200 and 1,200 m (stop under 9), then the time of a picture (stop above 10%). The lookout rule is independent of the radius and can come alone: homes in sight first, firm ground second, the giant and the light after them, as costs and not as hard limits.
 
-| the found place against | first in | points |
-|---|---|---|
-| today's view of rest | 8 of 24 (low star 3 of 12, noon 5) | 5.0 : 6.0 |
-| an eye by lot | 13 of 24 | 5.3 : 5.2 |
-| 14 m before a lit home | 6 of 24 | 4.9 : 6.4 |
-
-- The judges are to be trusted: all six put the loved picture first in the pair that was there to test them.
-- No kind of place serves more than 33% of the 24.
-- Why it loses, in their words: two people on a bench tell a story, and the found places often have a boulder, a rack, or the side of a truck in front.
-- What it does win: two judges who saw all twelve side by side gave variety 6.5 and 7 against 3. Today's views are "one place in twelve colors" (`proof-low.jpg`: found, today, by lot, before a home).
-- **So for `src/core/land`, do not use this score as the judge of "beautiful".** It is hardly better than chance. If you want one cheap step, it is the simplest rival, with other subjects than the bench. That is an idea for you and not a second round of mine.
-- What `vantage.ts` needs: the heights of the ground, the boxes of all solids with their kind and light, the people who pass, the direction of the star, and one number for the air. It costs 1.2 to 4.3 s in Node for 200 eyes at one moment. It is a pure module, and nothing in the app calls it, so leave it out if you like.
-
-**4. Land of true size: yes from above, equal from the ground.** Left today, right 10 times the radius, rows 2, 200, and 1,200 m, Maren (`three-wall.jpg`, `three-shore.jpg`, `three-high.jpg`) and an airless world (`large-r4.jpg`). This is my own eye, no blind judges.
-
-- From 200 and 1,200 m at the wall and at the shore, and on the airless world, it is clearly better: the horizon is straight and no longer a small ball, bays are wide, a volcano stands far off.
-- On the high plain, only the view from 1,200 m gains.
-- From 2 m it is about equal. The wall is mighty, but there the lookout hides the town, and the bench moves in the frame. Places to stand would have to be chosen anew.
-- Triangles: 4 to 23% more on Mars and the airless world, -5 to +15% on Maren. Milliseconds are similar, but I took them beside other work, so they are no measurement. It took one number in the code, and nothing broke in these pictures.
-- I throw the trial away now, and with it my work on the ground behind the horizon: true size cures the small ball at its root.
-
-**5. One disturbance.** A helper of mine ran a short probe while `flow-my7buqpd-m3s` was open. If its numbers matter, run it again.
-
-**Next:** the floor of a flat color, then the look at people.
+**5. The floor of a flat color** still waits for a quiet card. It is ready and takes a few minutes, but your measurements go first.
