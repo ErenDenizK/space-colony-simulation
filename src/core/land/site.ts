@@ -15,6 +15,8 @@ import {
   type Vector,
 } from './terrain.ts';
 import { PI, asin, atan2, cos, sin, smoothstep } from '../math.ts';
+import type { PlanetParameters } from '../planet/parameters.ts';
+import type { PlanetFacts } from '../planet/physics.ts';
 import { safeHeight } from './shape.ts';
 
 export interface Site {
@@ -337,4 +339,25 @@ export function chooseSite(
 
 function ring(count: number, r: number): [number, number][] {
   return Array.from({ length: count }, (_, i) => [((i + 0.5) / count) * PI * 2, r]);
+}
+
+/** Direction in which a giant stands over the horizon, as an angle around y. Null if none does. */
+export function giantBearing(parameters: PlanetParameters, facts: PlanetFacts): number | null {
+  // Lower than this, hills hide most of it.
+  if (!facts.giant || facts.giant.heightDegrees < 4) return null;
+  const latitude = (parameters.siteAngleDegrees * PI) / 180;
+  const turn = (parameters.siteTurnDegrees * PI) / 180;
+  return atan2(-sin(turn), sin(latitude) * cos(turn));
+}
+
+/** How a town would lie at a place that somebody else has chosen. */
+export function siteAt(
+  terrain: Terrain,
+  up: Vector,
+  { siteAngleDegrees, tidallyLocked }: PlanetParameters,
+  giant: number | null,
+): Site {
+  const star = tidallyLocked ? ((90 - siteAngleDegrees) * PI) / 180 : null;
+  const { front, against } = rate(terrain, up, 24, star, giant);
+  return { up, front, against };
 }
