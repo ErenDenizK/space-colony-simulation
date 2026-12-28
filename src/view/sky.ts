@@ -1,8 +1,11 @@
 /** Where the star stands, seen from the settlement. */
 
+import { giantBearing } from '../core/land/site.ts';
 import { Vector3 } from 'three';
 import type { PlanetParameters } from '../core/planet/parameters.ts';
 import type { PlanetFacts } from '../core/planet/physics.ts';
+
+export { giantBearing };
 
 /** How many times faster twilight passes in the picture than its small planet would let it. */
 const TWILIGHT_PACE = 2.4;
@@ -57,18 +60,6 @@ export function trueDirection(
   );
 }
 
-/** Direction in which a giant stands over the horizon, as an angle around y. Null if none does. */
-export function giantBearing(parameters: PlanetParameters, facts: PlanetFacts): number | null {
-  // Lower than this, hills hide most of it.
-  if (!facts.giant || facts.giant.heightDegrees < 4) return null;
-  const latitude = (parameters.siteAngleDegrees * Math.PI) / 180;
-  const turn = (parameters.siteTurnDegrees * Math.PI) / 180;
-  return Math.atan2(-Math.sin(turn), Math.sin(latitude) * Math.cos(turn));
-}
-
-/** Height of the star, as a sine, when a planet appears: enough light to see what the place is. */
-const ARRIVAL_SINE = 0.34;
-
 /**
  * Hour of the first picture, with the star at a height that is given as a sine. It is an evening,
  * unless a giant stands in the west. The star would then stand beside it, and only a thin part of
@@ -77,7 +68,7 @@ const ARRIVAL_SINE = 0.34;
 export function arrivalClock(
   parameters: PlanetParameters,
   facts: PlanetFacts,
-  sine = ARRIVAL_SINE,
+  sine: number,
 ): number {
   const evening = eveningClock(parameters, facts, sine);
   const giant = giantBearing(parameters, facts);
