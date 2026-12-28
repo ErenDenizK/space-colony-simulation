@@ -13,7 +13,7 @@ const STEFAN_BOLTZMANN = 5.670374419e-8;
 const GRAVITY_CONSTANT = 6.6743e-11;
 const JUPITER_KILOGRAMS = 1.898e27;
 const SUN_KILOGRAMS = 1.989e30;
-const EARTH_KILOGRAMS = 5.972e24;
+export const EARTH_KILOGRAMS = 5.972e24;
 const JUPITER_RADIUS_KM = 69_911;
 const EARTH_RADIUS_KM = 6371;
 const METERS_PER_AU = 149_597_870_700;
@@ -233,7 +233,7 @@ interface Kneader {
 }
 
 /** The body that bends the settled world: its giant, or the star that holds its face. */
-function kneader(parameters: PlanetParameters): Kneader | null {
+export function kneader(parameters: PlanetParameters): Kneader | null {
   if (hasGiant(parameters)) {
     return {
       kilograms: parameters.giantMassJupiter * JUPITER_KILOGRAMS,
