@@ -58,6 +58,7 @@ import type { Outsider } from './traffic.ts';
 import { lookedAt, poseOn, type Tripod } from './tripod.ts';
 import { WALKERS_REACH } from './walkers.ts';
 import { FlyingStar } from './flying-star.ts';
+import { clearDayFrom } from './clear-day.ts';
 import { Rains } from './rains.ts';
 import { knownStorms, stormDepthOn, type StormAir, type StormRecord } from './weather.ts';
 import { groundAt, terrainOf, type WorldData } from './world.ts';
@@ -1040,6 +1041,17 @@ export class ColonyView {
     const record = { environment: { ...environment, storms: [...environment.storms, ...later] } };
     this.goesOn.set(state, { after: longer.state, record });
     return record;
+  }
+
+  /** The first day from one on with an open sky over the town, or that day if none is so near. See `clearDayFrom`. */
+  clearDayFrom(day: number, within: number, clock: number): number {
+    const { place, seed } = this;
+    const [first] = this.colonies;
+    if (!place || !first) return day;
+    const { world, facts, planet } = place;
+    const { x, y, z } = starDirection(planet.parameters, facts, clock);
+    const star = facts.star ? ([x, y, z] as const) : null;
+    return clearDayFrom({ world, facts, seed, record: this.recordOver(first), star }, day, within);
   }
 
   /** Lets the storms of the shown day rain. Returns whether the picture has to be drawn again. */

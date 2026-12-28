@@ -27,6 +27,14 @@ export class Opening {
     return this.left !== null;
   }
 
+  /**
+   * Whether the page may choose the first day by its sky, within the first days of a colony: on the first
+   * visit to a planet, unless the address asks for something. Ask before `begin`, which ends the first visit.
+   */
+  choosesDay({ world, asked }: Pick<Arrival, 'world' | 'asked'>): boolean {
+    return !this.met.has(world) && !asked;
+  }
+
   /** Begins, unless this is a further colony on the same planet or somebody came for more. */
   begin({ world, asked, calm }: Arrival): boolean {
     const isFirst = !this.met.has(world);
