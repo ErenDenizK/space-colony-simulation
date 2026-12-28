@@ -5,7 +5,6 @@
 
 import type { Planet } from '../../core/planet/parameters.ts';
 import type { PlanetFacts } from '../../core/planet/physics.ts';
-import type { Work } from '../../view/work.ts';
 import { make } from '../dom.ts';
 import { Globe } from '../frost/globe.ts';
 import { icon } from '../frost/icons.ts';
@@ -16,7 +15,7 @@ import { Glance } from './glance.ts';
 import { key, mark, say, show } from './parts.ts';
 import type { ReadingKey, Shown } from './reading.ts';
 import type { Readings } from './readings.ts';
-import { type Room, edge, underTop } from './room.ts';
+import { EDGE, underTop, type Room } from './room.ts';
 
 /** Parts of a day after which the light on the small planet is drawn anew. */
 const HOURS = 48;
@@ -27,7 +26,7 @@ export class State {
   readonly pane: Pane;
   /** Opens the world. */
   readonly worldKey: HTMLButtonElement;
-  private readonly globe: Globe;
+  private readonly globe = new Globe(18);
   private readonly name = make('span', { class: 'world-name' });
   /** What the place is like, for whoever has not landed yet. It stands on the sky, without glass. */
   private readonly welcome = make(
@@ -50,13 +49,11 @@ export class State {
   /** `makeRoom` runs before the past of a reading opens, because the world stands in that place. */
   constructor(
     room: Room,
-    work: Work,
     all: Readings,
     reach: Reach,
     openWorld: (key: HTMLElement) => void,
     makeRoom: () => void,
   ) {
-    this.globe = new Globe(18, work);
     this.all = all;
     this.makeRoom = makeRoom;
     this.worldKey = key({
@@ -81,7 +78,7 @@ export class State {
     );
     this.detail = new Detail(room, reach, () => this.fitPast());
     this.past = new Flyout(room, 'below', (box) => {
-      const left = Math.max(edge.left, box.left);
+      const left = Math.max(EDGE, box.left);
       return { left, top: underTop(), x: 0, y: 0 };
     });
     this.past.onClose = () => (this.open = null);
@@ -95,7 +92,7 @@ export class State {
   }
 
   settle(): void {
-    this.pane.stand({ left: edge.left, top: edge.top, x: 0, y: 0 });
+    this.pane.stand({ left: EDGE, top: EDGE, x: 0, y: 0 });
     this.past.settle();
     this.all.settle();
   }

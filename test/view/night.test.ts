@@ -344,6 +344,17 @@ describe('what throws the shadows of a night', () => {
         }
   });
 
+  it('asks for the clouds before the lamp that it chose', () => {
+    const asked: Vector3[] = [];
+    const straight = (_: number, to: Vector3): number => {
+      asked.push(to.clone());
+      return 0.5;
+    };
+    const lamp = lampWith([bodyAt(30, 0.03)], { straight, glows: 1 });
+    expect(asked).toHaveLength(1);
+    expect(asked[0]!.distanceTo(lamp.to)).toBeLessThan(1e-9);
+  });
+
   /** Goes on in small steps, and returns the largest change of light on any slope in the picture. */
   function largestStep(steps: Iterable<{ lamp: NightLamp; land: readonly Vector3[] }>): {
     most: number;
