@@ -1,12 +1,2 @@
-{"name":"TRAPPIST-1e","worldMs":4382,"runMs":128,"outcome":{"kind":"alive","day":14600,"event":426},"structures":32}
-shore-walk@z {"ms":87,"eye":[27703,33928,5091],"star":0.16,"error":0,"triangles":787441,"calls":279,"textures":14,"pages":{"kept":305,"drawn":493}}
-{"name":"Maren","worldMs":4771,"runMs":381,"outcome":{"kind":"alive","day":36500,"event":1975},"structures":74}
-volcano-morning@z {"ms":34,"eye":[-225,7,-90],"star":0.12,"error":0,"triangles":3141220,"calls":605,"textures":15,"pages":{"kept":319,"drawn":384}}
-volcano-noon@z {"ms":33,"eye":[-225,7,-90],"star":0.93,"error":0,"triangles":2604154,"calls":528,"textures":15,"pages":{"kept":319,"drawn":494}}
-volcano-evening@z {"ms":38,"eye":[-225,7,-90],"star":-0.15,"error":0,"triangles":870880,"calls":275,"textures":15,"pages":{"kept":319,"drawn":604}}
-volcano-night@z {"ms":116,"eye":[-225,7,-90],"star":-0.98,"error":0,"triangles":4768212,"calls":1936,"textures":15,"pages":{"kept":319,"drawn":714}}
-{"name":"Maren","worldMs":4731,"runMs":93,"outcome":{"kind":"alive","day":7300,"event":235},"structures":34}
-m-c2@z {"ms":42,"eye":[-84313,12219,1767],"star":0.11,"clock":0.731,"rain":13.4,"error":0,"triangles":3143875,"calls":522,"textures":15,"pages":{"kept":0,"drawn":0}}
-m-open@z {"ms":77,"eye":[-84313,12219,1767],"star":0.08,"clock":0.735,"rain":3,"error":0,"triangles":3062982,"calls":548,"textures":15,"pages":{"kept":0,"drawn":0}}
-m-open2@z {"ms":80,"eye":[-84313,12219,1767],"star":0.03,"clock":0.745,"rain":0,"error":0,"triangles":3105134,"calls":574,"textures":15,"pages":{"kept":0,"drawn":0}}
-m-eve-clear@z {"ms":37,"eye":[-84313,12219,1767],"star":0.04,"clock":0.742,"rain":0,"error":0,"triangles":2910779,"calls":570,"textures":15,"pages":{"kept":180,"drawn":180}}
+{"name":"Maren","worldMs":4637,"runMs":393,"outcome":{"kind":"alive","day":36500,"event":1975},"structures":74}
+volcano-evening@f {"ms":98,"eye":[-225,7,-90],"star":-0.15,"error":0,"triangles":3284396,"calls":749,"textures":15}
