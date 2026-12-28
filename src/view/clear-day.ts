@@ -19,15 +19,19 @@ const CLEAR = { sky: 0.6, light: 0.6 };
 const CALM = 0.05;
 /** A star that has just set still lights the clouds from here. */
 const LEAST_SINE = 0.05;
-/** Where one looks to see how open the sky is: straight up, and all around at a height as a sine. */
-const AROUND = { places: 8, sine: 0.45 };
-const LOOKS: readonly Vector[] = [
-  [0, 1, 0],
-  ...Array.from({ length: AROUND.places }, (_, i): Vector => {
-    const [angle, flat] = [(i * 2 * Math.PI) / AROUND.places, Math.sqrt(1 - AROUND.sine ** 2)];
-    return [Math.cos(angle) * flat, AROUND.sine, Math.sin(angle) * flat];
-  }),
-];
+/**
+ * What of the sky the eye sees that looks over the town from its hill: so far to both sides, in radians,
+ * and from the hills up to the edge of the picture, as sines. The rest of the sky counts for nothing, because
+ * a deck in front of an eye is gray even where the sky behind it is open.
+ */
+const PICTURE = { aside: [-0.6, -0.4, -0.2, 0, 0.2, 0.4, 0.6], up: [0.1, 0.2, 0.32, 0.45] } as const;
+const looksAlong = (heading: number): Vector[] =>
+  PICTURE.up.flatMap((up) =>
+    PICTURE.aside.map((aside): Vector => {
+      const flat = Math.sqrt(1 - up * up);
+      return [Math.sin(heading + aside) * flat, up, Math.cos(heading + aside) * flat];
+    }),
+  );
 
 /** What the sky over a town follows from. */
 export interface Sky {
@@ -38,11 +42,13 @@ export interface Sky {
   record: StormRecord;
   /** Where the star stands in the picture: east, up, and south. Null where there is none. */
   star: Vector | null;
+  /** Where the eye looks from its hill, as an angle around y. See `ShownColony.outlook`. */
+  heading: number;
 }
 
-/** How open the sky over the town is on a day, and the way of the light of the star to it, from 0 to 1. */
+/** How open the sky in the picture is on a day, and the way of the light of the star to the town, from 0 to 1. */
 export function opennessOn(
-  { world: { look, clouds }, facts, seed, record, star }: Sky,
+  { world: { look, clouds }, facts, seed, record, star, heading }: Sky,
   day: number,
 ): { sky: number; light: number } {
   // Whoever lives in the clouds has none above.
@@ -56,7 +62,8 @@ export function opennessOn(
     return rankOf(field.normalAt([along(0), along(1), along(2)]));
   };
   const open = (toward: Vector): number => openToward(rankAt, look, toward);
-  const sky = LOOKS.reduce((sum, toward) => sum + open(toward), 0) / LOOKS.length;
+  const looks = looksAlong(heading);
+  const sky = looks.reduce((sum, toward) => sum + open(toward), 0) / looks.length;
   return { sky, light: star ? open([star[0], Math.max(star[1], LEAST_SINE), star[2]]) : 1 };
 }
 
