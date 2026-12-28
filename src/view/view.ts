@@ -685,6 +685,12 @@ export class ColonyView {
     this.refresh();
   }
 
+  /** Keeps in to whose window the way down leads, or nobody. See `ShownColony.host`. */
+  expect(host: number | null): void {
+    const [colony] = this.colonies;
+    if (colony) colony.host = host;
+  }
+
   /** Whether nobody can look into the home of this person now, because cloth hangs around it. */
   isHidden(person: number): boolean {
     return this.colonies[0]?.isHidden(person) ?? false;

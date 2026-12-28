@@ -246,6 +246,12 @@ export class ShownColony {
   private stays: Stay[];
   /** Someone whose window the eye stays at for as long as they live, wherever they move. */
   private followed: number | null = null;
+  /**
+   * To whose window the way down leads, also while the eye rests far away and nobody is followed.
+   * They stay in. Nobody is taken off the street any more once they are followed, so their room
+   * would be without them until they had walked home.
+   */
+  host: number | null = null;
   private readonly pace = new Pace();
   /** For each placement, how much of it stands and how far it has fallen in, and how each lamp burns. */
   private readonly risen = new Following();
@@ -1286,7 +1292,7 @@ export class ShownColony {
     const { state, plan, planned, target, leaving, near, day, hour } = this;
     const shut = this.shutNow();
     this.watched = { closeUp, playing, calm };
-    const key = `${playing} ${day} ${hour?.toFixed(3)} ${closeUp && target?.placement} ${leaving?.placement} ${this.followed} ${near?.x} ${near?.z} ${[...shut].join()}`;
+    const key = `${playing} ${day} ${hour?.toFixed(3)} ${closeUp && target?.placement} ${leaving?.placement} ${this.followed} ${this.host} ${near?.x} ${near?.z} ${[...shut].join()}`;
     // Each plan takes many milliseconds, so it waits until the eye is low enough to see it.
     const mayWait = !seen && !exact;
     this.isOutdated = planned !== null && planned.key !== key && (this.isOutdated || mayWait);
@@ -1301,7 +1307,7 @@ export class ShownColony {
     if (planned?.key === key || (!anew && walked - planned.seconds < PLAN_SECONDS)) return;
     // Whoever is drawn in the room that the eye looks into is at home.
     const stayIn = new Set<number>();
-    if (this.followed !== null) stayIn.add(this.followed);
+    for (const person of [this.followed, this.host]) if (person !== null) stayIn.add(person);
     for (const { person } of this.atBench) stayIn.add(person);
     const left = leaving && plan.placements[leaving.placement]!.structure;
     if (closeUp && target)

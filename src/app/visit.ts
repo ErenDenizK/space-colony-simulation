@@ -1778,6 +1778,7 @@ export class Visit {
       this.keepsUp = !this.keepsUp;
       view.follow(this.keepsUp ? this.host : null);
     }
+    view.expect(this.host);
     view.playing = this.playing;
     view.seed = this.experiment.seed;
     view.skims = this.recap !== null;

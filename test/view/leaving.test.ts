@@ -91,4 +91,40 @@ describe('the window that the eye goes to', () => {
     colony.follow(null);
     expect(slotsOf(guest)).toEqual(usual);
   });
+
+  it('has the one to whom the way down leads in its room, whenever the eye sets out', () => {
+    const day = YEARS * 365 - 40;
+    let seconds = 0;
+    const lookAt = (clock: number, on = day): Set<number> => {
+      seconds += 0.25;
+      colony.moveTo(on, clock, seconds);
+      colony.appear(false, {
+        ...{ walked: seconds, seen: true, exact: false, playing: false, calm: false },
+      });
+      return new Set(colony.outside.map(({ person }) => person));
+    };
+    /** People who are outside after half a minute of rest. */
+    const after = (clock: number, host: number | null): Set<number> => {
+      colony.follow(null);
+      colony.host = host;
+      // After a leap to another day, everybody is put somewhere anew.
+      lookAt(clock, day - 400);
+      let out = new Set<number>();
+      for (let i = 0; i < 120; i += 1) out = lookAt(clock);
+      return out;
+    };
+    let hosts = 0;
+    for (const clock of [0.33, 0.45, 0.75]) {
+      const usual = [...after(clock, null)].filter((person) => person >= 0);
+      for (const person of usual.slice(0, 4)) {
+        hosts += 1;
+        expect(after(clock, person).has(person)).toBe(false);
+        colony.follow(person);
+        for (let i = 0; i < 20; i += 1) expect(lookAt(clock).has(person)).toBe(false);
+      }
+    }
+    expect(hosts).toBeGreaterThan(5);
+    colony.host = null;
+    colony.follow(null);
+  });
 });
