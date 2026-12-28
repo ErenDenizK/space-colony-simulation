@@ -1,0 +1,17 @@
+
+> space-colony-simulation@0.0.0 shaders
+> node tools/shaders.ts
+
+ground                                       616 + 455   555 + 457
+shore                                        954 + 1711   902 + 1707
+without the early water                      904 + 1586   922 + 1558
+without any water                            856 + 1369   841 + 1386
+without shoreAt                              894 + 1475   881 + 1486
+without iceLook                              820 + 1389   853 + 1399
+without wash                                 916 + 1696   890 + 1673
+without rafts                                891 + 1676   928 + 1718
+without mirror on ice                        892 + 1640   836 + 1572
+without film                                 846 + 1493   842 + 1559
+without all of these                         606 + 734   583 + 723
+shore from afar                              830 + 1353   827 + 1380
+afar                                         511 + 244   495 + 243
