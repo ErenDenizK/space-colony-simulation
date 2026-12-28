@@ -21,7 +21,7 @@ import {
 import { changesUnder, readChanges, writeChanges, type Choices } from '../core/changes.ts';
 import { RULES_VERSION } from '../core/colony/engine.ts';
 import { createExperiment, defaultColony } from '../core/experiment.ts';
-import { clamp, lerp, smoothstep } from '../core/math.ts';
+import { clamp, smoothstep } from '../core/math.ts';
 import { checkPlanet, type PlanetIssue } from '../core/planet/check.ts';
 import { generatePlanet } from '../core/planet/generate.ts';
 import type { Planet, PlanetParameters } from '../core/planet/parameters.ts';
@@ -32,9 +32,6 @@ import { Pace, SCALES } from '../view/pace.ts';
 import { arrivalClock, eclipseClock, eveningClock, starDirection } from '../view/sky.ts';
 import { QUALITIES, type Quality } from '../view/stage.ts';
 import type { Survey } from '../view/survey/survey.ts';
-import { FILM_FROM } from '../view/camera/camera.ts';
-import { MOST_TURNING } from '../view/camera/turning.ts';
-import { LINGERS } from '../view/room-ahead.ts';
 import { ColonyView } from '../view/view.ts';
 import type { WorldData } from '../view/world.ts';
 import { answerTo, type Reply } from './answers.ts';
@@ -58,8 +55,6 @@ import { Answer, LUCKS } from './whatif.ts';
 export const YEARS = 100;
 /** On the way down, the eye waits here until all that lies below can be drawn. See `descent.ts`. */
 const WAITS_AT = 0.5;
-/** From this place down, it turns its look by no more than `MOST_TURNING`. */
-const TURNS_FROM = 0.5;
 /** Seconds for the way down, or back up. */
 const DESCENT_SECONDS = 19;
 /** The same way after a landing, while the years wait for the eye. */
@@ -296,8 +291,8 @@ export class Visit {
     this.sharedLife = options.has('life') ? Number(options.get('life')) : null;
     // An object has arrived in more detail.
     this.view = new ColonyView(canvas, this.quality, () => this.redraw());
-    this.view.stage.keepLand(options.get('land') === 'pages');
-    this.view.stage.foresee(this.view.work);
+    this.view.stage.keepLand(options.get('land') !== 'pixels');
+    this.view.stage.foresee();
     this.view.calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
     canvas.after(this.still);
     this.face = makeFace(this);
@@ -311,9 +306,6 @@ export class Visit {
   open(): void {
     const { options, shared } = this;
     addEventListener('resize', () => this.resize());
-    // What may only be needed later waits for a moment in which no hand does anything.
-    for (const kind of ['pointerdown', 'pointermove', 'wheel', 'keydown'] as const)
-      addEventListener(kind, () => this.view.work.touch(), { capture: true, passive: true });
     this.resize();
     this.setScale();
     this.canvas.addEventListener('webglcontextrestored', () => this.redraw());
@@ -621,15 +613,11 @@ export class Visit {
     return this.run?.state.people[person]?.name.split(' ')[0] ?? '';
   }
 
-  /**
-   * The one whom the visitor got to know, while they live here and only one future is shown. While
-   * people work on their home, the eye goes to another window.
-   */
+  /** The one whom the visitor got to know, while they live here and only one future is shown. */
   private hostToday(): number | null {
     const { run, other, followed } = this;
     if (!run || other || followed) return null;
-    const host = hostOn(run.state, this.shared?.person ?? null, this.day);
-    return host !== null && this.view.isHidden(host) ? null : host;
+    return hostOn(run.state, this.shared?.person ?? null, this.day);
   }
 
   /** Who lives behind the window that the way down ends at, or lived there last. */
@@ -664,7 +652,6 @@ export class Visit {
       this.passing = this.view.position < 0;
       this.view.furnished = true;
       this.chooseWindow();
-      this.view.giveBack();
       this.heading = 1;
     }
     this.face.showActions();
@@ -757,7 +744,6 @@ export class Visit {
       this.stopYears();
       view.furnished = true;
       this.chooseWindow();
-      view.giveBack();
       this.heading = 1;
     } else this.heading = place === 'town' ? 'rest' : place === 'planet' ? 0 : -1;
     this.face.showActions();
@@ -970,7 +956,7 @@ export class Visit {
   /** Lives the colony again with one thing changed, and shows both futures from `start` on. */
   async ask(question: Question, start = question.day): Promise<void> {
     const lived = this.run;
-    const changed = await this.liveWith(question, true);
+    const changed = await this.liveWith(question);
     if (lived && changed) this.showBoth(lived, changed, question, start);
   }
 
@@ -980,15 +966,12 @@ export class Visit {
    */
   async stepIn(question: Question): Promise<void> {
     const { playing } = this;
-    const changed = await this.liveWith(question, false);
+    const changed = await this.liveWith(question);
     if (changed) this.adopt(changed, question.day, playing);
   }
 
-  /**
-   * Lives the colony that is shown again with one thing changed, to be shown in its place or
-   * `isBeside` it. Null if nothing came of it.
-   */
-  private async liveWith(question: Question, isBeside: boolean): Promise<Lived | null> {
+  /** Lives the colony that is shown again with one thing changed. Null if nothing came of it. */
+  private async liveWith(question: Question): Promise<Lived | null> {
     const lived = this.run;
     // Nothing can change what happens to the shared colony.
     if (!lived || this.running || this.shared) return null;
@@ -1009,16 +992,11 @@ export class Visit {
       if (ticket === this.runTicket) this.fail('This run broke off. Try something else.', error);
     }
     if (ticket !== this.runTicket) return null;
+    this.running = false;
     if (!result) {
-      this.running = false;
       this.face.showActions();
       return null;
     }
-    // The picture goes on while the town of that other life is laid out.
-    if (isBeside || !this.face.canStepIn) await this.view.begin(result.state);
-    else await this.view.prepare(result.state);
-    if (ticket !== this.runTicket) return null;
-    this.running = false;
     const { planet, colony, seed } = lived;
     const founding = foundingLine(result.state, planet.parameters, this.facts);
     const telling = new Telling([result.state], chooseBeats(result.state, founding));
@@ -1256,14 +1234,11 @@ export class Visit {
         this.fail('This run broke off. Try other luck or another value.', error);
     }
     if (ticket !== this.runTicket) return;
+    this.running = false;
     if (!result) {
-      this.running = false;
       this.face.showActions();
       return;
     }
-    await this.view.begin(result.state, this.face.canStepIn);
-    if (ticket !== this.runTicket) return;
-    this.running = false;
     // Somebody may have been followed meanwhile, whose life belongs to what was shown before.
     this.dropOther();
     const { state } = result;
@@ -1349,10 +1324,7 @@ export class Visit {
     this.face.showFacts();
     this.face.showControls();
     await this.loadWorld(false);
-    const isStill = (): boolean => this.planet === old.planet && this.worldReady;
-    if (!isStill()) return;
-    await this.view.begin(old.state, this.face.canStepIn);
-    if (!isStill() || this.run || this.running) return;
+    if (this.planet !== old.planet || !this.worldReady) return;
     this.show(old);
     this.face.openPage('story');
     // Whoever lives with a colony does not know its end yet, and goes on where they left it.
@@ -1385,7 +1357,6 @@ export class Visit {
   }
 
   /** The day that the picture shows. Today goes on between two steps of the colony. */
-  private readonly dayNow = (): number => this.dayInView;
   private get dayInView(): number {
     return this.shared && this.isToday ? this.shared.day : this.day;
   }
@@ -1474,8 +1445,7 @@ export class Visit {
 
   /** A hand has taken the eye, or has given it back. Whoever moves the eye by hand ends the film. */
   changeHands(): void {
-    const { camera } = this.view;
-    if (camera.isFree && !camera.isReturning) {
+    if (this.view.camera.isFree) {
       // This may end the opening, which would send the eye to the hill, so it comes first.
       if (this.awaited || this.opening.isOn) this.stopYears();
       this.heading = null;
@@ -1608,7 +1578,6 @@ export class Visit {
       this.view.render(innerWidth / innerHeight, undefined, true);
     this.hasMoved = moving;
     this.face.placeOver(now);
-    this.view.work.spend(elapsed);
   }
 
   /** Lets the last days of the colony pass once more, and comes back to now. */
@@ -1697,13 +1666,7 @@ export class Visit {
    * ground, it waits high in the air.
    */
   private wayIsFree(): number {
-    const { position, stage, camera, isRoomReady, isTurning } = this.view;
-    // Low between the houses, it first turns to the right one.
-    if (isTurning && position > LINGERS.from) return 0;
-    // The film waits for an eye that still flies back to it, and sets off as that arrives.
-    if (camera.isReturning) return smoothstep(FILM_FROM, 1, camera.returned);
-    if (this.heading === 1 && position > LINGERS.from && !isRoomReady)
-      return lerp(1, LINGERS.pace, smoothstep(LINGERS.from, LINGERS.to, position));
+    const { position, stage } = this.view;
     if (position > WAITS_AT || stage.isComplete) return 1;
     return clamp((WAITS_AT - position) / 0.12, 0, 1);
   }
@@ -1728,10 +1691,7 @@ export class Visit {
       // Both ways are slow where they meet, in orbit. Whoever only passes there does not wait.
       const hurry = this.passing ? 1 + 2 * Math.max(0, 1 - Math.abs(view.position) / 0.14) : 1;
       // The way itself is slow at both ends. Anywhere else, the eye slows down before it stops.
-      const isDescending = way > 0 && view.position > TURNS_FROM;
-      const turning = isDescending ? view.turningAt(view.position, innerWidth / innerHeight) : 0;
-      const calmly = Math.min(1, (MOST_TURNING * wholeWay) / Math.max(turning, 1e-6));
-      const free = way > 0 ? this.wayIsFree() * calmly : 1;
+      const free = way > 0 ? this.wayIsFree() : 1;
       const wanted =
         (free * (this.heading === 'rest' ? Math.min(hurry, Math.abs(way) * 9 + 0.03) : hurry)) /
         wholeWay;
@@ -1740,9 +1700,8 @@ export class Visit {
       const there =
         way === 0 || (this.drift * way > 0 && Math.abs(next - view.position) >= Math.abs(way));
       view.position = there ? goal : next;
-      // A hand that has let go may still be on its way to the film, and a turn may take longer.
-      const isStillTurning = this.heading === 'rest' && view.isTurning;
-      if (there && !view.camera.isReturning && !isStillTurning) {
+      // A hand that has let go may still be on its way to the film.
+      if (there && !isReturning) {
         view.resting = this.heading === 'rest';
         this.heading = null;
         this.passing = false;
@@ -1779,9 +1738,6 @@ export class Visit {
       view.follow(this.keepsUp ? this.host : null);
     }
     view.playing = this.playing;
-    view.seed = this.experiment.seed;
-    view.skims = this.recap !== null;
-    view.livesAt = this.shared && this.isToday && !this.recap ? this.dayNow : null;
     return view.advance(seconds);
   }
 

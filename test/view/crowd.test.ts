@@ -49,7 +49,7 @@ describe('people who meet', () => {
   it('leave those alone who go with them', () => {
     const group = {};
     const [one] = makeRoom([body({ group }), body({ group, z: 0.5 })]);
-    expect(one).toMatchObject({ left: Infinity, right: Infinity, pace: 1, inFile: false });
+    expect(one).toEqual({ left: Infinity, right: Infinity, pace: 1, inFile: false });
   });
 });
 

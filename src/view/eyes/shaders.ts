@@ -101,10 +101,10 @@ float groundKelvin(vec3 p, vec3 planet, vec3 n, vec3 up, float slow, float open,
 /** Air between the eye and a place gives off its own warmth instead. */
 vec4 written(float kelvin, float watts, float cover, vec3 p, vec3 from) {
   // The air is known at the settlement, which may lie high or low on its world.
-  vec2 height = max(vec2(length(p - uCenter), length(from - uCenter)) - length(uCenter), 0.0) * uThin.x / uAirShape.y;
+  vec2 height = max(vec2(length(p - uCenter), length(from - uCenter)) - length(uCenter), 0.0) * uThin.x / uGasHeight;
   float apart = height.y - height.x;
   float thin = abs(apart) > 1e-3 ? (exp(-height.x) - exp(-height.y)) / apart : exp(-height.x);
-  float kept = exp(-uAirNow.w * thin * distance(p, from) * uThin.x / uAirShape.y);
+  float kept = exp(-uAirNow.w * thin * distance(p, from) * uThin.x / uGasHeight);
   return vec4((kelvin - uAirNow.x) * kept, watts, 0.0, 1.0) * cover;
 }
 `;
@@ -128,7 +128,7 @@ void main() {
   vec3 toEye = cameraPosition - vPosition;
   float away = length(toEye);
   vec3 eye = toEye / away;
-  if (uAirShape.w > 0.5) {
+  if (uCloudWorld > 0.5) {
     // A cloud is as warm as the air at its height, and one looks a little way into it.
     float deep = 1.0 - smoothstep(0.0, 0.9, vGround.r + 0.5 * (texture(uNoise, planet / 5200.0).b - 0.5));
     outColor = written(uAirNow.x + 1400.0 * uCloudTops.x * (deep - 0.2), 0.0, 1.0, vPosition, cameraPosition);
@@ -521,11 +521,11 @@ float skyKelvin(vec3 ray) {
   float sine = dot(from, ray) / r;
   float ground = length(uCenter);
   float height = max(r - ground, 0.0);
-  float air = exp(-height * uThin.x / uAirShape.y) * airMass(max(sine, 0.0));
+  float air = exp(-height * uThin.x / uGasHeight) * airMass(max(sine, 0.0));
   if (sine < 0.0) {
     // From far above, one looks through the rim of the air, down to its lowest point and up again.
     float lowest = max(r * sqrt(max(1.0 - sine * sine, 0.0)) - ground, 0.0);
-    air = 2.0 * airMass(0.0) * exp(-lowest * uThin.x / uAirShape.y) - air;
+    air = 2.0 * airMass(0.0) * exp(-lowest * uThin.x / uGasHeight) - air;
   }
   float clear = fourth(uAirNow.x) * (1.0 - exp(-uAirNow.w * air));
   float base = uClouds.z + uRadius - ground;
