@@ -2871,6 +2871,7 @@ export class Stage {
     for (const { town } of parts) {
       town.hold();
       this.float(town);
+      town.recede(this.world, eye.position, perRadian / pixelRatio);
       if (near) town.prepare(this.world, eye, ground);
       if (near)
         this.rainfall.look(
