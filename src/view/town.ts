@@ -462,11 +462,6 @@ export class Town {
     this.floor.forget();
   }
 
-  /** What draws the map of heaped and trodden ground. See `GroundMap.layers`. */
-  get settledLayers(): readonly Mesh[] {
-    return this.settled.layers;
-  }
-
   /** All programs that draw the maps of its ground. */
   get programs(): RawShaderMaterial[] {
     return [...this.settled.programs, ...this.floor.programs];

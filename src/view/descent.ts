@@ -8,7 +8,6 @@
 
 import { Vector3 } from 'three';
 import { clamp, lerp, smoothstep } from '../core/math.ts';
-import { fieldOfViewFor, IN_ORBIT, roomAside } from './orbit-view.ts';
 import type { EyePose } from './stage.ts';
 
 export interface DescentPath {
@@ -296,6 +295,11 @@ function overAt(over: Float32Array, e: number): number {
   return lerp(over[i]!, over[i + 1]!, at - i);
 }
 
+/** Field of view, in degrees. Tall screens see more. */
+export function fieldOfViewFor(aspect: number): number {
+  return aspect < 1 ? lerp(36, 52, clamp((1 - aspect) / 0.5, 0, 1)) : 36;
+}
+
 /** Whoever comes to a railing or leaves it does so from a little higher, in meters. */
 const OVER_RAILING = 1.3;
 
@@ -427,6 +431,7 @@ export function descentPose(path: DescentPath, s: number, aspect: number): EyePo
   }
 
   // In orbit the settlement sits high in the picture; it moves to the middle on the way down.
+  const wide = clamp(aspect / 1.6, 0.4, 1);
   const settle = 1 - smoothstep(0.12, 0.62, e);
   // Near the town it moves on to the lower third, which leaves room for the land behind.
   const low = smoothstep(0.3, 0.62, e) * (1 - smoothstep(0.84, 0.98, e));
@@ -458,7 +463,7 @@ export function descentPose(path: DescentPath, s: number, aspect: number): EyePo
       .addScaledVector(rise.giant, (far * Math.sin(share * between)) / Math.sin(between));
   }
   let usual = fieldOfViewFor(aspect);
-  let lowered = IN_ORBIT.lowered * settle * (1 - rising) + 0.2 * low;
+  let lowered = 0.12 * settle * (1 - rising) + 0.2 * low;
   if (path.stand?.sky) {
     // The horizon moves down as far as a view of a town allows, and then the lens gets wider.
     const { sky, eye, target: town } = path.stand;
@@ -480,7 +485,7 @@ export function descentPose(path: DescentPath, s: number, aspect: number): EyePo
     target,
     up: new Vector3(0, 1, 0),
     fieldOfView: rise ? lerp(usual, Math.max(rise.fieldOfView, usual * 0.8), rising) : usual,
-    shift: [IN_ORBIT.aside * settle * roomAside(aspect) * (1 - rising), lowered],
+    shift: [0.11 * settle * wide * (1 - rising), lowered],
     clearance: path.stand
       ? Math.min(distance, 9 + 0.5 * position.distanceTo(path.stand.eye))
       : distance,

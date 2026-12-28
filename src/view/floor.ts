@@ -36,7 +36,15 @@ import {
 import { clamp, smoothstep } from '../core/math.ts';
 import type { Footing } from '../core/planet/footing.ts';
 import { lookedAt } from './ground-map.ts';
-import { comesTo, Tracks, walksOf, type InUse, type Square, type Walk } from './prints.ts';
+import {
+  changedWalks,
+  comesTo,
+  printsOf,
+  walksOf,
+  type InUse,
+  type KnownTracks,
+  type Walk,
+} from './prints.ts';
 import type { Placement } from './settlement.ts';
 import {
   CONTACT_FRAGMENT,
@@ -48,18 +56,18 @@ import {
   SHADES_FRAGMENT,
 } from './shaders/floor.ts';
 import type { Way } from './ways.ts';
-import { atOnce, type Job, type Work } from './work.ts';
 
 /** Half the width of each map, in meters. */
 const HALVES = [12, 62, 325] as const;
 /** Prints are too small for the widest map. */
 const PRINTED = 2;
-/** A map follows once the eye has gone so far, as a share of half its width, */
-const FOLLOWS = 0.22;
-/** and prints are looked for so far beyond its edges, so that they are there when it does. */
-const AHEAD = 1.3;
 /** Coarser texels than this do not show prints, in meters. */
 export const SKETCHED_PRINTS = 0.05;
+/** Stones are wider than prints, and still dark at their foot from a hill. */
+const SKETCHED_STONES = 0.17;
+/** Width of the squares that prints are looked for in, in meters, and how many of them are kept. */
+const PRINT_SQUARE = 20.48;
+const MOST_SQUARES = 160;
 /** A print is lost in texels wider than this, in meters. */
 const PRINT_TEXEL = 0.12;
 /** From more than so many texels of a map above the ground, nobody sees them any more. */
@@ -98,17 +106,6 @@ function squares(): InstancedBufferGeometry {
   return geometry;
 }
 
-/** The prints in some tile, as they were when somebody last asked. */
-class Printed {
-  readonly tile = new Vector3();
-  revision = -1;
-  squares: readonly Square[] = [];
-  /** Looks for those that are not there yet. */
-  search: Job<void> | null = null;
-  /** Whether it has found all that somebody wanted to draw. */
-  isFound = false;
-}
-
 export class Floor {
   /**
    * Three maps of height and three for the color, all in one image, because graphics cards read few
@@ -133,20 +130,15 @@ export class Floor {
     uTile: { value: new Vector3() },
     uTexel: { value: 1 },
   };
+  private walked: { walks: readonly Walk[]; footing: Footing } | null = null;
   private stale = true;
-  /** Every print that somebody has looked for. */
-  private readonly tracks = new Tracks();
-  /** What `tracks` said about the prints in each map. */
-  private readonly printed: Printed[] = Array.from({ length: PRINTED }, () => new Printed());
-  /** The prints of each square, as the graphics card has them. */
-  private readonly meshes = new Map<Square, Mesh>();
-  private readonly dropped = new Set<Square>();
-  /**
-   * Looks for prints between two pictures. Without it, every picture has all of them, and waits. Then
-   * `onChange` tells when more of them can be drawn.
-   */
-  work: Work | null = null;
-  onChange: () => void = () => {};
+  /** The prints in each tile, and the tracks from which only those of new walks have to be redone. */
+  private readonly prints = new Map<
+    number,
+    { tile: Vector3; mesh: Mesh | null; tracks: KnownTracks; isStale: boolean }
+  >();
+  /** The prints in the squares that pages of the land are part of. */
+  private readonly squares = new Map<string, { tile: Vector3; mesh: Mesh | null }>();
   /** What has changed since pages last asked. Null stands for everything. */
   private changedWalks: Walk[] | null = [];
   private stones = new Set<string>();
@@ -241,8 +233,23 @@ export class Floor {
     homes: readonly InUse<Placement>[],
     footing: Footing,
   ): void {
-    const changed = this.tracks.setWalks(walksOf(homes, ways, footing), footing);
+    const walks = walksOf(homes, ways, footing);
+    const before = this.walked;
+    this.walked = { walks, footing };
+    const changed = before?.footing === footing ? changedWalks(before.walks, walks) : null;
     this.changedWalks = changed && this.changedWalks ? [...this.changedWalks, ...changed] : null;
+    // While years pass, most days bring nobody new near the eye.
+    for (const known of this.prints.values()) {
+      if (changed && !changed.some((walk) => comesTo(walk, known.tile))) continue;
+      this.stale = true;
+      known.isStale = true;
+      if (!changed) known.tracks.clear();
+    }
+    for (const [name, { tile, mesh }] of this.squares) {
+      if (changed && !changed.some((walk) => comesTo(walk, tile))) continue;
+      mesh?.geometry.dispose();
+      this.squares.delete(name);
+    }
   }
 
   /** Takes the stones near the eye that are bodies. The next map darkens the ground at their feet. */
@@ -315,10 +322,10 @@ export class Floor {
       );
       const x = eye.x + (ahead.x / level) * far;
       const z = eye.z + (ahead.z / level) * far;
-      const isLeft = tile.z !== half || Math.hypot(tile.x - x, tile.y - z) >= half * FOLLOWS;
-      if (isLeft) tile.set(Math.round(x / texel) * texel, Math.round(z / texel) * texel, half);
-      const hasPrints = layer < PRINTED && texel < PRINT_TEXEL && this.findPrints(layer, tile);
-      if (this.stale || isLeft || hasPrints) due.push({ layer, texel });
+      if (!this.stale && tile.z === half && Math.hypot(tile.x - x, tile.y - z) < half * 0.22)
+        return;
+      tile.set(Math.round(x / texel) * texel, Math.round(z / texel) * texel, half);
+      due.push({ layer, texel });
     });
     due.forEach(({ layer, texel }, i) => this.draw(renderer, layer, texel, i === due.length - 1));
     this.stale = false;
@@ -328,11 +335,13 @@ export class Floor {
     const tile = this.tiles[layer]!;
     (this.own.uTile!.value as Vector3).copy(tile);
     this.own.uTexel!.value = texel;
-    const hasPrints =
-      layer < PRINTED && texel < PRINT_TEXEL && this.layPrints(this.printed[layer]!.squares);
+    this.printScene.clear();
+    const prints = layer < PRINTED && texel < PRINT_TEXEL;
+    const mesh = prints ? this.printsNear(layer, tile) : null;
+    if (mesh) this.printScene.add(mesh);
     const steps = [this.scene];
     if (layer < PRINTED && this.contacts.visible) steps.push(this.contactScene);
-    if (hasPrints) steps.push(this.printScene);
+    if (mesh) steps.push(this.printScene);
     const { texture } = this.target;
     texture.generateMipmaps = false;
     renderer.setRenderTarget(this.target, layer);
@@ -359,10 +368,11 @@ export class Floor {
     (this.own.uTile!.value as Vector3).copy(place);
     this.own.uTexel!.value = texel;
     const steps = [this.scene];
+    if (texel <= SKETCHED_STONES && this.contacts.visible) steps.push(this.contactScene);
     if (texel <= SKETCHED_PRINTS) {
-      if (this.contacts.visible) steps.push(this.contactScene);
-      atOnce(this.tracks.find(place));
-      if (this.layPrints(this.tracks.over(place))) steps.push(this.printScene);
+      const mesh = this.printsIn(place);
+      this.printScene.clear();
+      if (mesh) steps.push(this.printScene.add(mesh));
     }
     target.texture.generateMipmaps = false;
     renderer.setRenderTarget(target, layer);
@@ -372,82 +382,49 @@ export class Floor {
     renderer.render(this.shadesScene, FLAT);
   }
 
-  /**
-   * Has the prints of a map looked for that are not there yet. Returns whether there are others than
-   * in the last picture.
-   */
-  private findPrints(layer: number, tile: Vector3): boolean {
-    const { tracks, work } = this;
-    const printed = this.printed[layer]!;
-    const isKnown = printed.revision === tracks.revision && printed.tile.equals(tile);
-    if (isKnown) return false;
-    if (!work) atOnce(tracks.find(tile));
-    else if (!printed.search) this.search(work, printed, tile);
-    // Half of them would be another picture for a moment. Those of before stay until all are there.
-    if (!printed.isFound && !tracks.isWhole(tile)) return false;
-    printed.isFound = false;
-    return this.take(printed, tile);
+  /** Prints for a small square. Neighbors share them, because looking for them takes long. */
+  private printsIn({ x, y: z, z: half }: Vector3): Mesh | null {
+    if (!this.walked) return null;
+    const [i, k] = [Math.floor(x / PRINT_SQUARE), Math.floor(z / PRINT_SQUARE)];
+    const known = this.squares.get(`${i} ${k}`);
+    // The place may reach over the border of its square.
+    const wide = PRINT_SQUARE / 2 + half;
+    if (known && known.tile.z >= wide) return known.mesh;
+    known?.mesh?.geometry.dispose();
+    if (this.squares.size > MOST_SQUARES) this.dropSquares();
+    const tile = new Vector3((i + 0.5) * PRINT_SQUARE, (k + 0.5) * PRINT_SQUARE, wide);
+    const mesh = this.meshOf(tile, this.walked, new Map());
+    this.squares.set(`${i} ${k}`, { tile, mesh });
+    return mesh;
   }
 
-  /** Looks for the prints of a map, and then for those that it will need next. */
-  private search(work: Work, printed: Printed, tile: Vector3): void {
-    const { tracks } = this;
-    const wide = { x: tile.x, y: tile.y, z: AHEAD * tile.z };
-    if (tracks.isWhole(wide)) return;
-    const show = (): void => {
-      // While years pass, others may have come meanwhile. They wait for the next search.
-      printed.isFound = true;
-      this.onChange();
-    };
-    function* both(): Generator<void, void> {
-      yield* tracks.find({ x: tile.x, y: tile.y, z: tile.z });
-      show();
-      yield* tracks.find(wide);
-    }
-    printed.search = work.add({ name: 'footprints', rank: 'soon', does: both() });
-    void printed.search.done.then(() => {
-      printed.search = null;
-      // The eye may have gone elsewhere meanwhile.
-      this.onChange();
-    });
+  private dropSquares(): void {
+    for (const { mesh } of this.squares.values()) mesh?.geometry.dispose();
+    this.squares.clear();
   }
 
-  /** Whether other squares were found in a map since the last time that somebody asked. */
-  private take(printed: Printed, tile: Vector3): boolean {
-    printed.revision = this.tracks.revision;
-    printed.tile.copy(tile);
-    const before = printed.squares;
-    printed.squares = this.tracks.over(tile);
-    return (
-      before.length !== printed.squares.length ||
-      printed.squares.some((square, i) => square !== before[i])
-    );
+  private printsNear(layer: number, tile: Vector3): Mesh | null {
+    const known = this.prints.get(layer);
+    const isSamePlace = known?.tile.equals(tile) ?? false;
+    if (known && isSamePlace && !known.isStale) return known.mesh;
+    known?.mesh?.geometry.dispose();
+    const tracks: KnownTracks = known && isSamePlace ? known.tracks : new Map();
+    const mesh = this.walked && this.meshOf(tile, this.walked, tracks);
+    this.prints.set(layer, { tile: tile.clone(), mesh, tracks, isStale: false });
+    return mesh;
   }
 
-  /** Puts the prints of some squares into the scene that is drawn over the ground. */
-  private layPrints(squaresThere: readonly Square[]): boolean {
-    for (const square of this.tracks.takeDropped()) this.dropped.add(square);
-    for (const square of this.dropped) {
-      // A map keeps the old ones until all of the new ones are there.
-      if (this.printed.some((map) => map.squares.includes(square))) continue;
-      this.meshes.get(square)?.geometry.dispose();
-      this.meshes.delete(square);
-      this.dropped.delete(square);
-    }
-    this.printScene.clear();
-    for (const square of squaresThere) {
-      let mesh = this.meshes.get(square);
-      if (!mesh) this.meshes.set(square, (mesh = this.meshOf(square)));
-      this.printScene.add(mesh);
-    }
-    return squaresThere.length > 0;
-  }
-
-  private meshOf({ spots, presses }: Square): Mesh {
+  private meshOf(
+    tile: Vector3,
+    { walks, footing }: NonNullable<Floor['walked']>,
+    tracks: KnownTracks,
+  ): Mesh | null {
+    const { spots: near, presses: how } = printsOf(walks, footing, tile, tracks);
+    if (near.length === 0) return null;
     const geometry = squares();
-    geometry.setAttribute('spot', new InstancedBufferAttribute(spots, 4));
-    geometry.setAttribute('press', new InstancedBufferAttribute(presses, 4));
-    geometry.instanceCount = spots.length / 4;
+    geometry.setAttribute('spot', new InstancedBufferAttribute(new Float32Array(near), 4));
+    geometry.setAttribute('press', new InstancedBufferAttribute(new Float32Array(how), 4));
+    geometry.instanceCount = near.length / 4;
     const mesh = new Mesh(geometry, this.printMaterial);
     mesh.frustumCulled = false;
     return mesh;
