@@ -1,6 +1,0 @@
-{"name":"Ebve","worldMs":2749,"runMs":97,"outcome":{"kind":"alive","day":2920,"event":156},"structures":135}
-r-up {"ms":33,"eye":[15434,33178,-22599],"star":0.56,"clock":0.4,"rain":0,"error":0,"triangles":1840013,"calls":108,"textures":10}
-r-bow {"ms":335,"eye":[9956,33178,25596],"star":0.18,"clock":0.708,"rain":0,"error":0,"triangles":2116939,"calls":121,"textures":10}
-{"name":"Undine","worldMs":2777,"runMs":70,"outcome":{"kind":"alive","day":2920,"event":113},"structures":59}
-u-hill {"ms":71,"eye":[-18012,34164,21836],"star":0.74,"clock":0.4,"rain":0,"error":0,"triangles":1660183,"calls":371,"textures":15}
-u-bow {"ms":159,"eye":[3842,34164,-27922],"star":0.09,"clock":0.734,"rain":0,"error":0,"triangles":1385513,"calls":289,"textures":15}
