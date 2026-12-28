@@ -120,6 +120,8 @@ export interface Findings {
   chances: Chance[];
   /** What has been tried, the most costly first. */
   causes: TriedCause[];
+  /** Events that may still turn out to have decided it, tried or not. */
+  suspects: number;
   /** Other landings. Only tried where hardly any life goes on after the real one. */
   landings: TriedLanding[];
 }
@@ -167,6 +169,10 @@ export function judge(pairs: Pairs): Verdict {
 
 /** Whether the verdict stands, and enough lives are behind its numbers. */
 export const isSettled = (pairs: Pairs): boolean => judge(pairs) !== 'open' && pairs.of >= SURE;
+
+/** Whether an event that has been tried may still turn out to have decided the end. */
+const couldDecide = (pairs: Pairs): boolean =>
+  judge(pairs) === 'open' && costOf(pairs, Z_WHILE_LOOKING).most >= DECIDES;
 
 /** What took the last people of a town. */
 function endOf({ people, clock }: ColonyState): NonNullable<Life['end']> {
@@ -268,6 +274,8 @@ const MOMENTS = 14;
 const FALL = 0.25;
 /** The search stops looking closer once a fall is known to this many days. */
 const CLOSE_DAYS = 120;
+/** An event that promises less than this is not worth a trial. */
+const SUSPECT = 0.1;
 /** Events that are tried without anybody asking for them, at most. */
 const TRIALS = 14;
 
@@ -332,7 +340,7 @@ export type Answer =
   | { kind: 'landing'; chance: Chance; saves: TriedLanding[] }
   /** One thing took the chance away. Others may have, too, and each stands on its own. */
   | { kind: 'event'; chance: Chance; causes: TriedCause[] }
-  /** The chance went away between two days, and no single thing took it. */
+  /** The chance went away between two days, and nothing that could be taken out took it. */
   | { kind: 'slowly'; from: Chance; to: Chance }
   | { kind: 'open' };
 
@@ -340,7 +348,7 @@ export type Answer =
 const LOST = 0.15;
 
 /** Reads the answer out of what has been found. More lives can change it. */
-export function whatDecided({ chances, causes, landings }: Findings): Answer {
+export function whatDecided({ chances, causes, landings, suspects }: Findings): Answer {
   const [chance] = chances;
   if (!chance || chance.day > 0 || chance.of < FEWEST_PAIRS) return { kind: 'open' };
   const decided = causes.filter(({ verdict, undoing }) => verdict === 'decided' && !undoing.isGift);
@@ -350,12 +358,19 @@ export function whatDecided({ chances, causes, landings }: Findings): Answer {
     const inOrder = decided.sort((a, b) => a.undoing.until - b.undoing.until);
     return { kind: 'event', chance, causes: inOrder };
   }
+  const fall = fallOf(chances);
+  const isSure = fall !== null && fall.from.of >= SURE && fall.to.of >= SURE;
+  return isSure && suspects === 0 ? { kind: 'slowly', ...fall } : { kind: 'open' };
+}
+
+/** The last day on which the chance was nearly whole, and the first on which it was nearly gone. */
+function fallOf(chances: readonly Chance[]): { from: Chance; to: Chance } | null {
+  const known = chances.filter(({ of }) => of >= GLANCE);
   const share = ({ livedOn, of }: Odds): number => livedOn / of;
-  const good = chances.findLast((one) => one.of >= GLANCE && share(one) >= share(chance) * 0.75);
-  const lost = chances.find(
-    (one) => one.of >= GLANCE && one.day > good!.day && share(one) <= share(chance) * 0.25,
-  );
-  return lost && chance.of >= SURE ? { kind: 'slowly', from: good!, to: lost } : { kind: 'open' };
+  const whole = known[0] ? share(known[0]) : 0;
+  const from = known.findLast((one) => share(one) >= whole * 0.75);
+  const to = known.find((one) => from && one.day > from.day && share(one) <= whole * 0.25);
+  return from && to && whole > 0 ? { from, to } : null;
 }
 
 export class Inquiry {
@@ -550,7 +565,13 @@ export class Inquiry {
     const landing = this.momentAt(0);
     if (this.live(landing, SURE)) return true;
     if (landing.share < DECIDES && this.tryLanding()) return true;
-    if (tryBest(0.1)) return true;
+    if (tryBest(SUSPECT)) return true;
+    // Whatever could still have decided it comes before what can only have had a part.
+    for (const trial of this.trials.values())
+      if (couldDecide(pairsOf(trial)) && this.add(trial, ENOUGH_PAIRS)) return true;
+    const fall = fallOf(this.chances());
+    for (const chance of fall ? [fall.from, fall.to] : [])
+      if (this.live(this.momentAt(chance.day), SURE)) return true;
     // Every number that somebody may read rests on enough lives.
     return [...this.trials.values()].some(
       (trial) => !isSettled(pairsOf(trial)) && this.add(trial, ENOUGH_PAIRS),
@@ -604,10 +625,17 @@ export class Inquiry {
     };
   }
 
+  private chances(): Chance[] {
+    return this.known().map(({ day, odds }) => ({ day, ...odds }));
+  }
+
   findings(): Findings {
     return {
       lives: this.lives,
-      chances: this.known().map(({ day, odds }) => ({ day, ...odds })),
+      chances: this.chances(),
+      suspects:
+        [...this.trials.values()].filter((trial) => couldDecide(pairsOf(trial))).length +
+        [...this.untried.values()].filter((undoing) => this.promiseOf(undoing) > SUSPECT).length,
       causes: [...this.trials.values()]
         .map((trial) => this.tell(trial))
         .sort((a, b) => b.cost - a.cost),

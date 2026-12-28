@@ -82,9 +82,11 @@ export function sayFindings(findings: Findings, endDay: number): string[] {
     }
     case 'slowly': {
       const { from, to } = answer;
+      const [good, lost] = [yearOf(from.day), yearOf(to.day)];
+      const later = good === lost ? `${spokenDays(to.day - from.day)} later` : `in year ${lost}`;
       return [
-        'No single thing decided it.',
-        `In year ${yearOf(from.day)}, they would still have held on ${times(from)}, and in year ${yearOf(to.day)} only ${times(to)}. Nothing that we took out of the years between brings that back.`,
+        'No single thing that we tried decided it.',
+        `In year ${good}, they would still have held on ${times(from)}, and ${later} only ${times(to)}. Nothing that we took out of the years between brings that back.`,
       ];
     }
     case 'open':

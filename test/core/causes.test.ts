@@ -137,7 +137,7 @@ describe('the search for what decided an end', () => {
 
 describe('the answer in words', () => {
   const chance = (day: number, livedOn: number) => ({ day, livedOn, of: 20 });
-  const nothing: Findings = { lives: 0, chances: [], causes: [], landings: [] };
+  const nothing: Findings = { lives: 0, chances: [], causes: [], suspects: 0, landings: [] };
 
   it('says that nobody can tell before anything is known', () => {
     expect(whatDecided(nothing).kind).toBe('open');
@@ -168,8 +168,10 @@ describe('the answer in words', () => {
   it('says so where the chance fades and no single thing takes it', () => {
     const chances = [chance(0, 18), chance(3650, 16), chance(7300, 3)];
     const [first, second] = sayFindings({ ...nothing, chances }, 9000);
-    expect(first).toBe('No single thing decided it.');
+    expect(first).toBe('No single thing that we tried decided it.');
     expect(second).toContain('In year 10');
+    // As long as something could still have done it, nobody says that nothing did.
+    expect(whatDecided({ ...nothing, chances, suspects: 1 }).kind).toBe('open');
   });
 
   it('keeps apart what was lost already and what nobody can tell', () => {
