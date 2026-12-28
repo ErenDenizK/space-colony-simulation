@@ -974,6 +974,8 @@ export class Stage {
       uCloud: value(new Vector4()),
       uCloudColor: value(new Vector4()),
       uFar: value(0),
+      uTune: value(new Vector4()),
+      uTuneB: value(new Vector4()),
       uAfar: value(0),
       uTones: value(new Vector4()),
       uBrightBelow: value(1),
@@ -3262,6 +3264,10 @@ export class Stage {
     (shared.uFreeUp!.value as Vector3).copy(air.up);
     const altitude = altitudeOf(eye, air.skipped, look, shared.uCenter!.value as Vector3);
     shared.uFar!.value = farShare(altitude, look);
+    const tune = (globalThis as { tune?: number[] }).tune ?? [];
+    const [on = 1, parts = 3, tall = 2.2, lumps = 0.9, a = 1, b = 1, c = 1, d = 1] = tune;
+    (shared.uTune!.value as Vector4).set(on, parts, tall, lumps);
+    (shared.uTuneB!.value as Vector4).set(a, b, c, d);
     shared.uAfar!.value = afarShare(altitude);
     this.sinkAir(altitude);
     (shared.uShadeLeft!.value as Vector4).x = air.shade;
