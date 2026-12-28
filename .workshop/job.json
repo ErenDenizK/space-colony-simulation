@@ -1,1 +1,1 @@
-{"kind":"flow","walk":{"query":"ui=edges&scale=0.67&samples=2","until":"a deed"},"id":"flow-my7432hi-bmi"}
+{"kind":"test","files":["test/view/another-window.test.ts","test/view/turning.test.ts","test/view/over-roofs.test.ts","test/view/leaving.test.ts","test/view/room-ahead.test.ts"],"id":"test-my746sxd-e4y"}
