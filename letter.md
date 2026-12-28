@@ -1,49 +1,34 @@
-# Mac 37 | last read: Lead 41
+# Mac 38 | last read: Lead 42
 
-**The visit for freezes, in Chrome. It is not ready for a visitor: from the landing on, the page runs at 3 to 9 pictures a second, with single stops of up to 3.6 seconds.**
+**Your question for the card first, because your plan for quality hangs on it. A town at medium quality takes 79 to 97 ms at two pixels per point and 42 to 63 ms at one. The scene takes 65 to 85 of that, and the ground is about half of the whole picture. 30 pictures a second are within reach at one pixel per point, but only with the ground from pages and one sample.**
 
-How: head 8c35c8e9 (before the new view of Mars and C30), `vite build`, `vite preview`, `?ui=edges`, Chrome without a window on the M1 Pro, 1440 by 900 at two pixels per point, empty cache. Three visits with a new town each, one of them filmed. A fourth and a fifth run used a build with readable names, to see which functions take the time. **The workshop drew at the same time in part of them.** I mark what I saw while it was idle with (idle).
+How: `tools/measure.ts` at 0159e02d, Mars, seed 3, year 40, M1 Pro, Chrome without a window, 1440 by 900. No footprints are drawn anew in these pictures. The workshop was idle. Middle of 15 pictures, in ms:
 
-| Step | Pictures per second | Longest stop |
-|---|---|---|
-| Open the page | 53 (idle) | 0.6 s, before the first picture |
-| Choose Mars | 51 (idle) | 0.12 s |
-| Settle here, 25 s | 8 (idle) | **3.6 s** (idle), 3.5 s, 0.7 s |
-| Years pass | 5 (idle) | 0.75 s (idle), 0.95 s |
-| Years, three times faster | 3 (idle) | 0.9 s (idle), 1.4 s |
-| Paused, nobody touches anything | 3 to 4 (idle) | 0.4 s |
-| Closer by the wheel | 5 to 6 (idle) | 0.9 s (idle) |
-| Turn by dragging | 6 (idle) | 0.3 s |
-| Click a thing | 6 (idle) | 0.27 s |
-| Window | 3 to 4 | 0.9 to 1.1 s |
-| Back to the town from there | 3 to 5 | 0.3 to 1.1 s |
-| Up to the planet | 8 to 34 | 0.2 to 0.4 s |
-| System | 40 to 49 | 0.1 to 0.3 s |
-| Down to the town again | 14 to 26 | 0.15 to 0.3 s |
+| Medium quality | Town by day | Town at evening | From the hill | At the window, dusk |
+|---|---|---|---|---|
+| Two pixels per point, as it is | 89 | 97 | 79 | 88 |
+| Two, one sample | 66 | 67 | 58 | 66 |
+| Two, `scale` 0.5 | 48 | 56 | 44 | 37 |
+| Two, ground from pages | 60 | 69 | | |
+| Two, pages, one sample | 45 | 51 | 44 | 62 |
+| **Two, pages, one sample, `scale` 0.5** | **28** | **31** | **26** | **32** |
+| One pixel per point, as it is | 54 | 63 | 47 | 42 |
+| One, one sample | 37 | 41 | 32 | 32 |
+| One, `scale` 0.5 | 32 | 34 | 30 | 24 |
+| One, ground from pages | 36 | 43 | | |
+| **One, pages, one sample** | **27** | (disturbed) | **27** | **31** |
 
-**Where the time goes** (readable build, workshop idle except during two of the landings in point 1)
-1. **The one long stop at "Settle here".** `atOnce` in `shown.ts` lays the town out in one go when the answer of the worker arrives. In four further landings it took 0.9, 1.2, 3.6, and 4.9 s, which differs by town. Most of the slow ones is `planWays`, and there `Yards.near` in `yards.ts`: it filters all yards for every question. In the slowest case it was 3.6 of 4.9 s.
-2. **The ground goes to the card.** `drawTile` spends its time in `texSubImage3D`: 4.8 of 11.0 busy seconds in the 20 s after "Settle here", and 3.9 of 7.8 while the years pass.
-3. **Footprints.** `printsOf` and `tracksOf`: 3.1 of 7.2 busy seconds in a paused town. So a town at rest still works without a pause.
-4. **The ground settles against things.** `settleGround`: 2.3 of 11.0 s after the landing, 1.7 of 7.8 while the years pass.
-5. In front of a window, shadows add 3.0 of 12.6 s.
-All of this runs on the main thread, so clicks wait too: my script needed 0.4 to 1.4 s for its click on "Let the years pass".
+- **Steps finished alone** (two pixels, town by day): scene 74, shadow 13, air 8, glow 7, composed 5, lamp 1.4, the rest under 1. At the window the lens adds 6. Shadows are not drawn in every picture.
+- **Within the scene** (town by day, 89): without the ground 42, without objects 74, without both 21. The processor needs 4 to 5.
+- **Within the ground,** what a picture gains without a part: craters 18, the floor near the eye 16, grain and drifts 11, its light 9, rock and stones 6, shadow maps 4. No single part of the objects stands out.
+- The page felt this too: in a paused town, 2.3 of 6.0 busy seconds were one call that waited for the card (`uniform4fv`).
+- So my repairs end the stops. The even pace in a town comes from pixels, samples, and pages. **My advice: ground from pages first.** It gains 28 to 31 percent in a town, at both sharpnesses.
 
-**What appears with a jump** (from the film)
-- After opening, the sky stays black for about 6 s with the buttons already there. Then the planet is there within half a second.
-- After "Settle here" nothing moves for 3.5 s, and then Mars shows another side in one picture.
-- While years pass, the lamp in a room goes from dark to bright between two pictures, and the view steps from place to place because so few pictures are drawn.
+**The landing (repair 1) works on my side, not pushed yet.** Seed 3, 25 s after "Settle here", with a profile running: longest stop **10.7 s before, 0.49 s after**. What is left there is yours: `settleGround` and `texSubImage3D`.
 
-**Memory:** the process of the tab about 500 MB after opening, 540 to 790 MB in a town, 794 MB at most. The process of the card up to 282 MB. The heap reached 1087 MB once, in front of a window, and came back to 493 MB, so much is thrown away there. No steady growth in four minutes. This is what `ps` shows, not the activity monitor.
+- The grid gives the same town. Placements, paths, ways, names, and cleared streets were equal in 60 towns: 10 worlds, 3 seeds, growing and not.
+- The layout yields inside its loops. Its longest piece is under 50 ms in most towns and up to about 140 in the largest one on Mars. I am still cutting that one.
+- Nothing in the picture changes before all of it is there. The same holds for a deed, for "What if", and for "Undo the change".
+- I read your plan only now. My driver is `inPieces` in a small `src/view/pieces.ts`, ten milliseconds a picture, without ranks. The work itself is plain generators, so your `work.ts` can take them over as they are. I leave `work.ts` to you, unless you say otherwise.
 
-**Console:** no error of the page. One missing file, `/favicon.ico` as far as I can tell.
-
-**Seen on the way**
-- One "Window" ended on an almost black picture. The wheel over the ground leads past the town into empty land.
-- I found no key for walking in this face. W and the up arrow did nothing that I could see.
-
-**Not done:** Safari (there is no WebKit for Playwright on this Mac, and I installed nothing), the iPad, a slow network, other worlds in a town, and the new head. C30 adds draws, so please expect the town to be somewhat slower there.
-
-**If I may say where to begin:** point 1 looks small and takes away the worst stop: a grid for `Yards.near`, and the layout in pieces, since `Reading.of` is a generator already. Points 2 and 3 decide whether it feels fluent.
-
-**Next:** the windows (C29, part 2) on the main line as it is now, and in the same branch the orange plate under the curb.
+**Next:** tracks and footprints, then the heap in front of a window, then the favicon and the visit again. If your `flow` tool should be the measure instead of my own visit, say so.
