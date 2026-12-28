@@ -1,0 +1,14 @@
+{"name":"Maren","worldMs":4690,"runMs":22,"outcome":{"kind":"alive","day":370,"event":8},"structures":26}
+maren {"ms":2653,"eye":[-84298,12222,1683],"star":0.34,"error":0,"triangles":3129379,"calls":472,"textures":15}
+{"name":"Mars","worldMs":3582,"runMs":21,"outcome":{"kind":"alive","day":370,"event":6},"structures":30}
+mars {"ms":304,"eye":[-571,25867,21374],"star":0.34,"error":0,"triangles":3021183,"calls":348,"textures":11}
+{"name":"Venus, 54 km up","worldMs":1343,"runMs":21,"outcome":{"kind":"alive","day":370,"event":17},"structures":36}
+venus {"ms":95,"eye":[3582,33961,29016],"star":0.33,"error":0,"triangles":24,"calls":21,"textures":8}
+{"name":"TRAPPIST-1e","worldMs":4276,"runMs":18,"outcome":{"kind":"alive","day":370,"event":4},"structures":21}
+trappist-1e {"ms":2701,"eye":[27597,33928,4999],"star":0.16,"error":0,"triangles":2557805,"calls":460,"textures":15}
+{"name":"Titan","worldMs":2875,"runMs":20,"outcome":{"kind":"alive","day":370,"event":11},"structures":20}
+titan {"ms":201,"eye":[-55666,9486,-34401],"star":0.31,"error":0,"triangles":2148969,"calls":326,"textures":11}
+{"name":"The starless planet","worldMs":5095,"runMs":27,"outcome":{"kind":"alive","day":370,"event":10},"structures":64}
+starless {"ms":2037,"eye":[31617,39861,9277],"star":1,"error":0,"triangles":3314337,"calls":421,"textures":15}
+{"name":"Undine","worldMs":2416,"runMs":26,"outcome":{"kind":"alive","day":370,"event":6},"structures":52}
+undine {"ms":246,"eye":[8631,34162,-26888],"star":0.34,"error":0,"triangles":795024,"calls":155,"textures":15}

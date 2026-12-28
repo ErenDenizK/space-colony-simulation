@@ -1,0 +1,93 @@
+{
+  "maren": {
+    "ms": 2653,
+    "eye": [
+      -84298,
+      12222,
+      1683
+    ],
+    "star": 0.34,
+    "error": 0,
+    "triangles": 3129379,
+    "calls": 472,
+    "textures": 15
+  },
+  "mars": {
+    "ms": 304,
+    "eye": [
+      -571,
+      25867,
+      21374
+    ],
+    "star": 0.34,
+    "error": 0,
+    "triangles": 3021183,
+    "calls": 348,
+    "textures": 11
+  },
+  "venus": {
+    "ms": 95,
+    "eye": [
+      3582,
+      33961,
+      29016
+    ],
+    "star": 0.33,
+    "error": 0,
+    "triangles": 24,
+    "calls": 21,
+    "textures": 8
+  },
+  "trappist-1e": {
+    "ms": 2701,
+    "eye": [
+      27597,
+      33928,
+      4999
+    ],
+    "star": 0.16,
+    "error": 0,
+    "triangles": 2557805,
+    "calls": 460,
+    "textures": 15
+  },
+  "titan": {
+    "ms": 201,
+    "eye": [
+      -55666,
+      9486,
+      -34401
+    ],
+    "star": 0.31,
+    "error": 0,
+    "triangles": 2148969,
+    "calls": 326,
+    "textures": 11
+  },
+  "starless": {
+    "ms": 2037,
+    "eye": [
+      31617,
+      39861,
+      9277
+    ],
+    "star": 1,
+    "error": 0,
+    "triangles": 3314337,
+    "calls": 421,
+    "textures": 15
+  },
+  "undine": {
+    "ms": 246,
+    "eye": [
+      8631,
+      34162,
+      -26888
+    ],
+    "star": 0.34,
+    "error": 0,
+    "triangles": 795024,
+    "calls": 155,
+    "textures": 15
+  }
+}
