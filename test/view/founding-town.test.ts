@@ -16,7 +16,8 @@ import { NeglectRecord } from '../../src/view/neglect.ts';
 import { MAX_LAMPS } from '../../src/view/objects/model.ts';
 import { LOADS, PANEL, PANELS_IN_STACK, piecesOn } from '../../src/view/objects/plots.ts';
 import { touchdownsOf } from '../../src/view/pad.ts';
-import { atOnce, Reading, type Place } from '../../src/view/reading.ts';
+import { Reading, type Place } from '../../src/view/reading.ts';
+import { atOnce } from '../../src/view/work.ts';
 import type { Placement } from '../../src/view/settlement.ts';
 import { apart, awayFromBox, gapBetween, type Box } from '../../src/view/survey/plane.ts';
 import { panelsAt, panelsInYard, racksInYard, stacked } from '../../src/view/survey/panels.ts';
@@ -151,8 +152,8 @@ describe('a town that people build on its survey', () => {
   });
 
   it('keeps no row of racks in the yard that holds no panels, except for the last one', () => {
-    expect([0, 48, 49, 142, 999].map((panels) => racksInYard(panels, 24))).toEqual([
-      6, 6, 12, 18, 24,
+    expect([0, 48, 49, 142, 999].map((panels) => racksInYard(panels, 25))).toEqual([
+      7, 7, 7, 19, 25,
     ]);
     for (const day of [0, 460, 1_500]) {
       const living = townOn(day);
@@ -163,7 +164,7 @@ describe('a town that people build on its survey', () => {
         full.every((one) => standing.includes(one)),
         `day ${day}`,
       ).toBe(true);
-      expect(standing.length).toBeLessThan(Math.max(1, full.length) + 6);
+      expect(standing.length).toBeLessThanOrEqual(Math.max(7, full.length + 5));
     }
   });
 

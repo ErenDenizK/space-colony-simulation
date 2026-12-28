@@ -27,7 +27,7 @@ import { BAR_MOST } from './objects/corners.ts';
 import type { ObjectMesh, ObjectModel } from './objects/model.ts';
 import { REST } from './objects/manifest.ts';
 import { POSE, writePose, type Movement } from './objects/motions.ts';
-import type { RaisedModel } from './objects/raising.ts';
+import type { PieceModel } from './objects/raising.ts';
 
 /** Largest error of a mesh on the screen, in device pixels. */
 const ERROR_PIXELS = 1.5;
@@ -57,6 +57,13 @@ export interface ModelMaterials {
   films: RawShaderMaterial;
   depth: RawShaderMaterial;
   hidden: RawShaderMaterial;
+}
+
+/** The plainest of these meshes that is good enough, or the finest one. */
+export function wantedLevel(levels: ObjectModel['levels'], error: number): number {
+  let wanted = 0;
+  while (wanted + 1 < levels.length && levels[wanted + 1]!.error <= error) wanted += 1;
+  return wanted;
 }
 
 export interface Copy {
@@ -157,7 +164,7 @@ export class Copies {
         if (!('forget' in batch.model)) continue;
         this.drop(batch);
         this.batches.delete(batch.model);
-        (batch.model as RaisedModel).forget();
+        (batch.model as PieceModel).forget();
       }
     const place = new Vector3();
     for (const [model, group] of groups) {
@@ -368,8 +375,7 @@ export class Copies {
     const { levels, joints } = model;
     // The bones of a body rest in a pose that nobody ever stands in, so it waits for its motions.
     if (joints && REST in joints.motions && joints.address === null) return -1;
-    let wanted = 0;
-    while (wanted + 1 < levels.length && levels[wanted + 1]!.error <= error) wanted += 1;
+    const wanted = wantedLevel(levels, error);
     if (levels[wanted]!.mesh) return wanted;
     if (!isShadow || levels.slice(0, wanted).some(({ mesh }) => mesh)) levels[wanted]!.request();
     for (let i = wanted + 1; i < levels.length; i += 1) if (levels[i]!.mesh) return i;
@@ -515,13 +521,24 @@ function show(mesh: InstancedMesh, count: number): void {
   mesh.visible = count > 0;
 }
 
+/** Copies one row. A part of an array would be thrown away, and every picture asks for hundreds. */
+function copyRow(
+  from: ArrayLike<number>,
+  row: number,
+  to: { [at: number]: number },
+  at: number,
+  size: number,
+): void {
+  for (let i = 0; i < size; i += 1) to[at * size + i] = from[row * size + i]!;
+}
+
 /** Copies some rows of a batch to the graphics card. */
 function gather(batch: Batch, rows: readonly number[], shown: Rows): void {
   const { matrices, state } = shown;
   if (rows.length === 0) return;
   rows.forEach((row, i) => {
-    matrices.array.set(batch.matrices.array.subarray(row * 16, row * 16 + 16), i * 16);
-    state.array.set(batch.state.array.subarray(row * 4, row * 4 + 4), i * 4);
+    copyRow(batch.matrices.array, row, matrices.array, i, 16);
+    copyRow(batch.state.array, row, state.array, i, 4);
   });
   for (const attribute of [matrices, state]) {
     attribute.clearUpdateRanges();
@@ -535,7 +552,7 @@ function gather(batch: Batch, rows: readonly number[], shown: Rows): void {
 function gatherPoses(batch: Batch, rows: readonly number[], { poses }: Rows): void {
   if (!poses || rows.length === 0) return;
   rows.forEach((row, i) => {
-    poses.array.set(batch.poses.subarray(row * POSE, (row + 1) * POSE), i * POSE);
+    copyRow(batch.poses, row, poses.array, i, POSE);
   });
   poses.clearUpdateRanges();
   poses.addUpdateRange(0, rows.length * POSE);
