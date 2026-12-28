@@ -1,10 +1,33 @@
-
- RUN  v5.1.2 .
-
-(node:36392) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
-(Use `node --trace-warnings ...` to show where the warning was created)
-
- Test Files  183 passed (183)
-      Tests  3131 passed | 140 skipped (3271)
-   Start at  07:53:27
-   Duration  274.42s (tests 75%, import 24%)
+{"name":"Orver","worldMs":3470,"runMs":241,"outcome":{"kind":"alive","day":14600,"event":1264},"structures":83}
+wind-home {"ms":784,"eye":[32784,40295,6075],"star":0.09,"error":0,"triangles":21923112,"calls":2971,"textures":15,"pages":{"kept":421,"drawn":1263}}
+wind-low-sun {"ms":543,"eye":[32784,40295,6075],"star":0.09,"error":0,"triangles":3700929,"calls":1659,"textures":15,"pages":{"kept":757,"drawn":1599}}
+wind-hill {"ms":881,"eye":[32784,40295,6075],"star":0.09,"error":0,"triangles":21220958,"calls":4066,"textures":15,"pages":{"kept":768,"drawn":2464}}
+{"name":"TRAPPIST-1e","worldMs":4731,"runMs":194,"outcome":{"kind":"alive","day":21900,"event":805},"structures":34}
+shore-bench {"ms":547,"eye":[12,12,226],"star":0.16,"error":0,"triangles":22277068,"calls":4353,"textures":15,"pages":{"kept":269,"drawn":1076}}
+{"name":"TRAPPIST-1e","worldMs":4771,"runMs":143,"outcome":{"kind":"alive","day":14600,"event":426},"structures":32}
+shore-walk {"ms":618,"eye":[27703,33928,5091],"star":0.16,"error":0,"triangles":22341123,"calls":3716,"textures":15,"pages":{"kept":305,"drawn":1220}}
+{"name":"Mars","worldMs":4063,"runMs":1417,"outcome":{"kind":"alive","day":29200,"event":9466},"structures":772}
+home-mars {"ms":555,"eye":[13516,25866,16875],"star":0.5,"error":0,"triangles":28052142,"calls":2778,"textures":15,"pages":{"kept":366,"drawn":1464}}
+{"name":"TRAPPIST-1e","worldMs":4391,"runMs":229,"outcome":{"kind":"alive","day":29200,"event":1107},"structures":37}
+home-trappist-1e {"ms":275,"eye":[27753,33929,5006],"star":0.16,"error":0,"triangles":22065978,"calls":3744,"textures":15,"pages":{"kept":342,"drawn":1368}}
+{"name":"Titan","worldMs":2901,"runMs":947,"outcome":{"kind":"alive","day":29200,"event":6355},"structures":342}
+home-titan {"ms":358,"eye":[-55464,9485,-34702],"star":0.31,"error":0,"triangles":25060930,"calls":2608,"textures":15,"pages":{"kept":337,"drawn":1348}}
+{"name":"Maren","worldMs":4873,"runMs":303,"outcome":{"kind":"alive","day":29200,"event":1508},"structures":70}
+home-maren {"ms":365,"eye":[-84408,12220,1650],"star":0.5,"error":0,"triangles":26207914,"calls":3920,"textures":15,"pages":{"kept":482,"drawn":1928}}
+{"name":"The starless planet","worldMs":5225,"runMs":456,"outcome":{"kind":"alive","day":29200,"event":3040},"structures":123}
+home-starless {"ms":353,"eye":[32394,39860,5050],"star":1,"error":0,"triangles":25638434,"calls":3949,"textures":15,"pages":{"kept":350,"drawn":1400}}
+night-round-window {"ms":766,"eye":[32394,39860,5050],"star":1,"error":0,"triangles":25292778,"calls":3829,"textures":15,"pages":{"kept":676,"drawn":2665}}
+{"name":"Venus, 54 km up","worldMs":1373,"runMs":97,"outcome":{"kind":"died-out","day":5150,"event":376},"structures":60}
+home-venus {"ms":40,"eye":[8121,33961,28095],"star":0.5,"error":0,"triangles":2561084,"calls":202,"textures":15,"pages":{"kept":0,"drawn":0}}
+{"name":"Neral","worldMs":4979,"runMs":142,"outcome":{"kind":"alive","day":9130,"event":471},"structures":63}
+neral-window-night {"ms":585,"eye":[-15999,38753,27853],"star":-0.6,"error":0,"triangles":23521049,"calls":3517,"textures":16,"pages":{"kept":392,"drawn":1568}}
+{"name":"TRAPPIST-1e","worldMs":4299,"runMs":127,"outcome":{"kind":"alive","day":9130,"event":436},"structures":60}
+trappist-1e-town-dusk {"ms":530,"eye":[27714,33928,5076],"star":0.16,"error":0,"triangles":21793485,"calls":3828,"textures":15,"pages":{"kept":240,"drawn":720}}
+{"name":"Maren","worldMs":4689,"runMs":377,"outcome":{"kind":"alive","day":36500,"event":1975},"structures":74}
+volcano-morning {"ms":663,"eye":[-225,7,-90],"star":0.12,"error":0,"triangles":26464949,"calls":5379,"textures":15,"pages":{"kept":437,"drawn":1748}}
+volcano-noon {"ms":657,"eye":[-225,7,-90],"star":0.93,"error":0,"triangles":25858427,"calls":5265,"textures":15,"pages":{"kept":437,"drawn":2839}}
+volcano-evening {"ms":520,"eye":[-225,7,-90],"star":-0.15,"error":0,"triangles":26403291,"calls":5375,"textures":15,"pages":{"kept":437,"drawn":3493}}
+volcano-night {"ms":411,"eye":[-225,7,-90],"star":-0.98,"error":0,"triangles":6514604,"calls":3412,"textures":15,"pages":{"kept":437,"drawn":3710}}
+{"name":"Mars","worldMs":3530,"runMs":945,"outcome":{"kind":"alive","day":21900,"event":6979},"structures":683}
+mars-space {"ms":262,"eye":[5731,25595,20593],"star":0.1,"error":0,"triangles":19045348,"calls":1410,"textures":15,"pages":{"kept":130,"drawn":390}}
+mars-above {"ms":343,"eye":[1177,1845,2448],"star":0.1,"error":0,"triangles":5644106,"calls":947,"textures":15,"pages":{"kept":300,"drawn":560}}
