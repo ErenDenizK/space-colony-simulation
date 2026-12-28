@@ -2196,6 +2196,7 @@ export class Stage {
       delete defines.CRATERS;
       delete defines.VENTS;
       delete defines.WETTED;
+      delete defines.BARED;
       delete defines.METHANE;
       if (craterNumbers(look).shares[0] > 0 && !smoothOnes.has(material)) defines.CRATERS = 1;
       if (vents.length > 0) defines.VENTS = 1;
@@ -2206,6 +2207,8 @@ export class Stage {
       }
       // Only water that somebody has brought needs this. No page of the land keeps it.
       if (wetted && material.vertexShader === TERRAIN_VERTEX) defines.WETTED = 1;
+      // Only the lab bares a bed, and it cost every other shore some milliseconds.
+      if (bed && 'SEA' in defines) defines.BARED = 1;
       if (defines.WETTED && isMethane) defines.METHANE = 1;
       if (JSON.stringify(defines) === JSON.stringify(material.defines)) continue;
       material.defines = defines;

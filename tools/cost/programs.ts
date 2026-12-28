@@ -114,6 +114,7 @@ export function variantsOf(source: string): Defines[] {
     !BORROWED.some(([, text]) => text === source)
   )
     planets.push(...planets.map((planet) => ({ ...planet, WETTED: '1' })));
+  if (asks('BARED')) planets.push({ WETTED: '1', BARED: '1' });
   // Blocks and pages are never drawn as from orbit, and neither is what an eye sees.
   if (asks('AFAR') && !BORROWED.some(([, text]) => text === source))
     shapes.push(
@@ -128,10 +129,12 @@ export function variantsOf(source: string): Defines[] {
   const all: Defines[] = shapes.flatMap((shape) =>
     planets
       .filter((planet) => !('PAGE' in shape && 'WETTED' in planet))
+      // Only a shore has a bed that a tide could bare.
+      .filter((planet) => 'SEA' in shape || !('BARED' in planet))
       .flatMap((planet) => hosts.map((host) => ({ ...shape, ...planet, ...host }))),
   );
   // Methane only changes two numbers of the water, so one program for it is enough.
-  if (asks('METHANE')) all.push({ ...planets.at(-1), METHANE: '1' });
+  if (asks('METHANE')) all.push({ ...planets.findLast((one) => !('BARED' in one)), METHANE: '1' });
   return all;
 }
 

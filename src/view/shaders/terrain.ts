@@ -571,6 +571,7 @@ Skin skinOf(vec3 p, vec3 up, vec3 land, float cover, float worn, float firm, flo
     wetness.moist *= 1.0 - cover;
     wetness.full *= 1.0 - cover;
     skin.film = wetness.under;
+#ifdef BARED
     if (tide.share > 0.0) {
       // Rain on the bed runs down into the same pools, and fills the troughs of the ripples. High sand lets it through.
       coats = 0.5 * soak * falls;
@@ -580,6 +581,7 @@ Skin skinOf(vec3 p, vec3 up, vec3 land, float cover, float worn, float firm, flo
       wetness = blended(wetness, wetAt(level - skin.relief, within + tide.hidden, tide.hidden, tide.climbs, tide.mud, 1.0, soak), tide.share);
       skin.film *= 1.0 - tide.share;
     }
+#endif
   }
 #endif
   // Below water, little light and shadow is left of the relief.
@@ -911,7 +913,7 @@ ${WASH}
 #ifndef MILD
 ${ICE_LOOK}
 #endif
-#ifdef WETTED
+#ifdef BARED
 ${BED}
 ${BED_LOOK}
 #endif
@@ -1045,7 +1047,7 @@ void main() {
   // From far away, single ways would break up into dots.
   float worn = settled.packed *= 1.0 - smoothstep(1.5, 6.0, foot);
 #ifdef SEA
-#ifdef WETTED
+#ifdef BARED
   // What the tide has bared has bars, channels, and pools of its own.
   tide.share = block ? 0.0 : bedShare(vPosition.xz);
   vec4 bed = vec4(0.0);
@@ -1077,7 +1079,7 @@ void main() {
 #else
   float levels = evenedBySea(still, away);
 #endif
-#if defined(SEA) && defined(WETTED)
+#ifdef BARED
   levels *= 1.0 - tide.share;
 #endif
   n = normalize(mix(n, up, levels));
@@ -1152,7 +1154,7 @@ void main() {
     vec4 lies = vCover;
 #ifdef SEA
     lies.y *= unburied(coast);
-#ifdef WETTED
+#ifdef BARED
     lies.y *= unburied(stood);
 #endif
 #endif
@@ -1166,7 +1168,7 @@ void main() {
     color *= 1.0 + 0.5 * uSand.a * smoothstep(0.04, 0.3, settled.lift) * (1.0 - settled.packed) * (1.0 - snowAt(color));
 #ifdef SEA
     float rinsed = washed(coast) * (1.0 - ice);
-#ifdef WETTED
+#ifdef BARED
     // The bed itself has a skin of its own.
     rinsed = max(rinsed, washed(stood) * (1.0 - tide.share) * (1.0 - ice));
 #endif
@@ -1176,7 +1178,7 @@ void main() {
     vec3 smoothNormal = n;
     float smoothOpen = open;
 #ifdef WETTED
-#ifdef SEA
+#ifdef BARED
     if (tide.share > 0.0) {
       float footLong = widthOf(away, eye, up) * widthOf(away, eye, up) / max(pixel, 1e-4);
       // Ripples that this pixel cannot show still reach out of the water, or into it.
@@ -1216,7 +1218,7 @@ void main() {
     skin.lamp = mix(skin.lamp, 1.0, own);
 #ifdef SEA
     if (ice < 1.0) wash(vPosition, coast, landward, foot, away, shore, n, open, cover, land);
-#ifdef WETTED
+#ifdef BARED
     if (tide.share < 1.0 && stood.x < 4.0 && ice < 1.0) {
       Shore last = Shore(stood.x, 0.0, 0.0, 0.0, 0.0, vec2(0.0), 0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
       float damp = cover.damp;
@@ -1234,7 +1236,7 @@ void main() {
     color = blackened(color, settled.dark);
     skin.powder *= 1.0 - settled.dark;
 #ifdef WETTED
-#ifdef SEA
+#ifdef BARED
     if (tide.share > 0.0) {
       // What the waves of now have just left is wet as well.
       wetness.moist = max(wetness.moist, cover.damp * tide.share);
@@ -1243,6 +1245,8 @@ void main() {
       shore.salt *= 1.0 - 0.6 * tide.share;
       skin.powder *= 1.0 - tide.share;
     }
+#endif
+#ifdef SEA
     ruled *= (1.0 - wet) * (1.0 - ice);
 #endif
     if (ruled > 0.0) {
@@ -1374,7 +1378,7 @@ void main() {
     else calm = one;
   }
   if (!isOpen) {
-#if defined(SEA) && defined(WETTED)
+#ifdef BARED
     // Only the flat has no map that could tell what stands before its star.
     light.star *= mix(1.0, starFree(), bedShare(vPosition.xz));
 #endif
@@ -1398,7 +1402,7 @@ void main() {
       // Rain on mud stirs it up, so a puddle in a street hides its own ground until the mud has settled.
       vec3 body = uPlain * 0.3;
       vec3 swallow = vec3(mix(9.0, 45.0, smoothstep(0.0, 1.5, told)));
-#ifdef SEA
+#ifdef BARED
       level_.beam *= mix(1.0, starFree(), bedShare(vPosition.xz));
       // The sea leaves clear water behind. A shower brings some mud into it.
       body = mix(body, uSeaColor * 1.2, tide.share);

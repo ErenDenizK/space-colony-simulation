@@ -207,6 +207,28 @@ describe('the programs of a shore', () => {
     expect(mild).toContain('const float ice = 0.0;');
   });
 
+  it('know the bed that a tide bares only on a world that has one', () => {
+    const stage = stageWith('some', false) as Inside & { fitGround: (one: WorldData) => void };
+    Object.assign(stage, { composeMaterial: { defines: {} } });
+    const bared = (one: WorldData): string[] => {
+      stage.fitGround(one);
+      return Object.entries(stage.materials)
+        .filter(([, { defines }]) => 'BARED' in ((defines as object | undefined) ?? {}))
+        .map(([name]) => name);
+    };
+    expect(world.bed).toBeNull();
+    expect(bared(world)).toEqual([]);
+    const lab = buildWorld(
+      PRESETS.find(({ id }) => id === 'maren')!,
+      160,
+      { tide: { fallen: 1 } },
+    );
+    expect(bared(lab).sort()).toEqual(['mildShore', 'nearMildShore', 'nearShore', 'shore']);
+    const wetted = preprocessed(filled(TERRAIN_FRAGMENT), { SEA: '1', WETTED: '1' });
+    expect(wetted).toContain('wetLight(');
+    expect(wetted).not.toMatch(/uBed|bedShare/);
+  });
+
   it('are one and the same for the other eyes', () => {
     const { shore, mildShore } = stageWith('some', false).materials;
     const [icy, mild] = [shore, mildShore].map((one) => likeness(one!, 'void main() {}', {}));
