@@ -5,6 +5,7 @@ import {
   frontOf,
   bandAt,
   lightBeneath,
+  tornOver,
   passedOver,
   turnedBy,
   type Front,
@@ -66,5 +67,14 @@ describe('the front of a storm', () => {
     expect(lightBeneath(front, 0.8, 0, 0)).toBe(0);
     // Behind a band that has nearly passed, the sky is open.
     expect(lightBeneath(front, 0.8, -0.5, 0)).toBe(1);
+  });
+
+  it('tears the deck behind a band, and never before it', () => {
+    const band = { front: frontOf(maren.parameters, facts), way: 1.2 };
+    const above = [0, 1, 0] as const;
+    for (const part of [-0.8, 0, 0.5, 0.95]) expect(tornOver(band, part, above), `${part}`).toBe(0);
+    expect(tornOver(band, 1.4, above)).toBeGreaterThan(0.5);
+    // Far away, the deck stays as it is.
+    expect(tornOver(band, 1.4, [0.95, -0.31, 0])).toBe(0);
   });
 });

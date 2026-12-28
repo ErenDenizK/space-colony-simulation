@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { derivePlanet } from '../../src/core/planet/physics.ts';
 import { PRESETS } from '../../src/core/planet/presets.ts';
 import { airOnWay } from '../../src/view/air.ts';
+import { TORN, tornRank } from '../../src/view/clouds.ts';
+import { CLOUDS } from '../../src/view/shaders/air.ts';
 import { bowAngles, bowBlur, throughWater } from '../../src/view/storm-light.ts';
 
 const factsOf = (id: string): ReturnType<typeof derivePlanet> =>
@@ -65,5 +67,23 @@ describe('airOnWay', () => {
     const { radiusKilometers, scaleHeightKilometers } = factsOf('maren');
     const real = airOnWay(0, radiusKilometers / scaleHeightKilometers);
     expect(real).toBeGreaterThan(2 * airOnWay(0, 35));
+  });
+});
+
+describe('tornRank', () => {
+  it('opens a deck wherever its border lies, and leaves tatters where it was deep', () => {
+    for (const coverage of [0.2, 0.45, 0.7]) {
+      const border = 1 - coverage;
+      const deep = border + 0.3 * coverage;
+      expect(tornRank(deep, coverage, 0)).toBe(deep);
+      expect(tornRank(deep, coverage, 1)).toBeLessThan(border);
+    }
+    expect(tornRank(1, 0.45, 1)).toBeGreaterThan(tornRank(0.6, 0.45, 1));
+  });
+
+  it('is what the shader of the clouds does', () => {
+    expect(CLOUDS).toContain(
+      `(1.0 - uCloud.x) * (${TORN.share.toFixed(4)} + ${TORN.left.toFixed(4)} * (weather.x - 0.5))`,
+    );
   });
 });
