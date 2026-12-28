@@ -35,7 +35,7 @@ export interface LiquidFacts {
 
 /**
  * Water at 0.01 °C and about 15 °C, methane at its triple point and about 94 K (all from memory of
- * tables, rounded).
+ * tables, rounded). How methane bends light is from an excerpt: about 1.286 at 111 K.
  */
 export const LIQUIDS: Record<Liquid, LiquidFacts> = {
   water: {
@@ -54,7 +54,7 @@ export const LIQUIDS: Record<Liquid, LiquidFacts> = {
     known: { kelvin: 90.7, pascals: 11_700 },
     tension: 0.017,
     mirrors: 0.0155,
-    refraction: 1.28,
+    refraction: 1.286,
   },
 };
 
@@ -180,13 +180,15 @@ export interface Fall {
   peak: number;
   /** Where its gusts lie, from 0 to 1. */
   phase: number;
+  /** How far the deck of the storm tears behind it, from 0 to 1. Behind about half of them it does not. */
+  tears: number;
 }
 
 /** The weather that showers bring at one moment. */
 export interface Wetness {
   /** Millimeters that fall in an hour, now. */
   rate: number;
-  /** The same where this shower falls hardest, or fell. */
+  /** The same where this shower falls hardest, or fell. A gust can bring more, see `GUSTS`. */
   peak: number;
   /**
    * The hour at which the first drop of this shower falls. It tells one shower from the next, for each
@@ -198,12 +200,16 @@ export interface Wetness {
    * cloud is on the way, and above 1 it is leaving.
    */
   part: number;
+  /** Hours for which it falls. */
+  hours: number;
   /** Millimeters that stand on open ground. */
   water: number;
   /** Millimeters that run off the roofs in an hour. */
   eaves: number;
   /** How far the cloud of a shower has closed the sky over the town, from 0 to 1. */
   closes: number;
+  /** How far the deck of the storm is torn behind that cloud now, from 0 to 1. */
+  tears: number;
 }
 
 export const DRY: Wetness = {
@@ -211,9 +217,11 @@ export const DRY: Wetness = {
   peak: 1,
   begins: -Infinity,
   part: -Infinity,
+  hours: 1,
   water: 0,
   eaves: 0,
   closes: 0,
+  tears: 0,
 };
 
 /** Parts in which the water of a shower is added up. */
@@ -243,10 +251,22 @@ const DROWNED = 200;
 export const closesAt = (part: number): number =>
   smoothstep(...CLOSES, part) * (1 - smoothstep(...OPENS, part));
 
+/** Luck from which on the deck tears behind a shower, and from which it tears as far as it can (estimate). */
+const TEARING = [0.45, 0.75] as const;
+/**
+ * How much of that tear there is at a part of a shower. It forms behind the cloud, where nobody in the
+ * town sees it, and closes before that cloud is gone.
+ */
+export const tearsAt = (part: number): number =>
+  smoothstep(0, 0.4, part) * (1 - smoothstep(1.3, 1 + LEAVES_AFTER, part));
+
+/** By how much a gust adds to a shower, or takes from it. */
+export const GUSTS = 0.3;
+
 /** How hard it falls at a part of a shower, from 0 to about 1: a few drops, two gusts, and the last drops. */
 export function shapeAt(part: number, phase: number): number {
   if (part <= 0 || part >= 1) return 0;
-  const gusts = 1 + 0.3 * sin(TAU * (2.3 * part + phase));
+  const gusts = 1 + GUSTS * sin(TAU * (2.3 * part + phase));
   return smoothstep(0, 0.3, part) * (1 - smoothstep(0.5, 1, part)) * gusts;
 }
 
@@ -288,6 +308,7 @@ export class Showers {
       millimeters: falls,
       peak: falls / (lasts * SHAPE_MEAN),
       phase,
+      tears: smoothstep(...TEARING, lot.uniform()),
     };
   }
 
@@ -312,9 +333,11 @@ export class Showers {
       peak: shown.peak,
       begins: shown.begins,
       part,
+      hours: shown.hours,
       water,
       eaves,
       closes: closesAt(part),
+      tears: shown.tears * tearsAt(part),
     };
   }
 
