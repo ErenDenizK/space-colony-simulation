@@ -9,7 +9,7 @@
   --years: 24px;
   /* Where every entry begins. Between the years and the entries runs the thread of a chain. */
   --entry: 40px;
-  --around: calc(var(--edge-top, 14px) + var(--edge-bottom, 14px) + 5 * var(--key) + 8px);
+  --around: 176px;
   width: 300px;
   font-size: 13px;
   line-height: 19px;
@@ -24,11 +24,7 @@
    * they give way to the sign that has opened the page.
    */
   mask:
-    radial-gradient(
-      circle at calc(100% - var(--bar) / 2) calc(var(--bar) / 2),
-      transparent calc(var(--bar) / 2),
-      #000 calc(var(--bar) / 2 + 9px)
-    ),
+    radial-gradient(circle at calc(100% - 15px) 15px, transparent 15px, #000 24px),
     linear-gradient(transparent, #000 11px, #000 calc(100% - 44px), transparent);
   mask-composite: intersect;
 }
@@ -36,14 +32,7 @@
 /* In a narrow window the sign stands one row lower. */
 @media (width < 760px) {
   .story-page {
-    --around: calc(var(--edge-top, 14px) + var(--edge-bottom, 14px) + 6 * var(--key) + 16px);
-  }
-}
-
-/* For fingers, the distances stand above the keys of time there. */
-@media (width < 760px) {
-  .fingers .story-page {
-    --around: calc(var(--edge-top, 14px) + var(--edge-bottom, 14px) + 7 * var(--key) + 24px);
+    --around: 212px;
   }
 }
 
@@ -55,11 +44,6 @@
   color: var(--quiet);
 }
 
-/* The sign that has opened the page is larger for fingers, so the first line begins below it. */
-.fingers .story-page .scroll {
-  padding-top: 14px;
-}
-
 /* Years. Only the column says that they are years. */
 
 .story .lines:not(:empty)::before {
@@ -69,10 +53,6 @@
   margin-bottom: 3px;
   color: var(--quiet);
   font-size: 11px;
-}
-
-.fingers .story .lines:not(:empty)::before {
-  margin-bottom: 14px;
 }
 
 .story .aside {
@@ -419,14 +399,4 @@
 
 .lucks .ground {
   fill: rgb(255 255 255 / 0.3);
-}
-
-.fingers .story :is(.link, .depth) {
-  position: relative;
-}
-
-.fingers .story :is(.link, .depth)::after {
-  content: '';
-  position: absolute;
-  inset: -12px;
 }
