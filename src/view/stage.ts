@@ -756,6 +756,7 @@ export class Stage {
       takeFirstCorner(this.renderer.getContext());
       for (const town of this.towns) town.forget();
       this.weatherMap.forget();
+      this.mirroredSky.forget();
       for (const shade of this.shades.values()) shade.forget();
       MOTIONS.forget();
       this.pages?.forget();
