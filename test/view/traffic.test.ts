@@ -529,6 +529,17 @@ describe('a way through doors', () => {
     expect(momentOf(trip, tripSeconds(trip) - 1).hidden).toBe(true);
   });
 
+  it('brings all of a group to the end where no door is, wherever they come from', () => {
+    for (const outMeters of [0, 4]) {
+      const trip: Trip = {
+        ...{ outMeters, wayMeters: 30, inMeters: 0, speed: 1.1, outOpens: 0, inOpens: 0 },
+        ...{ moving: false, gaps: [0, 0.7, 1.4], staySeconds: 5 },
+      };
+      for (const rank of [0, 1, 2])
+        expect(momentOf(trip, tripSeconds(trip) - 0.1, rank).atMeters).toBeCloseTo(outMeters + 30);
+    }
+  });
+
   it('opens the inner door of a lock only while the outer one is shut, and once', () => {
     const lock: Trip = { ...trip, innerOpens: 1.9 };
     let most = 0;
