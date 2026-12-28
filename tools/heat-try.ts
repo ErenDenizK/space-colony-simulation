@@ -1,0 +1,15 @@
+import { chromium } from 'playwright';
+import { serveBuild } from './flow/serve.ts';
+const [build, query, out] = process.argv.slice(2) as string[];
+const served = await serveBuild(build!);
+const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const page = await browser.newPage({ viewport: { width: 480, height: 300 } });
+page.on('pageerror', (e) => console.log('[page error]', e.message));
+await page.goto(`${served.url}?${query}`);
+await page.waitForFunction('window.page?.visit.worldReady && window.page.view.stage.isComplete', null, { timeout: 230000, polling: 500 });
+await page.evaluate('window.page.view.setEye("heat"); window.page.visit.keepDrawing(600000)');
+await page.waitForFunction('window.page.view.stage.eyes.isOpen', null, { timeout: 200000, polling: 500 });
+await page.waitForTimeout(9000);
+console.log(await page.evaluate('window.page.view.stage.eyes.kind + " slide " + window.page.view.slide'));
+await page.screenshot({ path: out! });
+await browser.close(); served.close(); process.exit(0);

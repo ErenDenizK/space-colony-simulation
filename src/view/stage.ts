@@ -114,14 +114,16 @@ import {
 } from './shaders/terrain.ts';
 import { GROUND_PATCHES, LEAST_STEP } from './terrain-mesh.ts';
 import { Craters, RAYS, craterNumbers } from './craters.ts';
-import { fieldOfViewFor } from './descent.ts';
+import { fieldOfViewFor } from './orbit-view.ts';
 import { freeAir, type FreeAir } from './free-air.ts';
 import { clearShare, clearnessAt, gloryOf } from './cloud-deck.ts';
 import { nearPatch, NEAR_HALF, type NearPatch } from './ground-map.ts';
 import { NearGround } from './near-ground.ts';
+import { FirstDraws, tinyCopies, tinyLike, type Use } from './first-draws.ts';
+import { chopImages, NOISE_SIDE, noiseBlock, type ChopImage } from './patterns.ts';
 import { Programs } from './programs.ts';
 import { NOT_THINNED, sunk, sunkClouds, thinningAt, type Thinning } from './rim.ts';
-import { buildChop, SWELL_WAVES } from './sea.ts';
+import { SWELL_WAVES } from './sea.ts';
 import { SHADOW_HALVES } from './shadow-areas.ts';
 import { SEA_LAMPS } from './shaders/sea.ts';
 import { MirroredSky } from './mirrored-sky.ts';
@@ -148,9 +150,9 @@ import { WeatherMap } from './weather-map.ts';
 import { RIDE_CELLS } from './riding.ts';
 import { SURF_STEP } from './shore-mesh.ts';
 import { directionFromSite } from './terrain.ts';
-import { ventNumbers } from './vents.ts';
+import { MAX_VENTS, ventNumbers } from './vents.ts';
 import { afarPart, afarShare, type AfarPart } from './afar.ts';
-import { FINE_SEGMENTS, noiseBlock, type WorldData } from './world.ts';
+import { FINE_SEGMENTS, type WorldData } from './world.ts';
 
 /** How much work a frame may take. */
 export interface Quality {
@@ -383,13 +385,19 @@ function lampStrength(room: number, windows: ObjectModel['windows']): number {
   return windows.length === 0 || windows.some((one) => one.room === room) ? 1 : PASSAGE_LAMP;
 }
 
-function lampUniforms(model: ObjectModel): {
+/** Milliseconds after which a picture is late on a screen with 60 of them in a second. */
+const LATE_PICTURE = 24;
+/** So many pictures come between two first draws when one was late. */
+const PICTURES_OF_REST = 6;
+
+/** Lamps and openings of a model, or none for a sample that stands for all models. */
+function lampUniforms(model: ObjectModel | null): {
   uOutside: IUniform<number>;
   uLamps: IUniform<Vector4[]>;
   uLampShape: IUniform<Vector4[]>;
   uVents: IUniform<Vector4[]>;
 } {
-  const { lamps, windows, outside } = model;
+  const { lamps, windows, outside } = model ?? { lamps: [], windows: [] };
   const list = Array.from({ length: MAX_LAMPS }, (_, i) => lamps[i]);
   return {
     uOutside: { value: outside ?? -1 },
@@ -405,7 +413,11 @@ function lampUniforms(model: ObjectModel): {
         return new Vector4(r * strength, g * strength, b * strength, lamp?.reach ?? 0);
       }),
     },
-    uVents: { value: ventNumbers(model).map((vent) => new Vector4(...vent)) },
+    uVents: {
+      value: model
+        ? ventNumbers(model).map((vent) => new Vector4(...vent))
+        : Array.from({ length: MAX_VENTS }, () => new Vector4()),
+    },
   };
 }
 
@@ -514,12 +526,8 @@ function layTexture(lay: WorldData['lay']): DataTexture {
 
 /** The texture of short waves, half a megabyte. All seas share it. */
 function chopTexture(): DataTexture {
-  const levels = buildChop().map(({ size, data }) => ({
-    data: Uint16Array.from(data, (value) => DataUtils.toHalfFloat(value)),
-    width: size,
-    height: size,
-  }));
-  const [{ data, width, height }] = levels as [(typeof levels)[number]];
+  const levels = chopImages();
+  const [{ data, width, height }] = levels as [ChopImage];
   const texture = new DataTexture(data, width, height, RGBAFormat, HalfFloatType);
   texture.mipmaps = levels as unknown as DataTexture['mipmaps'];
   texture.generateMipmaps = false;
@@ -652,6 +660,16 @@ export class Stage {
   /** Makes programs while the page goes on. */
   readonly programs: Programs;
   private foresees = false;
+  /** Draws once with each program before a picture needs it. */
+  private readonly firstDraws: FirstDraws;
+  /** Tiny images of each kind that something is drawn into, and tiny corners of each layout. */
+  private tiny: ReturnType<Stage['tinyThings']> | null = null;
+  /** Pictures for which `warmUp` still leaves the card alone. */
+  private rest = 0;
+  /** Whether the programs of the other eyes have been asked for in this world. */
+  private eyesAsked = false;
+  /** The noise that all shaders share. It is empty until there is a world. */
+  private readonly noise: Data3DTexture;
   private readonly towns = new Set<Town>();
   /** The settlement, and the only one unless two futures are compared. */
   readonly town: Town;
@@ -738,6 +756,11 @@ export class Stage {
     });
     this.programs = new Programs(this.renderer);
     this.programs.onReady = () => this.onChange();
+    this.firstDraws = new FirstDraws(
+      this.renderer,
+      (one) => this.programs.isReady(one),
+      (one) => this.programs.numberOf(one),
+    );
     this.programs.onRefusal = (reason) => this.onRefusal(reason);
     takeFirstCorner(this.renderer.getContext());
     this.renderer.autoClear = false;
@@ -760,10 +783,11 @@ export class Stage {
       MOTIONS.forget();
       this.pages?.forget();
       this.programs.forget();
-      if (this.foresees && this.world) this.programs.prepare(this.allPrograms(this.world));
+      this.firstDraws.forget();
+      if (this.foresees && this.world) this.getReadyFor(this.world);
     });
 
-    const noise = new Data3DTexture(noiseBlock(), 64, 64, 64);
+    const noise = new Data3DTexture(null, NOISE_SIDE, NOISE_SIDE, NOISE_SIDE);
     noise.format = RGBAFormat;
     noise.type = UnsignedByteType;
     noise.wrapS = noise.wrapT = noise.wrapR = RepeatWrapping;
@@ -771,7 +795,7 @@ export class Stage {
     noise.magFilter = LinearFilter;
     noise.generateMipmaps = true;
     noise.unpackAlignment = 1;
-    noise.needsUpdate = true;
+    this.noise = noise;
 
     const value = <T>(initial: T): IUniform<T> => ({ value: initial });
     this.shared = {
@@ -1279,6 +1303,11 @@ export class Stage {
     set('uSeaColor', vector(look.sea.color));
     set('uIceColor', vector(look.sea.iceColor));
     if (world.sea) this.shared.uChop!.value ??= chopTexture();
+    if (!this.noise.image.data) {
+      // Not before the first world, because the page is still waiting for the worker that makes it.
+      this.noise.image.data = noiseBlock();
+      this.noise.needsUpdate = true;
+    }
     const { footing, wind, windMetersPerSecond, middle } = world.surface;
     const [feel, snowFeel, windFeel] = feelUniforms(footing, look.surfaceBar);
     set('uFeel', feel);
@@ -1387,7 +1416,7 @@ export class Stage {
           : this.materials.nearTerrain,
       );
     for (const town of this.towns) town.forget();
-    if (this.foresees) this.programs.prepare(this.allPrograms(world));
+    if (this.foresees) this.getReadyFor(world);
   }
 
   /**
@@ -1402,6 +1431,121 @@ export class Stage {
     this.renderer.debug.checkShaderErrors = false;
   }
 
+  /** Sends all programs of a world to the card, and has each of them draw once when it is done. */
+  private getReadyFor(world: WorldData): void {
+    this.programs.prepare(this.allPrograms(world));
+    this.firstDraws.expect(this.firstUses(world));
+    this.eyes.expect([...this.groundPrograms(world), ...this.samples]);
+    this.eyesAsked = false;
+    this.eyes.isReady = (one) => this.canDraw(one);
+    this.eyes.onWish = (materials) => this.programs.prepare(materials);
+  }
+
+  /**
+   * Draws out of sight with one program that no picture has used yet. The page calls it after each
+   * picture, with the milliseconds since the one before. When the world is ready, the other eyes follow.
+   */
+  warmUp(elapsed: number): void {
+    // A picture that came late may have waited for the last of these draws.
+    if (elapsed > LATE_PICTURE && this.rest === 0) this.rest = PICTURES_OF_REST;
+    if (this.rest > 0) this.rest -= 1;
+    if (this.rest === 0 && this.firstDraws.draw(1) === 0) this.askForEyes();
+  }
+
+  /** Does as much of the same as fits into `most` milliseconds, while a still picture covers the page. */
+  async warmUpBehind(most: number): Promise<void> {
+    const end = performance.now() + most;
+    while (this.firstDraws.isCold && performance.now() < end) {
+      const drawn = this.firstDraws.draw(4);
+      // Programs that no first picture needs may still be on their way.
+      if (drawn === 0 && !this.programs.isBusy) return;
+      await this.drawn(Math.max(end - performance.now(), 0));
+    }
+  }
+
+  private askForEyes(): void {
+    const { world, firstDraws, programs, eyes } = this;
+    if (!world || !this.foresees || this.eyesAsked) return;
+    if (programs.isBusy || firstDraws.isCold) return;
+    this.eyesAsked = true;
+    const { eye, laid, ground, copies, screen } = (this.tiny ??= this.tinyThings());
+    const uses: Use[] = [];
+    for (const { inside, over } of eyes.foreseen()) {
+      programs.prepare([...inside, over]);
+      const isThing = (one: RawShaderMaterial): boolean =>
+        one.vertexShader.includes('in vec4 trait;');
+      for (const material of inside)
+        for (const corners of isThing(material) ? copies : [ground])
+          uses.push({ material, corners, way: isThing(material) ? 'many' : 'one', into: eye });
+      uses.push({ material: over, corners: screen, way: 'one', into: laid });
+    }
+    firstDraws.expect(uses);
+  }
+
+  private tinyThings() {
+    const picture = { type: HalfFloatType, depthBuffer: false };
+    const { nearGround, quality } = this;
+    return {
+      scene: new WebGLRenderTarget(8, 8, {
+        type: HalfFloatType,
+        samples: quality.samples,
+        depthTexture: new DepthTexture(8, 8, FloatType),
+      }),
+      eye: this.eyes.imageForScene(8, 8),
+      laid: new WebGLRenderTarget(8, 8, picture),
+      composed: new WebGLRenderTarget(8, 8, { ...picture, depthBuffer: true }),
+      shadow: this.depthTarget(8, 8),
+      ground: tinyLike(nearGround.mesh.geometry),
+      copies: tinyCopies(),
+      screen: tinyLike(wholeScreen()),
+      layers: new Map(
+        this.town.settledLayers.map((one) => [one.material as Material, tinyLike(one.geometry)]),
+      ),
+    };
+  }
+
+  /** How each program of a world is used, in the order in which the eye comes to it. */
+  private firstUses(world: WorldData): Use[] {
+    const { scene, laid, composed, shadow, ground, copies, screen, layers } = (this.tiny ??=
+      this.tinyThings());
+    const { terrainDepth } = this.materials;
+    const things = [...this.samples, this.depthSample];
+    const isLine = (one: Material): boolean => (one as RawShaderMaterial).defines?.BAR === 'FAR';
+    return [
+      ...this.groundPrograms(world).map((material): Use => ({
+        material,
+        corners: ground,
+        way: 'one',
+        into: scene,
+      })),
+      { material: terrainDepth, corners: ground, way: 'one', into: shadow },
+      ...things.flatMap((material) =>
+        copies.map((corners): Use => ({
+          ...{ material, corners, way: 'many' },
+          into: material === this.depthSample ? shadow : isLine(material) ? composed : scene,
+        })),
+      ),
+      ...[...layers].map(([material, corners]): Use => ({
+        material,
+        corners,
+        way: 'one',
+        into: laid,
+      })),
+      { material: this.lensMaterial, corners: screen, way: 'one', into: composed },
+    ];
+  }
+
+  /** What draws the ground of a world, from far away and from nearby. */
+  private groundPrograms(world: WorldData): Material[] {
+    const all = this.allPrograms(world) as RawShaderMaterial[];
+    const { terrainDepth } = this.materials;
+    return all.filter(
+      (one) =>
+        one !== terrainDepth &&
+        (one.vertexShader === TERRAIN_VERTEX || one.vertexShader === OPEN_SEA_VERTEX),
+    );
+  }
+
   /** Resolves when the first picture of this planet can be drawn, or at once if the page waits. */
   async ready(): Promise<void> {
     const { world, weatherMap } = this;
@@ -1411,6 +1555,23 @@ export class Stage {
       this.drawWeather(WEATHER_STRIPS);
       await new Promise((done) => setTimeout(done));
     }
+  }
+
+  /**
+   * Resolves when the card has drawn everything that it was asked for, or after `most` milliseconds.
+   * What it has not drawn yet would come into the picture late, on a page that already shows it.
+   */
+  async drawn(most = 3000): Promise<void> {
+    const gl = this.renderer.getContext() as WebGL2RenderingContext;
+    const mark = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    if (!mark) return;
+    gl.flush();
+    const end = performance.now() + most;
+    while (performance.now() < end && !gl.isContextLost()) {
+      await new Promise((done) => setTimeout(done, 10));
+      if (gl.getSyncParameter(mark, gl.SYNC_STATUS) === gl.SIGNALED) break;
+    }
+    gl.deleteSync(mark);
   }
 
   private drawWeather(strips?: number): void {
@@ -1424,6 +1585,12 @@ export class Stage {
       !this.foresees ||
       this.allPrograms(this.world).every((one) => this.canDraw(one))
     );
+  }
+
+  /** Whether each of those programs has also drawn once, so that no picture on the way waits for one. */
+  get isWarm(): boolean {
+    // The other eyes may still be on their way.
+    return !this.foresees || this.eyesAsked || !this.firstDraws.isCold;
   }
 
   /** Whether a picture may use a material. If not, its program is asked for, so the answer changes. */
@@ -1658,7 +1825,7 @@ export class Stage {
       ...{ uSize, uWalls },
       uSuited: { value: 'suited' in model ? 1 : 0 },
       uHood: { value: 'suited' in model ? hoodOf(model) : new Vector2(-1, 0) },
-      ...(!model.hosted && 'levels' in model && lampUniforms(model)),
+      ...(!model.hosted && lampUniforms('levels' in model ? model : null)),
     };
     const material = (
       defines: Record<string, string | number>,
