@@ -7,7 +7,6 @@
  * Production Ready Sky and Atmosphere Rendering Technique".
  */
 
-import { bentAround } from './grains.ts';
 import type { Look } from './look.ts';
 
 export interface AirTable {
@@ -387,7 +386,6 @@ function glancer(
   model: AirModel,
   transmittance: AirTable,
   scatter: AirTable,
-  bent: readonly [number, number, number, number] = [0, 0, 0, 0],
 ): (r: number, sine: number, mu: number, angle: number) => Triple {
   const steps = 16;
   const { bottom, look } = model;
@@ -403,13 +401,7 @@ function glancer(
     const cosine = dx * flat + mu * sine;
     const reach = model.exit(r, mu);
     const gasPhase = (3 / (16 * Math.PI)) * (1 + cosine * cosine);
-    const phases = look.haze.forward.map((forward, c) => {
-      const through = hazePhase(forward, cosine);
-      const g = bent[c]!;
-      const around = (1 - g * g) / (4 * Math.PI * Math.pow(1 + g * g - 2 * g * cosine, 1.5));
-      const albedo = look.haze.albedo[c]!;
-      return bent[3] > 0 ? (bent[3] * around + Math.max(albedo - bent[3], 0) * through) / albedo : through;
-    });
+    const phases = look.haze.forward.map((forward) => hazePhase(forward, cosine));
     total.fill(0);
     through.fill(1);
     let before = 0;
@@ -437,50 +429,6 @@ function glancer(
     }
     return total;
   };
-}
-
-/**
- * What clouds that still see a star send to an upright face that looks toward it, per unit of starlight. Each
- * place of the sky up to 60 degrees high holds a cloud in as many cases as clouds cover the planet, and the
- * farther away it hangs on that side, the higher the star stands over it.
- */
-export function burningClouds(look: Look, tables: AirTables, sine: number): Triple {
-  const model = new AirModel(look);
-  const { base, coverage } = look.cloud;
-  const sum: Triple = [0, 0, 0];
-  const light: Triple = [0, 0, 0];
-  const depth = Math.asin(Math.max(-1, Math.min(1, sine)));
-  const [rises, turns] = [12, 9];
-  for (let i = 0; i < rises; i += 1)
-    for (let j = 0; j < turns; j += 1) {
-      const rise = ((i + 0.5) / rises) * (Math.PI / 3);
-      const side = ((j + 0.5) / turns - 0.5) * Math.PI;
-      const slope = Math.tan(rise);
-      const way = model.bottom * (Math.sqrt(slope * slope + (2 * base) / model.bottom) - slope);
-      const there = Math.sin(depth + (way / model.bottom) * Math.cos(side));
-      starlightAt(model, tables.transmittance, model.bottom + base, there, light);
-      // A cloud sends back half of what grazes it, evenly to all sides.
-      const seen =
-        ((0.5 * coverage) / Math.PI) *
-        Math.cos(rise) ** 2 *
-        Math.cos(side) *
-        (Math.PI / 3 / rises) *
-        (Math.PI / turns);
-      for (let c = 0; c < 3; c += 1) sum[c]! += light[c]! * seen;
-    }
-  return sum;
-}
-
-/** Light of the clear sky toward some places, each a sine above the horizon and an angle to the side of the star. */
-export function skyToward(
-  look: Look,
-  tables: AirTables,
-  sine: number,
-  places: readonly (readonly [number, number])[],
-): Triple[] {
-  const model = new AirModel(look);
-  const glance = glancer(model, tables.transmittance, tables.scatter, bentAround(look));
-  return places.map(([mu, angle]) => [...glance(model.bottom + 1, sine, mu, angle)] as Triple);
 }
 
 /** Light from the whole upper half of the sky on level ground. */
