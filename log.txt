@@ -1,24 +1,5 @@
-{"name":"Old star","worldMs":4013,"runMs":97,"outcome":{"kind":"alive","day":3650,"event":356},"structures":143}
-walk-rest-night {"ms":304,"eye":[148,13,134],"star":-0.6,"error":0,"triangles":5354993,"calls":842,"textures":15}
-walk-rest-dawn {"ms":323,"eye":[148,13,134],"star":0.04,"error":0,"triangles":5687521,"calls":898,"textures":15}
-walk-rest-noon {"ms":321,"eye":[148,13,134],"star":0.93,"error":0,"triangles":4413265,"calls":772,"textures":15}
-walk-rest-dusk {"ms":326,"eye":[148,13,134],"star":0.04,"error":0,"triangles":5679337,"calls":908,"textures":15}
-walk-street {"ms":320,"eye":[-4421,33140,-26985],"star":0.05,"error":0,"triangles":6346047,"calls":970,"textures":15}
-walk-space {"ms":100,"eye":[-4717,33140,-26935],"star":0.02,"error":0,"triangles":5941351,"calls":751,"textures":15}
-walk-air-1 {"ms":348,"eye":[-4421,33140,-26985],"star":0.05,"error":0,"triangles":5894762,"calls":903,"textures":15}
-walk-air-2 {"ms":234,"eye":[-4572,33140,-26960],"star":0.03,"error":0,"triangles":5800499,"calls":861,"textures":15}
-walk-air-3 {"ms":369,"eye":[-4619,33140,-26952],"star":0.03,"error":0,"triangles":5322088,"calls":802,"textures":15}
-{"name":"Rovelith","worldMs":4594,"runMs":119,"outcome":{"kind":"died-out","day":6950,"event":361},"structures":33}
-r112-way-1 {"ms":74,"eye":[-124842,15832,7529],"star":0.06,"error":0,"triangles":5077122,"calls":595,"textures":12}
-r112-way-2 {"ms":59,"eye":[-207326,19700,7728],"star":0.06,"error":0,"triangles":1723174,"calls":211,"textures":12}
-r112-way-3 {"ms":231,"eye":[-555483,-22887,-1737],"star":0.06,"error":0,"triangles":1738846,"calls":239,"textures":12}
-r112-way-4 {"ms":159,"eye":[-1085126,-129471,-23460],"star":0.06,"error":0,"triangles":1739698,"calls":239,"textures":12}
-{"name":"Ornyshara","worldMs":5776,"runMs":210,"outcome":{"kind":"alive","day":10950,"event":922},"structures":97}
-r674-way {"ms":202,"eye":[-1531181,-995873,-83056],"star":0.06,"error":0,"triangles":5155865,"calls":620,"textures":13}
-{"name":"Vemuth","worldMs":5997,"runMs":275,"outcome":{"kind":"alive","day":14600,"event":948},"structures":132}
-r544-life {"ms":352,"eye":[367,14,35],"star":0.68,"error":0,"triangles":5462848,"calls":826,"textures":15}
-r544-life-space {"ms":142,"eye":[33048,40590,6046],"star":0.68,"error":0,"triangles":5709684,"calls":844,"textures":15}
-{"name":"Orgoma","worldMs":5949,"runMs":220,"outcome":{"kind":"alive","day":14600,"event":863},"structures":80}
-r83-life {"ms":215,"eye":[37,11,306],"star":0.63,"error":0,"triangles":5055515,"calls":814,"textures":15}
-{"name":"Talave","worldMs":4205,"runMs":136,"outcome":{"kind":"died-out","day":8960,"event":1166},"structures":59}
-r161-fire {"ms":189,"eye":[83,13,186],"star":0.42,"error":0,"triangles":5159812,"calls":783,"textures":15}
+
+> space-colony-simulation@0.0.0 shaders
+> node tools/shaders.ts
+
+269 of 269 programs compile and link, with 15 textures at most, in 14 s (49 s for 4 browsers together).
