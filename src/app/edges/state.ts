@@ -5,7 +5,6 @@
 
 import type { Planet } from '../../core/planet/parameters.ts';
 import type { PlanetFacts } from '../../core/planet/physics.ts';
-import type { Work } from '../../view/work.ts';
 import { make } from '../dom.ts';
 import { Globe } from '../frost/globe.ts';
 import { icon } from '../frost/icons.ts';
@@ -27,7 +26,7 @@ export class State {
   readonly pane: Pane;
   /** Opens the world. */
   readonly worldKey: HTMLButtonElement;
-  private readonly globe: Globe;
+  private readonly globe = new Globe(18);
   private readonly name = make('span', { class: 'world-name' });
   /** What the place is like, for whoever has not landed yet. It stands on the sky, without glass. */
   private readonly welcome = make(
@@ -50,13 +49,11 @@ export class State {
   /** `makeRoom` runs before the past of a reading opens, because the world stands in that place. */
   constructor(
     room: Room,
-    work: Work,
     all: Readings,
     reach: Reach,
     openWorld: (key: HTMLElement) => void,
     makeRoom: () => void,
   ) {
-    this.globe = new Globe(18, work);
     this.all = all;
     this.makeRoom = makeRoom;
     this.worldKey = key({

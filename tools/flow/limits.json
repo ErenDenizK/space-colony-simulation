@@ -9,7 +9,6 @@
     "cardMegabytes": 850
   },
   "open": { "still": 1500, "silent": 2000, "firstSeconds": 7, "megabytes": 3 },
-  "land on Maren": { "megabytes": 13 },
   "second visit": { "still": 1500, "silent": 2000, "firstSeconds": 7 },
-  "whole walk": { "megabytes": 32 }
+  "whole walk": { "megabytes": 20 }
 }

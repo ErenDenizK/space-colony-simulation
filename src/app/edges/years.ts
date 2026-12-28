@@ -143,7 +143,7 @@ export class Years {
       isOpen: () => this.isOpen,
       isOver: ({ target }) => !(target instanceof Element && target.closest('.keys')),
       mean: (meant) => this.mean(meant),
-      goTo: (day) => visit.pullTo(day),
+      goTo: (day) => visit.jumpTo(day),
       pick: (light, day) => this.choose(light, day),
     });
     this.takeKeys();
@@ -389,7 +389,7 @@ export class Years {
       const way = years ?? { PageDown: -10, PageUp: 10 }[event.key];
       if (way === undefined) return;
       event.preventDefault();
-      visit.pullTo(visit.day + way * DAYS_PER_YEAR);
+      visit.jumpTo(visit.day + way * DAYS_PER_YEAR);
       mean();
     });
   }

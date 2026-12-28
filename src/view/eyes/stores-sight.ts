@@ -26,11 +26,11 @@ import type { PlanetFacts } from '../../core/planet/physics.ts';
 import type { ModelMaterials } from '../copies.ts';
 import { CATALOG, objectModel, type ObjectKind } from '../objects/catalog.ts';
 import type { ObjectModel } from '../objects/model.ts';
+import { tinyLike } from '../first-draws.ts';
 import { DECK_HEIGHT } from '../objects/rafts.ts';
 import type { Placement } from '../settlement.ts';
 import type { ColonyState } from '../../core/colony/types.ts';
 import type { Place } from '../reading.ts';
-import { atOnce } from '../work.ts';
 import type { ShownColony } from '../shown.ts';
 import type { Town } from '../town.ts';
 import { groundAt } from '../world.ts';
@@ -45,7 +45,7 @@ import {
   TRACE_FRAGMENT,
 } from './stores-shaders.ts';
 import { cratesFor, hollowRadius, iceLight, StoreRecord, STORES, type Store } from './stores.ts';
-import { CRATE, layingYards, type Spots, type Yards } from './yards.ts';
+import { CRATE, layYards, type Spots, type Yards } from './yards.ts';
 import { loadOf, ropeOf, traceOf } from './loads.ts';
 
 /** What stands so far out that the ground around it is not looked into. */
@@ -108,21 +108,17 @@ function givesOf(facts: PlanetFacts): Vector4 {
   return new Vector4(0.38 * light, 5.5, facts.water === 'ice' ? 17 : 11, 1);
 }
 
-function* layOut(
-  { state, plan, middle }: ShownColony,
-  place: Place,
-  kept?: Spots,
-): Generator<void, Laid> {
+function layOut(colony: ShownColony, place: Place, kept?: Spots): Laid {
+  const { state, plan } = colony;
   const { world, terrain, planet } = place;
   const record = new StoreRecord(state);
   const heightAt = (x: number, z: number): number => groundAt(world, terrain, x, z);
-  yield;
-  const yards = yield* layingYards(plan, record.most(), heightAt, planet.id, kept);
-  yield;
+  const yards = layYards(plan, record.most(), heightAt, planet.id, kept);
   const centers = [
     ...plan.placements.filter(({ kind }) => !FAR_OUT.has(kind)),
     ...STORES.flatMap((store) => yards[store].filter((_, i) => i % 9 === 0)),
   ];
+  const middle = colony.middle;
   const half = Math.min(
     1100,
     CLEAR.none + Math.max(100, ...centers.map(({ x, z }) => Math.max(Math.abs(x), Math.abs(z)))),
@@ -212,6 +208,7 @@ export class StoresSight implements Sight {
   private readonly crate: RawShaderMaterial;
   private readonly trace: RawShaderMaterial;
   readonly drawsExtra: readonly RawShaderMaterial[];
+  readonly extraCorners = tinyLike(ropeOf());
 
   /** `materials` holds what draws the light of each object that has been drawn so far. */
   constructor(
@@ -243,21 +240,7 @@ export class StoresSight implements Sight {
       blendDst: OneFactor,
     });
     this.drawsExtra = [this.crate, this.trace];
-  }
-
-  prepare(colony: ShownColony, { place }: Moment): Generator<void, unknown> | null {
-    return this.laid.has(colony.state) ? null : this.lay(colony, place);
-  }
-
-  /** Lays out what never changes about a colony. */
-  private *lay(colony: ShownColony, place: Place): Generator<void, Laid> {
-    const { state } = colony;
-    const settlers = state.people.slice(0, 6).map(({ name }) => name);
-    const key = [place.planet.id, ...settlers].join();
-    const laid = yield* layOut(colony, place, this.spots.get(key));
-    this.laid.set(state, laid);
-    this.spots.set(key, laid.yards.spots);
-    return laid;
+    this.extraCorners.setAttribute('crate', new InstancedBufferAttribute(new Float32Array(4), 4));
   }
 
   tell(colony: ShownColony, { place, day }: Moment): void {
@@ -265,7 +248,14 @@ export class StoresSight implements Sight {
     let told = this.towns.get(town);
     if (told?.state !== state) {
       this.forget(town);
-      const laid = this.laid.get(state) ?? atOnce(this.lay(colony, place));
+      let laid = this.laid.get(state);
+      if (!laid) {
+        const settlers = state.people.slice(0, 6).map(({ name }) => name);
+        const key = [place.planet.id, ...settlers].join();
+        laid = layOut(colony, place, this.spots.get(key));
+        this.laid.set(state, laid);
+        this.spots.set(key, laid.yards.spots);
+      }
       told = { state, laid, key: '', gives: givesOf(place.facts), plot: null, ...this.pile(laid) };
       this.towns.set(town, told);
     }
