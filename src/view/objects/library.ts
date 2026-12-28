@@ -6,6 +6,7 @@ import { decodeCorners } from './corners.ts';
 import type { JointsEntry, LevelEntry } from './manifest.ts';
 import { meshOf, type Level, type ModelJoints, type ObjectModel } from './model.ts';
 import { MOTIONS } from './motions.ts';
+import { decodeLayers, setOutline, type KnownOutline, type OutlineEntry } from './outline.ts';
 import { decodeTracks } from './tracks.ts';
 
 /** Reads a file of meshes. Tests read from the disk instead. */
@@ -22,12 +23,14 @@ export function setReader(reader: Reader): void {
 }
 
 const files = new Map<string, Promise<ArrayBuffer>>();
-const listeners = new Set<() => void>();
+/** What has arrived: a mesh, how a model moves, or null for something that no picture draws. */
+export type Arrival = Level | ModelJoints | null;
+const listeners = new Set<(what: Arrival) => void>();
 let waiting = 0;
 let answered = 0;
 
-/** Calls back whenever a mesh has arrived. */
-export function onArrival(listener: () => void): void {
+/** Calls back whenever something has arrived. */
+export function onArrival(listener: (what: Arrival) => void): void {
   listeners.add(listener);
 }
 
@@ -51,12 +54,12 @@ async function unpacked(bytes: ArrayBuffer): Promise<Uint8Array> {
   return new Uint8Array(await new Response(stream).arrayBuffer());
 }
 
-/** Reads one part of a file. */
+/** Reads one part of a file, or all of it without a length. */
 async function fetchPart({
   file,
-  start,
-  length,
-}: Pick<LevelEntry, 'file' | 'start' | 'length'>): Promise<Uint8Array> {
+  start = 0,
+  length = Infinity,
+}: Pick<LevelEntry, 'file'> & Partial<LevelEntry>): Promise<Uint8Array> {
   let bytes = files.get(file);
   if (!bytes) {
     bytes = read(file);
@@ -67,24 +70,32 @@ async function fetchPart({
   return unpacked((await bytes).slice(start, start + length));
 }
 
-/** Returns a function that asks for something once, and again later if that fails. */
-function asking<T>(load: () => Promise<T>, take: (found: T) => void): () => void {
+/**
+ * Returns a function that asks for something once, and again later if that fails. `take` keeps what
+ * was found, and returns it as others know it.
+ */
+function asking<T>(load: () => Promise<T>, take: (found: T) => Arrival): () => void {
   let asked = false;
   return () => {
     if (asked) return;
     asked = true;
     waiting += 1;
     load()
-      .then(take, (reason: unknown) => {
-        console.warn('An object did not load.', reason);
-        // Another try later. Until then, a coarser mesh stands in.
-        setTimeout(() => (asked = false), 4000);
-      })
       .finally(() => {
         waiting -= 1;
         answered += 1;
-        for (const listener of listeners) listener();
-      });
+      })
+      .then(
+        (found) => {
+          const what = take(found);
+          for (const listener of listeners) listener(what);
+        },
+        (reason: unknown) => {
+          console.warn('An object did not load.', reason);
+          // Another try later. Until then, a coarser mesh stands in.
+          setTimeout(() => (asked = false), 4000);
+        },
+      );
   };
 }
 
@@ -96,6 +107,7 @@ function levelOf(entry: LevelEntry): Level {
       async () => meshOf(decodeCorners(await fetchPart(entry))),
       (mesh) => {
         level.mesh = mesh;
+        return level;
       },
     ),
   };
@@ -114,10 +126,27 @@ function jointsOf(entry: JointsEntry): ModelJoints {
       async () => decodeTracks(await fetchPart(entry)),
       (tracks) => {
         joints.address = MOTIONS.add(tracks);
+        return joints;
       },
     ),
   };
   return joints;
+}
+
+function knownOutline({ foot, ends, contact }: OutlineEntry): KnownOutline {
+  const outline: KnownOutline = {
+    ...{ foot, ends, contact: contact ? undefined : null },
+    request: asking(
+      async () => decodeLayers(await fetchPart({ file: contact!.file })),
+      (image) => {
+        outline.contact = { middle: contact!.middle, half: contact!.half, image };
+        // Nobody asks for the file again.
+        files.delete(contact!.file);
+        return null;
+      },
+    ),
+  };
+  return outline;
 }
 
 /**
@@ -141,7 +170,7 @@ export function versionsOf(name: string): string[] {
 export function designedModel(id: string): ObjectModel {
   const entry = manifest[id];
   if (!entry) throw new Error(`No object is called "${id}".`);
-  const { low, high, lamps, windows, stands, outside, levels, joints, door, bulk } = entry;
+  const { low, high, lamps, windows, stands, outside, levels, joints, door, bulk, outline } = entry;
   const model: ObjectModel = {
     // The origin is where a thing stands, so its space reaches equally far to both sides.
     width: 2 * Math.max(-low[0], high[0]),
@@ -157,5 +186,6 @@ export function designedModel(id: string): ObjectModel {
     door: door ?? null,
   };
   if (bulk !== undefined) setBulk(model, bulk);
+  setOutline(model, knownOutline(outline));
   return model;
 }

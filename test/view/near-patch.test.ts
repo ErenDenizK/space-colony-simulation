@@ -1,4 +1,4 @@
-import { Material, Vector3, Vector4, type WebGLRenderer } from 'three';
+import { Material, Vector3, Vector4, type WebGLRenderer, type WebGLRenderTarget } from 'three';
 import { describe, expect, it } from 'vitest';
 import {
   GroundMap,
@@ -147,8 +147,12 @@ describe('the map of what has settled', () => {
   function mapWithCount() {
     const shared = { uNoise: { value: null }, uWind: { value: null } };
     let drawn = 0;
+    /** Share of a tile that the last drawing has touched. */
+    let share = 0;
     const renderer = {
-      ...{ setRenderTarget: () => {}, setClearColor: () => {}, clear: () => {} },
+      ...{ setClearColor: () => {}, clear: () => {} },
+      setRenderTarget: ({ scissor, height }: WebGLRenderTarget) =>
+        (share = (scissor.z * scissor.w) / height ** 2),
       render: () => (drawn += 1),
     } as unknown as WebGLRenderer;
     const map = new GroundMap(renderer, shared, 64);
@@ -165,7 +169,7 @@ describe('the map of what has settled', () => {
       act();
       return drawn - before;
     };
-    return { map, set, count };
+    return { map, set, count, shareOf: () => share };
   }
 
   it('is drawn anew only when something in it has changed', () => {
@@ -176,8 +180,26 @@ describe('the map of what has settled', () => {
     set(0, 100);
     expect(count(() => map.prepare(near))).toBe(0);
     set(0, 101);
-    expect(count(() => map.prepare(near))).toBe(2);
+    // Nothing has changed around the eye.
+    expect(count(() => map.prepare(near))).toBe(1);
     expect(count(() => map.prepare({ ...near, x: 5 }))).toBe(1);
+  });
+
+  it('is drawn only where something has changed', () => {
+    const { map, set, count, shareOf } = mapWithCount();
+    const near = { x: 0, z: 0, half: 40 };
+    set(-300, 0, 300);
+    expect(map.prepare(near)).toEqual([[-Infinity, -Infinity, Infinity, Infinity]]);
+    expect(shareOf()).toBe(1);
+    set(-300, 0, 301);
+    let areas: ReturnType<typeof map.prepare> = [];
+    expect(count(() => (areas = map.prepare(near)))).toBe(1);
+    expect(shareOf()).toBeLessThan(0.3);
+    expect(Math.min(...areas.map(([left]) => left))).toBeGreaterThan(100);
+    expect(map.prepare(near)).toEqual([]);
+    map.forget();
+    expect(count(() => map.prepare(near))).toBe(2);
+    expect(shareOf()).toBe(1);
   });
 
   it('keeps the squares of others until something changes there', () => {

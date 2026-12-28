@@ -286,15 +286,3 @@
 .edges input[type='checkbox']:checked::after {
   transform: translateX(10px);
 }
-
-/* ---------------------------------------------------------------------------------------------- */
-/* Fingers */
-
-.fingers .key.tab,
-.fingers .absent .key {
-  height: 38px;
-}
-
-.fingers :is(.dial-hand, .dial-choice) {
-  height: 44px;
-}
