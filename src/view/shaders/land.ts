@@ -95,6 +95,7 @@ void main() {
   // lumps of a hand's height would become a net of black and white. Dust creeping down has worn them away.
   relief = 1.0 - 0.8 * smoothstep(0.06, 0.3, length(craters.slope)) * smoothstep(0.05, 0.2, skin.foot);
 #endif
+  relief = 0.0;
   vec2 rises = page.rises * relief * (1.0 + 1.5 * region);
   vec3 n = unleveled(normalize(vec3(-rises.x, 1.0, -rises.y)), up);
   n = normalize(mix(n, up, flatter));
