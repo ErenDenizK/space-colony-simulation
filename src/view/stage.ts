@@ -54,24 +54,13 @@ import {
   type Texture,
 } from 'three';
 import { clamp, lerp, smoothstep } from '../core/math.ts';
-import type { Planet } from '../core/planet/parameters.ts';
-import type { PlanetFacts } from '../core/planet/physics.ts';
 import type { Unseen } from '../core/planet/unseen.ts';
-import { bandFront, wayOf } from '../core/planet/weather-course.ts';
-import {
-  bandAt,
-  frontOf,
-  lightBeneath,
-  tornOver,
-  turnedBy,
-  type Front,
-} from '../core/planet/weather-systems.ts';
 import { RandomStream } from '../core/random.ts';
 import { AIR_TABLES, lightAtSite, sidesOf, type AirTables } from './air.ts';
 import { Eyes } from './eyes/eyes.ts';
 import { towersAround } from './aloft.ts';
 import { Bodies, type BodySight, type ShownBody } from './bodies.ts';
-import { cloudGrowth, openToward, tornRank } from './clouds.ts';
+import { cloudGrowth } from './clouds.ts';
 import type { ModelMaterials } from './copies.ts';
 import { openedFor, openSeaShare } from './exposure.ts';
 import { takeFirstCorner } from './first-corner.ts';
@@ -153,18 +142,16 @@ import { SHORE_STONES, pickStones } from './shore-stones.ts';
 import { sprayPlaces } from './spray.ts';
 import { hoodOf, suitDyes, type SuitedModel } from './suits.ts';
 import { Water } from './water.ts';
-import { airIn, hazeIn, stormCover, wetStorm, type StormAir } from './weather.ts';
-import { WeatherMap, type WeatherMoment } from './weather-map.ts';
+import { airIn, cloudsIn, hazeIn, wetStorm, type StormAir } from './weather.ts';
+import { WeatherMap } from './weather-map.ts';
 import type { Work } from './work.ts';
 import { RIDE_CELLS } from './riding.ts';
 import type { Shower } from './rain.ts';
 import { Rainfall } from './rainfall.ts';
-import { besideDay, DAY_SECONDS, LightningSky, type Lit } from './lightning.ts';
-import { bowAngles, bowBlur, throughWater } from './storm-light.ts';
 import { SURF_STEP } from './shore-mesh.ts';
 import { sandOf } from './sea-bed.ts';
 import { groundTable, TABLE_SIZE } from './ground-table.ts';
-import { directionFromSite, type Vector } from './terrain.ts';
+import { directionFromSite } from './terrain.ts';
 import { ventNumbers } from './vents.ts';
 import { afarPart, afarShare, type AfarPart } from './afar.ts';
 import { FINE_SEGMENTS, noiseBlock, type WorldData } from './world.ts';
@@ -334,20 +321,8 @@ const STORM_DIMMING = 0.42;
  * light. Below a closed cloud nothing throws a shadow, and a photographer develops such a picture
  * harder. Both chosen by looking.
  */
-const RAIN_DIMMING = 0.34;
+const RAIN_DIMMING = 0.23;
 const RAIN_CONTRAST = 0.2;
-/** Share of the light of a usual cloud that the far deeper one of a storm lets through (estimate). */
-const STORM_LETS = 0.36;
-/** Lightning that the picture can hold at once. As `FLASHES` in the pass that draws the air. */
-const MOST_FLASHES = 5;
-/**
- * Light of a usual flash one kilometer away, against what the eye is open for, near the ground and in
- * orbit. A camera that is set for the night would show a white picture, and nobody should have to look at
- * that. So a flash is held back, and the brightest one lights the land about as a gray day does.
- */
-const FLASH = { near: 1.1, orbit: 2.6, most: 0.6 };
-/** Light of the channel of a stroke itself, for one pixel that it fills. */
-const CHANNEL = 26;
 /** How far an eye takes the light below a closed cloud for white. The rest still tells of the star (estimate). */
 const CLOSED_WHITE = 0.4;
 /** Focal length of a lens with this field of view on 35 mm film, in meters. */
@@ -503,6 +478,9 @@ interface ShownAir {
   depth: number;
   tables: AirTables;
   haze: Medium;
+  clouds: ReturnType<typeof cloudsIn>;
+  /** How those clouds grow from edge to core. See `cloudGrowth`. */
+  growth: number;
   texture: DataTexture;
   /** The sea below it, or null without one. */
   water: Water | null;
@@ -720,13 +698,6 @@ export class Stage {
   private world: WorldData | null = null;
   private moltenShows = MOLTEN_SHOWS.usual;
   private storms: StormAir = [];
-  /** The front of the storms of this planet. */
-  private front: Front | null = null;
-  /** What the weather follows from at this moment. */
-  private moment: WeatherMoment = {
-    ...{ day: 0, seconds: 0, runs: 'stands', seed: 0 },
-    stormsOn: () => [],
-  };
   private seaSeconds = 0;
   private readonly airs = new Map<Town, ShownAir>();
 
@@ -829,7 +800,9 @@ export class Stage {
       uCenter: value(new Vector3(0, -1, 0)),
       uRadius: value(1),
       uThin: value(new Vector4(1, 0, 0, 0)),
-      uAirShape: value(new Vector4(1, 1, 1, 0)),
+      uAirTop: value(1),
+      uGasHeight: value(1),
+      uHazeHeight: value(1),
       uGas: value(new Vector3()),
       uHaze: value(new Vector3()),
       uHazeAlbedo: value(new Vector3()),
@@ -855,9 +828,10 @@ export class Stage {
       uDusk: value(new Vector4(1, 1, 1, 0)),
       uLowColor: value(new Vector3()),
       uShells: value([new Vector3(), new Vector3()]),
-      uVeil: value(new Vector4()),
+      uVeil: value(new Vector2()),
       uCloud: value(new Vector4()),
       uCloudColor: value(new Vector4()),
+      uCloudWorld: value(0),
       uFar: value(0),
       uAfar: value(0),
       uTones: value(new Vector4()),
@@ -993,8 +967,7 @@ export class Stage {
       uFree: value(new Vector4(1, 0, 0, 0)),
       uFreeUp: value(new Vector3(0, 1, 0)),
       uOpening: value(new Vector4()),
-      uShadeLeft: value(new Vector4(1, 0, 0, 0)),
-      uGap: value(1),
+      uShadeLeft: value(new Vector3(1, 0, 0)),
       uSkyTurn: value(new Matrix4()),
       uPixelRatio: value(1),
       uExposure: value(1),
@@ -1005,14 +978,6 @@ export class Stage {
       uCloses: value(0),
       uShower: value(new Vector4(0, 0, 0, 1)),
       uShowerSky: value(new Vector4()),
-      uThrough: value(new Vector4(1, 1, 1, 0)),
-      uBow: value(new Vector4()),
-      uSecondBow: value(new Vector4(0, 0, 0, 1)),
-      uFlash: value(new Vector4()),
-      uFlashLight: value(new Vector3()),
-      uFlashes: value(Array.from({ length: MOST_FLASHES }, () => new Vector4())),
-      uFlashColor: value(new Vector3()),
-      uStroke: value(new Vector4()),
       uShelterMatrix: value(new Matrix4()),
       uShelter: value<Texture | null>(null),
     };
@@ -1100,7 +1065,7 @@ export class Stage {
       uImage: value<Texture | null>(null),
       uGlowImage: value<Texture | null>(null),
       uGlowShare: value(0.1),
-      uContrast: value(new Vector2(1, 0)),
+      uContrast: value(1),
       uColorfulness: value(1),
       uPivot: value(0.2),
       uHalo: value(new Vector3()),
@@ -1302,15 +1267,8 @@ export class Stage {
     };
     set('uCenter', new Vector3(0, -frame.distance, 0));
     set('uRadius', look.radius);
-    set(
-      'uAirShape',
-      new Vector4(
-        look.airTop,
-        look.gas.scaleHeight,
-        look.haze.scaleHeight,
-        look.cloudWorld ? 1 : 0,
-      ),
-    );
+    set('uAirTop', look.airTop);
+    set('uGasHeight', look.gas.scaleHeight);
     set('uGas', vector(look.gas.extinction));
     (this.shared.uStrata!.value as Texture | null)?.dispose();
     this.layTexture?.dispose();
@@ -1324,9 +1282,11 @@ export class Stage {
     for (const shell of shells) shell.set(0, 1, 0);
     const thick = this.shared.uCloudColor!.value as Vector4;
     thick.set(...cloud.color, thick.w);
+    set('uCloudWorld', look.cloudWorld ? 1 : 0);
     set('uBrightBelow', 1 - openSeaShare(look));
-    this.front = null;
-    this.weatherMap.setWorld(world.clouds, null, look.radius);
+    this.weatherMap.setWorld(world.clouds, look.radius, frame.up, cloud.coverage);
+    set('uCloudMap', this.weatherMap.texture);
+    (this.shared.uShadeLeft!.value as Vector3).z = world.clouds?.turn ?? 0;
     set('uPlain', vector(look.ground.plain));
     set(
       'uDyes',
@@ -1504,13 +1464,7 @@ export class Stage {
   }
 
   private drawWeather(strips?: number): void {
-    const gl = this.renderer.getContext();
-    this.weatherMap.draw((material, target, half) => {
-      // three.js knows no way to draw into two of four channels, and does not touch this by itself.
-      if (half !== undefined) gl.colorMask(half === 0, half === 0, half === 1, half === 1);
-      this.draw(material, target);
-      if (half !== undefined) gl.colorMask(true, true, true, true);
-    }, strips);
+    this.weatherMap.draw((material, target) => this.draw(material, target), strips);
   }
 
   /** Whether nothing on the way down to a window has to be left out any more. */
@@ -1545,7 +1499,7 @@ export class Stage {
       ...(look.cloudWorld ? [] : this.twinsOf(sea ? wet : dry)),
       ...(look.cloudWorld ? [] : [own.blocks]),
       look.cloudWorld ? this.deckMaterial : this.airMaterial,
-      ...(clouds ? this.weatherMap.materials : []),
+      ...(clouds ? [this.weatherMap.material] : []),
       ...[this.shadeMaterial, this.composeMaterial, this.downMaterial, this.upMaterial],
       ...[this.lensMaterial, this.developMaterial, this.finishMaterial, this.gatherMaterial],
       this.sharpenMaterial,
@@ -2026,13 +1980,10 @@ export class Stage {
     );
     if (this.company) {
       const up = hand?.up ?? new Vector3(0, 1, 0);
-      const straight = (sine: number, to: Vector3): number => {
+      const straight = (sine: number): number => {
         const { direct, sky } = lightAtSite(look, air, look.floatHeight, sine);
         const through = luminance(direct) * Math.max(sine, 0.05);
-        // What clouds hold back on a usual night. Where they close the way to the lamp, nothing is left
-        // of its side, or it would lay a road of light on the sea below a gray sky.
-        const usual = 1 - CLOUDS_HOLD * look.cloud.coverage;
-        const clear = usual * lerp(this.lampShows(to), 1, shared.uFar!.value as number);
+        const clear = 1 - CLOUDS_HOLD * look.cloud.coverage;
         return (clear * through) / Math.max(through + luminance(sky), 1e-9);
       };
       const glows = smoothstep(0, 0.01, look.surfaceBar);
@@ -2077,191 +2028,6 @@ export class Stage {
     this.storms = storms;
   }
 
-  /** Tells what the planet is like from which its weather follows. */
-  setPlanet({ parameters }: Planet, facts: PlanetFacts): void {
-    const { world } = this;
-    if (!world) return;
-    this.front = frontOf(parameters, facts);
-    this.weatherMap.setWorld(world.clouds, facts, world.look.radius);
-    // Without the fog of a storm, its cloud is dust, and that only sparks.
-    this.lightning = new LightningSky(facts, this.mayRain ? world.surface.footing.liquid : null);
-  }
-
-  /** Lets the weather go on until the next picture. Tools that draw single pictures have it at once. */
-  setWeather(moment: WeatherMoment): void {
-    this.moment = moment;
-    if (this.foresees) this.weatherMap.follow(moment);
-    else this.weatherMap.leap(moment);
-  }
-
-  /** Whether somebody wants a picture that rests, in which nothing flashes. */
-  isStill = false;
-  private lightning: LightningSky | null = null;
-
-  /** All lightning at a moment of the weather, or at that of the last picture. */
-  private flashesAt({ day, seed, runs }: WeatherMoment, seaSeconds: number): Lit[] {
-    const { world, weatherMap, lightning } = this;
-    if (!lightning?.color || !world?.clouds || (runs === 'races' && !this.isStill)) return [];
-    const { look, frame, clouds } = world;
-    const isLiving = runs === 'lives';
-    return lightning.at({
-      ...{ seed, day, isLiving, frame },
-      second: day * DAY_SECONDS + (isLiving ? 0 : seaSeconds),
-      isStill: this.isStill,
-      shower: this.rainfall.showerOver(this.town),
-      band: this.bandOver(this.town),
-      courses: weatherMap.courses,
-      clouds,
-      turn: weatherMap.turn,
-      radius: look.radius,
-      base: look.cloud.base,
-    });
-  }
-
-  /** Whether lightning is alight, or was in the last picture, so that the next one has to be drawn. */
-  isFlashing(day: number | null, seaSeconds: number): boolean {
-    const lit = (this.shared.uFlashColor!.value as Vector3).y > 0;
-    if (lit) return true;
-    return this.flashesAt({ ...this.moment, day: day ?? this.moment.day }, seaSeconds).length > 0;
-  }
-
-  /** Lets the lightning of the moment light the clouds, and the brightest of it the land. */
-  private lightUp({ position }: EyePose): void {
-    const { shared, starDirection: star } = this;
-    const { look } = this.world!;
-    const far = shared.uFar!.value as number;
-    const color = shared.uFlashColor!.value as Vector3;
-    const ground = shared.uFlashLight!.value as Vector3;
-    const stroke = shared.uStroke!.value as Vector4;
-    color.set(0, 0, 0);
-    ground.set(0, 0, 0);
-    stroke.set(0, 0, 0, 0);
-    const lit = this.flashesAt(this.moment, this.seaSeconds);
-    if (lit.length === 0) return;
-    const { radius } = look;
-    const dark = Math.max(shared.uCloses!.value as number, this.stormOver(this.town));
-    const seen = lit
-      .map((one) => {
-        const [x, y, z] = one.at;
-        const sine = (x * star.x + (y + radius) * star.y + z * star.z) / (radius + y);
-        const power = one.power * (look.star ? besideDay(sine, dark * (1 - far)) : 1);
-        const away = position.distanceTo(new Vector3(x, y, z));
-        // From orbit all of them are as far away, and near the ground only the next ones count.
-        return { ...one, power, shows: lerp(power / (1 + (away / 6000) ** 2), power, far) };
-      })
-      .sort((a, b) => b.shows - a.shows)
-      .slice(0, MOST_FLASHES);
-    const places = shared.uFlashes!.value as Vector4[];
-    places.forEach((place, i) => {
-      const one = seen[i];
-      place.set(...(one?.at ?? [0, 0, 0]), one?.power ?? 0);
-    });
-    const spark = this.lightning!.color!;
-    const open = 1 / Math.max(this.exposureNow, 1e-9);
-    color.copy(vector(spark, lerp(FLASH.near, FLASH.orbit, far) * open));
-    // Two towns would need two of them, and both stand under one sky.
-    const main = seen.reduce((best, one) => {
-      const fall = ([x, , z]: Lit['at']): number => 1 / (x * x + z * z + 2e6);
-      return one.power * fall(one.at) > best.power * fall(best.at) ? one : best;
-    });
-    const [x, y, z] = main.at;
-    const { base } = look.cloud;
-    (shared.uFlash!.value as Vector4).set(x, y, z, Math.max(y - 0.5 * base, 0.3 * base));
-    // What is right overhead would light the land ten times as much as all others. The eye closes for it.
-    const near = 1e6 / (x * x + z * z + 1e6);
-    const held = Math.min(1, FLASH.most / Math.max(FLASH.near * main.power * near, 1e-6));
-    ground.copy(vector(spark, 2.4 * FLASH.near * open * main.power * held * (1 - far)));
-    if (main.strikes) stroke.set(CHANNEL * main.power * (1 - far), main.shape, base, 0.3 * base);
-  }
-
-  /** Radians by which the clouds go around the planet in a second now. */
-  get cloudSpeed(): number {
-    return this.weatherMap.speed;
-  }
-
-  /** How much of a storm of clouds there is over a town, from 0 to 1. */
-  private stormOver(town: Town): number {
-    return stormCover(this.world!.look, this.airOver(town).depth);
-  }
-
-  /** How far the clouds of the moment cover the sky above the town, from 0 to 1. */
-  private coveredAbove(): number {
-    const { clouds, look } = this.world!;
-    return clouds && look.floatHeight <= 0 ? 1 - this.openAt([0, 1, 0]) : 0;
-  }
-
-  /** Share of light that finds its way to the town between the clouds from a direction in its sky. */
-  private openAt(star: Vector): number {
-    const { frame, look } = this.world!;
-    const { east, up, south } = frame;
-    const { coverage } = look.cloud;
-    // Behind a shower, the deck of the storm may be torn.
-    const { tears: torn = 0, part = 0 } = this.rainfall.showerOver(this.town) ?? {};
-    const band = torn > 0 ? this.bandOver(this.town) : null;
-    const rankAt = ([a, b, c]: Vector): number => {
-      const along = (axis: 0 | 1 | 2): number => east[axis] * a + up[axis] * b + south[axis] * c;
-      const rank = this.weatherMap.rankAt([along(0), along(1), along(2)]);
-      return torn > 0 && band
-        ? tornRank(rank, coverage, torn * tornOver(band, part, [a, b, c]))
-        : rank;
-    };
-    return openToward(rankAt, look, star);
-  }
-
-  /** How far a lamp of the night sky is seen from the town, from 0 to 1, between the clouds before it. */
-  private lampShows({ x, y, z }: Vector3): number {
-    const { world, starDirection } = this;
-    // By day nobody asks for it.
-    if (!world?.clouds || world.look.floatHeight > 0 || starDirection.y > 0.1) return 1;
-    return smoothstep(0, 0.5, this.openAt([x, Math.max(y, 0.02), z]));
-  }
-
-  /**
-   * Share of the light of the star that reaches a town under clouds. A star that stands low shines in
-   * beneath the cloud above the town, if the sky is open where its light comes from. The weather there
-   * tells that, and the band of a shower of which so much has passed.
-   */
-  private lightBeneath(town: Town, part: number | null): number {
-    const { world, starDirection: star } = this;
-    if (!world?.clouds || star.y <= -0.05) return 0;
-    const open = this.openAt([star.x, star.y, star.z]);
-    const band = part === null ? null : this.bandOver(town);
-    if (part === null || !band) return open;
-    const { look } = world;
-    const along = look.radius * star.y;
-    const lies =
-      Math.sqrt(along ** 2 + (look.radius + look.cloud.base) ** 2 - look.radius ** 2) - along;
-    const { front, way } = band;
-    const reach = lies / look.radius / front.reach;
-    const [s, c] = [Math.sin(way), Math.cos(way)];
-    const ahead = (star.x * s + star.z * c) * reach;
-    const aside = front.turns * (star.x * c - star.z * s) * reach;
-    return open * lightBeneath(front, part, ahead, aside);
-  }
-
-  /** The front with which the shower over a town turns: that of the low that was nearest when it began. */
-  private bandOver(town: Town): { front: Front; way: number } | null {
-    const { front, world, weatherMap, moment } = this;
-    if (!front || !world) return null;
-    const { begins } = this.rainfall.showerOver(town) ?? {};
-    // No shower lasts for days. Whoever skims through them sees the one of another day dissolve.
-    const days = begins === undefined ? 0 : clamp(moment.day - begins / 24, 0, 2);
-    const way = world.clouds ? wayOf(world.clouds.kind.winds) : world.surface.wind;
-    return bandFront(weatherMap.courses, front, way, days);
-  }
-
-  /** Tells the shaders around which low the shower over a town turns, and how fast. */
-  private showFront(town: Town): void {
-    const { shared } = this;
-    shared.uGap!.value = 1 - this.stormOver(town);
-    const band = this.bandOver(town);
-    if (!band) return;
-    const shape = shared.uVeil!.value as Vector4;
-    shape.z = band.front.turns / band.front.reach;
-    shape.w = band.front.wound;
-    (shared.uShower!.value as Vector4).y = band.way;
-  }
-
   /** The air over a town. Each has its own, because two futures have different weather. */
   private airOver(town: Town): ShownAir {
     const known = this.airs.get(town);
@@ -2271,6 +2037,8 @@ export class Stage {
       depth: 0,
       tables: air,
       haze: look.haze,
+      clouds: look.cloud,
+      growth: cloudGrowth(look.cloud),
       texture: tablesTexture(air),
       water: sea
         ? new Water(
@@ -2302,6 +2070,8 @@ export class Stage {
     shown.depth = wanted;
     shown.tables = airIn(air, this.storms, wanted);
     shown.haze = hazeIn(look, wanted);
+    shown.clouds = cloudsIn(look, wanted);
+    shown.growth = cloudGrowth(shown.clouds);
     shown.water?.setStorm(wanted);
     fillTables(shown.texture, shown.tables);
   }
@@ -2359,7 +2129,7 @@ export class Stage {
 
   /** How far the shade of single clouds gives way to that of all of them. See `flying-star.ts`. */
   setShadeBlurred(share: number): void {
-    (this.shared.uShadeLeft!.value as Vector4).y = share;
+    (this.shared.uShadeLeft!.value as Vector3).y = share;
   }
 
   /** Moves the haze and the clouds. */
@@ -2518,11 +2288,7 @@ export class Stage {
     const { star } = look;
     const share = this.company?.starShare ?? 1;
     const sine = this.starDirection.dot(up);
-    const town = this.closedSky(airs);
-    const { lets: cloudLets, beneath } = town;
-    // Whoever has risen above such a cloud sees it by the full light of the star.
-    const closes = town.closes * (1 - aboveClouds);
-    const stands = town.stands * (1 - aboveClouds) * shade;
+    const { closes, lets: cloudLets } = this.closedSky(airs);
     let arriving = 0;
     let calm = 0;
     if (star) {
@@ -2542,30 +2308,13 @@ export class Stage {
           ])
         );
       };
-      for (const { tables } of airs) arriving += under(tables, look.cloud.coverage) / airs.length;
+      for (const { tables, clouds } of airs)
+        arriving += under(tables, clouds.coverage) / airs.length;
       calm = under(this.world!.air, look.cloud.coverage);
-      const open = arriving;
-      if (stands > 0) {
-        const below = airs.reduce((sum, air) => sum + this.lightUnderStorm(air, sine, beneath), 0);
-        const closed = (star.irradiance * share * below) / airs.length;
-        // The cloud before a low star is far brighter than the one above, and an eye turned there closes.
-        const faces = smoothstep(0.2, 0.9, toward) * smoothstep(0.65, 0.35, sine);
-        arriving = lerp(open, Math.max(closed, 0.85 * faces * open), stands);
-      }
       if (closes > 0) {
         const [r, g, b] = this.lightOnGround();
-        const below = luminance([
-          r * cloudLets[0] * star.color[0],
-          g * cloudLets[1] * star.color[1],
-          b * cloudLets[2] * star.color[2],
-        ]);
-        // Rain between a high eye and the ground hides what that star reaches down there.
-        const { w: extinction } = this.shared.uShowerSky!.value as Vector4;
-        const clear = Math.exp(-2 * extinction * Math.max(altitude, 0));
-        // An eye settles for the star itself, even if only half of it finds a gap.
-        const shines = 0.85 * Math.sqrt(beneath) * clear;
-        const closed = lerp(star.irradiance * share * below, open, shines);
-        arriving = lerp(arriving, closed, closes);
+        const below = luminance([r * star.color[0], g * star.color[1], b * star.color[2]]);
+        arriving = lerp(arriving, star.irradiance * share * cloudLets * below, closes);
       }
     }
     // Under a far, faint star the eye settles for less, so a day there still looks like a day.
@@ -2583,8 +2332,8 @@ export class Stage {
     this.daylight = clamp(Math.log10(total / night) / 2.4, 0, 1);
     // A low star makes the sky far brighter than the land, and an eye turned toward it closes.
     // Houses then stand dark in front of the glow, and their windows shine.
-    const dazzles = smoothstep(-0.4, 0.95, toward) * smoothstep(0.55, 0.1, sine);
-    const lowStar = lerp(0.6, 1, smoothstep(0.05, 0.38, sine)) * lerp(1, 0.13, dazzles);
+    const closed = lerp(0.62, 0.2, smoothstep(-0.4, 0.95, toward));
+    const lowStar = lerp(closed, 1, smoothstep(0.05, 0.38, sine));
     // A day under smog stays heavy. The sky is the lamp there, so the eye closes until it has a color,
     // and the land lies dark below it.
     const wide = (0.27 + 0.03 * look.cloud.coverage) * lerp(1, 0.55, look.smog);
@@ -2594,7 +2343,7 @@ export class Stage {
     const ground = 0.16 + pale * luminance(look.ground.plain) + 0.1 * look.ground.frost;
     // Above a closed deck, the clouds are the ground: far brighter than the land under them.
     const deck = smoothstep(0.35, 0.8, look.cloud.coverage) * (look.cloudWorld ? 0 : 1);
-    const above = Math.max(deck, town.closes, 0.5 * town.stands) * aboveClouds;
+    const above = deck * aboveClouds;
     const white = lerp(ground, 0.46, above) * lerp(1, 1 / (1 - look.cloud.coverage * 0.36), above);
     // In thick smog everything has nearly one tone, and an eye there learns to tell the rest apart.
     const thick = smoothstep(1, 4, look.haze.extinction[1] * look.haze.scaleHeight);
@@ -2629,27 +2378,26 @@ export class Stage {
     this.exposureNow = exposure;
     const develop = this.developMaterial.uniforms;
     const dusk = 0.8 * (1 - lowStar) * this.daylight;
-    const given = lerp(
-      1.27 + 0.3 * smog + 0.16 * look.cloud.coverage * this.daylight,
+    develop.uContrast!.value = lerp(
+      1.27 + 0.3 * smog + 0.16 * look.cloud.coverage * this.daylight + dusk,
       ORBIT_CONTRAST,
       toDay,
     );
     // Smog has lent its contrast already.
     const flat = closes * RAIN_CONTRAST * (1 - Math.min(1, smog));
-    const contrast = given + 2.7 * veil + flat * (1 - height);
-    const lowers = dusk * (1 - toDay);
-    (develop.uContrast!.value as Vector2).set(contrast, lowers);
+    develop.uContrast!.value += 2.7 * veil + flat * (1 - height);
     // Contrast draws color out as well, except where a low star or smog has already given it enough.
+    const contrast = develop.uContrast!.value as number;
     develop.uColorfulness!.value =
       1 +
-      (contrast + lowers - 1 - 2.4 * veil) * CONTRAST_COLORS -
+      (contrast - 1 - 2.4 * veil) * CONTRAST_COLORS -
       (dusk * 0.4 + 0.2 * look.smog) * (1 - toDay);
     // What the eye has adapted to stays; what is brighter or darker moves away from it. Before a low
     // star it closes further than it adapts, so that all of the land sinks below the lights in it.
     const adaptedTo = lerp(0.05, wide * lerp(1, lowStar, 0.4), this.daylight);
     develop.uPivot!.value = lerp(adaptedTo * 0.62, ORBIT_PIVOT, toDay) * (1 - 1.1 * veil);
     this.shared.uExposure!.value = exposure;
-    this.sideTheSky(airs, sine, height, town);
+    this.sideTheSky(airs, sine, height);
     // Drops between a lamp and the eye turn a part of its light aside, by a little and often. The
     // thicker the air, the wider and the softer the light around everything bright.
     const hazy =
@@ -2751,7 +2499,7 @@ export class Stage {
     shared.uFar!.value = farShare(altitude, look);
     shared.uAfar!.value = afarShare(altitude);
     this.sinkAir(altitude);
-    (shared.uShadeLeft!.value as Vector4).x = air.shade;
+    (shared.uShadeLeft!.value as Vector3).x = air.shade;
     (shared.uFair!.value as Vector2).y =
       1 - smoothstep(FAIR_ENDS[0], FAIR_ENDS[1], air.altitude + frame.distance - look.radius);
     const opening = shared.uOpening!.value as Vector4;
@@ -2771,11 +2519,9 @@ export class Stage {
     const sheet = 1.5 * gas.scaleHeight;
     const clouds = sunkClouds(look.cloud, thinning, heights);
     // The sheet of ice keeps its distance to the clouds that it has come from.
-    const ice = shared.uVeil!.value as Vector4;
-    ice.x = veil;
-    ice.y = Math.max(
-      sunk(look.cloud.top + sheet, thinning),
-      clouds.top + (0.6 * sheet) / thinning[0],
+    (shared.uVeil!.value as Vector2).set(
+      veil,
+      Math.max(sunk(look.cloud.top + sheet, thinning), clouds.top + (0.6 * sheet) / thinning[0]),
     );
     shells.forEach(({ height, thickness, depth }, i) =>
       (shared.uShells!.value as Vector3[])[i]!.set(
@@ -2786,78 +2532,27 @@ export class Stage {
     );
   }
 
-  /**
-   * How far showers have closed the sky over the towns in the picture, what such a cloud lets through,
-   * how much of the cloud of the weather stands there, and the share of the star's light that comes in
-   * beneath the edge of both.
-   */
-  private closedSky(airs: readonly ShownAir[]): {
-    closes: number;
-    lets: Rgb;
-    stands: number;
-    beneath: number;
-  } {
-    let lets: Rgb = [1, 1, 1];
-    let [closes, stands, beneath] = [0, 0, 0];
-    const covered = this.coveredAbove();
+  /** How far showers have closed the sky over the towns in the picture, and what such a cloud lets through. */
+  private closedSky(airs: readonly ShownAir[]): { closes: number; lets: number } {
+    let [closes, lets] = [0, 1];
     for (const [town, air] of this.airs) {
-      if (!airs.includes(air)) continue;
-      const shower = this.rainfall.showerOver(town);
-      const isClosed = shower !== null && shower.closes > 0;
-      if (isClosed) {
-        closes += shower.closes / airs.length;
-        lets = this.letBy(shower);
-      }
-      stands += covered / airs.length;
-      if (isClosed || covered > 0)
-        beneath += this.lightBeneath(town, isClosed ? shower.part : null) / airs.length;
+      const shower = airs.includes(air) ? this.rainfall.showerOver(town) : null;
+      if (!shower) continue;
+      closes += shower.closes / airs.length;
+      lets = shower.cloudLets;
     }
-    return { closes, lets, stands, beneath };
-  }
-
-  /**
-   * Brightness of level ground below the standing cloud of a storm, for a star of strength 1. The
-   * shaders work it out for each place, see `weatherAt`, and the eye only has to know about how much.
-   */
-  private lightUnderStorm(
-    { tables, depth: storm }: ShownAir,
-    sine: number,
-    beneath: number,
-  ): number {
-    const { look } = this.world!;
-    const { direct, sky } = lightAtSite(look, tables, look.floatHeight, sine);
-    const color = look.star!.color;
-    const [ray, dome] = [direct, sky].map(([r, g, b]) =>
-      luminance([r * color[0], g * color[1], b * color[2]]),
-    ) as [number, number];
-    const depth = look.cloud.opticalDepth / 0.62;
-    const overcast = look.cloud.coverage * (1 - Math.exp(-0.35 * depth));
-    const falls = ray * Math.max(sine, 0);
-    const straight = ray * Math.max(sine, 0.14 * smoothstep(-0.03, 0.03, sine));
-    return (
-      dome * (1 - overcast) +
-      (falls + dome) * 0.28 * overcast * lerp(1, STORM_LETS, stormCover(look, storm)) +
-      // An eye settles for the star itself, even if only half of it finds a gap.
-      straight * Math.max(Math.exp(-0.55 * depth), 0.8 * Math.sqrt(beneath))
-    );
+    return { closes, lets };
   }
 
   /**
    * Light that went astray in the air still remembers its star. Toward a low one the sky glows in the
    * color that the long way has left, and away from it lies the color that got lost on that way.
    */
-  private sideTheSky(
-    airs: readonly ShownAir[],
-    sine: number,
-    height: number,
-    { closes, stands, beneath }: ReturnType<Stage['closedSky']>,
-  ): void {
+  private sideTheSky(airs: readonly ShownAir[], sine: number, height: number): void {
     const { look } = this.world!;
-    // Nobody can tell where the star stands behind the cloud of a shower, unless it shines in beneath it.
-    const low =
-      (1 - Math.max(closes, 0.8 * stands) * (1 - beneath)) *
-      smoothstep(0.5, 0.05, sine) *
-      smoothstep(-0.32, -0.04, sine);
+    // Nobody can tell where the star stands behind the cloud of a shower.
+    const { closes } = this.closedSky(airs);
+    const low = (1 - closes) * smoothstep(0.5, 0.05, sine) * smoothstep(-0.32, -0.04, sine);
     const share = low * (1 - look.smog) * (1 - smoothstep(0, 0.5, height));
     const tone = [0, 1, 2].map((c) => {
       let sum = 0;
@@ -2924,7 +2619,7 @@ export class Stage {
 
   /** Puts the air over a town into the shaders. */
   private breathe(town: Town): void {
-    const { texture, haze, water, depth } = this.airOver(town);
+    const { texture, haze, water, clouds, growth, depth } = this.airOver(town);
     const { cloud, low } = this.world!.look;
     const wet = wetStorm(this.world!.look, depth);
     // Heights count from the mean ground. Above a deep sea that covers it, clouds would hang so low
@@ -2936,7 +2631,7 @@ export class Stage {
     const lift = Math.max(0, ground - 0.25 * cloud.base);
     const layer = { base: cloud.base + lift, top: cloud.top + lift };
     const spread = (to: IUniform, { base, top }: typeof layer): void => {
-      const { coverage, opticalDepth } = cloud;
+      const { coverage, opticalDepth } = clouds;
       (to.value as Vector4).set(
         coverage,
         opticalDepth / Math.max((top - base) * 0.62, 1),
@@ -2946,21 +2641,19 @@ export class Stage {
     };
     spread(this.shared.uCloud!, sunkClouds(layer, this.thinning, this.world!.heights));
     spread(this.cloudsFromGround, layer);
-    (this.shared.uCloudColor!.value as Vector4).w = cloudGrowth(cloud);
-    (this.shared.uFair!.value as Vector2).x = cloud.fair;
+    (this.shared.uCloudColor!.value as Vector4).w = growth;
+    (this.shared.uFair!.value as Vector2).x = clouds.fair;
     (this.shared.uLow!.value as Vector4).set(
       low.extinction * (1 + 0.8 * wet),
       low.scaleHeight,
       low.forward,
       low.spray * (1 + 1.6 * wet),
     );
-    // Where rain falls, it hides the land by itself. Snow that the wind lifts hangs there as a fog.
-    this.shared.uFogBanks!.value = this.mayRain ? 0 : wet;
+    this.shared.uFogBanks!.value = wet;
     this.shared.uWellMixed!.value = smoothstep(0, 0.5, this.world!.look.ground.coat);
     // Wind of ordinary strength stirs about half of what it could.
     const stirred = clamp(8 * Math.sqrt(water?.uniforms.uRipple[0] ?? 0.004), 0.25, 1);
     this.rainfall.hold(town, this.seaSeconds, stirred);
-    this.showFront(town);
     this.veilByRain(town);
     if (water)
       for (const [name, value] of Object.entries(water.uniforms)) this.shared[name]!.value = value;
@@ -2970,7 +2663,7 @@ export class Stage {
     // The rim that one sees from space is thin, so dust comes down with it on the way out.
     const { hazeInSpace } = this.world!.look;
     const seen = pressed(haze, lerp(1, hazeInSpace, this.shared.uFar!.value as number));
-    (this.shared.uAirShape!.value as Vector4).z = seen.scaleHeight;
+    this.shared.uHazeHeight!.value = seen.scaleHeight;
     (this.shared.uHaze!.value as Vector3).copy(vector(seen.extinction));
     const calm = this.world!.look.haze.extinction[1];
     this.shared.uClearShare!.value = clearShare(haze.extinction[1] / Math.max(calm, 1e-12));
@@ -2994,11 +2687,11 @@ export class Stage {
   }
 
   /** What the sky sends from each side, as brightness, below a cloud that has closed so far. */
-  private skyNow(closes: number, lets: Rgb): Vector3 {
+  private skyNow(closes: number, lets: number): Vector3 {
     const { look, air } = this.world!;
     const open = lightAtSite(look, air, look.floatHeight, this.starDirection.y).sky;
     const below = this.lightOnGround();
-    const [r, g, b] = open.map((c, i) => lerp(c, below[i]! * lets[i]!, closes)) as unknown as Rgb;
+    const [r, g, b] = open.map((c, i) => lerp(c, below[i]! * lets, closes)) as unknown as Rgb;
     return new Vector3(r, g, b)
       .multiply(this.shared.uStarLight!.value as Vector3)
       .divideScalar(Math.PI)
@@ -3012,60 +2705,28 @@ export class Stage {
   private lightInDrops(town: Town): Vector3 {
     const { plain } = this.world!.look.ground;
     const [r, g, b] = plain.map((c) => 0.94 * (0.5 + 0.5 * 0.5 * c)) as unknown as Rgb;
-    const shower = this.rainfall.showerOver(town);
-    return this.skyNow(shower?.closes ?? 0, this.letBy(shower)).multiply(new Vector3(r, g, b));
-  }
-
-  /** Share of the light, for each color, that the cloud of a shower lets through. */
-  private letBy(shower: Shower | null): Rgb {
-    const { surface, facts } = this.world!;
-    const { liquid } = surface.footing;
-    if (!shower || !liquid) return [1, 1, 1];
-    return throughWater(facts, liquid, shower.peak).map(
-      (share) => share * shower.cloudLets,
-    ) as unknown as Rgb;
-  }
-
-  /** What the cloud of a shower leaves of the light, and where its rain has a bow. */
-  private colorStorm(shower: Shower | null): void {
-    const bow = this.shared.uBow!.value as Vector4;
-    const second = this.shared.uSecondBow!.value as Vector4;
-    const { look, surface } = this.world!;
-    const { liquid } = surface.footing;
-    (this.shared.uThrough!.value as Vector4).set(...this.letBy(shower), shower?.tears ?? 0);
-    bow.w = 0;
-    if (!shower || !liquid || !look.star) return;
-    const inDegrees = 180 / Math.PI;
-    bow.set(...bowAngles(liquid, 1), 0).multiplyScalar(inDegrees).w = 1;
-    const blur = bowBlur(look.star.angularRadius, shower.meanDiameter);
-    second.set(...bowAngles(liquid, 2), blur).multiplyScalar(inDegrees);
+    const { closes = 0, cloudLets = 1 } = this.rainfall.showerOver(town) ?? {};
+    return this.skyNow(closes, cloudLets).multiply(new Vector3(r, g, b));
   }
 
   /** Where the cloud of a shower is, how light it is below it, and what its rain takes from the hills. */
   private veilByRain(town: Town): void {
     const shower = this.rainfall.showerOver(town);
-    const { closes = 0 } = shower ?? {};
-    this.colorStorm(shower);
-    // Its band gathers and dissolves far from the town. It passes in an hour or two, while all other
-    // weather needs days, so for an eye in space it would only flash over the land. That eye sees the
-    // cloud of the storm that the shower comes from.
-    const shown = shower
-      ? shower.shown * bandAt(shower.part) * (1 - (this.shared.uFar!.value as number))
-      : 0;
+    const { closes = 0, cloudLets = 1, shown = 0 } = shower ?? {};
     this.shared.uCloses!.value = closes;
     // Only water on the ground asks for this light.
     const isWet = this.world!.bed || this.world!.surface.footing.wet > 0;
     (this.shared.uRainVeil!.value as Vector3).copy(
-      shower || isWet ? this.skyNow(closes, this.letBy(shower)) : new Vector3(),
+      shower || isWet ? this.skyNow(closes, cloudLets) : new Vector3(),
     );
     const cloud = this.shared.uShower!.value as Vector4;
-    const stormy = lerp(1, STORM_LETS, this.stormOver(town));
     if (!shower || shown <= 0) {
-      cloud.set(0, 0, 0, stormy);
+      cloud.set(0, 0, 0, 1);
       return;
     }
-    cloud.set(turnedBy(shower.part), cloud.y, shown, stormy);
-    const below = this.skyNow(1, this.letBy(shower));
+    const wind = this.shared.uWind!.value as Vector2;
+    cloud.set(shower.part, Math.atan2(wind.x, wind.y), shown, cloudLets);
+    const below = this.skyNow(1, cloudLets);
     (this.shared.uShowerSky!.value as Vector4).set(below.x, below.y, below.z, shower.extinction);
   }
 
@@ -3161,17 +2822,14 @@ export class Stage {
     if (!this.world || !this.sceneTarget) return;
     // Until the first picture can be drawn, the last one stays.
     if (!this.firstPrograms(this.world).every((one) => this.canDraw(one))) return;
-    const { weatherMap } = this;
-    const strips = weatherMap.isDrawn ? weatherMap.stripsNow : WEATHER_STRIPS;
-    if (weatherMap.isDrawing) this.drawWeather(this.foresees ? strips : undefined);
-    // Whoever draws only on demand has to come back for the rest.
-    if (this.foresees && weatherMap.isChanging) this.onChange();
-    // The last picture stays until the first one can be drawn.
-    if (!weatherMap.isDrawn) return;
-    this.shared.uCloudMap!.value = weatherMap.texture;
-    const clouds = this.shared.uShadeLeft!.value as Vector4;
-    clouds.z = weatherMap.turn;
-    clouds.w = weatherMap.share + 2 * weatherMap.apart;
+    if (!this.weatherMap.isDrawn) {
+      this.drawWeather(this.foresees ? WEATHER_STRIPS : undefined);
+      if (!this.weatherMap.isDrawn) {
+        // Again the last picture stays. Whoever draws only on demand has to come back for the rest.
+        this.onChange();
+        return;
+      }
+    }
     const eye = this.aboard(pose);
     const { renderer, camera, shared } = this;
     const { look, frame } = this.world;
@@ -3229,7 +2887,6 @@ export class Stage {
       parts.map(({ town }) => this.airOver(town)),
     );
 
-    this.lightUp(eye);
     camera.position.copy(eye.position);
     camera.up.copy(eye.up);
     camera.lookAt(eye.target);
@@ -3361,7 +3018,7 @@ export class Stage {
     const clear = clearnessAt(camera.position.length(), shared.uClearShare!.value as number);
     const thinGas = look.cloudWorld ? Math.exp(-aloft / gas.scaleHeight) : 0;
     const thinHaze = look.cloudWorld
-      ? clear * Math.exp(-aloft / (shared.uAirShape!.value as Vector4).z)
+      ? clear * Math.exp(-aloft / (shared.uHazeHeight!.value as number))
       : 0;
     (shared.uNearLoss!.value as Vector3)
       .copy(shared.uHaze!.value as Vector3)
@@ -3391,9 +3048,7 @@ export class Stage {
       for (const one of late) one.visible = true;
     });
 
-    // Whoever flies above the clouds sees none of what falls from them.
-    const isBelow = away - look.radius < (shared.uCloud!.value as Vector4).w;
-    if (near && isBelow && parts.some(({ town }) => this.rainfall.showerOver(town)))
+    if (near && parts.some(({ town }) => this.rainfall.showerOver(town)))
       each(image, (town) => {
         renderer.setRenderTarget(image);
         if (!this.rainfall.programs.every((one) => this.canDraw(one))) return;

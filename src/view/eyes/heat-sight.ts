@@ -402,9 +402,9 @@ export class HeatSight implements Sight {
 
   /** Optical depth of what a storm has brought into the air, for visible light. */
   private stormOver({ world: { look } }: Place): number {
-    const { uHaze, uAirShape } = this.shared;
-    if (!uHaze || !uAirShape) return 0;
-    const now = (uHaze.value as Vector3).y * (uAirShape.value as Vector4).z;
+    const { uHaze, uHazeHeight } = this.shared;
+    if (!uHaze || !uHazeHeight) return 0;
+    const now = (uHaze.value as Vector3).y * (uHazeHeight.value as number);
     return Math.max(0, now - look.haze.extinction[1] * look.haze.scaleHeight);
   }
 
