@@ -101,7 +101,7 @@ export const passedOver = (
 ): number => armOver(front, ahead, aside, turned).part;
 
 /** The same, and the angle around the low by which the edge of the band has turned past that place. */
-function armOver(
+export function armOver(
   { wound }: Pick<Front, 'wound'>,
   ahead: number,
   aside: number,
