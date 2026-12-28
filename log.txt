@@ -1,0 +1,14 @@
+{"name":"Kadur","worldMs":4508,"runMs":153,"outcome":{"kind":"died-out","day":18190,"event":650},"structures":22}
+r428-fire-town-night {"ms":180,"eye":[83433,12208,-11458],"star":-0.53,"error":0,"triangles":4942902,"calls":702,"textures":14}
+r428-fire-graves-night {"ms":647,"eye":[83433,12208,-11458],"star":-0.53,"error":0,"triangles":5073751,"calls":741,"textures":14}
+r428-fire-town-early {"ms":248,"eye":[83433,12208,-11458],"star":-0.27,"error":0,"triangles":1297658,"calls":286,"textures":14}
+r428-fire-graves-early {"ms":282,"eye":[83433,12208,-11458],"star":-0.27,"error":0,"triangles":1378357,"calls":326,"textures":14}
+r428-fire-town-first {"ms":265,"eye":[83433,12208,-11458],"star":-0.15,"error":0,"triangles":1297658,"calls":286,"textures":14}
+r428-fire-graves-first {"ms":203,"eye":[83433,12208,-11458],"star":-0.15,"error":0,"triangles":1378297,"calls":326,"textures":14}
+{"name":"Vemushave","worldMs":4581,"runMs":92,"outcome":{"kind":"died-out","day":6790,"event":338},"structures":48}
+r768-fire-town-night {"ms":198,"eye":[61111,8920,-7521],"star":-0.53,"error":0,"triangles":4759066,"calls":691,"textures":14}
+r768-fire-graves-night {"ms":555,"eye":[61111,8920,-7521],"star":-0.53,"error":0,"triangles":4897096,"calls":701,"textures":14}
+r768-fire-town-early {"ms":197,"eye":[61111,8920,-7521],"star":-0.27,"error":0,"triangles":990095,"calls":269,"textures":14}
+r768-fire-graves-early {"ms":198,"eye":[61111,8920,-7521],"star":-0.27,"error":0,"triangles":1066174,"calls":279,"textures":14}
+r768-fire-town-first {"ms":200,"eye":[61111,8920,-7521],"star":-0.15,"error":0,"triangles":990095,"calls":269,"textures":14}
+r768-fire-graves-first {"ms":198,"eye":[61111,8920,-7521],"star":-0.15,"error":0,"triangles":1066174,"calls":279,"textures":14}
