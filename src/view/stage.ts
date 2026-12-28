@@ -973,7 +973,6 @@ export class Stage {
       uVeil: value(new Vector4()),
       uCloud: value(new Vector4()),
       uCloudColor: value(new Vector4()),
-      uBend: value(1),
       uFar: value(0),
       uAfar: value(0),
       uTones: value(new Vector4()),
@@ -1433,7 +1432,6 @@ export class Stage {
       ),
     );
     set('uGas', vector(look.gas.extinction));
-    this.shared.uBend!.value = (globalThis as any).__try?.flat ? Math.min(1, look.radius / look.gas.scaleHeight / (look.radiusKilometers / look.scaleHeightKilometers)) : 1;
     (this.shared.uStrata!.value as Texture | null)?.dispose();
     this.layTexture?.dispose();
     this.storms = [];
@@ -3141,8 +3139,7 @@ export class Stage {
     const flat = closes * RAIN_CONTRAST * (1 - Math.min(1, smog));
     const contrast = given + 2.7 * veil + flat * (1 - height);
     const lowers = dusk * (1 - toDay);
-    if ((globalThis as any).__try?.curve === 0) (develop.uContrast!.value as Vector2).set(contrast + lowers, 0);
-    else (develop.uContrast!.value as Vector2).set(contrast, lowers);
+    (develop.uContrast!.value as Vector2).set(contrast, lowers);
     // Contrast draws color out as well, except where a low star or smog has already given it enough.
     develop.uColorfulness!.value =
       1 +
@@ -3223,12 +3220,7 @@ export class Stage {
       ) as unknown as Rgb;
       // Below a closed cloud there is one light only, and an eye takes that for white, as a camera does.
       const gray = luminance(seen);
-      const wb = ((globalThis as any).__try?.wb ?? 0) * (1 - height) * smoothstep(-0.05, 0.1, sine);
-      const now = lightAtSite(look, this.world!.air, look.floatHeight, sine);
-      const noon = lightAtSite(look, this.world!.air, look.floatHeight, 0.5);
-      const ratio = [0, 1, 2].map((i) => (now.direct[i]! * 0.7 + now.sky[i]! + 1e-6) / (noon.direct[i]! * 0.7 + noon.sky[i]! + 1e-6));
-      const mid = luminance(ratio as any);
-      const tint = seen.map((c, i) => lerp(c, gray, closes * CLOSED_WHITE) * Math.pow(mid / ratio[i]!, wb)) as unknown as Rgb;
+      const tint = seen.map((c) => lerp(c, gray, closes * CLOSED_WHITE)) as unknown as Rgb;
       (this.shared.uStarLight!.value as Vector3).copy(vector(tint, star.irradiance * share));
     } else (this.shared.uStarLight!.value as Vector3).set(0, 0, 0);
     // Stars are as bright by day as by night. Only the eye closes, so they sink below the light of the

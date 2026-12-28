@@ -1427,8 +1427,6 @@ void main() {
   float dome = 3.0 / 7.0 * (1.0 + 2.0 * max(dot(ray, normalize(from)), 0.0));
   vec3 bow = uBow.w > 0.0 ? bowOf(cosine) : vec3(0.0);
   // What clouds leave of a light behind them. The march below forgets where they were.
-  float mine = dot(normalize(from), uStarDirection);
-  float bends = mix(uBend, 1.0, max(uFar, smoothstep(0.02, -0.06, mine)));
   vec4 hang = vec4(first.at, first.kept, second.at, second.kept);
   float before = 0.0;
   vec3 along[STEPS + 1];
@@ -1443,7 +1441,7 @@ void main() {
     vec3 p = from + ray * t;
     float r = length(p);
     float height = max(r - uRadius, 0.0);
-    float sine = mix(mine, dot(p, uStarDirection) / r, bends);
+    float sine = dot(p, uStarDirection) / r;
     vec3 site = p + uCenter;
     float high = airHeight(height);
     vec3 gas = gasBelow * exp(-high / uAirShape.y);
