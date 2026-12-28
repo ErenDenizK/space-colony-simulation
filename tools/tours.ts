@@ -60,7 +60,7 @@ export const TOURS: Record<string, (t: Tools) => Promise<void>> = {
     await wait(2);
     await shot('window');
     for (let i = 0; i < 2; i += 1) {
-      await press('button:has-text("Another window")');
+      await press('button[aria-label^="Another window"]');
       await wait(1.5);
       await shot('turn');
       await there();
@@ -113,7 +113,7 @@ export const TOURS: Record<string, (t: Tools) => Promise<void>> = {
     await there();
     await wait(2);
     await shot('window');
-    await press('button:has-text("Another window")');
+    await press('button[aria-label^="Another window"]');
     await wait(1.2);
     await shot('turn');
     await there();
