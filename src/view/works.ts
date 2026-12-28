@@ -1028,7 +1028,7 @@ export class Works {
     const act = this.nextAct(site);
     const wagon = site.wagon ? undefined : this.freeWagon();
     const isFetched = this.carts.all.some(({ plot }) => plot === site.plot);
-    if (wagon && !isFetched && !isDone && site.brought + this.due(site) > 0)
+    if (wagon && !isFetched && !this.isClear(site.plot) && site.brought + this.due(site) > 0)
       this.bringWagon(site, job, wagon, here);
     else if (cart && yard && owed > 0 && this.inYard > 0) this.haul(site, job, cart, here, yard);
     else if (act !== null && (site.wagon || !isFetched)) this.work(site, job, here, act);
