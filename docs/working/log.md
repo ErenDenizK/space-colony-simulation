@@ -455,10 +455,9 @@ An entry is a few lines: what happened, why, and what it cost or saved. Name the
 - **Fewer triangles did not make the picture faster.** A quarter of them went from the standing view of the town, and the time stayed within the noise. Measure with a part switched off before making it plainer.
 - **A frame that shows another home has a cause, and it need not be the obvious one.** Five loved frames had moved. Two moved only because homes vary now. The other three still moved after that was repaired, because the search for a town met deeper gullies. Comparing the places of all homes in both trees took a minute and named both causes.
 
-## 2026-12-28: The opening of the page
+## 2026-12-28: Rain that a viewer believes
 
-- **A draw that fails can spoil all that follow.** One sample of an object had a number where its shader wants a list. The triangle stayed in the scene, so every later draw failed too, and the numbers at the end still looked right. Read the errors of the page before its results.
-- **A film from a software card shows the card, not the page.** The film still showed the first picture half a minute after the page had moved on. Pictures taken one by one around a held moment showed the fade.
-- **Making something ready can cause the stop that it should prevent.** The first draws went out four at a time. On the Mac, the longest gap at the opening rose from 488 to 788 ms, and at a change of world from 75 to 325. Now there is one at a time, the next waits until the card is done, and nothing extra is drawn unless the page is calm or the eye waits for it.
-- **A number was blamed on the wrong change.** A walk with a gap of 291 ms was sent before the first draws existed, and was still explained with them. Compare the commit of a measurement with the change before naming a cause.
-- **On a slow line, the browser asks for all scripts before it reads the first line of a page.** The small picture then came last. It took 2.1 s, and 0.4 s once the scripts waited for it.
+- **A viewer who knew nothing found what thirteen still pictures had hidden.** In a film, the sky was exchanged instead of coming nearer. The cause was one number for all of the sky. Since the cloud of a shower has a place, front, light, curtain, and rear need no timing of their own.
+- **Whatever drifts needs a size that fits the pace of the page.** At a week an hour, a kilometer of a shower passes in a second. Patches of 1.7 km made the horizon flicker. No still picture shows that, but the mean brightness of each frame does.
+- **A limit on uniforms is a limit on design.** The program of the objects had not one of its 224 values to spare. What can be worked out from a texture size or an angle does not need one.
+- **Look for the reason before turning up the strength.** Splashes seemed too alike and too small. The field in which they are drawn began in front of one's feet and faded there, so the large ones were never shown.

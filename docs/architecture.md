@@ -320,7 +320,7 @@ The traces are drawn into the map of the ground (`ground-map.ts`) by the program
 
 ### What feet and weight do to the ground
 
-`ways.ts` lays the net of ways and counts who uses each of them. `prints.ts` turns the last walks into single prints and wheel tracks, which go into the tiles of `floor.ts`. It keeps them by fixed squares of the ground (`Tracks`), so a town at rest looks for none, and a tile that follows the eye only for those in the squares it had not come to yet. A page has them looked for between pictures (`work.ts`), and the old ones stay until the new ones are all there. `settling.ts` answers how deep a way, a bowl before a step, and the foot of a building lie on this world (`treadOf`), and what is left of them after some years without anybody (`tracesAfter`). `contact.ts` measures where each mesh touches the ground, so that banks follow the real wall and not its box. `sills.ts` keeps the ground below every window sill and below every floor. All of it lands in the map of the ground, which the mesh, the light, and the bodies of walkers read ([decision 0034](decisions/0034-where-people-tread.md)).
+`ways.ts` lays the net of ways and counts who uses each of them. `prints.ts` turns the last walks into single prints and wheel tracks, which go into the tiles of `floor.ts`. `settling.ts` answers how deep a way, a bowl before a step, and the foot of a building lie on this world (`treadOf`), and what is left of them after some years without anybody (`tracesAfter`). `contact.ts` measures where each mesh touches the ground, so that banks follow the real wall and not its box. `sills.ts` keeps the ground below every window sill and below every floor. All of it lands in the map of the ground, which the mesh, the light, and the bodies of walkers read ([decision 0034](decisions/0034-where-people-tread.md)).
 
 That map has two halves: one for the whole town, and a finer one for the place that the eye looks at (`nearPatch` in `ground-map.ts`). The finer half grows with the distance to that place, from 80 m across at the door to some hundred from high above. The finer mesh of `near-ground.ts` grows with it until its triangles would be only a few pixels wide. `GroundMap.squareAround` draws the same map for any other square, and `changedSince` says where it has changed.
 
@@ -333,6 +333,10 @@ A world without land has no ground to stand on, so other files lay out its town.
 ### Storms
 
 A storm is a depth of dust or cloud over the town on a day. `weather.ts` works out the light of the planet's air ahead of time for a few depths and mixes the nearest two, so a storm can rise and settle within days without a new computation. Each town has its own weather, because two futures may differ in it.
+
+Where storms are cloud and something liquid can fall, a storm brings showers. `src/core/planet/showers.ts` works out how much one holds, how long it lasts, and how far they lie apart from the heat, the air, and the sunlight of the planet and from the liquid. The seed and the day then decide by lot, so everybody sees the same shower at the same moment, and nothing about it is stored. A cloud takes the strength that the storm has when it gathers, so it never tells when the storm ends. `rains.ts` follows these showers on the page. While years pass, it shows how wet the ground is and no single shower. The cloud of a shower is a band that the wind carries over the land: `SHOWER` in `shaders/air.ts` knows for each place how much of it has passed there, and `underShower` in `passes.ts` draws it ([decision 0081](decisions/0081-storms-bring-rain.md)). `rain.ts` turns a rate into drops, and `rainfall.ts` draws them: each has a place in a box that repeats all over the world, and the eye only chooses which box it sees. A map from above, along the way of the rain, says what stays dry and where water leaves the roofs.
+
+All shallow water, from rain, damp soil, or a sea that has left its bed, goes through one account in the shaders (`wetness` in `wet.ts`) and one mirror (`waterMirror` in `passes.ts`). The programs of the ground and of the objects have no room for one more number, so `uRain` packs two numbers each into two of its four, see `rained.ts`.
 
 ### Where the eye rests
 
@@ -367,12 +371,6 @@ WebGL 2 promises 16 textures for each program, and a real card may allow no more
 three.js makes a program when something is first drawn with it, and then waits for the card. On the first visit to Mars, one such picture took nine seconds. So `src/view/programs.ts` sends all programs that a planet can need as soon as the planet is there, a few at a time, and those of the first picture first. `Stage.firstPrograms` and `Stage.allPrograms` list them, and a new material that draws the scene goes in there.
 
 Until the card is done, the last picture stays. After that, a picture leaves out what has no program yet, the ground keeps to its simple programs, and the eye waits halfway down. Nothing waits for ever: after 12 seconds without an answer, or 40 in all, everything is drawn as if it were ready. Tools do not switch this on, because each of their pictures has to be whole.
-
-A finished program is not enough on Apple cards, which build the last part at the first draw. `src/view/first-draws.ts` therefore draws one triangle without size with each of them, into tiny images of the same kind. `Stage.firstUses` lists the uses. The other eyes follow when all of that is done, and `Eyes` opens none of them before it can be drawn.
-
-### The opening
-
-The page file holds a still picture, one line of words, and a small script, `src/app/arrival/early.ts`, which `tools/arrival/plugin.ts` writes into it. `Visit` tells it each step through `window.arrival` and lets the live picture fade in once the card has drawn it. `src/view/orbit-view.ts` holds the numbers of the eye in orbit without three.js, so that both pictures agree. After a change to a planet or to how it looks from orbit, run `node tools/stills.ts` ([decision 0083](decisions/0083-the-page-opens-with-its-world.md)).
 
 `npm run land` lands on a few planets without a card and fails if a picture needed a program that nobody had foreseen. It cannot say how long a real card takes.
 
