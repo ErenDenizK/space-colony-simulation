@@ -41,7 +41,8 @@ export type Kind = 'draw' | 'test' | 'shaders' | 'flow';
 /** For a walk through the built page: what `tools/flow.ts` may be told, by the names of its options. */
 export const WALK_WORDS = {
   query: /^[\w=&.*-]{1,200}$/,
-  device: /^(laptop|tablet|large-tablet)$/,
+  // Which ones there are, the walk itself knows. It comes along with the job, and may be newer than this.
+  device: /^[a-z][a-z-]{0,30}$/,
   engine: /^(chromium|webkit)$/,
   visitor: /^(new card|comes back)$/,
   net: /^[\d.]{1,8}(\/\d{1,5})?$/,
@@ -222,22 +223,28 @@ export async function wordsSince(
   return { tip, posts };
 }
 
-/** Jobs that came after a commit of their branch, or in the last minutes if there is none. */
+/**
+ * Jobs that came after a commit of their branch, or in the last minutes if there is none. Those that the
+ * workshop does not do are only named, so that somebody hears of it.
+ */
 export async function jobsSince(
   folder: string,
   from: string | null,
   minutes: number,
-): Promise<{ tip: string | null; jobs: { sha: string; job: Job }[] }> {
+): Promise<{ tip: string | null; jobs: { sha: string; job: Job }[]; refused: string[] }> {
   const tip = await tipOf(folder, JOBS);
-  if (tip === null || tip === from) return { tip, jobs: [] };
+  const jobs: { sha: string; job: Job }[] = [];
+  const refused: string[] = [];
+  if (tip === null || tip === from) return { tip, jobs, refused };
   const oldest = Date.now() / 1000 - minutes * 60;
-  const jobs = commitsAfter(folder, tip, from)
-    .filter(({ at, title }) => title.startsWith('workshop: job ') && at >= oldest)
-    .flatMap(({ sha }) => {
-      const job = readJob(local(folder, ['show', `${sha}:${JOB_FILE}`]));
-      return job ? [{ sha, job }] : [];
-    });
-  return { tip, jobs };
+  for (const { sha, at, title } of commitsAfter(folder, tip, from)) {
+    const id = /^workshop: job ([\w-]{1,60})$/.exec(title)?.[1];
+    if (id === undefined || at < oldest) continue;
+    const job = readJob(local(folder, ['show', `${sha}:${JOB_FILE}`]));
+    if (job) jobs.push({ sha, job });
+    else refused.push(id);
+  }
+  return { tip, jobs, refused };
 }
 
 /** Reads a job, and refuses whatever the workshop does not do. */

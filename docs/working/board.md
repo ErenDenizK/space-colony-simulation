@@ -236,12 +236,9 @@ Somebody who knew nothing looked at still pictures of the first build on 28 Dece
 
 ### Open on the way to a window
 
-What a review of the flight over the roofs left open on 28 December. Turns between two windows are repaired: their look stays below 34 degrees in a second, and they lead over the hill of the lookout. The numbers come from a page that drives itself without drawing. Four turns on three worlds have been filmed on a real card since, and the first five points below come from there. **Nobody has seen a film** of two futures side by side, or with calm motion.
+What a review of the flight over the roofs left open on 28 December. Turns between two windows are repaired: their look stays below 34 degrees in a second, and they lead over the hill of the lookout. The numbers come from a page that drives itself without drawing. Four turns on three worlds have been filmed on a real card since, and the first two points below come from there. Three more faults from these films are repaired: the room that changed on Mars, the jumps on Undine, and the late start. **Nobody has seen a film** of two futures side by side, or with calm motion.
 
-- **On Mars, the old room changes while one looks at it.** About a second after the press, the light in the room is out, and when it is back, three other people are there instead of two. The eye has not moved yet.
-- **On Undine, the eye jumps twice shortly before it arrives:** down by a fifth of the picture, and up again half a second later. The cause is not known. A guess: something that keeps the eye clear of a thing switches on and off without a ramp.
 - **On Venus, a hard white glare hops over the town,** from railing to roof to post, at nearly the same place of the screen. Probably the reflection of the star on thin edges, blown up by the glow.
-- **The eye starts late:** 0.5 to 0.75 seconds after the press on Undine and Venus, and 1.6 on Mars. Until then only the name changes.
 - **Some moments are empty.** On Mars, a black wall and bare ground pass from 2.5 to 3.2 seconds, and rows of similar mounds from 3.8 to 8.3. On Venus, all homes are small and far from 3.5 to 4.6. In no picture does the eye go through anything.
 - **The look still turns fast on ways that are not a turn between two windows.** From the hill to another window it reaches 60 to 110 degrees in a second for some homes, and it takes 13 to 16 seconds in place of 11 to 12, because the way down now waits until the turn is over. Whoever leaves for space or for the hill in the first second or two of a turn can still see it leap: in 10 of 270 trials on Mars it turned faster than 150 degrees in a second, once by 38 degrees within one picture. The eye then passes right above one of the two windows. The flight back after a hand has let go reaches 130 to 580.
 - **A wheel outward at a window looks out from under the ground** for half a second. `pose()` in `camera.ts` moves the eye by a seam that grows with the distance, and does not keep it above the ground.
@@ -249,6 +246,20 @@ What a review of the flight over the roofs left open on 28 December. Turns betwe
 - **A jump to a day before the home was built, in the middle of a turn, leaves the eye before bare ground.** `leaveFloor` knows only homes that people took apart.
 - **Whoever is let go before the eye keeps the front window after the eye went to town or to orbit** (`follow` and `leave` in `shown.ts`). No harm was seen.
 - **The eye passes below the eaves of the home that it comes to**, on Titan and Maren up to 2.8 m below the ridge, and on Venus below the edge of the deck. It has to come below them somewhere. A film shows whether they fill the picture.
+
+### Seen while the eight features were drawn
+
+First pictures of [the eight features](worlds-worth-choosing.md) on 28 December showed these. Their causes were not looked for, except where a file is named.
+
+- **A volcano casts no red light** on land, houses, or stones, although it fills a large part of the picture (`r428`, `r768`).
+- **Gravestones turn flat dark blue** away from the star, and in weak light they carry patches like camouflage. This comes first, because ruins need clean stones.
+- **The cloud above a volcano billows as in thick air** on worlds with almost none (`r161`, `r768`). Shortly before sunrise its top turns white with a hard edge. `plumeOf` in `src/view/shaders/passes.ts` lights each of nine puffs by its own height, which may be the reason.
+- **Neighbor planets never showed in the sky,** even where the numbers say 1 to 1.5 degrees (`r266`, `r211`, `r71`, TRAPPIST-1e).
+- **From space, a moon has corners at its edge,** and a thin ring breaks into dashes.
+- **The foot of a far spire fades below the horizon,** like a reflection.
+- **Surf runs in stiff parallel rolls,** floes are too square, and a violet band lies on the horizon of a warm sea.
+- **With a free eye about 900 m from the town,** rocks float above the ground.
+- **From space, winter and summer look almost alike.**
 
 ## How sessions work together
 

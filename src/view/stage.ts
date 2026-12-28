@@ -304,6 +304,17 @@ export interface EyePose {
   outside?: number;
   /** Only for an eye that a visitor moves. The film stays above its town. */
   hand?: HandPose;
+  /**
+   * Only for the eye of the film: the places with which it rises and falls where a town lies on the
+   * sea. Their shares come to 1. Without them it rides whatever floats below it.
+   */
+  ridesWith?: readonly RidesWith[];
+}
+
+/** A place that an eye rides with, and how much of the motion it takes from there. */
+export interface RidesWith {
+  at: Vector3;
+  share: number;
 }
 
 /** What a free eye tells about itself, because its distance does not say how large things look. */
