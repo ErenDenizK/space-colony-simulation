@@ -151,7 +151,7 @@ describe('the depth of the clouds', () => {
   });
 
   it('grows on the card as it does here', () => {
-    expect(AIR).toContain(`float back = ${THICKEST} * pow(clamp(place, 0.0, 1.0), uCloudColor.a);`);
+    expect(AIR).toContain(`float back = ${THICKEST} * pow(clamp(place, 0.0, 1.0), uCloudGrowth);`);
     expect(AIR).toContain(`${HALFWAY.toFixed(4)} * back / (1.0 - back);`);
     const onCard = (place: number, growth: number): number => {
       const back = THICKEST * Math.pow(place, growth);

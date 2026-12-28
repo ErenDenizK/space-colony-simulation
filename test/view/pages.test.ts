@@ -103,7 +103,7 @@ describe('pages of the land', () => {
     for (let at = 0; at < book.table.length; at += 4) {
       if (book.table[at + 3] === 0) continue;
       found += 1;
-      expect(layers).toContain(book.table[at]! + 256 * (book.table[at + 1]! & 3));
+      expect(layers).toContain(book.table[at]! + 256 * book.table[at + 1]!);
     }
     expect(found).toBeLessThanOrEqual(book.pages.size);
   });
