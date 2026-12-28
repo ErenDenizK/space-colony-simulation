@@ -38,6 +38,16 @@ layout(location = 0) out vec4 outColor;
 ${MOLTEN}
 #endif
 
+/** How steeply a drift rises along x and z. The same as settledSlope, which the pages are drawn with. */
+vec2 driftSlope(vec2 at, float foot) {
+  float fine = settledShare(uSettledNear, at);
+  float e = 4.0 * mix(uSettledTown.z, uSettledNear.z, step(0.5, fine)) / float(textureSize(uSettled, 0).x);
+  float shown = 1.0 - smoothstep(1.6, 6.0, foot / e);
+  if (shown <= 0.0) return vec2(0.0);
+  return shown * vec2(settledLift(at + vec2(e, 0.0)) - settledLift(at - vec2(e, 0.0)),
+    settledLift(at + vec2(0.0, e)) - settledLift(at - vec2(0.0, e))) / (2.0 * e);
+}
+
 /** Share of a light that no ridge, stone, or drift holds back. The vector toward points to it from level ground. */
 float unshaded(float horizon, vec3 toward) {
   float climb = toward.y / max(length(toward.xz), 1e-3);
@@ -82,14 +92,25 @@ void main() {
   skin.film = page.film;
   skin.snow = page.snow;
   skin.foot = sqrt(max(min(dot(dx, dx), dot(dy, dy)), 1e-8));
-  skin.day = smoothstep(-0.02, 0.14, dot(broad, key.to));
+  vec3 even = broad;
+  if (page.snow > 0.0) {
+    // Snow glows only where the star reaches it, and that is not the far side of a drift.
+    vec2 drift = driftSlope(vPosition.xz, away / uPixelsPerRadian / sqrt(max(dot(eye, broad), 0.03)));
+    even = normalize(broad - vec3(drift.x, 0.0, drift.y));
+  }
+  skin.day = smoothstep(-0.02, 0.14, dot(even, key.to));
   // Dust does not stay on walls.
   skin.powder = (1.0 - uFeel.z) * (1.0 - page.snow) * mix(0.45, 1.0, 1.0 - smoothstep(6e-5, 2e-4, uWindFeel.z)) * (1.0 - 0.6 * uFeel.y)
     * smoothstep(0.66, 0.9, dot(n, up));
   skin.crust = page.snow * uSnowFeel.x;
   skin.lit = skin.lamp = 1.0;
-  if (uShadeFrom.w > 0.5) skin.lamp = unshaded(page.horizon, uShadeFrom.xyz - vPosition);
-  else skin.lit = mix(1.0, unshaded(page.horizon, leveled(key.to, up)), nightSharp());
+  if (uShadeFrom.w > 0.5) {
+    // The lamp behind the window draws relief only where it shines. Farther away, the light of all lamps
+    // together comes from everywhere.
+    vec3 to = uShadeFrom.xyz - vPosition;
+    float near = 1.0 - smoothstep(18.0, 26.0, length(to));
+    if (near > 0.0 && isBeforeLamp(vPosition)) skin.lamp = mix(1.0, unshaded(page.horizon, to), near * page.fresh);
+  } else skin.lit = mix(1.0, unshaded(page.horizon, leveled(key.to, up)), nightSharp() * page.fresh);
 
   vec3 color = page.color * grainsAt(at, skin.foot, skin.snow);
   if (afar > 0.0) {
@@ -119,14 +140,6 @@ void main() {
 #ifdef VENTS
   result += ember(fresh.y) + emberLit(color, n, page.open);
 #endif
-  float imaged = 0.0;
-  if (skin.film > 0.01) {
-    // A page keeps no more of a puddle than where it lies.
-    wetness = Wet(skin.film, 0.02 * skin.film, 0.0, 1.0, 1.0);
-    vec3 pool = wetLight(result, uPlain * 0.3, vec3(9.0), 0.5, 0.0, vPosition, n, up, eye, away / uPixelsPerRadian, lightAt(vPosition, up, page.open, uPlain), imaged);
-    result = pool;
-    imaged += WATER_MARK;
-  }
   // Above 1, the last number says how much of this light is a mirror image. See COMPOSE_FRAGMENT.
   outColor = vec4(result, 1.0 + imaged);
 }
