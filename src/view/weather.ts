@@ -132,6 +132,5 @@ export function airIn(calm: AirTables, storms: StormAir, depth: number): AirTabl
     scatter: mixTables(low.scatter, high.scatter, share, false),
     scatterOverDark: mixTables(low.scatterOverDark, high.scatterOverDark, share, false),
     sky: mixTables(low.sky, high.sky, share, false),
-    sides: mixTables(low.sides, high.sides, share, false),
   };
 }

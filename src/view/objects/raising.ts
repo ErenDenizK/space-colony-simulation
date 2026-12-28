@@ -7,15 +7,17 @@
  * `goingUp` in `src/view/shaders/object.ts` does the same with each corner.
  */
 
-import { BufferAttribute } from 'three';
+import { BufferAttribute, Euler, Matrix4, Vector3 } from 'three';
 import { clamp } from '../../core/math.ts';
-import type { ObjectMesh, ObjectModel } from './model.ts';
+import { meshOf, type ObjectMesh, type ObjectModel } from './model.ts';
 import { Shape, type Point } from './shape.ts';
 
 /** Not even a small part is there at once. It takes as long as one that has so far to go, in meters. */
 const LEAST = 1.2;
 /** Share of its time in which a part sets out, and in which it comes to rest. */
 export const EASE = 0.15;
+/** What is shorter than this is a knot and no bar, in meters. */
+const SHORTEST_STICK = 0.3;
 /** The steps in which a corner keeps the time at which its part begins. */
 export const STEPS = 1000;
 
@@ -49,8 +51,46 @@ export interface Turn {
 export const reached = ({ begins, takes }: Turn, share: number): number =>
   begins + takes * easedBack(share);
 
+/**
+ * What people put up in one go, from one place. Where a town builds itself while somebody watches,
+ * nothing at a scaffold moves but the parts of one such act. See `src/view/works.ts`.
+ */
+export interface Act {
+  /** Acts follow each other by this number. */
+  order: number;
+  /** The foot of the cloth beside which they stand, and the direction out of it. */
+  at: Point;
+  out: readonly [x: number, z: number];
+}
+
+/** A pole or a bar that somebody carries and puts in its place, with all that is tied to it. */
+export interface Stick {
+  /** Its two ends where it stands or lies in the end. */
+  from: Point;
+  to: Point;
+  /** The wall at which they put it up, see `Act`. */
+  act: Act;
+}
+
+/** An act with the seconds that it takes, and the bars that go up in it. */
+export interface TimedAct extends Act {
+  seconds: number;
+  sticks: readonly Stick[];
+}
+
+/** Most acts of one model. A copy knows only 63 steps between nothing and all, see `marks.ts`. */
+export const MOST_ACTS = 31;
+/** How much of a model stands after some of its acts, so that no part of it is on its way. */
+export const afterActs = (done: number, all: number): number =>
+  done >= all ? 1 : (2 * done) / (2 * MOST_ACTS + 1);
+/** Meters of work in a second, and the seconds that an act takes at least and at most. */
+const PACE = 0.55;
+const ACT_SECONDS = [6, 18] as const;
+
 /** A model whose parts go up in their turn. */
 export interface RaisedModel extends ObjectModel {
+  /** The acts in which people put it up, in their order. Empty where all of it goes on at once. */
+  acts: readonly TimedAct[];
   /** The farthest that any corner moves between two shares of the work, in meters. */
   stirs: (before: number, now: number) => number;
   /** Lets go of its meshes. They are made again for whoever asks. */
@@ -69,6 +109,12 @@ export function outOfPlane(root: Point, way: Point): Origin {
   };
 }
 
+/** How a thing that lies along x has to be turned to reach from one place to another. */
+export function stickPose(from: Point, to: Point): { heading: number; roll: number } {
+  const [x, y, z] = [to[0] - from[0], to[1] - from[1], to[2] - from[2]];
+  return { heading: Math.atan2(-z, x), roll: Math.atan2(y, Math.hypot(x, z)) };
+}
+
 interface Part extends Turn {
   /** Its first corner, and the one after its last. */
   from: number;
@@ -77,17 +123,27 @@ interface Part extends Turn {
   origin: Origin;
   /** How far its farthest corner has to go, in meters. */
   long: number;
+  act: Act | null;
+  /** The ends of a bar. What follows it without any is tied to it. */
+  ends: readonly [Point, Point] | null;
 }
 
 export class Raising {
   shape = new Shape();
   private readonly parts: Part[] = [];
+  /** The act to which the next parts belong. */
+  act: Act | null = null;
 
   /**
    * Adds what `make` draws as one part, and tells when it goes up. With the turn of another part, it
    * goes up as a piece of that one.
    */
-  part(when: number | Turn, origin: Origin, make: (shape: Shape) => void): Turn {
+  part(
+    when: number | Turn,
+    origin: Origin,
+    make: (shape: Shape) => void,
+    ends: Part['ends'] = null,
+  ): Turn {
     const from = this.shape.count;
     make(this.shape);
     const to = this.shape.count;
@@ -99,7 +155,7 @@ export class Raising {
     }
     const { begins, takes } =
       typeof when === 'number' ? { begins: Math.max(0, when), takes: Math.max(LEAST, long) } : when;
-    const part = { from, to, origin, begins, takes, long };
+    const part = { from, to, origin, begins, takes, long, act: this.act, ends };
     this.parts.push(part);
     return part;
   }
@@ -107,7 +163,13 @@ export class Raising {
   /** A round bar that grows from one end to the other. */
   bar(begins: number, from: Point, to: Point, radius: number, sides: number, end = radius): Turn {
     const way = [to[0] - from[0], to[1] - from[1], to[2] - from[2]] as const;
-    return this.part(begins, outOfPlane(from, way), (shape) => shape.bar(from, to, radius, sides, end));
+    const ends = Math.hypot(...way) > SHORTEST_STICK ? ([from, to] as const) : null;
+    return this.part(
+      begins,
+      outOfPlane(from, way),
+      (shape) => shape.bar(from, to, radius, sides, end),
+      ends,
+    );
   }
 
   /** How long all of it takes, in meters. */
@@ -115,12 +177,97 @@ export class Raising {
     return this.parts.reduce((most, { begins, takes }) => Math.max(most, begins + takes), LEAST);
   }
 
-  /** The mesh, with the place that each corner comes from and when it sets out. */
-  build(): ObjectMesh {
+  /** The acts of all parts, by their order, with when each begins and ends in meters of work. */
+  private spans(): Map<number, { act: Act; begins: number; ends: number }> {
+    const spans = new Map<number, { act: Act; begins: number; ends: number }>();
+    for (const { act, begins, takes } of this.parts) {
+      if (!act) continue;
+      const span = spans.get(act.order) ?? { act, begins: Infinity, ends: 0 };
+      span.begins = Math.min(span.begins, begins);
+      span.ends = Math.max(span.ends, begins + takes);
+      spans.set(act.order, span);
+    }
+    return new Map([...spans].sort(([a], [b]) => a - b));
+  }
+
+  get acts(): TimedAct[] {
+    return [...this.spans().values()].map(({ act, begins, ends }) => ({
+      ...act,
+      seconds: clamp((ends - begins) / PACE, ...ACT_SECONDS),
+      sticks: this.sticksOf(act.order).map(([{ ends, act: own }]) => ({
+        ...{ from: ends![0], to: ends![1], act: own! },
+      })),
+    }));
+  }
+
+  /** The bars of an act, each with the parts that are tied to it. */
+  private sticksOf(order: number): [Part, ...Part[]][] {
+    const sticks: [Part, ...Part[]][] = [];
+    for (const part of this.parts) {
+      if (part.act?.order !== order) continue;
+      if (part.ends) sticks.push([part]);
+      else sticks.at(-1)?.push(part);
+    }
+    return sticks;
+  }
+
+  /**
+   * One bar of an act alone, by the numbers of both. It begins at the origin and lies along x, so a
+   * copy of it can be held in any direction, see `stickPose`.
+   */
+  buildStick(act: number, stick: number): ObjectMesh {
+    const parts: Part[] = this.sticksOf([...this.spans().keys()][act] ?? NaN)[stick] ?? [];
+    const mesh = this.shape.build();
+    this.shape = new Shape();
+    if (parts.length === 0) return mesh;
+    const own = without(mesh, (corner) => !parts.some(({ from, to }) => corner >= from && corner < to));
+    const ends = parts[0]?.ends;
+    if (!ends) return own;
+    const { heading, roll } = stickPose(ends[0], ends[1]);
+    const back = new Matrix4()
+      .makeRotationFromEuler(new Euler(0, heading, roll, 'YXZ'))
+      .setPosition(...ends[0])
+      .invert();
+    const { position, normal } = own.geometry.attributes as Record<string, BufferAttribute>;
+    position!.applyMatrix4(back);
+    const turned = new Vector3();
+    for (let i = 0; i < normal!.count; i += 1) {
+      turned.fromBufferAttribute(normal!, i).transformDirection(back);
+      normal!.setXYZ(i, turned.x, turned.y, turned.z);
+    }
+    return own;
+  }
+
+  /**
+   * Gives every part its time in a model that goes up act by act, or in a model of one act alone.
+   * Returns which parts are in it.
+   */
+  private inActs(only: number | null): readonly Part[] {
+    const spans = this.spans();
+    const orders = [...spans.keys()];
+    if (orders.length > MOST_ACTS) throw new Error(`${orders.length} acts are too many.`);
+    return this.parts.flatMap((part) => {
+      const { begins, ends } = spans.get(part.act!.order)!;
+      const act = orders.indexOf(part.act!.order);
+      if (only !== null && act !== only) return [];
+      const long = ends - begins;
+      return only === null
+        ? { ...part, begins: (2 * act + 0.5) / (2 * MOST_ACTS + 1), takes: 1 / (2 * MOST_ACTS + 1) }
+        : { ...part, begins: (part.begins - begins) / long, takes: part.takes / long };
+    });
+  }
+
+  /**
+   * The mesh, with the place that each corner comes from and when it sets out. With the number of an
+   * act, only what goes up in that one.
+   */
+  build(only: number | null = null): ObjectMesh {
     const mesh = this.shape.build();
     const origin = new Float32Array(this.shape.count * 4);
-    const { whole } = this;
-    for (const part of this.parts) {
+    const hasActs = this.parts.some(({ act }) => act !== null);
+    const parts = hasActs ? this.inActs(only) : this.parts;
+    const whole = hasActs ? 1 : this.whole;
+    for (const part of parts) {
       // Both shares in one number below zero: the steps before it begins, and the time that it takes.
       const takes = Math.min(0.999, part.takes / whole);
       const turn = -(Math.floor((part.begins / whole) * STEPS) + takes);
@@ -130,7 +277,7 @@ export class Raising {
     mesh.geometry.setAttribute('origin', new BufferAttribute(origin, 4));
     // The mesh has its own copy of all corners, and from now on only the turns matter.
     this.shape = new Shape();
-    return mesh;
+    return only === null ? mesh : without(mesh, (corner) => origin[corner * 4 + 3] === 0);
   }
 
   /** The farthest that any corner moves between two shares of the work, in meters. */
@@ -144,4 +291,46 @@ export class Raising {
       0,
     );
   }
+}
+
+/** The same mesh without the corners that nobody needs. */
+function without({ geometry }: ObjectMesh, isLeftOut: (corner: number) => boolean): ObjectMesh {
+  const { index, groups, attributes } = geometry;
+  const rows: number[] = [];
+  const known = new Map<number, number>();
+  const parts: [number, number, number] = [0, 0, 0];
+  const corners: number[] = [];
+  for (const { start, count, materialIndex } of groups)
+    for (let i = start; i < start + count; i += 3) {
+      const three = [0, 1, 2].map((k) => index!.getX(i + k));
+      if (three.some(isLeftOut)) continue;
+      for (const corner of three) {
+        let row = known.get(corner);
+        if (row === undefined) {
+          known.set(corner, (row = rows.length));
+          rows.push(corner);
+        }
+        corners.push(row);
+      }
+      parts[materialIndex as 0 | 1 | 2] += 3;
+    }
+  const kept = <T extends Float32Array | Int8Array | Uint8Array>(name: string): T => {
+    const { array, itemSize } = attributes[name]!;
+    const next = new (array.constructor as new (length: number) => T)(rows.length * itemSize);
+    rows.forEach((corner, row) => {
+      for (let k = 0; k < itemSize; k += 1) next[row * itemSize + k] = array[corner * itemSize + k]!;
+    });
+    return next;
+  };
+  const mesh = meshOf({
+    position: kept<Float32Array>('position'),
+    normal: kept<Int8Array>('normal'),
+    paint: kept<Uint8Array>('paint'),
+    trait: kept<Uint8Array>('trait'),
+    index: Uint32Array.from(corners),
+    parts,
+  });
+  if (attributes.origin)
+    mesh.geometry.setAttribute('origin', new BufferAttribute(kept<Float32Array>('origin'), 4));
+  return mesh;
 }
