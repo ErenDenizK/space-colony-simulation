@@ -306,7 +306,7 @@ export class Floor {
     if (walks?.length === 0 && stones.length === 0 && printed.size === 0) return null;
     return (place) =>
       !walks ||
-      printed.has(`${place.x} ${place.y}`) ||
+      (printed.size > 0 && printed.has(`${place.x} ${place.y}`)) ||
       walks.some((walk) => comesTo(walk, place)) ||
       stones.some(
         ({ x, y: z, z: radius }) =>

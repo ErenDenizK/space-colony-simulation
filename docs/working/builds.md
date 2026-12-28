@@ -21,9 +21,11 @@ Milliseconds unless it says more. "First" is the limit for the first build on th
 | 19 of 20 pictures within, in each step | `slow` | 34, 34 | 100 | 210 to 416 in a town |
 | Page memory, MB | `heapMegabytes` | 500, 400 | 800 | 1091 |
 | Card memory, MB, estimate | `cardMegabytes` | 800, 450 | 850 | 818 |
-| Net: first picture, whole walk, MB | `megabytes` | 3, 20 | 3, 20 | 1, 16 |
+| Net: first picture, one town, whole walk, MB | `megabytes` | 3, 10, 20 | 3, 13, 20 | 1.5, 10 to 12, 28 to 31 |
 
 **What these numbers hide.** "Today" was measured before two repairs of the tool. `answer` ended with the next picture, even if nothing in it had changed: the landing answered in 5 ms and then stood still for 4.3 s. Now it waits for a change that belongs to the hand, so expect larger numbers. `heapMegabytes` counted garbage too, which is now collected first, so expect smaller ones. The walk has also grown by a landing on Maren, another luck, a deed, and the eyes, and takes about 23 MB instead of 16. A first picture within 4 s probably needs repair 14: building Maren alone took 8 s of the processor on a shared Linux machine, and may take 3 to 4 on the Mac.
+
+**The whole walk loads more than its 20 MB, and that is still open.** The limit comes from a walk that saw one town. Now it lands on three worlds with three ways to build. A list of all 277 files showed that none comes twice, that the second visit asks for nothing, and that packing them again saves 0.2%. 11 of 28 MB are the files with the plain meshes of 87 designs, 15 the finer ones that the way to a street and to a window asks for, and 1 the outlines. A visitor waits for one town at a time, so a landing has a limit of its own: 13 MB. Whoever measured this proposes 32 MB for the walk. Limits only become stricter here, so that takes a decision, and until then the walk says so. Only fewer or smaller levels in the files would lower both.
 
 **In a town, the card sets the pace.** One picture of Mars took 70 to 96 ms on the Mac, and 20 to 24 without its pixels (`82f5ca2`, [board](board.md)). Repairs of scripts end the stops, but only fewer pixels bring 34 ms.
 
