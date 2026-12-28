@@ -1,7 +1,7 @@
 /** Full-screen passes: air, composition, glow, and the final image. */
 
 import { GRAZED, SHEET_BELOW } from '../rim.ts';
-import { AIR, CLOUDS, LAY, SKY_SIDE, STAR_SHADOW } from './air.ts';
+import { AIR, CLOUDS, LAY, SHOWER_LENGTH, SKY_SIDE, STAR_SHADOW } from './air.ts';
 import { CLOUD_DECK } from './cloud-deck.ts';
 import { RAINED } from './rained.ts';
 import { GLINT, TREMBLE } from './wet.ts';
@@ -114,12 +114,6 @@ uniform float uFogBanks; // how much of the haze is fog of a storm, from 0 to 1
 uniform vec3 uRainVeil; // light of the sky around the town
 uniform vec4 uShowerSky; // light that comes down through the cloud of a shower from overhead and all sides, divided by pi, and what its rain takes per meter where it falls hardest
 uniform float uCloses; // how far such a cloud has closed the sky, from 0 to 1
-uniform vec4 uBow; // angles of the bow around the point opposite to the star, for red, green, and blue, in degrees, and 1 where there is one
-uniform vec4 uSecondBow; // the same after two mirrors inside of a drop, and half the width of an edge
-#define FLASHES 5
-uniform vec4 uFlashes[FLASHES]; // lightning in the clouds: where it is, in meters as the town sees it, and how bright
-uniform vec3 uFlashColor;
-uniform vec4 uStroke; // of one that comes down to the ground: how bright, luck for its shape, height at which it leaves the cloud, and its way to the side
 uniform vec3 uShells[2]; // height, thickness, optical depth
 uniform vec4 uLampPosition; // xyz, strength
 uniform mat4 uLampMatrix;
@@ -138,7 +132,6 @@ ${LAY}
 uniform vec4 uCrater; // middle of the lava lake that the town sees, and its radius, or 0
 uniform vec3 uCraterLean; // way that its steam drifts for each meter it rises
 uniform vec3 uCraterLight; // what the lake gives off
-uniform float uGap; // how far they make way for an eye that comes down: 1, or 0 in a storm
 uniform vec4 uOpening; // where a free eye looks through the clouds, and how wide they open for it, or 0
 in vec2 vUv;
 layout(location = 0) out vec4 outLight;
@@ -165,7 +158,7 @@ vec2 sphere(vec3 from, vec3 ray, float radius) {
 /** \`high\` is a height as \`airHeight\` gives it, and \`share\` what haze takes from the light on this step. */
 float hazePattern(vec3 p, float high, float share) {
   // Haze gathers in slow banks near the ground and evens out higher up.
-  float low = max(exp(-high / (uAirShape.z * 1.4)) * 1.02 - 0.02, 0.0) * smoothstep(0.0002, 0.0008, share);
+  float low = max(exp(-high / (uHazeHeight * 1.4)) * 1.02 - 0.02, 0.0) * smoothstep(0.0002, 0.0008, share);
   if (low <= 0.0) return 1.0;
   float bank = texture(uNoise, (p + uDrift) / vec3(5200.0, 2600.0, 5200.0)).g;
   if (uFogBanks > 0.0) {
@@ -184,21 +177,9 @@ float hazePattern(vec3 p, float high, float share) {
 float shaftsAt(vec3 site, float t) {
   vec2 way = showerWay();
   // The town goes by the gusts in \`showers.ts\`, and what lies far away has its own.
-  float along = showerPart(site) * showerLength() + site.y * 0.8;
+  float along = showerPart(site) * ${SHOWER_LENGTH.toFixed(1)} + site.y * 0.8;
   float dense = texture(uNoise, vec3(along / 9000.0, 0.83, dot(site.xz, vec2(-way.y, way.x)) / 2600.0)).g;
   return mix(1.0, 0.45 + 1.1 * smoothstep(0.25, 0.75, dense), smoothstep(200.0, 2500.0, t));
-}
-
-/**
- * Share of the star's light that gets past the clouds to a place below them, seen from the center of the
- * planet. As \`openToward\` in \`clouds.ts\`, which tells the eye.
- */
-float openFor(vec3 p) {
-  float along = dot(p, uStarDirection);
-  float over = uRadius + 0.5 * (uCloud.z + uCloud.w);
-  float way = sqrt(max(along * along + over * over - dot(p, p), 0.0)) - along;
-  float n = cloudWeather(p + uStarDirection * way, 700.0).x;
-  return 1.0 - smoothstep(0.0, 0.7, (n - 1.0 + uCloud.x + 0.06) / 0.46);
 }
 
 float farShadow(vec3 p) {
@@ -207,94 +188,15 @@ float farShadow(vec3 p) {
   vec2 border = abs(at.xy - 0.5) * 2.0;
   float inside = 1.0 - smoothstep(0.8, 0.98, max(border.x, border.y));
   if (inside <= 0.0 || at.z >= 1.0 || at.z <= 0.0) return 1.0;
-  return mix(1.0, starTap(3, at.xy, at.z), inside);
-}
-
-/**
- * How much of the light that a low star sends through rain drops turn toward the eye. Real rain throws most
- * of it on so nearly straight that the star only gets a wider rim. So this is a small part of it.
- */
-const float RAIN_GLOWS = 0.025;
-
-/**
- * Light that drops turn back, for each unit that they take from the beam. The numbers follow rays through a
- * ball of water with the laws of Snell and Fresnel, to about a tenth, and an edge is as soft as the disc of
- * the star and small drops make it. Half of what a drop takes is bent around it and goes on. A third is
- * left here instead, chosen by looking: an eye that has settled for a storm would see a glaring disc.
- */
-vec3 bowOf(float cosine) {
-  float a = acos(clamp(-cosine, -1.0, 1.0)) * 57.29578;
-  float wide = uSecondBow.w;
-  vec3 x = uBow.rgb - a;
-  vec3 y = a - uSecondBow.rgb;
-  vec3 first = 0.0068 + 0.068 * exp(-max(x, 0.0) / 14.0) / sqrt(max(x, 0.0) + 0.35 * wide);
-  vec3 second = 0.018 * exp(-max(y, 0.0) / 8.0) / sqrt(max(y, 0.0) + 1.4 * wide);
-  return uBow.w * 0.33 * smoothstep(150.0, 90.0, a)
-    * (0.0017 + first * smoothstep(-wide, 0.65 * wide, x) + second * smoothstep(-1.2 * wide, wide, y));
-}
-
-/** Meters over which the light of a flash falls to a third inside of a cloud, near the ground and from orbit. */
-const vec2 FLASH_REACH = vec2(1000.0, 1900.0);
-/**
- * Light of all lightning at a place in the clouds, from within. It wanders from drop to drop, so it gets
- * less with every meter and not only with the square of the way. \`lumps\` is how thin the cloud is there:
- * towers that hang before the light stay dark.
- */
-vec3 flashWithin(vec3 site, float lumps) {
-  if (uFlashColor.g <= 0.0) return vec3(0.0);
-  float reach = mix(FLASH_REACH.x, FLASH_REACH.y, uFar);
-  float sum = 0.0;
-  for (int i = 0; i < FLASHES; i++) {
-    if (uFlashes[i].w <= 0.0) break;
-    float away = length(uFlashes[i].xyz - site) / reach;
-    sum += uFlashes[i].w * exp(-away) / (0.35 + away);
+  // A star has a width, so the shade of a far rim has no sharp end in the haze. One look at the map would show
+  // its points as stairs there.
+  float wide = 4.0 / float(textureSize(uShadow, 0).x);
+  float lit = 0.0;
+  for (int i = 0; i < 4; i++) {
+    vec2 way = vec2(float(i & 1) * 2.0 - 1.0, float(i >> 1) * 2.0 - 1.0);
+    lit += starTap(3, at.xy + (way + 0.5 * vec2(way.y, -way.x)) * wide, at.z);
   }
-  return uFlashColor * sum * (0.12 + 2.3 * pow(smoothstep(0.25, 0.75, lumps), 1.7));
-}
-
-/** Way to the side of a channel of lightning at a height, as a share of how far it goes at most. */
-float wanders(float y, float key) {
-  float sum = 0.0;
-  float size = 0.5;
-  float grid = 4.0;
-  for (int i = 0; i < 7; i++) {
-    float at = y * grid;
-    float k = floor(at);
-    vec2 lot = fract(sin(vec2(k, k + 1.0) * 127.1 + key * 311.7 + uStroke.y * 97.3 + float(i) * 74.7) * 43758.5453) - 0.5;
-    sum += size * mix(lot.x, lot.y, at - k);
-    size *= 0.56;
-    grid *= 2.03;
-  }
-  return sum;
-}
-float mainAt(float y) { return wanders(y, 1.0) * smoothstep(1.05, 0.7, y); }
-#define BRANCHES 9
-/**
- * Share of a pixel that the channel and its branches fill, for a ray that passes it at a height and so
- * far to its side. It is far thinner than a pixel, so it counts by its light and is drawn as wide as one.
- */
-float channelAt(float y, float side, float pixel) {
-  float h = y / uStroke.z;
-  if (h < -0.4 || h > 1.02 || abs(side) > 1.3 * uStroke.z) return 0.0;
-  float slope = (mainAt(h + 0.002) - mainAt(h - 0.002)) * uStroke.w / (0.004 * uStroke.z);
-  float middle = mainAt(h) * uStroke.w;
-  float wide = max(1.2, 0.55 * pixel);
-  float all = exp(-pow((side - middle) / (wide * sqrt(1.0 + slope * slope)), 2.0));
-  for (int i = 0; i < BRANCHES; i++) {
-    float key = float(i) + 2.0 + 9.0 * uStroke.y;
-    vec4 lot = fract(sin(key * vec4(12.99, 78.23, 37.72, 54.31)) * 43758.5453);
-    float leaves = 0.97 - 0.085 * float(i) - 0.06 * lot.x;
-    float ends = 0.08 + 0.36 * lot.y * lot.y;
-    float down = leaves - h;
-    if (down < 0.0 || down > ends) continue;
-    float lean = (lot.w < 0.5 ? -1.0 : 1.0) * (0.3 + 0.9 * lot.z);
-    float own = 0.9 * uStroke.w;
-    float at = mainAt(leaves) * uStroke.w + (wanders(h, key) - wanders(leaves, key)) * own + lean * down * uStroke.z;
-    float bends = (wanders(h + 0.002, key) - wanders(h - 0.002, key)) * own / (0.004 * uStroke.z) - lean;
-    all += 0.2 * pow(max(1.0 - down / ends, 0.0), 1.2) * exp(-pow((side - at) / (0.8 * wide * sqrt(1.0 + bends * bends)), 2.0));
-  }
-  // It comes out of the cloud, which hides its top.
-  return all * (1.0 - smoothstep(0.86, 1.0, h));
+  return mix(1.0, 0.25 * lit, inside);
 }
 
 /** From this share of the height of the air on, haze thins out to nothing for an eye outside of it. */
@@ -370,7 +272,7 @@ float grainOfParts(float grain) {
 /** Height of a deck's upper side, as a share of the layer, for someone who asks every \`grain\` meters. */
 float deckTop(vec3 from, float high, float grain) {
   float over = smoothstep(0.4, 0.8, uCloud.x);
-  vec3 q = adrift(from);
+  vec3 q = from + uDrift * 1.3;
   vec3 wide = textureLod(uNoise, q / 3900.0, bendLevel()).rgb;
   float lumps = (wide.b - 0.5) * 0.5 * mix(1.0, 0.16, high)
     + (textureLod(uNoise, q / 1050.0, 0.0).g - 0.5) * 0.2 * (1.0 - high);
@@ -411,15 +313,12 @@ Spot cloudSpot(vec3 from, float grain) {
   spot.height = (length(from) - uRadius - uCloud.z) / (uCloud.w - uCloud.z);
   float sharp = grainAt(from, grain);
   // Waves as short as two steps would come and go from step to step and draw a comb.
-  vec4 lumps = noiseLevel(adrift(from) / 3900.0, max(log2(sharp / 30.0), bendLevel()));
+  vec4 lumps = noiseLevel((from + uDrift * 1.3) / 3900.0, max(log2(sharp / 30.0), bendLevel()));
   spot.large = lumps.b;
   float free = smoothstep(1200.0, 6000.0, length(from + uCenter));
   spot.onSphere = normalize(from + bentBy(lumps.rgb, from)) * uRadius;
   // Bent like this, the pattern changes faster along the ray than it does on the map.
-  // Straight up, a step hardly moves over the map, so clouds overhead show all that it knows. On a slanted
-  // ray, a border finer than a step would come apart in layers.
-  float steep = max(grain * smoothstep(0.1, 0.65, across), min(grain, 40.0));
-  spot.grain = mix(steep * mix(1.0, 3.0, free), sharp, lookingDown);
+  spot.grain = mix(grain * mix(1.0, 3.0, free), sharp, lookingDown);
   spot.weather = cloudWeather(spot.onSphere, spot.grain);
   // Curls and lumps move the border by no more than this. See \`cloudBorder\` and \`cloudSides\`.
   float n = spot.weather.x + (spot.grain < CURLS.y ? 0.5 * CURLS.z : 0.0);
@@ -428,6 +327,7 @@ Spot cloudSpot(vec3 from, float grain) {
   if (uFair.x * uFair.y > 0.0) border = max(border, uFair.y - 0.28 - 2.0 * smoothstep(900.0, 5200.0, length(spot.onSphere + uCenter)));
   border += (0.5 - TORN_AWAY) * TORN * tearing();
   if (uCloud.x > 0.98) border = 1.0;
+  if (showsShower) border = max(border, 2.0 * closedOver(spot.onSphere + uCenter));
   float over = smoothstep(0.4, 0.8, uCloud.x);
   float top = min(mix(0.3 + 0.7 * smoothstep(0.0, 1.0, border), 1.0, over) + max(heaped(spot.weather.y), 0.0), 1.0);
   spot.most = cloudScale(vec3(border, (1.0 - spot.height / top) / mix(0.55, 0.3, over), 0.0), 1.0).xy;
@@ -473,7 +373,7 @@ vec3 cloudSides(Spot spot, float grain) {
     // The map gives a cloud its outline, the same at every height. Seen from above, that looks like
     // a shape cut out of a board. These lumps differ with the height as well, so its sides bulge.
     float wide = max(pixelAt(spot.from), 0.35 * grain);
-    vec3 at = adrift(spot.from);
+    vec3 at = spot.from + uDrift * 1.3;
     float lumps = 0.62 * noiseLevel(at / 830.0, log2(wide / 6.5)).a + 0.38 * noiseLevel(at / 310.0, log2(wide / 2.4)).a;
     float moved = TORN * (lumps - 0.5 - TORN_AWAY);
     // Deep inside they take less, or they would punch round holes. Far outside they add nothing, or
@@ -491,7 +391,7 @@ vec3 cloudSides(Spot spot, float grain) {
   // line between two samples would end it too early.
   float scale = max(tall, 0.12);
   float base = 0.16 * (1.0 - large) * over;
-  float small = noiseLevel(adrift(spot.from) / 1050.0, log2(grainAt(spot.from, grain) / 8.0)).g;
+  float small = noiseLevel((spot.from + uDrift * 1.3) / 1050.0, log2(grainAt(spot.from, grain) / 8.0)).g;
   float detail = mix(large, small, mix(0.5, 0.75, uFar));
   // On the way up, small lumps would look like wool. The large shapes stay, until clouds are lit as
   // a photograph from orbit shows them, and then the small ones tell how rough they are.
@@ -666,22 +566,20 @@ Cloud marchCloud(vec3 from, vec3 ray, float t0, float t1, float cosine) {
   float soft = mix(lobe(0.3, cosine), 1.0 / (4.0 * PI), 0.5);
   vec2 slopes = vec2(-1.0, 0.0);
   float shade = 0.0;
-  float comesIn = 1.0;
-  int shaded = -1; // the step that both of them belong to
+  int shaded = -1; // the step that \`shade\` belongs to
   float high = highAbove();
   // Optical depth of the whole layer, as \`Stage.breathe\` spreads it over its height.
   float whole = uCloud.y * (uCloud.w - uCloud.z) * 0.62;
   // Light that bounced around for long makes up most of what a thick cloud sends back to space.
   float bounced = mix(0.9, 1.9, high);
   // Whoever comes down looks for the town. Clouds make way between it and an eye above them.
-  // A storm stays shut, for a hole in it would tell of the eye and not of the weather.
   vec3 home = -uCenter - from;
   float above = smoothstep(uCloud.z, uCloud.w, length(from) - uRadius) * (1.0 - high);
-  float gap = above * uGap * step(0.0, dot(home, ray));
+  float gap = above * step(0.0, dot(home, ray));
   vec3 p = from + ray * t0;
   if (gap > 0.0) {
     // The rim of that hole is as torn as any other.
-    float rim = textureLod(uNoise, adrift(p) / 1900.0, 1.0).r - 0.5;
+    float rim = textureLod(uNoise, (p + uDrift * 1.3) / 1900.0, 1.0).r - 0.5;
     gap *= 1.3 * (1.0 - smoothstep(100.0, 800.0, length(cross(home, ray)) + rim * 900.0));
   }
   lookAtClouds(ray, normalize(p));
@@ -762,13 +660,13 @@ Cloud marchCloud(vec3 from, vec3 ray, float t0, float t1, float cosine) {
       vec3 up = p / r;
       // At a flat angle they lie closer together than pixels do.
       float flat_ = max(abs(dot(ray, up)), 0.04);
-      vec4 tatters = textureLod(uNoise, adrift(p) / 690.0, log2(max(t / (2900.0 * flat_), 1.0)));
+      vec4 tatters = textureLod(uNoise, (p + uDrift * 1.3) / 690.0, log2(max(t / (2900.0 * flat_), 1.0)));
       // Lumps with creases between them suit a cloud beside or over the eye. Seen from above, the
       // creases would run together to a net of cracks.
       // Even roughness all over would look like felt, so heaps are rough and hollows are smooth.
       float torn = tatters.b;
       if (lookingDown > 0.0) {
-        float finer = textureLod(uNoise, adrift(p) / 190.0, log2(max(t / (800.0 * flat_), 1.0))).a;
+        float finer = textureLod(uNoise, (p + uDrift * 1.3) / 190.0, log2(max(t / (800.0 * flat_), 1.0))).a;
         float rough = 0.15 + 0.85 * smoothstep(-0.8, 1.4, weather.y);
         finer = 0.6 * tatters.a + 0.4 * finer;
         torn = mix(torn, 0.5 + rough * (finer - 0.5), lookingDown);
@@ -778,19 +676,9 @@ Cloud marchCloud(vec3 from, vec3 ray, float t0, float t1, float cosine) {
       // From afar and near the horizon nothing is left of them. The eye sees the side of the cloud there,
       // so larger lumps take their place. They tear its rim and give it a lit side.
       float distant = smoothstep(4000.0, 14000.0, t);
-      // Right overhead those creases would look like strokes of a brush. There, soft lumps take their place.
-      torn = mix(torn, 0.5 + 0.8 * (tatters.g - 0.5), (1.0 - lookingDown) * smoothstep(0.12, 0.45, flat_));
       torn = mix(0.5, torn, max(1.0 - distant, uFar));
-      // Its rim frays there. A smooth one would look cut out of paper.
-      float frays = (1.0 - lookingDown) * (1.0 - distant) * smoothstep(0.1, 0.4, flat_);
-      if (frays > 0.0) {
-        float finer = 0.6 * tatters.a + 0.4 * noiseLevel(adrift(p) / 210.0, log2(max(t / (900.0 * flat_), 1.0))).g;
-        thick *= mix(1.0, smoothstep(-0.12, 0.34, middle - 0.75 * (1.0 - finer) + 0.22), frays);
-      }
       float aside = max(distant, 1.0 - smoothstep(0.15, 0.45, flat_)) * (1.0 - high);
-      // A closed deck shows no sides, and lumps would lie on it like scales.
-      aside *= 1.0 - 0.75 * (1.0 - topped) * (1.0 - uShower.w) * 1.5 * smoothstep(0.05, 0.3, weather.x - 1.0 + uCloud.x);
-      vec3 lump = adrift(p) / LUMPS;
+      vec3 lump = (p + uDrift * 1.3) / LUMPS;
       float fine = log2(max(t / (LUMPS * 2.5), 1.0));
       // Seen from above, lumps of one size with creases between them would lie side by side like crumbs.
       // There, a pattern of several sizes without creases takes their place, strong on heaps and weak in
@@ -801,30 +689,13 @@ Cloud marchCloud(vec3 from, vec3 ray, float t0, float t1, float cosine) {
       thick *= mix(1.0, mix(smoothstep(0.36, 0.6, lumps) * 1.6, exp(1.6 * heap * (lumps - 0.5)), topped), aside);
       thick *= 0.25 + 1.5 * torn;
       float kept = exp(-thick);
-      // From below, one sees the base of a cloud. What is thick above it takes light away, and its thin
-      // rim shines. The cloud of a storm hangs down in folds.
-      float based = (1.0 - lookingDown) * (1.0 - distant);
-      float base = 1.0;
-      float folds = torn;
-      if (based > 0.0) {
-        float level = log2(max(t / (4200.0 * flat_), 1.0));
-        vec3 at = adrift(p);
-        folds = 0.55 * noiseLevel(at / 5200.0, level - 1.5).r + 0.3 * noiseLevel(at / 1900.0, level).g + 0.15 * tatters.g;
-        float core = smoothstep(0.15, 1.3, (before + slope * 0.5 * (enter + leave)).x) * smoothstep(-2.2, 1.0, weather.y);
-        float deepens = 1.0 - uShower.w;
-        base = mix(1.25, 0.55, core) * mix(1.0, 0.45 + 1.1 * smoothstep(0.25, 0.75, folds), 0.35 + 0.55 * deepens) * uShower.w;
-        base = mix(1.0, base, based);
-      } else base = mix(1.0, uShower.w, (1.0 - lookingDown));
       float height = r - uRadius;
       float sine = dot(up, uStarDirection);
       if (slopes.x < 0.0) slopes = cloudSlopes(from, ray, t0, t1);
       // How much cloud lies between here and the star. What is hardly seen takes it from its neighbor,
-      // and so do further parts of a step. But an eye above a closed sky looks at one even top, and
-      // there the border between the two would be a line. So each part has its own shade for it. The first
-      // one has no neighbor. Were it left in full light, a bright line would follow the rim of each cloud.
-      float shows = cloud.kept * (1.0 - kept);
-      bool seen = shows > 0.03 / float(parts) || (shaded < 0 && shows > 0.003);
-      if (seen && (shaded != i || lookingDown > 0.0)) {
+      // and so do further parts of a step.
+      bool seen = cloud.kept * (1.0 - kept) > 0.03 / float(parts);
+      if (seen && shaded != i) {
         shaded = i;
         shade = 0.0;
         float reach = (uCloud.w - uCloud.z) * 0.35;
@@ -835,12 +706,6 @@ Cloud marchCloud(vec3 from, vec3 ray, float t0, float t1, float cosine) {
           if (min(spot.most.x, spot.most.y) > 0.0) shade += smoothstep(0.0, 1.0, least(cloudSides(spot, reach * 3.0)));
         }
         shade *= uCloud.y * reach * 0.8;
-        // A star that stands low, or has just set, shines on a cloud from below and through a gap far away.
-        // Under a sky that is closed as far as that, no evening glows.
-        if (sine < 0.35 && uFar < 1.0 && high < 1.0) {
-          float away = smoothstep(1000.0, 5000.0, sine > 0.0 ? 300.0 / max(sine, 0.03) : 10000.0 - 2.0 * sine * r);
-          comesIn = mix(1.0, mix(0.12, 1.0, openFor(p)), away * smoothstep(0.35, 0.2, sine) * (1.0 - high));
-        }
       }
       vec3 direct = uStarLight * starlightAt(height, sine);
       float body = 1.0;
@@ -851,7 +716,7 @@ Cloud marchCloud(vec3 from, vec3 ray, float t0, float t1, float cosine) {
         body = mix(1.0, body, aside * mix(1.0, 0.6 * heap, topped));
       }
       // Two terms stand for light that crossed the cloud once and light that bounced around in it.
-      vec3 lit = direct * mix(comesIn, 1.0, uFar) * slopes.x * body * pow(grown, 0.3) * (0.8 + 0.4 * torn) * (phase * exp(-shade) + soft * bounced * exp(-shade * 0.22));
+      vec3 lit = direct * slopes.x * body * pow(grown, 0.3) * (0.8 + 0.4 * torn) * (phase * exp(-shade) + soft * bounced * exp(-shade * 0.22));
       float h = clamp((height - uCloud.z) / (uCloud.w - uCloud.z), 0.0, 1.0);
       vec3 sky = uStarLight * skyAt(height, sine) / PI;
       vec3 around = (body * sky * (0.45 + 0.75 * h) + uNight * (0.5 + 0.7 * h)) * 0.55;
@@ -875,14 +740,7 @@ Cloud marchCloud(vec3 from, vec3 ray, float t0, float t1, float cosine) {
       vec3 below = townLight * (TOWN_IN_CLOUD * uGlowBoost * mix(0.12, 1.0, high)) / (dot(gap, gap) + 250000.0);
       // From orbit the eye gets used to a bright town, as it does with the glow in the air.
       below /= 1.0 + uFar * dot(below, vec3(0.333)) * uExposure / GLOW_LIMIT.y;
-      vec3 flash = vec3(0.0);
-      if (uFlashColor.g > 0.0) {
-        // From orbit, towers as wide as a town stand before the light.
-        vec3 at = adrift(p);
-        float towers = 0.5 * noiseLevel(at / 21000.0, 0.0).g + 0.5 * noiseLevel(at / 6500.0, 1.0).b;
-        flash = flashWithin(p + uCenter, mix(mix(0.5 * (torn + folds), tatters.g, lookingDown), towers, uFar));
-      }
-      vec3 gained = uCloudColor.rgb * ((lit + around) * base + below + flash) * (1.0 - kept) * cloud.kept;
+      vec3 gained = uCloudColor.rgb * (lit + around + below) * (1.0 - kept) * cloud.kept;
       cloud.light += gained;
       sum += t * cloud.kept * (1.0 - kept);
       weight += cloud.kept * (1.0 - kept);
@@ -916,18 +774,6 @@ const float SPRAY_HEIGHT = 24.0;
 /** How far hills in the picture may rise above the place that a free eye looks at, in meters. */
 const float HILLS = 60.0;
 /**
- * How far mist and spray belong to the water at a place, and how far to the land. Off the shore they hang
- * above the water, but the map of the land knows the bed of the sea and not the water, and it ends in the
- * middle of the sea. So they change over slowly toward the rim of the map. A hard border would be a line
- * with steps in the sea.
- */
-float offShore(vec3 p) { return smoothstep(0.55, 1.0, max(abs(p.x), abs(p.z)) / uLayHalf); }
-/** How much spray hangs at a place, \`height\` above the land and \`over\` above the water. */
-float sprayAt(vec3 p, float over, float height) {
-  float open = exp(-over / SPRAY_HEIGHT) * mix(0.06, 1.0, smoothstep(0.9, 2.4, max(abs(p.x), abs(p.z)) / uLayHalf));
-  return mix(exp(-height / SPRAY_HEIGHT), open, offShore(p));
-}
-/**
  * What hangs over the ground near the eye: blown sand or snow, fog, and crystals of ice. Houses
  * cut their shade out of it, so low light arrives in shafts. \`foot\` is how high the ground lies
  * above the town's level where no map tells it.
@@ -951,16 +797,11 @@ void throughLow(vec3 ray, float t1, float foot, float cosine, inout vec3 light, 
     star *= exp(-field.x * uCloud.y * (uCloud.w - uCloud.z) * 0.55);
   }
   // The other clouds have gaps, but that of a shower lies before all of them.
-  if (uCloses > 0.0) star *= 1.0 - uCloses * starShut(airEye);
+  star *= 1.0 - uCloses;
   // Over bright land or water, as much light comes from below as from the sky.
   vec3 above = skyAt(0.0, sine);
   // Mist is as bright as the sky around it, or it would stand before it as a dark strip.
   vec3 around = uStarLight * skySide(cosine) * (above * (uLow.w > 0.0 ? 0.95 : 0.6) + (above + starlightAt(0.0, sine) * max(sine, 0.0)) * 0.16) / PI + uNight;
-  // Under the deck of a storm that sky is dark and gray, and the clear one would make the mist shine.
-  if (uCloud.x > 0.0 && uShower.w < 1.0) {
-    float under = smoothstep(-0.06, 0.2, cloudWeather(airEye - uCenter, 700.0).x - 1.0 + uCloud.x);
-    around = mix(around, vec3(dot(around, vec3(0.33, 0.45, 0.22))) * 0.8 * uShower.w, under);
-  }
   around = mix(around, uRainVeil * 3.0 / 7.0, uCloses);
   float before = 0.0;
   float gone = 0.0;
@@ -976,9 +817,7 @@ void throughLow(vec3 ray, float t1, float foot, float cosine, inout vec3 light, 
     // The map lies below the town, and not on the other side of the globe.
     float bowed = uFree.w > 0.0 ? p.y - risen : -0.5 * dot(p.xz, p.xz) / uRadius;
     float height = max(p.y > -300.0 || uFree.w <= 0.0 ? p.y - layAt(p.xz, bowed) : risen, 0.0);
-    float over = max(p.y - bowed, 0.0);
-    float misty = uLow.w > 0.0 ? mix(height, min(height, over), offShore(p)) : height;
-    if (misty > deep) {
+    if (height > deep) {
       // No hill rises as steeply as this, so the ray will not come back down to the mist.
       if (uFree.w <= 0.0 && ray.y > 0.7) break;
       continue;
@@ -986,7 +825,7 @@ void throughLow(vec3 ray, float t1, float foot, float cosine, inout vec3 light, 
     // It drifts in sheets that the wind draws out, at the pace of the wind. So near to the eye, the haste
     // of the clouds would make the whole street flicker.
     float sheet = texture(uNoise, vec3(dot(p.xz + uDrift.xz / 9.0, uWind), (uFree.w > 0.0 ? height : p.y) * 6.0, dot(p.xz, vec2(-uWind.y, uWind.x)) * 3.5) / 190.0).g;
-    float loss = (uLow.x * exp(-misty / uLow.y) * (0.35 + 1.3 * sheet) + uLow.w * sprayAt(p, over, height)) * share * dt;
+    float loss = (uLow.x * exp(-height / uLow.y) * (0.35 + 1.3 * sheet) + uLow.w * exp(-height / SPRAY_HEIGHT)) * share * dt;
     vec2 at = (p.xz - uPoolArea.xy) / max(uPoolArea.z, 1.0);
     vec3 lamps = vec3(0.0);
     if (max(abs(at.x), abs(at.y)) < 1.0) {
@@ -1164,7 +1003,7 @@ Cloud cloudsAtLimb(vec3 from, vec3 ray, float t1) {
     float falls = litShare(sine, 0.0);
     vec3 lit = uStarLight * (starlightAt(height, sine) * falls * (1.0 - cloudThrough(deep, falls))
       + skyAt(height, sine) * (1.0 - cloudThrough(deep, 0.6))) / (PI * max(1.0 - exp(-BEAM * deep), 1e-4)) + uNight * 0.45;
-    band.light += uCloudColor.rgb * (lit + flashWithin(p + uCenter, 0.55)) * seen;
+    band.light += uCloudColor.rgb * lit * seen;
     sum += t * seen;
     weight += seen;
     kept *= 1.0 - hides;
@@ -1202,11 +1041,10 @@ Cloud underShower(vec3 from, vec3 ray, float t1) {
   vec2 base = sphere(from, ray, uRadius + uCloud.z);
   if (base.y <= 0.0 || base.y > t1) return cloud;
   vec3 site = from + ray * base.y + uCenter;
-  vec2 low = fromLow(site);
-  if (showerNear(low) <= 0.0) return cloud;
+  if (showerNear(site) <= 0.0) return cloud;
   // It drifts with its shower and not with the other clouds. Folds lie across the wind.
   vec2 way = showerWay();
-  float along = -armPart(low) * showerLength();
+  float along = -showerPart(site) * ${SHOWER_LENGTH.toFixed(1)};
   float beside = dot(site.xz, vec2(-way.y, way.x));
   float level = log2(max(pixelAt(from + ray * base.y) * base.y / (uCloud.z * 30.0), 1.0));
   vec4 wide = noiseLevel(vec3(along / 5200.0, 0.37, beside / 9000.0), level - 2.4);
@@ -1215,10 +1053,10 @@ Cloud underShower(vec3 from, vec3 ray, float t1) {
   along += (wide.r - 0.5) * 900.0 * dot(ray.xz, way);
   vec4 folds = noiseLevel(vec3(along / 1500.0, 0.61, dot(near.xz, vec2(-way.y, way.x)) / 2900.0), level - 0.6);
   vec4 fine = noiseLevel(vec3(along / 520.0, 0.13, beside / 700.0), level + 0.9);
-  float part = -along / showerLength();
+  float part = -along / ${SHOWER_LENGTH.toFixed(1)};
   float torn = 0.10 * (wide.g - 0.5) + 0.045 * (folds.g - 0.5) + 0.02 * (fine.b - 0.5);
   float cover = smoothstep(-0.13, -0.10, part + torn) * (1.0 - smoothstep(1.03, 1.10, part + torn));
-  cover *= showerNear(low) * seen;
+  cover *= showerNear(site) * seen;
   if (cover <= 0.0) return cloud;
   float dome = 3.0 / 7.0 * (1.0 + 2.0 * max(dot(ray, normalize(from)), 0.0));
   float lumps = 0.5 * wide.b + 0.33 * folds.r + 0.17 * fine.g;
@@ -1227,16 +1065,7 @@ Cloud underShower(vec3 from, vec3 ray, float t1) {
   lets *= mix(0.72, 1.0, smoothstep(-0.06, 0.22, part)) * mix(1.0, 1.35, smoothstep(0.8, 1.05, part));
   // At the very edge it is thin, and light from outside shines through.
   float rim = smoothstep(-0.09, -0.12, part + torn) + smoothstep(1.02, 1.08, part + torn);
-  // Where it hangs deeper there is more water on the way, so its color deepens as well.
-  vec3 deeper = pow(uThrough.rgb / max(uThrough.r, max(uThrough.g, uThrough.b)), vec3(1.6 * max(1.0 - lets, 0.0)));
-  cloud.light = uShowerSky.rgb * deeper * dome * lets * (1.0 + 1.5 * rim) * cover;
-  // A star that has come below its edge lights the folds that hang down, and leaves the hollows blue.
-  float sine = dot(normalize(site - uCenter), uStarDirection);
-  if (sine < 0.35) {
-    float open = (1.0 - starShut(site)) * smoothstep(0.35, 0.2, sine);
-    cloud.light += uStarLight * starlightAt(uCloud.z, sine) * open * cover * 0.06 * smoothstep(0.62, 0.36, lumps);
-  }
-  cloud.light += flashWithin(site, lumps + 0.3 * (fine.r - 0.5)) * cover;
+  cloud.light = uShowerSky.rgb * dome * lets * (1.0 + 1.5 * rim) * cover;
   cloud.at = base.y;
   cloud.kept = 1.0 - cover;
   return cloud;
@@ -1251,7 +1080,7 @@ void main() {
   // From here on, all distances count from there, also those that are stored.
   float reach = open ? 1e7 : max(axisDistance(depth) / dot(ray, uForward) - skipped, 0.0);
   vec3 from = airEye - uCenter;
-  vec2 shell = sphere(from, ray, uRadius + shownHeight(uAirShape.x));
+  vec2 shell = sphere(from, ray, uRadius + shownHeight(uAirTop));
   float t0 = max(shell.x, 0.0);
   float t1 = min(shell.y, reach);
   vec3 light = vec3(0.0);
@@ -1272,6 +1101,7 @@ void main() {
   first.at = 1e8; first.light = vec3(0.0); first.kept = 1.0;
   second = first;
   Cloud shower = underShower(from, ray, t1);
+  showsShower = uShower.z > 0.0 && length(from) - uRadius > 0.7 * uCloud.z;
   // Behind it nobody sees any other cloud, and steps through the air end there too.
   if (shower.kept < 1.0) t1 = mix(min(t1, shower.at + 300.0), t1, shower.kept);
   if (uCloud.x > 0.0 && shower.kept > 0.01) {
@@ -1309,16 +1139,6 @@ void main() {
     }
   }
 
-  float stormy = uCloud.x > 0.0 ? (1.0 - uFar) * min((1.0 - uShower.w) * 1.6, 1.0) : 0.0;
-  // The cloud of a storm is far deeper than the map can say, so no star shows as a disc behind it.
-  float reveals = 1.0;
-  if (open && stormy > 0.0) {
-    float b = dot(from, ray);
-    float shell = uRadius + 0.5 * (uCloud.z + uCloud.w);
-    float way = sqrt(max(b * b - dot(from, from) + shell * shell, 0.0)) - b;
-    reveals = 1.0 - stormy * smoothstep(-0.04, 0.12, cloudWeather(from + ray * max(way, 0.0), 700.0).x - 1.0 + uCloud.x);
-  }
-
   if (shower.kept < 1.0) {
     // The two hang at the same height, so they are one cloud with the light of both.
     float rest = shower.kept * (1.0 - first.kept);
@@ -1336,9 +1156,9 @@ void main() {
 
   // Where smog lies thicker, light has met more of its grains and taken on more of their color.
   vec3 filtered = vec3(1.0);
-  float smog = smoothstep(1.0, 3.0, uHaze.g * uAirShape.z);
+  float smog = smoothstep(1.0, 3.0, uHaze.g * uHazeHeight);
   if (smog > 0.0) {
-    vec2 face = sphere(from, ray, uRadius + shownHeight(uAirShape.z));
+    vec2 face = sphere(from, ray, uRadius + shownHeight(uHazeHeight));
     vec3 at = from + ray * (face.x < face.y ? max(face.x, 0.0) : max(-dot(from, ray), 0.0));
     vec3 d = uTurn[0] * at.x + uTurn[1] * at.y + uTurn[2] * at.z;
     vec3 swirl = textureLod(uNoise, d / 61000.0, 0.0).rgb - 0.5;
@@ -1367,7 +1187,7 @@ void main() {
     float turning = max(-dot(from, ray), 0.0);
     float lowest = airHeight(length(from + ray * turning) - uRadius);
     float half_ = sqrt(0.5 * PI * uRadius * uThin.x);
-    vec3 way = uGas * exp(-lowest / uAirShape.y) * sqrt(uAirShape.y) + uHaze * exp(-lowest / uAirShape.z) * sqrt(uAirShape.z);
+    vec3 way = uGas * exp(-lowest / uGasHeight) * sqrt(uGasHeight) + uHaze * exp(-lowest / uHazeHeight) * sqrt(uHazeHeight);
     float hidden = uFar * smoothstep(3.0, 6.0, half_ * min(way.r, min(way.g, way.b)));
     t1 = min(t1, mix(t1, max(turning, t0), hidden));
   }
@@ -1377,15 +1197,14 @@ void main() {
   // Where the air has sunk toward the ground, as much of it as before lies on fewer meters.
   vec3 gasBelow = uGas * uThin.x;
   vec3 hazeBelow = uHaze * uThin.x;
-  float crowd = mix(2.1, 1.0, smoothstep(0.15, 1.0, height0 / uAirShape.x));
+  float crowd = mix(2.1, 1.0, smoothstep(0.15, 1.0, height0 / uAirTop));
   // A ray that ends at a wall nearby crosses little air, and a few steps tell all about it.
-  float crossed = max(uGas.b + uHaze.g, uGas.r + uHaze.r) * exp(-min(height0, uAirShape.x) / max(uAirShape.y, uAirShape.z)) * (t1 - t0);
-  if (height0 > 0.15 * uAirShape.x || uShower.z > 0.0) crossed = 1.0;
+  float crossed = max(uGas.b + uHaze.g, uGas.r + uHaze.r) * exp(-min(height0, uAirTop) / max(uGasHeight, uHazeHeight)) * (t1 - t0);
+  if (height0 > 0.15 * uAirTop || uShower.z > 0.0) crossed = 1.0;
   int steps = int(ceil(mix(min(6.0, float(STEPS)), float(STEPS), smoothstep(0.0, 0.35, crossed))));
   // Below a closed cloud, the sky overhead is three times as bright as along the horizon (Moon and
   // Spencer 1942). These numbers keep what arrives on level ground as it is.
   float dome = 3.0 / 7.0 * (1.0 + 2.0 * max(dot(ray, normalize(from)), 0.0));
-  vec3 bow = uBow.w > 0.0 ? bowOf(cosine) : vec3(0.0);
   float before = 0.0;
   vec3 along[STEPS + 1];
   along[0] = kept;
@@ -1402,59 +1221,31 @@ void main() {
     float sine = dot(p, uStarDirection) / r;
     vec3 site = p + uCenter;
     float high = airHeight(height);
-    vec3 gas = gasBelow * exp(-high / uAirShape.y);
-    vec3 haze = hazeBelow * exp(-high / uAirShape.z);
+    vec3 gas = gasBelow * exp(-high / uGasHeight);
+    vec3 haze = hazeBelow * exp(-high / uHazeHeight);
     haze *= hazePattern(site, high, haze.g * dt);
     // Seen from outside, thick haze must not end at the height where the steps do.
-    float ends = 1.0 - smoothstep(0.0, 0.35, uFar) * smoothstep(HAZE_ENDS, 1.0, high / uAirShape.x);
+    float ends = 1.0 - smoothstep(0.0, 0.35, uFar) * smoothstep(HAZE_ENDS, 1.0, high / uAirTop);
     haze *= ends;
 #ifdef CLOUD_DECK
     haze *= clearness(length(site));
 #endif
     vec3 lost = max(gas + haze, vec3(1e-9));
     vec3 dust = haze * uHazeAlbedo;
-    // Air below a deep cloud is as dark as the ground there, but for a star that stands lower than the edge
-    // of that cloud. Rain is gray and nearly white, and it falls in curtains, each of which shades what is
-    // behind it. Where that star reaches them, they glow.
-    vec3 dims = vec3(1.0);
-    float falls = 0.0;
-    float hides = 0.0;
-    if (uShower.z > 0.0) {
-      float under = 1.0 - smoothstep(0.9, 1.3, height / uCloud.z);
-      dims = mix(vec3(1.0), uThrough.rgb, closedOver(site) * under);
-      falls = uShowerSky.w * rainsOver(site) * under * shaftsAt(site, t);
-      if (under > 0.0) {
-        hides = starShut(site);
-        // Rain glows only where a gap in the rest of the storm lets the star in.
-        if (hides < 1.0 && uCloud.x > 0.0) hides = max(hides, 1.0 - openFor(p));
-        hides *= under;
-      }
-    }
-    // Below the deck of a storm, the star lights no air either, and what comes down through that deck is
-    // gray. In full light, that air would hang before the deck as a pale blue veil.
-    float roofed = stormy * (1.0 - smoothstep(0.7, 1.2, height / max(uCloud.z, 1.0)));
-    float grays = 0.0;
-    if (roofed > 0.0) {
-      hides = max(hides, roofed * (1.0 - openFor(p)));
-      grays = roofed * smoothstep(-0.06, 0.2, cloudWeather(p, 700.0).x - 1.0 + uCloud.x);
-      dims *= mix(1.0, uShower.w, grays);
-    }
-    vec3 direct = starlightAt(height, sine) * farShadow(site) * (1.0 - hides);
-    vec3 many = scatteredAt(height, sine, bright) * filtered * dims;
-    many = mix(many, vec3(dot(many, vec3(0.33, 0.45, 0.22))), 0.8 * grays);
+    vec3 direct = starlightAt(height, sine) * farShadow(site);
+    vec3 many = scatteredAt(height, sine, bright) * filtered;
     // What haze throws straight on is neither scattered nor lost.
     vec3 straight = dust * 0.75 * uHazeForward;
     vec3 source = uStarLight * (direct * (gas * phaseGas + dust * phaseHaze)
       + many * (gas + dust - straight) / max(lost - straight, vec3(1e-12)) * lost);
-    source += uNight * (gas + haze * dot(uHazeAlbedo, vec3(0.333))) * 0.42 * dims;
-    if (uFlashLight.g > 0.0) {
-      // Rain and mist around it shine as well.
-      vec3 way;
-      vec3 flash = flashAt(site, way);
-      source += flash * (0.3 * falls + 0.6 * dot(haze + gas, vec3(0.333))) * mix(lobe(0.45, dot(ray, way)), 0.08, 0.4);
-    }
-    if (falls > 0.0) {
-      source += (uShowerSky.rgb * dome + uStarLight * direct * (RAIN_GLOWS * lobe(0.5, cosine) + bow)) * falls;
+    source += uNight * (gas + haze * dot(uHazeAlbedo, vec3(0.333))) * 0.42;
+    if (uShower.z > 0.0) {
+      // Air below a deep cloud is as dark as the ground there. Rain in it is gray and nearly white, and it
+      // falls in curtains, each of which shades what is behind it.
+      float under = 1.0 - smoothstep(0.9, 1.3, height / uCloud.z);
+      float shut = closedOver(site) * under;
+      float falls = uShowerSky.w * rainsOver(site) * under * shaftsAt(site, t);
+      source = source * mix(1.0, uShower.w, shut) + uShowerSky.rgb * dome * falls;
       lost += falls;
     }
     vec3 stay = exp(-lost * dt);
@@ -1490,21 +1281,6 @@ void main() {
     along[i + 1] = kept;
   }
 
-  if (uStroke.x > 0.0) {
-    vec2 toward = normalize(uFlash.xz - airEye.xz);
-    float flat_ = dot(ray.xz, toward);
-    float t = dot(uFlash.xz - airEye.xz, toward) / max(flat_, 1e-3);
-    if (flat_ > 0.0 && t > t0 && t < t1) {
-      vec3 meets = airEye + ray * t;
-      // The ground there lies lower, because the planet is round.
-      float fallen = 0.5 * dot(uFlash.xz, uFlash.xz) / uRadius;
-      float there = channelAt(meets.y + fallen, dot(meets.xz - uFlash.xz, vec2(-toward.y, toward.x)), uAirFoot * t);
-      float place = pow(clamp((t - t0) / max(t1 - t0, 1.0), 0.0, 1.0), 1.0 / crowd) * float(steps);
-      int k = int(place);
-      light += uFlashColor * uStroke.x * there * pow(dot(mix(along[min(k, steps)], along[min(k + 1, steps)], fract(place)), vec3(0.333)), 0.35);
-    }
-  }
-
   // The colony lights the air around it. For one lamp the sum along a ray has a closed form.
   vec3 glow = vec3(0.0);
   vec3 limited = vec3(0.0);
@@ -1521,8 +1297,8 @@ void main() {
     // that ends. Rays that come down to the ground, low or high, keep all of it, and so do those just
     // over a horizon, or it would stand out as an edge.
     float lowest = airHeight(length(from + ray * clamp(-dot(from, ray), t0, t1)) - uRadius);
-    sum *= 1.0 - uFar * smoothstep(0.25, 1.0, lowest / uAirShape.x);
-    vec3 scatter = uGas * exp(-height / uAirShape.y) + uHaze * uHazeAlbedo * exp(-height / uAirShape.z);
+    sum *= 1.0 - uFar * smoothstep(0.25, 1.0, lowest / uAirTop);
+    vec3 scatter = uGas * exp(-height / uGasHeight) + uHaze * uHazeAlbedo * exp(-height / uHazeHeight);
     // Even clear air gets a trace, so that a settlement never looks cut out.
     scatter = max(scatter, vec3(2.5e-5) * smoothstep(0.0, 6e-6, dot(scatter, vec3(0.333))));
     float place = pow(clamp((b - t0) / max(t1 - t0, 1.0), 0.0, 1.0), 1.0 / crowd) * float(steps);
@@ -1556,7 +1332,6 @@ void main() {
   throughLow(ray, t1, foot, cosine, light, kept);
 #endif
   light += shaftOfWindow(ray, t1);
-  kept *= reveals;
 
   outLight = vec4(light, stored);
   outKept = vec4(kept, 1.0);
@@ -2034,8 +1809,6 @@ vec4 at(float x, float y) {
   if (uLamps.y == 0.0) return here;
   // Only the first of these passes has the picture before it, and there the fourth value tells how
   // clearly the eye sees the place. So the lamps of a town count, and the night sky does not.
-  // Lightning is far bluer than any lamp, and it has no warm halo.
-  here.a *= 1.0 - smoothstep(1.2, 1.4, here.b / max(here.r, 1e-9));
   here.rgb = min(here.rgb * uExposure, vec3(uLimit));
   here.a = max(here.a, 0.0) * max(here.a, 0.0) * clamp(dot(here.rgb, vec3(0.25, 0.6, 0.15)) - uLamps.x, 0.0, uLamps.y);
   return here;
@@ -2073,7 +1846,7 @@ uniform sampler2D uImage;
 uniform sampler2D uGlowImage;
 uniform float uExposure;
 uniform float uGlowShare;
-uniform vec2 uContrast; // more from orbit, where no air lies in between; and what a low star adds
+uniform float uContrast; // more from orbit, where no air lies in between
 uniform float uColorfulness; // 1 leaves colors as they are
 uniform float uPivot; // brightness that the contrast leaves as it is
 uniform vec3 uHalo; // light that fog adds around a lamp, where it hides everything
@@ -2108,11 +1881,8 @@ void main() {
   float light = dot(color, vec3(0.25, 0.6, 0.15));
   // Under smog blue is so faint that this would push it below black, and orange would turn to mustard.
   color = max(mix(vec3(light), color, uColorfulness), color * 0.55);
-  float stops = log2(max(light, 1e-5) / uPivot);
-  // Before a low star the land sinks. The sky there is bright enough, and with the same contrast a
-  // third of it would be white.
-  color *= exp2(stops * (uContrast.x - 1.0) + stops / (1.0 + max(stops, 0.0)) * uContrast.y);
-  color *= mix(uShade, vec3(1.0), smoothstep(-1.2, 1.4, stops));
+  color *= pow(max(light, 1e-5) / uPivot, uContrast - 1.0);
+  color *= mix(uShade, vec3(1.0), smoothstep(-1.2, 1.4, log2(max(light, 1e-5) / uPivot)));
   vec3 shown = encode(develop(color));
   outColor = vec4(shown, dot(shown, vec3(0.299, 0.587, 0.114)));
 }
