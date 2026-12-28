@@ -40,6 +40,7 @@ import {
   type DeathCause,
   type EventCause,
 } from '../types.ts';
+import { fedBySea } from './answer.ts';
 import { powerCauses } from './power.ts';
 
 /** Days of use that the colony tries to keep in store. */
@@ -94,6 +95,11 @@ export function dailyHarvest(context: ColonyContext): number {
   }
   const healthy = 1 - (state.farm.blight?.share ?? 0);
   return harvest * lit * (0.25 + 0.75 * care) * knowledge * healthy;
+}
+
+/** Food that comes out of the open sea in one day, in kilograms. */
+function seaHarvest(context: ColonyContext, need: number): number {
+  return need * fedBySea(context) * (0.25 + 0.75 * context.state.labor.coverage.grower);
 }
 
 function winWater(context: ColonyContext, daily: DailyNeeds): void {
@@ -210,6 +216,7 @@ export const lifeSupportSystem: ColonySystem = {
     'air',
     'farm',
     'ship',
+    'answer',
   ],
   writes: ['stocks', 'flows', 'site', 'people', 'society', 'shortages', 'log'],
   step(context) {
@@ -219,7 +226,7 @@ export const lifeSupportSystem: ColonySystem = {
 
     winWater(context, daily);
     makeOxygen(context, daily);
-    const harvest = dailyHarvest(context) * STEP_DAYS;
+    const harvest = (dailyHarvest(context) + seaHarvest(context, daily.food)) * STEP_DAYS;
     // The colony lets beds rest when its stores are full.
     const wanted = Math.max(
       0,
@@ -358,7 +365,18 @@ function blameForHunger(context: ColonyContext, daily: DailyNeeds): EventCause[]
   // New beds are healthy long before the store is full again.
   const healing = lastBlight ? 1 - (state.clock.day - lastBlight.endDay) / HEALING_DAYS : 0;
   const sick = blight ?? (healing > 0 ? lastBlight : null);
+  const { answer } = state;
+  const fromSea = answer.pens ? answer.pens.best - fedBySea(context) : 0;
   const losses: { lost: number; causes: EventCause[] }[] = [
+    {
+      lost: fromSea,
+      causes:
+        answer.pens?.closedUntil != null
+          ? [{ event: answer.pens.poisoned! }]
+          : answer.lean !== null
+            ? [{ event: answer.lean }]
+            : [],
+    },
     {
       lost: sick
         ? sick.share * Math.min(1, blight ? 1 : healing) * lasted(state.log[sick.event]?.day)

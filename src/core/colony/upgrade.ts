@@ -11,6 +11,7 @@ import { derivePlanet } from '../planet/physics.ts';
 import { RandomStream } from '../random.ts';
 import { hasOre, metalInStore } from './metal.ts';
 import { addGrowth, stakeOut } from './sites.ts';
+import { blankAnswer } from './systems/answer.ts';
 import { WORKING_AGE } from './systems/labor.ts';
 import {
   DAYS_PER_YEAR,
@@ -46,7 +47,13 @@ export const UPGRADES: Ways = {
   17: noteTrades,
   18: stakeSites,
   19: keepBlows,
+  20: askThePlanet,
 };
+
+/** Rules 21 follow what a colony does to its planet. Nobody knows what an older one has done. */
+function askThePlanet({ state }: Saved): void {
+  state.answer = blankAnswer();
+}
 
 /** Rules 14 write down what the picture needs to show how a colony fares. */
 function keepSigns({ state }: Saved): void {

@@ -21,6 +21,11 @@ export interface ColonyParameters {
   training: number;
   /** Who lands. Missing means a work crew, as in every experiment from before rules 20. */
   party?: Party;
+  /**
+   * What the founders have written down about an open sea: the council decides, it is opened as soon
+   * as people can, or nothing alive may ever leave the greenhouses. Missing means the council.
+   */
+  sea?: 'council' | 'open' | 'clean';
 }
 
 /**
@@ -330,6 +335,7 @@ export type EventCause =
 export type EventKind =
   | 'landing'
   | 'giant'
+  | 'answer'
   | 'ship-arrived'
   | 'ship-lost'
   | 'ship-missed'
@@ -727,6 +733,35 @@ export interface SupplyState {
   reactorKits: number;
 }
 
+/** What the colony has done to its planet so far. */
+export interface AnswerState {
+  /** How far the frozen air around the town is gone, in meters. */
+  bareMeters: number;
+  /** Years that people have lived here, all added up. Dust and tracks grow with them. */
+  personYears: number;
+  /** The day on which life from the greenhouses began to live in the sea, and what told of it. */
+  green: { day: number; event: number } | null;
+  /** Food that is grown in the open water. */
+  pens: {
+    event: number;
+    since: number;
+    /** The largest share of the food that they ever gave. */
+    best: number;
+    /** While the sea is poison, the day on which it will be clean. Nobody there knows it. */
+    closedUntil: number | null;
+    /** The last poison bloom, or null as long as nobody knows that there are any. */
+    poisoned: number | null;
+  } | null;
+  /** The decision to keep the sea clean. Missing where nobody has asked yet. */
+  refused?: number;
+  /** The last council that was asked whether to open the sea. */
+  asked: string | null;
+  /** The event that told that the sea gives less than it did. */
+  lean: number | null;
+  /** The event that told that all of the sea is green. */
+  whole: number | null;
+}
+
 export type RuleKind = 'second-door' | 'sealed-store' | 'never-alone' | 'distance';
 
 /** What a blow taught the colony. It holds for as long as enough people remember why. */
@@ -865,6 +900,7 @@ export interface ColonyState {
   clock: { step: number; day: number };
   environment: EnvironmentState;
   site: SiteState;
+  answer: AnswerState;
   air: AirState;
   farm: FarmState;
   people: Person[];

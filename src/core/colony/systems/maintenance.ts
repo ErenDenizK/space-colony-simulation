@@ -25,6 +25,7 @@ import { EMPTY_AT, FUEL_LASTS, afterLastReactor } from '../fuel.ts';
 import { isAfloat, jointWork, raftRows, windNow } from '../afloat.ts';
 import { clearWrecks, isLastFoundry, keepWorn } from '../metal.ts';
 import { breakStructure, ruinStructure } from '../trouble.ts';
+import { fouling } from './answer.ts';
 import { FUEL_LEFT } from './power.ts';
 import {
   DAYS_PER_YEAR,
@@ -174,6 +175,7 @@ export const maintenanceSystem: ColonySystem = {
     'supply',
     'air',
     'metal',
+    'answer',
   ],
   writes: ['structures', 'stocks', 'flows', 'people', 'society', 'log'],
   step(context) {
@@ -182,6 +184,9 @@ export const maintenanceSystem: ColonySystem = {
     warnAboutFuel(context);
     const { factor, reason } = wearFactor(context);
     const seaWear = wearAtSea(context);
+    const slime = fouling(context);
+    const foul = ({ kind }: Structure): number =>
+      kind === 'raft' || kind === 'water-plant' ? slime : 1;
     const occupied = new Set<number>();
     for (const person of living(state)) {
       const home = currentHome(person);
@@ -232,7 +237,9 @@ export const maintenanceSystem: ColonySystem = {
         (share / (type.lifetimeYears * make)) *
         (structure.kind === 'reactor'
           ? 1
-          : (seaWear?.factorOf(structure, factor) ?? factor) * (2.4 - 1.4 * care));
+          : (seaWear?.factorOf(structure, factor) ?? factor) *
+            foul(structure) *
+            (2.4 - 1.4 * care));
       structure.condition = clamp(structure.condition - wear, 0, 1);
 
       if (structure.status === 'broken') {
@@ -253,6 +260,7 @@ export const maintenanceSystem: ColonySystem = {
       const rate =
         type.failuresPerYear *
         factor *
+        foul(structure) *
         (0.5 + 4.5 * worn * worn) *
         (1.8 - 0.8 * care) *
         (1 + STORM_ON_TURBINES * gusts);
@@ -273,6 +281,11 @@ export const maintenanceSystem: ColonySystem = {
             fact: `${structureName(structure)} is ${years} years old and badly worn.`,
           });
         }
+        if (foul(structure) > 1.2)
+          causes.push(
+            { event: state.answer.green!.event },
+            { fact: 'Slime from the sea grows on everything that is wet.' },
+          );
         const atSea = structure.kind === 'raft' ? seaWear?.reasonOf(structure) : undefined;
         causes.push({ fact: atSea ?? reason });
         const left = structuresOf(state, structure.kind).length - 1;

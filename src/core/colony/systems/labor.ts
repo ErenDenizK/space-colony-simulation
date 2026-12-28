@@ -2,8 +2,9 @@
 
 import { clamp } from '../../math.ts';
 import { nitrogenFor } from '../air.ts';
+import { fedBySea } from './answer.ts';
 import { ageYears, living, structuresOf } from '../colony.ts';
-import { STRUCTURE_KINDS, STRUCTURE_TYPES } from '../content.ts';
+import { GREENHOUSE_FEEDS, STRUCTURE_KINDS, STRUCTURE_TYPES } from '../content.ts';
 import { DISTANCE_SHARE, SECOND_DOOR_DAYS, WATCHER_SHARE, ruleOf } from '../rules.ts';
 import {
   DAYS_PER_YEAR,
@@ -163,6 +164,10 @@ function measureDemand(context: ColonyContext): Record<Occupation, number> {
     // Someone has to walk along every seal and wait at every pump.
     if (state.air.strict !== null && nitrogenFor(kind) > 0) demand.engineer += 0.25 * working;
   }
+  // The nets take half of the hands that beds for as many people would take.
+  demand.grower +=
+    (0.5 * STRUCTURE_TYPES.greenhouse.crew.grower! * people.length * fedBySea(context)) /
+    GREENHOUSE_FEEDS;
   if (ruleOf(state, 'second-door')) {
     demand.engineer += structuresOf(state, 'house').length * SECOND_DOOR_DAYS;
   }
@@ -188,6 +193,7 @@ export const laborSystem: ColonySystem = {
     'rules',
     'air',
     'environment',
+    'answer',
   ],
   writes: ['labor'],
   step(context) {

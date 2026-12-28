@@ -23,6 +23,7 @@ import {
 import { FOOD_USE, OXYGEN_USE, STRUCTURE_TYPES } from './content.ts';
 import { describeLanding, packAgain, whoLands } from './founding.ts';
 import { landFamilies, partyOf } from './settlers.ts';
+import { answerSystem, blankAnswer } from './systems/answer.ts';
 import { afloatSystem } from './systems/afloat.ts';
 import { chronicleSystem, takeSample } from './systems/chronicle.ts';
 import { constructionSystem } from './systems/construction.ts';
@@ -62,13 +63,14 @@ import {
 } from './types.ts';
 
 /** The rules of this version. Raise it when old experiments no longer replay. */
-export const RULES_VERSION = 20;
+export const RULES_VERSION = 21;
 
 /** Every system, in the order in which it runs. A new system is one more line. */
 export const SYSTEMS: readonly ColonySystem[] = [
   interventionSystem,
   environmentSystem,
   giantSystem,
+  answerSystem,
   supplySystem,
   laborSystem,
   powerSystem,
@@ -130,6 +132,7 @@ function blankState(experiment: Experiment): ColonyState {
       fields: [],
       sealed: false,
     },
+    answer: blankAnswer(),
     air: {
       origin: null,
       filling: 1,

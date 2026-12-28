@@ -69,6 +69,7 @@ function nameDisease({ text }: ColonyEvent): string | null {
 export const EVENT_TYPES: Readonly<Record<EventKind, EventType>> = {
   landing: PLAIN,
   giant: PLAIN,
+  answer: { ...PLAIN, first: true },
   'ship-arrived': { ...PLAIN, fades: 'kind' },
   'ship-lost': {
     ...PLAIN,
