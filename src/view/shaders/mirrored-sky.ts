@@ -20,7 +20,7 @@ uniform highp sampler3D uMirrored; // three parts side by side, see MIRRORED_SKY
 /** Cloud cover as in \`cloudField\`, over a wider place. */
 float cloudBlurred(vec3 onSphere, float level) {
   float edge = 1.0 - uCloud.x;
-  float n = cloudRead(cloudPlace(onSphere), level).x;
+  float n = textureLod(uCloudMap, cloudPlace(onSphere), level).r;
   // A border gets softer once the picture of it is coarser than the 1,024 texels of the first map.
   float soft = 0.05 * max(level - log2(float(textureSize(uCloudMap, 0).x) / 1024.0), 0.0);
   return smoothstep(edge - 0.06 - soft, edge + 0.4 + soft * 0.5, n);
