@@ -38,4 +38,16 @@ export function tellTrace(path: string, step: string): void {
   const long = done.filter(({ name, dur = 0 }) => dur > 70_000 && !/Graphics.Pipeline|ScheduleOverlays|SchedulED|RunTask|::Dawn|SwapBuffers/.test(name)).sort((a, b) => a.ts - b.ts).slice(0, 60);
   for (const { name, ts, dur = 0, pid, tid, args } of long)
     console.log(`TRACE   long at ${((ts - first) / 1000).toFixed(0)}: ${(dur / 1000).toFixed(0)} ms ${threads.get(`${pid} ${tid}`)} / ${name} ${JSON.stringify(args ?? {}).slice(0, 160)}`);
+  const swaps = done.filter(({ name }) => name === 'SkiaOutputSurfaceImplOnGpu::SwapBuffers').sort((a, b) => a.ts - b.ts);
+  const said = (one: Event): string => `${((one.ts - first) / 1000).toFixed(0)}+${((one.dur ?? 0) / 1000).toFixed(0)} ${threads.get(`${one.pid} ${one.tid}`)}/${one.name} ${JSON.stringify(one.args ?? {}).slice(0, 120)}`;
+  for (let i = 1; i < swaps.length; i += 1) {
+    const [from, to] = [swaps[i - 1]!.ts, swaps[i]!.ts];
+    if (to - from < 170_000) continue;
+    console.log(`TRACE   no picture from ${((from - first) / 1000).toFixed(0)} for ${((to - from) / 1000).toFixed(0)} ms`);
+    const inside = done.filter((one) => one.ts + (one.dur ?? 0) > from && one.ts < to);
+    for (const one of inside.filter(({ dur = 0 }) => dur > 12_000).sort((a, b) => a.ts - b.ts).slice(0, 40)) console.log(`TRACE       ${said(one)}`);
+    const sums = new Map<string, number>();
+    for (const { name, dur = 0 } of inside) sums.set(name, (sums.get(name) ?? 0) + dur / 1000);
+    console.log(`TRACE       sums ${[...sums].sort((a, b) => b[1] - a[1]).slice(0, 14).map(([k, v]) => `${v.toFixed(0)} ${k}`).join(', ')}`);
+  }
 }
