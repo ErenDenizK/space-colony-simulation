@@ -117,6 +117,8 @@ const SEES_HOMES = 90;
 const MOVES_ON = 25;
 /** A window has to be closer than the one before by this much to take its place, in meters. */
 const CLEARLY_CLOSER = 4;
+/** By how much a dark day has to change before people switch their lamps again. */
+const GLOOM_STEP = 0.1;
 /** Least seconds between two looks at which home is meant. */
 const LOOKS_AGAIN = 0.6;
 /** How near the middle of the picture a window is that one stands at, in meters. */
@@ -584,6 +586,17 @@ export class ColonyView {
       (best, one) => (best && best.litHomes > one.litHomes ? best : one),
       null,
     );
+  }
+
+  /** Lets people switch on their lamps where the day has become dark, and off again. */
+  private followGloom(): void {
+    const { gloom } = this.stage;
+    const lit = this.colonies[0]?.gloom ?? gloom;
+    // Lighting them costs a picture of all shadows, so it goes by steps. The lamps themselves turn up slowly.
+    const isEnd = gloom === 0 || gloom === 1;
+    if (gloom === lit || (Math.abs(gloom - lit) < GLOOM_STEP && !isEnd)) return;
+    for (const colony of this.colonies) colony.gloom = gloom;
+    this.refresh();
   }
 
   private refresh(): void {
@@ -1512,6 +1525,8 @@ export class ColonyView {
     // No wind blows between two pictures of one moment.
     if (rests) this.sinceDrawn = 0;
     this.lightSky();
+    this.blowClouds(this.sinceDrawn);
+    this.followGloom();
     for (const colony of this.colonies) colony.refine();
     const pose = override ?? this.pose(aspect);
     if (pose)
@@ -1530,7 +1545,6 @@ export class ColonyView {
       this.drift.x -= Math.sin(wind) * meters;
       this.drift.z -= Math.cos(wind) * meters;
     }
-    this.blowClouds(this.sinceDrawn);
     this.sinceDrawn = 0;
     if (!this.calm) this.stage.setDrift(this.drift);
     this.stage.setSeaTime(this.seaSeconds);

@@ -1,0 +1,250 @@
+/**
+ * The gray day. A deck of clouds without a gap is a lid: how deep it stands over a town says how much light
+ * comes through, and the water in it and the ground below say in which color. Where it ends, a line of light
+ * runs along the horizon. Rooms get dark under it, and people switch on their lamps at noon.
+ *
+ * All of it follows from the weather over the town, from the air, and from the star. What is chosen by eye
+ * stands in `LID` and says so.
+ */
+
+import { clamp, lerp, smoothstep } from '../core/math.ts';
+import type { Liquid, ShowerClimate } from '../core/planet/showers.ts';
+import { lightAtSite, type AirTables } from './air.ts';
+import { cloudDepthAt, cloudGrowth, openToward } from './clouds.ts';
+import type { GroundLook, Look, Rgb } from './look.ts';
+import { HELD_HOURS, ORDINARY, throughWater } from './storm-light.ts';
+import type { Vector } from './terrain.ts';
+import { groundAt, terrainOf, type WorldData } from './world.ts';
+
+export const LID = {
+  /**
+   * Share of the light that the deepest part of a deck lets through, against an ordinary cloud (chosen by
+   * eye). A cloud has to be about ten times as deep as an ordinary one for that, which clouds of rain are.
+   */
+  lets: 0.14,
+  /** Meters from roll to roll at its foot, for each meter of its height above the ground (chosen by eye). */
+  rolls: 1.5,
+  /** Damp air that lies on the ground below it. */
+  mist: {
+    /** Loss of light per meter: one sees about two kilometers far, which weather services call mist. */
+    extinction: 0.0018,
+    /** Meters over which it falls to a third (chosen by eye). */
+    lies: 90,
+    /** Its light against what the deck sends down on average. It gets some from the open sides (chosen). */
+    pale: 1.35,
+  },
+  /** Brightness of the halo of a lamp in that air, against 60 in a clear night and 3 by day (chosen by eye). */
+  halo: 90,
+  /** How much brighter lamps are that are switched on against a dark day, and not for a night (chosen). */
+  lampsBrighter: 2,
+  /** All of these are chosen by eye. */
+  eye: {
+    /** How bright a day under the deepest deck looks, against what the eye would make of any other. */
+    settles: 0.78,
+    /** How much it closes for a bright line along all of the horizon in view. */
+    guards: 0.35,
+    /** Share of the color of its lamps that it stops seeing. */
+    lampsForgotten: 0.1,
+  },
+  /** The same under smog, which is a lid of another kind (chosen by eye). */
+  smog: { settles: 0.6, lampsForgotten: 0.3 },
+  /** Sines of the height of a star between which it begins to shine in beneath a deck that ends. */
+  beneath: { high: 0.35, low: 0.05 },
+} as const;
+
+/** The deck over a town at one moment. */
+export interface Lid {
+  /** How deep it stands there, from 0 without one to 1. */
+  deep: number;
+  /** The same, but only as far as it hides the star. */
+  hides: number;
+  /** How far a low star shines in beneath it, from 0 to 1. */
+  beneath: number;
+  /** How much of the damp air below it stays, from 0 to 1. Where the deck ends nearby, dry air blows in. */
+  damp: number;
+  /** Color that it gives the light, its strongest channel at 1. */
+  tint: Rgb;
+  /** Light on level ground outside. */
+  lux: number;
+  /** How far lamps are switched on by day, from 0 to 1. */
+  lamps: number;
+}
+
+export const NO_LID: Lid = {
+  deep: 0,
+  hides: 0,
+  beneath: 0,
+  damp: 0,
+  tint: [1, 1, 1],
+  lux: Infinity,
+  lamps: 0,
+};
+
+/** Light on level ground under a clear sky with our own star straight above, without air. */
+const FULL_LUX = 110_000;
+/** Share of the light outside that reaches a table in a room with one window (a usual daylight factor). */
+const INSIDE = 1 / 50;
+/** Lux at a table below which some people switch on a lamp, and below which all do (from memory). */
+const READS_BY = { some: 200, all: 50 } as const;
+/** Sines between which the evening takes over, whose lamps follow the habits of people. */
+const BY_DAY = { from: -0.06, to: 0.02 } as const;
+
+/** How far a town has switched on its lamps, for so much light on level ground outside. */
+export function lampsBy(lux: number): number {
+  const inside = Math.log2(Math.max(lux * INSIDE, 1));
+  return smoothstep(Math.log2(READS_BY.some), Math.log2(READS_BY.all), inside);
+}
+
+/** The same by day only. After the star has set, everybody lights a lamp for themselves, see `windows.ts`. */
+export const lampsByDay = (lux: number, sine: number): number =>
+  lampsBy(lux) * smoothstep(BY_DAY.from, BY_DAY.to, sine);
+
+/** Share of the light on top of an ordinary cloud that reaches the ground below, as in `weatherAt`. */
+export const CLOUD_LETS = 0.28;
+
+/**
+ * Light on level ground, in lux, whoever looks where. `closed` says how far the sky over the town is closed,
+ * and `lets` what gets through there against an ordinary cloud.
+ */
+export function luxOf(
+  look: Look,
+  tables: AirTables,
+  sine: number,
+  closed: number,
+  lets: number,
+): number {
+  const { star, cloud, floatHeight } = look;
+  if (!star) return 0;
+  const usual = cloud.coverage * (1 - Math.exp((-0.35 * cloud.opticalDepth) / 0.62));
+  const { direct, sky } = lightAtSite(look, tables, floatHeight, sine);
+  const [r, g, b] = star.color.map((c, i) => c * (direct[i]! * Math.max(sine, 0) + sky[i]!));
+  const falls = 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+  return FULL_LUX * star.irradiance * falls * lerp(1, CLOUD_LETS * lets, Math.max(usual, closed));
+}
+
+const AROUND: readonly Vector[] = [
+  [0, 1, 0],
+  ...[0, 1, 2, 3, 4, 5].map((k): Vector => {
+    const turn = (k * Math.PI) / 3;
+    return [0.6 * Math.sin(turn), 0.8, 0.6 * Math.cos(turn)];
+  }),
+];
+
+/** How deep the deck stands over a town, from 0 to 1. `rankAt` tells the weather, see `openToward`. */
+export function deepOver(rankAt: (toward: Vector) => number, look: Look): number {
+  const { coverage } = look.cloud;
+  if (coverage <= 0.02) return 0;
+  // A deck without gaps is a lid, however thin, and a deep one is a heavy lid.
+  const closed =
+    1 - AROUND.reduce((sum, to) => sum + openToward(rankAt, look, to), 0) / AROUND.length;
+  if (closed <= 0.35) return 0;
+  const growth = cloudGrowth(look.cloud);
+  const mean =
+    AROUND.reduce((sum, toward) => {
+      const place = clamp((rankAt(toward) - 1 + coverage) / coverage, 0, 1);
+      return sum + cloudDepthAt(place, growth);
+    }, 0) / AROUND.length;
+  return smoothstep(0.35, 0.85, closed) * lerp(0.72, 1, smoothstep(0.5, 8, mean));
+}
+
+const skylines = new WeakMap<WorldData, readonly number[]>();
+const WAYS = 32;
+
+/** Sine of the height of the hills around a town, for directions that start in the south and go east. */
+export function skylineOf(world: WorldData): readonly number[] {
+  const known = skylines.get(world);
+  if (known) return known;
+  const terrain = terrainOf(world);
+  const eye = groundAt(world, terrain, 0, 0) + 6;
+  const line = Array.from({ length: WAYS }, (_, k) => {
+    const turn = (k / WAYS) * 2 * Math.PI;
+    let most = -1;
+    for (let far = 80; far < 12_000; far *= 1.15) {
+      const rise = groundAt(world, terrain, Math.sin(turn) * far, Math.cos(turn) * far) - eye;
+      most = Math.max(most, rise / Math.hypot(far, rise));
+    }
+    return most;
+  });
+  skylines.set(world, line);
+  return line;
+}
+
+/** How damp the air below a deck is, from 0 where it ends nearby on many sides to 1 where it ends nowhere. */
+export function dampUnder(rankAt: (toward: Vector) => number, look: Look): number {
+  const ways = 8;
+  const up = 0.08;
+  const flat = Math.sqrt(1 - up * up);
+  let open = 0;
+  for (let k = 0; k < ways; k += 1) {
+    const turn = (k * 2 * Math.PI) / ways;
+    open += openToward(rankAt, look, [Math.sin(turn) * flat, up, Math.cos(turn) * flat]) / ways;
+  }
+  return 1 - smoothstep(0.02, 0.3, open);
+}
+
+/** How much of the sky low above the horizon is open where the eye looks, from 0 to 1. */
+export function lineAhead(
+  rankAt: (toward: Vector) => number,
+  look: Look,
+  facing: Vector,
+  skyline: readonly number[],
+): number {
+  const heading = Math.atan2(facing[0], facing[2]);
+  let sum = 0;
+  let count = 0;
+  for (const up of [0.03, 0.08, 0.16])
+    for (const aside of [-0.45, -0.22, 0, 0.22, 0.45]) {
+      count += 1;
+      const at = Math.round(((heading + aside) / (2 * Math.PI)) * WAYS);
+      if (skyline[((at % WAYS) + WAYS) % WAYS]! > up) continue;
+      const flat = Math.sqrt(1 - up * up);
+      sum += openToward(rankAt, look, [
+        Math.sin(heading + aside) * flat,
+        up,
+        Math.cos(heading + aside) * flat,
+      ]);
+    }
+  return sum / count;
+}
+
+/** How many times as much falls in the middle of a shower as on average over it (estimate). */
+const PEAK = 1.5;
+
+/**
+ * Millimeters of water in the deck. It holds what a shower of this world holds, and at least what an ordinary
+ * cloud of rain does, or it would not be so dark. Where nothing is liquid, that is an assumption: air as cold
+ * as that could hardly gather so much ice.
+ */
+export const waterIn = (climate: Pick<ShowerClimate, 'millimeters' | 'hours'> | null): number =>
+  Math.max(
+    ORDINARY.millimeters,
+    climate ? (HELD_HOURS * PEAK * climate.millimeters) / climate.hours : 0,
+  );
+
+/** Share of the light from the ground that a deck sends down again. */
+const SENDS_BACK = 0.75;
+
+/**
+ * Color of the light that comes out of a deck where it is deepest, its strongest channel at 1. Drops swallow
+ * red. Light goes up and down between the deck and the ground, takes on the color of that, and crosses water
+ * again each time. So a deck over snow is bluer than the same one over dark rock. `share` is how much of the
+ * light has come through the deck, and not in beneath it.
+ */
+export function tintOf(
+  liquid: Liquid,
+  millimeters: number,
+  { plain, frost, frostColor }: Pick<GroundLook, 'plain' | 'frost' | 'frostColor'>,
+  share: number,
+): Rgb {
+  const ground = plain.map((c, i) => lerp(c, frostColor[i]!, frost));
+  const mean = (ground[0]! + ground[1]! + ground[2]!) / 3;
+  const crossed = millimeters / (1 - SENDS_BACK * mean);
+  const color = throughWater(liquid, crossed / HELD_HOURS).map(
+    (c, i) => c / (1 - SENDS_BACK * ground[i]!),
+  );
+  const most = Math.max(...color);
+  return color.map((c) => (c / most) ** share) as unknown as Rgb;
+}
+
+/** What a deck that stands so deep lets through, against an ordinary cloud. */
+export const letsBy = (deep: number): number => lerp(1, LID.lets, deep);

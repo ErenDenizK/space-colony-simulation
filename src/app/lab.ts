@@ -74,8 +74,6 @@ interface LabRequest {
 }
 
 export interface LabShot {
-  /** Knobs of a sketch. */
-  tune?: number[];
   /**
    * The first picture of this planet, as the page opens with it, but of this part of the view: how far it
    * reaches from the middle of the lens, as tangents. Needs `empty` in the call of `load`.
@@ -403,7 +401,6 @@ export const lab = {
     }
   },
   shoot(shot: LabShot): Record<string, unknown> {
-    (globalThis as { tune?: number[] | undefined }).tune = shot.tune;
     if (!view || !planet) throw new Error('Load a planet first.');
     const facts = derivePlanet(planet.parameters);
     const clock = shot.lives
@@ -566,6 +563,7 @@ export const lab = {
       ...(own?.hand && { hand: `${view.camera.at.scale}, ${own.hand.size.toFixed(1)} m` }),
       ...(found && { found, above: Math.round(eyeAbove(pose ?? own) * 10) / 10 }),
       star: Math.round(starDirection(planet.parameters, facts, clock).y * 100) / 100,
+      dark: view.stage.darkness,
       ...(shot.day !== undefined && {
         clock: Math.round(clock * 1000) / 1000,
         rain: Math.round(view.stage.rainOver(view.stage.town) * 10) / 10,

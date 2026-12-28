@@ -8,7 +8,6 @@ import {
   LinearFilter,
   RGBAFormat,
   Vector4,
-  type Vector2,
   WebGLRenderTarget,
   type IUniform,
   type Texture,
@@ -73,7 +72,7 @@ export class CloudShade {
     const layer = shared.uCloud!.value as Vector4;
     // Without clouds, nobody reads it.
     if (layer.x <= 0) return;
-    const fair = shared.uFair!.value as Vector2;
+    const fair = shared.uFair!.value as Vector4;
     const veil = shared.uVeil!.value as Vector4;
     const weather = shared.uShadeLeft!.value as Vector4;
     const { x: turned, z: band } = shared.uShower!.value as Vector4;
