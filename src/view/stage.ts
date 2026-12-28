@@ -154,7 +154,7 @@ import { FINE_SEGMENTS, noiseBlock, type WorldData } from './world.ts';
 
 /** How much work a frame may take. */
 export interface Quality {
-  name: 'low' | 'medium' | 'high';
+  name: 'low' | 'tablet' | 'medium' | 'high';
   /** Largest number of device pixels per CSS pixel. */
   pixelRatio: number;
   /** Most pixels in one picture, in millions, so that a huge screen does not become slow. */
@@ -214,6 +214,25 @@ export const QUALITIES: Record<Quality['name'], Quality> = {
     settledSize: 1024,
     nearStep: 0.3125,
     pages: 768,
+    weatherSize: 4096,
+  },
+  // Between the two in what it takes, but above all in memory: where that runs out, a tablet ends the
+  // page without a word. Its screen is held closer, so the pixels are the last thing to go.
+  tablet: {
+    name: 'tablet',
+    pixelRatio: 1.25,
+    megapixels: 2.4,
+    samples: 2,
+    airScale: 0.5,
+    airSteps: 22,
+    cloudSteps: 9,
+    deckSteps: 26,
+    shadowSize: 2048,
+    floorSize: 1024,
+    terrainSegments: 560,
+    settledSize: 1024,
+    nearStep: 0.3125,
+    pages: 384,
     weatherSize: 4096,
   },
   high: {
