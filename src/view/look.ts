@@ -18,6 +18,7 @@ import {
   type PlanetFacts,
 } from '../core/planet/physics.ts';
 import { dropletMicrometers } from './cloud-deck.ts';
+import { grainMicrometers } from './grains.ts';
 import { stormReach } from './sea.ts';
 import { withSmog } from './smog.ts';
 
@@ -193,8 +194,12 @@ export interface Look {
   droplets: number;
   /** Belts of cloud from pole to pole. A fast spin splits the winds into more of them. */
   belts: { count: number; contrast: number };
+  /** Whether the star of this world rises and sets. */
+  evenings: boolean;
   gas: Medium;
   haze: Medium;
+  /** Radius of the grains of dust in it, and how much of it they are. */
+  grains: { micrometers: number; share: number };
   /** Height of the same haze for an eye in space, as a share of its height near the ground. */
   hazeInSpace: number;
   low: LowHaze;
@@ -464,6 +469,11 @@ export function createLook(planet: Planet, facts: PlanetFacts): Look {
     },
     gas: floating ? thinForFloating(gas, facts) : gas,
     haze,
+    evenings: !parameters.tidallyLocked,
+    grains: {
+      micrometers: grainMicrometers(facts),
+      share: floating ? 0 : dust / Math.max(dust + mist + acid + rime, 1e-3),
+    },
     hazeInSpace: lerp(1, 1 / mixed, dust / Math.max(dust + mist + acid + rime, 1e-3)),
     low: { ...lowHaze(footing, facts, ground, dustColor), spray: hasSea ? sprayOver(facts) : 0 },
     // Sunlight breaks up gas high above the haze, where it gathers in sheets. Thick smog has more.
