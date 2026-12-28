@@ -1,0 +1,103 @@
+
+ RUN  v5.1.2 .
+
+(node:50891) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ❯ test/view/rains.test.ts (6 tests | 6 failed) 7ms
+   ❯ Rains (6)
+     × shows two visitors the same shower, whenever each of them came 4ms
+     × leaves calm days dry 0ms
+     × shows wet ground and no drops while years pass, and goes over to them softly 1ms
+     × tells of every new colony at least once, so that nobody keeps the rain of the one before 0ms
+     × keeps the rate for the ears of those who see no drops 0ms
+     × never changes the size of drops while they fall, also not between two showers 1ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 6 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/view/rains.test.ts > Rains > shows two visitors the same shower, whenever each of them came
+TypeError: Cannot read properties of undefined (reading 'coverage')
+ ❯ Rains.pass src/view/rains.ts:98:64
+     96|       : {
+     97|           ...now,
+     98|           tears: now.tears * opensUnder(place.world.look.cloud.coverag…
+       |                                                                ^
+     99|           shown: Number.isFinite(now.part) ? 1 : 0,
+    100|         };
+ ❯ rainyDay test/view/rains.test.ts:36:32
+ ❯ test/view/rains.test.ts:44:17
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/6]⎯
+
+ FAIL  test/view/rains.test.ts > Rains > leaves calm days dry
+TypeError: Cannot read properties of undefined (reading 'coverage')
+ ❯ Rains.pass src/view/rains.ts:98:64
+     96|       : {
+     97|           ...now,
+     98|           tears: now.tears * opensUnder(place.world.look.cloud.coverag…
+       |                                                                ^
+     99|           shown: Number.isFinite(now.part) ? 1 : 0,
+    100|         };
+ ❯ test/view/rains.test.ts:55:18
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/6]⎯
+
+ FAIL  test/view/rains.test.ts > Rains > shows wet ground and no drops while years pass, and goes over to them softly
+TypeError: Cannot read properties of undefined (reading 'coverage')
+ ❯ Rains.pass src/view/rains.ts:98:64
+     96|       : {
+     97|           ...now,
+     98|           tears: now.tears * opensUnder(place.world.look.cloud.coverag…
+       |                                                                ^
+     99|           shown: Number.isFinite(now.part) ? 1 : 0,
+    100|         };
+ ❯ rainyDay test/view/rains.test.ts:36:32
+ ❯ test/view/rains.test.ts:60:17
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/6]⎯
+
+ FAIL  test/view/rains.test.ts > Rains > tells of every new colony at least once, so that nobody keeps the rain of the one before
+TypeError: Cannot read properties of undefined (reading 'coverage')
+ ❯ Rains.pass src/view/rains.ts:98:64
+     96|       : {
+     97|           ...now,
+     98|           tears: now.tears * opensUnder(place.world.look.cloud.coverag…
+       |                                                                ^
+     99|           shown: Number.isFinite(now.part) ? 1 : 0,
+    100|         };
+ ❯ test/view/rains.test.ts:75:18
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/6]⎯
+
+ FAIL  test/view/rains.test.ts > Rains > keeps the rate for the ears of those who see no drops
+TypeError: Cannot read properties of undefined (reading 'coverage')
+ ❯ Rains.pass src/view/rains.ts:98:64
+     96|       : {
+     97|           ...now,
+     98|           tears: now.tears * opensUnder(place.world.look.cloud.coverag…
+       |                                                                ^
+     99|           shown: Number.isFinite(now.part) ? 1 : 0,
+    100|         };
+ ❯ rainyDay test/view/rains.test.ts:36:32
+ ❯ test/view/rains.test.ts:82:17
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/6]⎯
+
+ FAIL  test/view/rains.test.ts > Rains > never changes the size of drops while they fall, also not between two showers
+TypeError: Cannot read properties of undefined (reading 'coverage')
+ ❯ Rains.pass src/view/rains.ts:98:64
+     96|       : {
+     97|           ...now,
+     98|           tears: now.tears * opensUnder(place.world.look.cloud.coverag…
+       |                                                                ^
+     99|           shown: Number.isFinite(now.part) ? 1 : 0,
+    100|         };
+ ❯ rainyDay test/view/rains.test.ts:36:32
+ ❯ test/view/rains.test.ts:90:17
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/6]⎯
+
+
+ Test Files  1 failed | 201 passed (202)
+      Tests  6 failed | 3324 passed | 140 skipped (3470)
+   Start at  18:35:19
+   Duration  287.70s (tests 79%, import 20%)
