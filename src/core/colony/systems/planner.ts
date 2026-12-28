@@ -77,7 +77,6 @@ import {
   type Stores,
 } from '../waiting.ts';
 import { DISTANCE_ROOMS, SEALED_SPOILS, ruleOf, sealedDays } from '../rules.ts';
-import { seaCounted } from '../sea.ts';
 import { yearlyUpkeep } from './industry.ts';
 import { answeredBy } from './interventions.ts';
 import { dailyNeeds, foodTargetDays } from './life-support.ts';
@@ -248,11 +247,7 @@ export function assessNeeds(context: ColonyContext): Need[] {
   addNitrogenNeeds(context, add);
   // What spoils behind the lock has to grow again.
   const spoiled = (sealedDays(state) * SEALED_SPOILS) / DAYS_PER_YEAR;
-  const foodNeed = Math.max(
-    0,
-    people * FOOD_USE * growth * (costlyMargin + spoiled) -
-      seaCounted(context, foodTargetDays(caution)),
-  );
+  const foodNeed = people * FOOD_USE * growth * (costlyMargin + spoiled);
   add(
     'greenhouse',
     greenhousesFor(state, foodNeed),
@@ -657,7 +652,6 @@ export const plannerSystem: ColonySystem = {
     'environment',
     'power',
     'farm',
-    'sea',
   ],
   writes: ['ship', 'projects', 'stocks', 'flows', 'supply', 'counters', 'metal', 'log'],
   step(context) {

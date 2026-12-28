@@ -4,7 +4,6 @@ import { clamp } from '../../math.ts';
 import { nitrogenFor } from '../air.ts';
 import { ageYears, living, structuresOf } from '../colony.ts';
 import { STRUCTURE_KINDS, STRUCTURE_TYPES } from '../content.ts';
-import { seaCrew } from '../sea.ts';
 import { DISTANCE_SHARE, SECOND_DOOR_DAYS, WATCHER_SHARE, ruleOf } from '../rules.ts';
 import {
   DAYS_PER_YEAR,
@@ -151,7 +150,6 @@ function measureDemand(context: ColonyContext): Record<Occupation, number> {
   demand.medic = (people.length / 45 + sick / 12) * WORK_DAYS_PER_STEP;
   demand.teacher = (children / 11 + infants / 5) * WORK_DAYS_PER_STEP;
 
-  demand.grower += seaCrew(state);
   for (const kind of STRUCTURE_KINDS) {
     const type = STRUCTURE_TYPES[kind];
     const working = structuresOf(state, kind).length;
@@ -190,7 +188,6 @@ export const laborSystem: ColonySystem = {
     'rules',
     'air',
     'environment',
-    'sea',
   ],
   writes: ['labor'],
   step(context) {

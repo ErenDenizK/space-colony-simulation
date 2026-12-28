@@ -11,7 +11,7 @@ import {
   setStatus,
   structureName,
 } from '../colony.ts';
-import { airEscapes, nitrogenFor } from '../air.ts';
+import { airEscapes, nitrogenFor, nitrogenTarget } from '../air.ts';
 import { isYours, YOURS } from '../events.ts';
 import { countHold } from '../home-ship.ts';
 import { keepWorn } from '../metal.ts';
@@ -24,9 +24,13 @@ import {
   type EventCause,
   type Intervention,
   type Person,
+  type ShortageKind,
   type Structure,
   type StructureKind,
+  type Undo,
 } from '../types.ts';
+import { yearlyUpkeep } from './industry.ts';
+import { dailyNeeds } from './life-support.ts';
 import { addPerson, scarcestTrade } from './population.ts';
 import { departureDay, loseNextShip, receiveShip, travelParties } from './supply.ts';
 
@@ -146,6 +150,44 @@ function changeShips(context: ColonyContext, coming: boolean): void {
   if (!coming && wereDue) supply.trouble = event;
 }
 
+/**
+ * Undoes what no system can hold back. What wears out is as good as new, and what runs short is
+ * there for one more year. Whatever else is undone does not happen, and `isUndone` asks for it
+ * where it would. The log says nothing, because in that past there was nothing to tell.
+ */
+function undo(context: ColonyContext, { what, structures = [], shortage }: Undo): void {
+  const { state } = context;
+  if (what === 'worn-out')
+    for (const id of structures) {
+      const structure = state.structures[id];
+      if (structure && structure.status !== 'ruined') structure.condition = 1;
+    }
+  if (what !== 'shortage') return;
+  const upkeep = yearlyUpkeep(context);
+  const needs = dailyNeeds(context);
+  const { nitrogen } = state.stocks;
+  const year: Partial<Record<ShortageKind, number>> = {
+    parts: upkeep.parts,
+    electronics: upkeep.electronics,
+    food: needs.food * DAYS_PER_YEAR,
+    water: needs.water * DAYS_PER_YEAR,
+    oxygen: needs.oxygen * DAYS_PER_YEAR,
+    nitrogen: Math.max(0, nitrogenTarget(context) - nitrogen),
+  };
+  const missing = shortage && year[shortage];
+  if (missing) move(state, 'undone', { [shortage]: missing });
+}
+
+/** Shortages of something that lies in a store, so that more of it would have ended them. */
+export const STORED: readonly ShortageKind[] = [
+  'parts',
+  'electronics',
+  'food',
+  'water',
+  'oxygen',
+  'nitrogen',
+];
+
 /** Everything that somebody could call a machine. */
 export function isMachine({ kind }: Pick<Structure, 'kind'>): boolean {
   return kind !== 'house' && kind !== 'raft';
@@ -264,6 +306,9 @@ export const interventionSystem: ColonySystem = {
         }
         case 'lose-ship':
           loseNextShip(context);
+          break;
+        case 'undo':
+          undo(context, item);
           break;
         // The systems that ask chance look for these themselves.
         case 'start-storm':

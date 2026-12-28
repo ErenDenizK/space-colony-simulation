@@ -494,3 +494,11 @@ An entry is a few lines: what happened, why, and what it cost or saved. Name the
 
 - **A repair can be right and still not be worth its price.** Between 5 and 1 km, clouds show thin slices. The version that looks right costs 3.3 to 4.3 ms for each picture on the owner's Mac, where the gate was 1 ms. A cheaper one has no slices, but it cuts pieces off a cloud while the eye comes closer, which is worse than the fault. Three versions in between cost 1.5 to 3.5 ms. So the slices stay, and the gate was written down before anybody saw a picture.
 - **Films find what paths of the eye do not.** The turns between windows had passed every test of speed and height. On a film, the room behind the old window changed its people while one still looked at it.
+
+## 2026-12-28: A visitor finds out what decided an end
+
+- **An answer must not be taken back.** After 20 lives a town was called lost at its landing, and 40 lives could still have said no. The headline now waits until the search is over.
+- **Planning and living had to part before several cores could help.** As long as each worker planned for itself, the answer depended on how many there were. Now one place decides which lives are worth living, in groups, and workers only live them.
+- **A drawn page costs minutes on this machine, and the panel needs none of it.** Pictures of the interface came ten times faster with the calls to the graphics card switched off in the browser. Everything else on the page stayed real.
+- **A second pair of eyes tried what the builder had not: stepping in.** Whoever ended the ships in year 4 read that the town was lost on the day it landed, because the deed stood in every second life. Tests and studies had only used towns that nobody touched.
+- **A limit on time can cut off the answer.** In a large town, the search stopped after the vote at the end, and never tried the storm before it. In 100 other lucks, 51 towns hold on without that storm, and 5 with it.

@@ -61,7 +61,50 @@ export type Intervention = { day: number } & (
   | { kind: 'lose-ship' }
   /** From this day on, chance falls out differently. The past stays as it was. */
   | { kind: 'other-luck'; seed: number }
+  | Undo
 );
+
+/** Everything that can be taken out of a past. `undoingOf` in `undo.ts` says how. */
+export type Undoable = Extract<
+  EventKind,
+  | 'storm'
+  | 'flare'
+  | 'quake'
+  | 'impact'
+  | 'blight'
+  | 'outbreak'
+  | 'fire'
+  | 'ship-lost'
+  | 'support-changed'
+  | 'failure'
+  | 'worn-out'
+  | 'abandoned'
+  | 'shortage'
+  | 'death'
+  | 'departure'
+  | 'election'
+  | 'unrest'
+  | 'decision'
+  /** What a visitor did on that day, whatever the log calls it. */
+  | 'intervention'
+>;
+
+/**
+ * One thing does not happen on this day. No visitor orders it: whoever looks for the cause of an
+ * end lives the past again without one thing, and changes nothing else.
+ */
+export interface Undo {
+  kind: 'undo';
+  what: Undoable;
+  /** For how many more days it stays away. */
+  days?: number;
+  /** Whom it spares. Missing means everybody. */
+  people?: readonly number[];
+  /** Which structures it spares. Missing means all of them. */
+  structures?: readonly number[];
+  /** What there is enough of for a year, where a shortage is undone. */
+  shortage?: ShortageKind;
+}
 
 /** Everything that is needed to repeat a run exactly. */
 export interface Experiment {
@@ -787,25 +830,6 @@ export interface TiesState {
   common: number;
 }
 
-/** The sea beside a town or under it, on this day. */
-export interface SeaState {
-  waterKelvin: number;
-  iceMeters: number;
-  /** Whether ice stops waves, boats, and light. */
-  shut: boolean;
-  /** The thickest ice of the last winter. */
-  thickestMeters: number;
-  /** Sets of lines in the water, each for as much food as a greenhouse. */
-  lines: number;
-  /** How far what hangs on them has grown, from 0 to 1. */
-  grown: number;
-  /** Whether nothing is left to begin again with. */
-  seedLost: boolean;
-  /** The event of the last freezing. */
-  told: number | null;
-  winters: { from: number; until: number | null }[];
-}
-
 /** A town at sea. */
 export interface AfloatState {
   /** Height of the waves in open water now, in meters: the mean of the highest third. */
@@ -897,8 +921,6 @@ export interface ColonyState {
   metal: MetalState | null;
   /** What the sea does to the town, or null where nobody lives on rafts. */
   afloat: AfloatState | null;
-  /** The sea at the town. Missing where there is none. */
-  sea?: SeaState;
   labor: LaborState;
   /** Null where the town was finished on the day of the landing. */
   ship: HomeShip | null;

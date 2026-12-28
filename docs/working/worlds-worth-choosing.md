@@ -51,7 +51,7 @@ The end ranks second as a whole. Its telling is cheap and is built first. The co
 | Feature | True or computed | Assumed or in doubt | Exists | Missing |
 |---|---|---|---|---|
 | Ruins | Steel lasts, and only 6 worlds rust. The median ruin has 74 structures and 92 stones | In 35 pairs, its metal let 8 towns live instead of 5. In 114 older ones it changed [nothing](../opportunities.md#what-the-lead-had-wrong) | Decay, stones, causes, salvage | An earlier colony in `Experiment`, a stored sheet, since old runs replay only under old rules |
-| Long winter | An [old, swollen star](https://arxiv.org/abs/astro-ph/0503520) gives a mild planet at 12 au a year of 39.6 years. 14 winters grow 10 m of ice | How long it stays mild. A stretched orbit gives no such winter | Seasons in the rules, and rules that die with their witnesses | The old star, a sea by date, a council that knows only remembered winters |
+| Long winter | An [old, swollen star](https://arxiv.org/abs/astro-ph/0503520) gives a mild planet at 12 au a year of 39.6 years. 14 winters grow 4 to 9 m of ice | How long it stays mild. A stretched orbit gives no such winter | Seasons in the rules | The old star, a sea by date, and a landing on a known day of that year |
 | Two suns | A white star comes near every 29 years: 10% more light for 3.6 years. Or a close pair, up to 11.5° apart | We know of no rocky world like ours there | Climate for any light | A second star, a cycle beyond the year, thaw and flood, a second shadow |
 | System | Neighbors are alike in size and spacing. Windows come every 86 days in the median | Orbits were tried for 20,000 years in one plane | Neighbors as points, flight windows | Neighbors as whole planets, an arrival, a second colony |
 | Under the ice | Water of 271 K, [not warm](https://www.nasa.gov/science-research/planetary-science/astrobiology/nasa-some-icy-exoplanets-may-have-habitable-oceans-and-geysers). 1 km of ice weighs 90 bar. A shaft through 34 m takes 9 days | The ice at Dararive, the best site: none, 7 m, or 34 m | Ice thickness, rafts, heat wells | A fourth kind of site, a shaft, light under water |
@@ -109,7 +109,7 @@ Up to the halt it is about 18 scaffolds, and nearly 70 in all. Ruins rank first 
 | 2 | **The last lamp,** whole | The eye, the last nights, questions after the end, a mark, clean stones | The lit town looks alive to more than 3 of 10 | 2 |
 | 3 | **Stand there,** and **the sun keeps the date** | Ten stands on two worlds. One shore in two seasons | Fewer than 5 of 10 stands are worth it | 1¼ |
 | 4 | **Does the sea matter?** Rules only | Food, water, and power tied to open water, with years of 40 and of 2.5 | Lives differ by no more than luck (24 lucks). Then the law carries light only | ½ |
-| 5 | **The long winter** | A harbor that shuts and opens within a life | Towns that remember fare no better than towns that forgot | 3 |
+| 5 | **The long winter:** you arrive in the summer of a year that lasts forty | The same bay open and shut, light that fades for twenty years, and children who hear ice break for the first time | On eight unseen worlds, half of them with ships, an early and a late landing differ by less than 10 of 100 lives, or waiting is always right | 3 |
 | 6 | **The place counts, then choose** | One crew, three places. Then the first ten minutes | Lives differ on fewer than 3 of 8 worlds, or one kind of place wins over 80% | 5 |
 | 7 | **A town that fights** | Danorama, with its beds cleared in time and too late | Fighting always or never wins, or over 1 in 3 dying towns live, or over 1 in 10 healthy ones end | 4 |
 | 8 | **Ruins** | The best shore has a dead town on it | Fewer than 7 of 10 say why it died, or over 8 of 10 second towns live | 2 |
@@ -125,6 +125,10 @@ Up to the halt it is about 18 scaffolds, and nearly 70 in all. Ruins rank first 
 | 17 | **A second town,** then the one that follows the dawn | Two towns of one star, then three on a circle | A dug-in town on warm ground does as well | 11 to 13 |
 
 **Changed by [five trials](five-trials.md) on the same day.** Step 0 is new. Where ships come, the visitor soon loads the next one, a step of its own after step 4. In step 6, a dangerous place also has to give something that no other has, because blows alone only kill. In step 7, a town makes one great choice that one can see from above, and the council may not repair what it gave up. A sea that turns green after a leak joins step 15.
+
+**Changed by step 4, tried and doubted on the same day.** The sea shuts by date and stays shut for 14 years, and it costs no more lives than a winter of eight months: 395 against 393 of 592 towns lived, over 15 worlds. So ice carries light, sound, and what people tell, and no law of lives. Food from the sea stays out, because it only made lonely towns fragile. Remembering the last winter is worth nothing, because full stores do the same.
+
+**What does decide lives in such a year is the day of the landing.** Of 192 lonely towns, 135 lived after a landing in spring and 104 after one half a year of forty later, with nothing new in the rules. It held with new lucks (74 and 52 of 96). It rests on six worlds of one recipe and on two dates, and with ships it does not show. Step 5 is built on it now. Its danger: spring was never worse, so a free choice would have one right answer. The proposal is that the crossing sets the day, and that waiting in orbit costs something.
 
 A stop ends a form, not a wish: the feature comes back to Eren in another form. **Side by side:** step 1, the stands of step 3, and step 4. Later 7 and the choosing in 6, and the pages of 9 and 11.
 
@@ -152,6 +156,6 @@ A stop ends a form, not a wish: the feature comes back to Eren in another form. 
 
 ## Still unknown
 
-- Whether open water can matter enough. Step 4 answers it.
+- Whether waiting in orbit can cost enough that the day of the landing is a choice (step 5).
 - How dark it gets on worlds unlike Earth, and for how long. The trial used one curve for all.
 - Whether visitors meet an end. Of 160 usual colonies, 5 ended within 14 real days. Ruins, a friend's link, and a comet that one sends are the honest ways. Nobody was asked yet.

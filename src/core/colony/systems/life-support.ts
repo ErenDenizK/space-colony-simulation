@@ -29,7 +29,6 @@ import {
   WATER_PLANT_OUTPUT,
 } from '../content.ts';
 import { mainLoss } from '../burden.ts';
-import { LINES_GIVE, seaHarvest } from '../sea.ts';
 import { AIR_WON_BACK, peopleAboard } from '../home-ship.ts';
 import { blameLapse, praiseRule, sealedDays, SEALED_SPOILS } from '../rules.ts';
 import { outageCauses, updateShortage } from '../trouble.ts';
@@ -210,7 +209,6 @@ export const lifeSupportSystem: ColonySystem = {
     'rules',
     'air',
     'farm',
-    'sea',
     'ship',
   ],
   writes: ['stocks', 'flows', 'site', 'people', 'society', 'shortages', 'log'],
@@ -221,19 +219,14 @@ export const lifeSupportSystem: ColonySystem = {
 
     winWater(context, daily);
     makeOxygen(context, daily);
-    const fromBeds = dailyHarvest(context) * STEP_DAYS;
-    const fromSea = seaHarvest(context) * STEP_DAYS;
-    const harvest = fromBeds + fromSea;
+    const harvest = dailyHarvest(context) * STEP_DAYS;
     // The colony lets beds rest when its stores are full.
     const wanted = Math.max(
       0,
       daily.food * (foodTargetDays(state.society.caution) + sealedDays(state)) - state.stocks.food,
     );
     const picked = Math.min(harvest, wanted + daily.food * STEP_DAYS);
-    // What the sea gives needs no lamps, so it is eaten first.
-    const caught = Math.min(picked, fromSea);
-    if (caught > 0) move(state, 'food from the sea', { food: caught });
-    if (picked > caught) move(state, 'food grown', { food: picked - caught });
+    if (picked > 0) move(state, 'food grown', { food: picked });
 
     const missingOxygen = use(context, 'oxygen', 'oxygen breathed', daily.breath * STEP_DAYS);
     // What leaks away comes out of the tanks after people have breathed.
@@ -365,12 +358,7 @@ function blameForHunger(context: ColonyContext, daily: DailyNeeds): EventCause[]
   // New beds are healthy long before the store is full again.
   const healing = lastBlight ? 1 - (state.clock.day - lastBlight.endDay) / HEALING_DAYS : 0;
   const sick = blight ?? (healing > 0 ? lastBlight : null);
-  const { sea } = state;
-  const fromLines = ((sea?.lines ?? 0) * LINES_GIVE) / Math.max(1, daily.food);
   const losses: { lost: number; causes: EventCause[] }[] = [
-    ...(sea?.shut && sea.told !== null && fromLines > 0.1
-      ? [{ lost: fromLines, causes: [{ event: sea.told }] }]
-      : []),
     {
       lost: sick
         ? sick.share * Math.min(1, blight ? 1 : healing) * lasted(state.log[sick.event]?.day)

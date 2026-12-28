@@ -173,7 +173,7 @@ function runStorms(context: ColonyContext): void {
   const yours = isPossible && ordered(context, 'start-storm') !== undefined;
   const random = luck(context, 'storm');
   const rate = facts.stormsPerYear * environment.dustFactor;
-  const comes = random.chance(chanceWithin(rate, STEP_DAYS)) && !isSpared(context);
+  const comes = random.chance(chanceWithin(rate, STEP_DAYS)) && !isSpared(context, 'storm');
   if (!yours && !comes) return;
 
   // Most storms are small. A rare one hides the sky for a season.
@@ -191,7 +191,7 @@ function runStorms(context: ColonyContext): void {
   // How long it will last is written in the record, and nobody there knows it. So nothing that the
   // log says today may follow from it.
   const heavy = matters && strength > GREAT_STORM;
-  const waves = atSea && !state.sea?.shut ? describeWaves(context, strength) : null;
+  const waves = atSea ? describeWaves(context, strength) : null;
   const ordinary = matters && strength > STRONG_STORM ? 1 : 0;
   const weight = yours ? 2 : waves ? waves.weight : heavy ? 2 : ordinary;
   const event = record(state, {
@@ -352,7 +352,8 @@ function runFlares(context: ColonyContext): void {
   const yours = ordered(context, 'start-flare') !== undefined;
   const random = luck(context, 'flare');
   const comes =
-    random.chance(chanceWithin(facts.star.strongFlaresPerYear, STEP_DAYS)) && !isSpared(context);
+    random.chance(chanceWithin(facts.star.strongFlaresPerYear, STEP_DAYS)) &&
+    !isSpared(context, 'flare');
   if (!yours && !comes) return;
   const drawn = exp(random.normal(0, 1.1));
   const strength = yours ? YOUR_FLARE : drawn;
@@ -454,7 +455,8 @@ function runQuakes(context: ColonyContext): void {
   if (facts.site.kind !== 'ground') return;
   const yours = ordered(context, 'shake-ground') !== undefined;
   const random = luck(context, 'quake');
-  const comes = random.chance(chanceWithin(facts.quakesPerYear, STEP_DAYS)) && !isSpared(context);
+  const comes =
+    random.chance(chanceWithin(facts.quakesPerYear, STEP_DAYS)) && !isSpared(context, 'quake');
   if (!yours && !comes) return;
   const drawn = exp(random.normal(-0.6, 0.9));
   const strength = yours ? YOUR_QUAKE : drawn;
@@ -492,7 +494,8 @@ function runImpacts(context: ColonyContext): void {
   const { state, facts } = context;
   const yours = ordered(context, 'strike');
   const random = luck(context, 'impact');
-  const comes = random.chance(chanceWithin(facts.impactsPerYear, STEP_DAYS)) && !isSpared(context);
+  const comes =
+    random.chance(chanceWithin(facts.impactsPerYear, STEP_DAYS)) && !isSpared(context, 'impact');
   if (!yours && !comes) return;
   const targets = state.structures.filter((structure) => structure.status === 'working');
   if (targets.length === 0) return;
@@ -527,7 +530,7 @@ export function isDusty(context: ColonyContext): boolean {
 export const environmentSystem: ColonySystem = {
   id: 'environment',
   purpose: 'Decides what the planet and its star do to the colony.',
-  reads: ['clock', 'people', 'structures', 'rules', 'air', 'sea'],
+  reads: ['clock', 'people', 'structures', 'rules', 'air'],
   writes: ['environment', 'structures', 'stocks', 'flows', 'people', 'society', 'log'],
   step(context) {
     driftClimate(context);
