@@ -7,6 +7,7 @@ import type { ColonyState, Experiment } from '../core/colony/types.ts';
 import { clamp } from '../core/math.ts';
 import type { Planet } from '../core/planet/parameters.ts';
 import type { Look } from '../view/look.ts';
+import type { Patterns } from '../view/patterns.ts';
 import type { StormAir } from '../view/weather.ts';
 import type { WorldData } from '../view/world.ts';
 import type { Request, Response, SharedSource } from './worker.ts';
@@ -65,6 +66,23 @@ export class Jobs {
   private readonly runner = new LatestOnly();
   /** Workers that ask the same question under other lucks. */
   private triers: Worker[] = [];
+
+  /**
+   * Makes the patterns that all worlds share. A worker of its own does it once, beside the one that
+   * builds the first world, and is gone afterwards.
+   */
+  patterns(): Promise<Patterns> {
+    const worker = startWorker();
+    return new Promise<Patterns>((resolve, reject) => {
+      worker.onmessage = ({ data }: MessageEvent<Response>) => {
+        if (data.kind === 'patterns') resolve(data.patterns);
+        if (data.kind === 'error') reject(new Error(data.message));
+      };
+      worker.onerror = ({ message }) => reject(new Error(message || 'The worker did not start.'));
+      const request: Request = { kind: 'patterns' };
+      worker.postMessage(request);
+    }).finally(() => worker.terminate());
+  }
 
   /** Builds a planet. Null if another one was asked for in the meantime. */
   async world(planet: Planet, segments: number): Promise<WorldData | null> {
