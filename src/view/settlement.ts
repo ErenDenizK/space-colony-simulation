@@ -174,6 +174,8 @@ export type GroundProbe = (
   wet?: boolean;
   /** Height above the sea in meters. Infinity without one. */
   aboveSea?: number;
+  /** Whether a tide lays the floor of the sea bare, so that one sees what stands on it. */
+  bared?: boolean;
   /** Whether the highest waves of a storm, or the ice of a frozen sea, would reach a floor there. */
   flooded?: boolean;
   /** How much loose rock lies there. */
