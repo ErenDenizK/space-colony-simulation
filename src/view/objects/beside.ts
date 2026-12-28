@@ -30,9 +30,9 @@ export const BESIDE_VARIANTS = rackVariant(MOST_PARTS, true) + 1;
 /** How far boards lean on a wall, in radians. */
 const LEANS = 0.33;
 /** All of it stands on a cast floor this high, or the first storm would bury it, in meters. */
-export const FLOOR = 0.2;
+export const FLOOR = 0.07;
 /** Its feet go so far into the ground, which is never quite flat, in meters. */
-const SUNK = 0.35;
+const SUNK = 0.6;
 const IRON: Rgb = [0.075, 0.08, 0.08];
 const PALE: Rgb = [0.36, 0.31, 0.25];
 /** The doors of these homes have this color, and so do those that wore out. */
@@ -69,10 +69,11 @@ function floor(shape: Shape, width: number, depth: number, middle = 0): void {
       const inset = 0.05 * steps;
       return [middle + cos * (out * (width / 2) - inset), y, sin * (out * (depth / 2) - inset)];
     });
-  // It is soil, trodden down at its edge, so its side slopes. As soil that lies
-  // on the ground, it would sink into that like the thin edge of a bank.
+  // It is trodden soil. Its side goes straight down, because a slope that comes out of uneven ground
+  // shows as a plate that lies there. As soil that lies on the ground, it would sink into that like
+  // the thin edge of a bank.
   shape.use({ color: TRODDEN, finish: FINISH.earth, gloss: 1 });
-  const rings = [ring(-0.6, -SUNK), ring(-1.6, 0.02), ring(4, FLOOR - 0.03), ring(6, FLOOR)];
+  const rings = [ring(1, -SUNK), ring(1, 0), ring(4, FLOOR - 0.02), ring(6, FLOOR)];
   shape.face(rings.at(-1)!);
   rings.slice(1).forEach((upper, i) => {
     const lower = rings[i]!;

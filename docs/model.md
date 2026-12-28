@@ -550,7 +550,7 @@ This changes no run. It decides only which cause the log names first, and what t
 - An empty food store names what took most of the harvest: a disease now or in the last 500 days, too few or worn greenhouses, too little power, or too few hands. Diseases and power cuts count in full only after 180 days, because a store that holds months empties slowly.
 - A vote to go home says whether one ship is enough. It names a day first on which more than 6% of the people died.
 - `report.ts` tells a wave of broken machines as one, says how long a shortage had lasted before it did harm, and how many died or how many ships it took after a vote. It names the greatest blow of a famine, with the number that the summary gives.
-- A storm, flare, or illness of a kind that the colony had come through three times is called the last push. The trail then goes on to the years without spares, or to how little of the power was left without the sun.
+- A storm, flare, or illness of a kind that the colony had come through three times is called the last trouble on the trail, not the reason. The trail then goes on to the years without spares, or to how little of the power was left without the sun.
 
 ### How large towns end
 

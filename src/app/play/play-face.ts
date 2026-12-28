@@ -61,6 +61,7 @@ export abstract class PlayFace implements Face {
       (target) => visit.jumpTo(target),
       visit.shared ? null : (question) => void visit.ask(question),
       (life) => visit.follow(life),
+      visit.shared ? null : visit.doubt,
     );
     document.body.append(this.over.border, this.over.chart.node);
     takeHands(visit, {
