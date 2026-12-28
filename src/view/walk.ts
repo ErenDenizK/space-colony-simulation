@@ -51,6 +51,8 @@ const MOST_ASIDE = 0.85;
 const AROUND_CART = 1.7;
 /** A way that comes closer than this to the middle of a cart does not lead around it, in meters. */
 const PAST_CART = 0.75;
+/** The same for a way that knows nothing of carts, so that it may only happen to miss one. */
+const PAST_ITS_END = 1.7;
 /** How fast somebody goes aside for others and comes back, in meters per second. */
 const ASIDE_SPEED = { away: 0.5, back: 0.2 };
 /** How fast that speed changes, in meters per second in a second. */
@@ -367,12 +369,16 @@ export function isComingOut({ trip, began }: Walk, seconds: number): boolean {
 }
 
 /** Whether the line of a walk leads past a place at some distance, in meters. */
-export function leadsPast({ line: { points } }: Walk, { x, z }: { x: number; z: number }): boolean {
+export function leadsPast(
+  { to, line: { points } }: Walk,
+  { x, z }: { x: number; z: number },
+): boolean {
+  const apart = to.isExact ? PAST_CART : PAST_ITS_END;
   for (let i = 0; i + 5 < points.length; i += 3) {
     const [ax, az] = [points[i]!, points[i + 2]!];
     const [bx, bz] = [points[i + 3]! - ax, points[i + 5]! - az];
     const t = clamp(((x - ax) * bx + (z - az) * bz) / Math.max(1e-6, bx * bx + bz * bz), 0, 1);
-    if (Math.hypot(ax + bx * t - x, az + bz * t - z) < PAST_CART) return false;
+    if (Math.hypot(ax + bx * t - x, az + bz * t - z) < apart) return false;
   }
   return true;
 }
@@ -430,7 +436,7 @@ export function metersLeft({ trip, began }: Walk, seconds: number): number {
 /** Moves a figure to the side as others need it, and back again, while it walks. */
 export function stepAside(
   figure: Figure,
-  { left, right: most, isWide }: Advice,
+  { left, right: most, isWide, isShut }: Advice,
   {
     right,
     speed,
@@ -443,7 +449,8 @@ export function stepAside(
   const low = Math.min(aside - left, farthest - right);
   const high = Math.max(aside + most, -farthest - right);
   // Nobody makes room by going into a wall. Their own way is always free.
-  const wished = Math.max(low, Math.min(0, high));
+  const sides = [isShut?.left ? 0 : -Infinity, isShut?.right ? 0 : Infinity] as const;
+  const wished = clamp(Math.max(low, Math.min(0, high)), ...sides);
   const target = clamp(wished, Math.min(0, aside - room.left), Math.max(0, aside + room.right));
   const { away, back } = ASIDE_SPEED;
   const isPressed = target !== wished;

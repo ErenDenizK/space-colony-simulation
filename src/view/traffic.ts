@@ -860,7 +860,7 @@ export class Traffic {
           ...{ ...line, walk, figure, right },
           stopsIn: to.passage ? Infinity : metersLeft(walk, seconds),
           // Where the foreman leads, but for a cart that has got there since.
-          ...(to.isExact && { leadsAround: (thing) => leadsPast(walk, thing) }),
+          leadsAround: (thing) => leadsPast(walk, thing),
         });
       });
     }

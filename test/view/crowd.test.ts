@@ -53,6 +53,16 @@ describe('people who meet', () => {
     expect(Math.min(goes(1).left, goes(1).right)).toBe(Infinity);
   });
 
+  it('are not sent to the side on which a cart stands that their own way leads around', () => {
+    const cart = body({ x: -1.6, z: 1.5, speed: 0, isFree: false, isThing: true, wide: 0.3 });
+    const walker = body({ leadsAround: () => true });
+    // The cart is on the right, where they would make room for whoever comes toward them.
+    const [one] = makeRoom([walker, cart, body({ z: 4, heading: Math.PI })]);
+    expect(one!.isShut).toEqual({ right: true });
+    expect(makeRoom([walker, { ...cart, x: 1.6 }])[0]!.isShut).toEqual({ left: true });
+    expect(makeRoom([walker, { ...cart, x: 2.5 }])[0]!.isShut).toBeUndefined();
+  });
+
   it('leave those alone who go with them', () => {
     const group = {};
     const [one] = makeRoom([body({ group }), body({ group, z: 0.5 })]);
