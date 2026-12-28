@@ -8,6 +8,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { dropTwin } from '../look/drawn.ts';
+import { checkedOf } from '../publish/sources.ts';
 import {
   doorOf,
   fileIn,
@@ -56,6 +57,8 @@ interface Ticket {
   /** The last word of the workshop that was read. */
   from: string | null;
   sent: number;
+  /** Stands for the files that went along, so that a result can be told from one of an older state. */
+  checked: string;
   taken?: number;
 }
 
@@ -93,7 +96,11 @@ async function isLeft(folder: string, waited: number, most: Patience): Promise<b
 }
 
 /** Puts what came back into its folder, and says what the job has said. Returns the exit code of the job. */
-function receive(folder: string, sha: string, { into, kind }: Ticket): number {
+function receive(
+  folder: string,
+  sha: string,
+  { id, into, kind, checked }: Omit<Ticket, 'from'>,
+): number {
   mkdirSync(into, { recursive: true });
   const names = filesIn(folder, sha);
   const { code, seconds } = JSON.parse(fileIn(folder, sha, 'result.json').toString()) as {
@@ -117,6 +124,7 @@ function receive(folder: string, sha: string, { into, kind }: Ticket): number {
     }
   }
   const said = readFileSync(join(into, 'log.txt'), 'utf8').trimEnd().split('\n');
+  writeFileSync(join(into, 'result.json'), JSON.stringify({ id, kind, code, seconds, checked }));
   console.log(said.slice(-SHOWN).join('\n'));
   console.log(`The workshop took ${seconds} s and ended with ${code}. Its log: ${into}/log.txt`);
   if (kind === 'draw') console.log(`In ${into}: ${pictures.join(' ')}`);
@@ -178,6 +186,7 @@ export async function ask(
   mkdirSync(placeOf(folder), { recursive: true });
   if (!(await isThere(folder, patience.closed))) return null;
   const id = `${job.kind}-${Date.now().toString(36)}-${process.pid.toString(36)}`;
+  const checked = checkedOf(folder);
   let from: string | null;
   try {
     from = await sendJob(folder, { ...job, id });
@@ -185,7 +194,14 @@ export async function ask(
     console.log('The job could not be sent:', String(error).split('\n')[0]);
     return null;
   }
-  const ticket: Ticket = { id, kind: job.kind, into: resolve(into), from, sent: Date.now() };
+  const ticket: Ticket = {
+    id,
+    kind: job.kind,
+    into: resolve(into),
+    from,
+    sent: Date.now(),
+    checked,
+  };
   writeFileSync(join(placeOf(folder), `${id}.json`), JSON.stringify(ticket));
   return waitFor(folder, id, patience);
 }
