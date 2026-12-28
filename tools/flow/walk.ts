@@ -1,6 +1,7 @@
 /**
  * One visit to a built page, as somebody would make it who opens it for the first time: with a mouse and keys,
- * from the empty address to a street, through a hundred years, and back again on another day.
+ * from the empty address through two landings to a street, through a hundred years, and back again on another
+ * day.
  */
 
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -9,22 +10,28 @@ import { join } from 'node:path';
 import * as playwright from 'playwright';
 import type { BrowserContext, CDPSession, Page } from 'playwright';
 import type {} from '../../src/app/main.ts';
-import { causesOf, paceOf, type Freeze, type Step } from './numbers.ts';
+import type { Answered } from './answers.ts';
+import { causesOf, paceOf, silentIn, type Freeze, type Step } from './numbers.ts';
 import { GAP_MS, hideProbe, probeFor, type Flow, type Noted } from './probe.ts';
 import { hotIn, namerFor, type Profile } from './profile.ts';
-import { serveBuild, type Road, type Served } from './serve.ts';
+import { countAt, serveBuild, type Road, type Served } from './serve.ts';
+import { STEPS } from './steps.ts';
 
 export type Engine = 'chromium' | 'webkit';
 /** Sizes of a page on Eren's two computers, in points, with pixels for each. */
 export const DEVICES = {
   laptop: { width: 1512, height: 860, sharpness: 2, touch: false },
   tablet: { width: 1194, height: 790, sharpness: 2, touch: true },
+  'large-tablet': { width: 1376, height: 988, sharpness: 2, touch: true },
 } as const;
 export type Device = keyof typeof DEVICES;
 
 export interface Wish {
-  /** The folder of the build. */
+  /** The folder of the build, or of a site with several, and the way from there to the page. */
   build: string;
+  at?: string;
+  /** Walks through a page that is out already, instead of a folder. */
+  address?: string;
   engine: Engine;
   device: Device;
   /** More of the address, such as `ui=edges`. */
@@ -43,6 +50,7 @@ export interface Visited {
   browser: string;
   steps: Step[];
   freezes: Freeze[];
+  answers: Answered[];
   /** The largest images on the card, at the step after which there was the most. */
   largest: Noted['largest'];
   /** What the page or the server complained about, and steps that did not come to their end. */
@@ -67,6 +75,11 @@ interface Keys {
   space: string;
   down: string;
   panels: string[];
+  /** The way to the same world with other luck. */
+  luck: string[];
+  /** The key with the ways of seeing, and the one with the ways of stepping in, if the face has them. */
+  eyes?: string;
+  hands?: string;
 }
 const KEYS: Record<'sheet' | 'edges', Keys> = {
   sheet: {
@@ -79,6 +92,7 @@ const KEYS: Record<'sheet' | 'edges', Keys> = {
     space: 'footer .others button:first-child',
     down: 'footer button.main',
     panels: ['Planet', 'Colony', 'Story'].map((name) => `.tabs button:has-text("${name}")`),
+    luck: ['button:has-text("Try other luck")'],
   },
   edges: {
     world: (name) => `.globe-key[aria-label*="${name}"]`,
@@ -94,33 +108,49 @@ const KEYS: Record<'sheet' | 'edges', Keys> = {
       'button[data-open="eyes"]',
       'button[data-open="compare"]',
     ],
+    luck: ['button.world-key', 'button:has-text("Other luck")'],
+    eyes: 'button[data-open="eyes"]',
+    hands: 'button[data-open="hands"]',
   },
 };
 
-/** The names of all steps in their order. */
-export const STEPS = [
-  ...['open', 'another world', 'land', 'first days', 'to a street', 'walk', 'turn'],
-  ...['ten years', 'a hundred years', 'up to space', 'down to a window', 'panels'],
-  ...['a third world', 'back again', 'second visit'],
-];
+/** The ways of seeing, the usual one last. */
+const EYES = ['heat', 'stores', 'ground', 'day'];
+/** Something that falls on everybody, and lays out the town anew. */
+const DEED = 'storm';
+/** Longer than a key has to be held until it does what nobody can undo, in milliseconds. */
+const HELD = 1500;
+/** A hand rests on a key for so long before it presses. What only comes with the hand is there by then. */
+const RESTS = 500;
+/** How long the visitor is away. */
+const AWAY = 5000;
 
 /** Makes the visit. `tell` hears of each step as it ends. */
 export async function walk(wish: Wish, tell: (step: Step) => void = () => {}): Promise<Visited> {
-  const served = await serveBuild(wish.build, wish.road);
+  const { address, at = '', build, road } = wish;
+  const served = address
+    ? null
+    : await serveBuild(build, {
+        ...(road && { road }),
+        // On GitHub, a site with several builds lies below the name of the project.
+        ...(at && { path: '/space-colony-simulation/' }),
+      });
   const profile = mkdtempSync(join(tmpdir(), 'flow-'));
   const visitor = new Visitor(wish, served, profile, tell);
   try {
     return await visitor.visit();
   } finally {
     await visitor.leave();
-    served.close();
+    served?.close();
     rmSync(profile, { recursive: true, force: true });
   }
 }
 
 class Visitor {
   private readonly wish: Wish;
-  private readonly served: Served;
+  /** Our own server, or a count of what comes from another one. */
+  private served!: Served;
+  private readonly isOurs: boolean;
   /** The folder of the browser, which keeps what it has loaded and the programs of the card. */
   private readonly folder: string;
   private readonly tell: (step: Step) => void;
@@ -131,6 +161,7 @@ class Visitor {
     browser: '',
     steps: [],
     freezes: [],
+    answers: [],
     largest: [],
     troubles: [],
   };
@@ -138,13 +169,14 @@ class Visitor {
   private page!: Page;
   private devtools: CDPSession | null = null;
 
-  constructor(wish: Wish, served: Served, folder: string, tell: (step: Step) => void) {
+  constructor(wish: Wish, served: Served | null, folder: string, tell: (step: Step) => void) {
     this.wish = wish;
-    this.served = served;
+    this.isOurs = served !== null;
+    if (served) this.served = served;
     this.folder = folder;
     this.tell = tell;
     this.keys = KEYS[/(^|&)ui=edges/.test(wish.query) ? 'edges' : 'sheet'];
-    this.nameOf = namerFor(wish.build);
+    this.nameOf = namerFor(join(wish.build, wish.at ?? ''));
   }
 
   async leave(): Promise<void> {
@@ -170,6 +202,7 @@ class Visitor {
       ...(isMac && isChromium ? { channel: 'chrome' } : {}),
       args: isChromium && !isMac ? software : [],
     });
+    if (!this.isOurs) this.served = countAt(wish.address!, this.context);
     this.page = this.context.pages()[0] ?? (await this.context.newPage());
     this.page.setDefaultTimeout(PATIENCE.world);
     this.page.on('pageerror', ({ message }) => this.complain(`page error: ${message}`));
@@ -202,10 +235,10 @@ class Visitor {
   private async step(
     name: string,
     does: () => Promise<unknown>,
-    { isWorld = false, opens = false } = {},
+    { isWorld = false, opens = false, lands = false } = {},
   ): Promise<void> {
-    const { served, wish, devtools, result } = this;
-    const before = { ...served.sent };
+    const { wish, devtools, result } = this;
+    const before = { ...this.served.sent };
     const isProfiled = wish.profiles && devtools !== null;
     if (isProfiled) await devtools.send('Profiler.start');
     if (!opens)
@@ -228,10 +261,11 @@ class Visitor {
       synced = await this.page.evaluate(() => (window as never as FlowWindow).flow.flowSync());
       ({ profile } = (await devtools.send('Profiler.stop')) as { profile: Profile });
     }
-    const made = this.stepFrom(name, noted, before, await this.heap(), isWorld || opens);
+    const made = this.stepFrom(name, noted, before, await this.heap(), isWorld || opens, lands);
     if (result.steps.every(({ cardMegabytes }) => cardMegabytes < made.cardMegabytes))
       result.largest = noted.largest;
     result.steps.push(made);
+    result.answers.push(...noted.answers);
     for (const gap of noted.gaps) {
       const freeze: Freeze = {
         ...{ step: name, after: Math.max(0, gap.at - noted.began), ms: gap.ms },
@@ -257,17 +291,23 @@ class Visitor {
     before: Served['sent'],
     heapMegabytes: number | null,
     isWorld: boolean,
+    lands: boolean,
   ): Step {
     const { sent } = this.served;
-    const { began, first, complete, origin } = noted;
+    const { began, first, complete, still, arrived, origin } = noted;
     // A world is whole once its last file has come, if that is later than its last program.
     const loaded = sent.requests > before.requests ? sent.last - origin : 0;
     const whole = complete === null ? null : Math.max(complete, loaded);
     const answers = noted.answers.map(({ ms }) => ms);
+    // The last click before the town is the wish for it.
+    const wished = noted.answers.filter(({ kind, at }) => kind === 'click' && at < (arrived ?? 0));
     return {
       name,
       firstSeconds: isWorld && first !== null ? (first - began) / 1000 : null,
       completeSeconds: isWorld && whole !== null ? (whole - began) / 1000 : null,
+      still: isWorld && first !== null ? Math.min(still ?? first, first) - began : null,
+      silent: isWorld && first !== null ? silentIn(began, noted.signs, first) : null,
+      arrives: lands && arrived !== null ? arrived - (wished.at(-1)?.at ?? began) : null,
       answer: answers.length > 0 ? Math.max(...answers) : null,
       ...paceOf(noted.frames, GAP_MS),
       megabytes: (sent.bytes - before.bytes) / 1e6,
@@ -277,9 +317,13 @@ class Visitor {
     };
   }
 
-  /** What the page holds in memory, with the arrays that lie beside its objects. Workers are not in it. */
+  /**
+   * What the page holds in memory, with the arrays that lie beside its objects. Whatever nobody needs any more
+   * is thrown away first. Workers are not in it.
+   */
   private async heap(): Promise<number | null> {
     if (!this.devtools) return null;
+    await this.devtools.send('HeapProfiler.collectGarbage');
     const { usedSize, backingStorageSize = 0 } = (await this.devtools.send(
       'Runtime.getHeapUsage',
     )) as { usedSize: number; backingStorageSize?: number };
@@ -291,7 +335,7 @@ class Visitor {
 
   private untilComplete(): Promise<unknown> {
     return this.page.waitForFunction(
-      () => (window as never as FlowWindow).flow.noted().complete !== null,
+      () => (window as never as FlowWindow).flow.isComplete(),
       undefined,
       { timeout: PATIENCE.world, polling: 250 },
     );
@@ -313,7 +357,7 @@ class Visitor {
    * Presses a key of the page with the mouse, or from the keyboard's side if it is out of sight. It never waits
    * for the page to hold still, because a page with three pictures in a second would be asked twice.
    */
-  private async press(selector: string): Promise<void> {
+  private async press(selector: string, heldMs = 0): Promise<void> {
     const key = this.page.locator(selector).first();
     const place = await key.evaluate(
       (node) => {
@@ -325,8 +369,38 @@ class Visitor {
       undefined,
       { timeout: PATIENCE.key },
     );
-    if (place) await this.page.mouse.click(place.x, place.y);
-    else await key.evaluate((node) => (node as HTMLElement).click());
+    if (!place) {
+      await key.evaluate((node) => (node as HTMLElement).click());
+      return;
+    }
+    const { mouse } = this.page;
+    await mouse.move(place.x, place.y);
+    await this.page.waitForTimeout(RESTS);
+    await mouse.click(place.x, place.y, { delay: heldMs });
+  }
+
+  /** Waits until a colony has landed that was not there before. */
+  private async untilLanded(): Promise<void> {
+    // The page needs a moment to say that it is under way.
+    await this.page.waitForTimeout(100);
+    await this.until(
+      () => window.page.visit.run !== null && !window.page.visit.running,
+      PATIENCE.colony,
+    );
+    await this.untilThere();
+  }
+
+  /** Waits until the eye has come to where it was going. */
+  private untilThere(): Promise<unknown> {
+    return this.until(() => !window.page.visit.isTravelling, PATIENCE.way);
+  }
+
+  /** Puts another page in front, or takes it away. */
+  private cover(isCovered: boolean): Promise<void> {
+    return this.page.evaluate(
+      (wanted) => (window as never as FlowWindow).flow.cover(wanted),
+      isCovered,
+    );
   }
 
   /** Lets the years pass, or stops them. */
@@ -362,12 +436,13 @@ class Visitor {
   }
 
   async visit(): Promise<Visited> {
-    const { keys, served, wish, result } = this;
-    // One luck for all, so that two builds show the same colony.
-    const address = `${served.url}?seed=7${wish.query && `&${wish.query}`}`;
+    const { keys, wish, result } = this;
     await this.enter();
     const { page } = this;
-    await this.step('open', () => page.goto(address), { opens: true });
+    // One luck for all, so that two builds show the same colony.
+    const address = new URL(wish.at ?? '', this.served.url);
+    address.search = `seed=7${wish.query && `&${wish.query}`}`;
+    await this.step('open', () => page.goto(address.href), { opens: true });
     result.card = await page.evaluate(() => {
       const gl = document.querySelector('canvas')!.getContext('webgl2')!;
       const more = gl.getExtension('WEBGL_debug_renderer_info');
@@ -381,9 +456,54 @@ class Visitor {
         }
       await this.press(keys.world(name));
     };
-    const stands = (): Promise<unknown> =>
-      this.until(() => !window.page.visit.isTravelling, PATIENCE.way);
-    const later: [string, () => Promise<unknown>, { isWorld?: boolean }?][] = [
+    const { eyes, hands } = keys;
+    const { width, height, touch } = DEVICES[wish.device];
+    // A tablet is turned, and a window on a laptop is made narrower.
+    const turned = touch ? { width: height, height: width } : { width: 900, height };
+    const later: [string, () => Promise<unknown>, { isWorld?: boolean; lands?: boolean }?][] = [
+      [
+        'land on Maren',
+        async () => {
+          await this.press(keys.main);
+          await this.untilLanded();
+        },
+        { lands: true },
+      ],
+      [
+        'another luck',
+        async () => {
+          await this.letYearsPass(false);
+          for (const key of keys.luck) {
+            await this.press(key);
+            await page.waitForTimeout(300);
+          }
+          await this.untilLanded();
+        },
+        { lands: true },
+      ],
+      ...(hands
+        ? [
+            [
+              'a deed',
+              async () => {
+                await this.letYearsPass(false);
+                await this.toYear(0.2);
+                await page.waitForTimeout(1500);
+                const before = await page.evaluate(() => window.page.visit.run!.deeds.length);
+                await this.press(hands);
+                await page.waitForTimeout(800);
+                await this.press(`button[data-tool="${DEED}"]`, HELD);
+                await page.waitForFunction(
+                  (count) => window.page.visit.run!.deeds.length > count,
+                  before,
+                  { timeout: PATIENCE.colony, polling: 100 },
+                );
+                await this.letYearsPass(true);
+                await page.waitForTimeout(3000);
+              },
+            ] as [string, () => Promise<unknown>],
+          ]
+        : []),
       ['another world', world('Mars'), { isWorld: true }],
       [
         'land',
@@ -394,6 +514,7 @@ class Visitor {
             PATIENCE.colony,
           );
         },
+        { lands: true },
       ],
       [
         'first days',
@@ -465,16 +586,31 @@ class Visitor {
         'up to space',
         async () => {
           await this.press(keys.space);
-          await stands();
+          await this.untilThere();
         },
       ],
       [
         'down to a window',
         async () => {
           await this.press(keys.down);
-          await stands();
+          await this.untilThere();
         },
       ],
+      ...(eyes
+        ? [
+            [
+              'each eye',
+              async () => {
+                for (const eye of EYES) {
+                  await this.press(eyes);
+                  await page.waitForTimeout(600);
+                  await this.press(`button[data-tool="${eye}"]`);
+                  await page.waitForTimeout(2500);
+                }
+              },
+            ] as [string, () => Promise<unknown>],
+          ]
+        : []),
       [
         'panels',
         async () => {
@@ -482,6 +618,23 @@ class Visitor {
             await this.press(panel);
             await page.waitForTimeout(500);
           }
+        },
+      ],
+      [
+        'turn the page',
+        async () => {
+          await page.setViewportSize(turned);
+          await page.waitForTimeout(2000);
+          await page.setViewportSize({ width, height });
+        },
+      ],
+      [
+        'away and back',
+        async () => {
+          await this.cover(true);
+          await page.waitForTimeout(AWAY);
+          await this.cover(false);
+          await page.waitForTimeout(1500);
         },
       ],
       ['a third world', world('Titan'), { isWorld: true }],
@@ -492,9 +645,10 @@ class Visitor {
       // Another day: the browser was closed, and has kept what it wrote down.
       await this.leave();
       await this.enter();
-      await this.step('second visit', () => this.page.goto(address), { opens: true });
+      await this.step('second visit', () => this.page.goto(address.href), { opens: true });
     }
-    for (const name of new Set(served.sent.missing)) this.complain(`not in the build: ${name}`);
+    for (const name of new Set(this.served.sent.missing))
+      this.complain(`not in the build: ${name}`);
     return result;
   }
 }

@@ -7,6 +7,8 @@
  * two builds can be compared even if one of them is older than this tool.
  */
 
+import { watchHands, type Answered, type Hands } from './answers.ts';
+
 /** Two pictures further apart than this are noted, in milliseconds. */
 export const GAP_MS = 50;
 
@@ -26,13 +28,6 @@ export interface LongTask {
   scripts: { name: string; at: number; ms: number }[];
 }
 
-/** Something that a hand did, and when the next picture was there. */
-export interface Answered {
-  step: string;
-  kind: string;
-  ms: number;
-}
-
 /** What the page has noted since it was asked last. */
 export interface Noted {
   gaps: Gap[];
@@ -44,6 +39,12 @@ export interface Noted {
   began: number;
   first: number | null;
   complete: number | null;
+  /** When something of the world was seen for the first time, be it a still picture. */
+  still: number | null;
+  /** Each time until then at which the page gave a sign: other words, or another picture. */
+  signs: number[];
+  /** When a colony that landed in this step was seen from above for the first time. */
+  arrived: number | null;
   /** Bytes on the card, as they were asked for. */
   textures: number;
   buffers: number;
@@ -58,6 +59,13 @@ export interface Flow {
   /** Begins a step. With `isLeaving`, the world that is shown now does not count. */
   begin(step: string, isLeaving?: boolean): void;
   noted(): Noted;
+  /**
+   * Puts another page in front of this one, or takes it away again. A browser without a window never does that
+   * by itself, so the page is told as if it had, and gets no pictures meanwhile.
+   */
+  cover(isCovered: boolean): void;
+  /** Whether nothing of a new world is left out any more. */
+  isComplete(): boolean;
   /** Takes a few milliseconds under a name of its own, so that a profile can be laid over the clock. */
   flowSync(): number;
 }
@@ -70,11 +78,14 @@ export function hideProbe({
   gapMs,
   isBlind,
   watched,
+  handsFrom,
 }: {
   gapMs: number;
   /** Draws nothing. Without a card, the processor would do its work and hide what the page does. */
   isBlind: boolean;
   watched: readonly string[];
+  /** The text of `watchHands`, because this function can use nothing from outside of itself. */
+  handsFrom: string;
 }): void {
   /** A step inside others. The same step on another way is another one. */
   interface Mark {
@@ -315,14 +326,50 @@ export function hideProbe({
     },
   });
 
+  // ---- Another page in front
+  const nextPicture = window.requestAnimationFrame.bind(window);
+  const forget = window.cancelAnimationFrame.bind(window);
+  let isCovered = false;
+  /** Pictures that were asked for while nobody could see the page. Their numbers are below zero. */
+  const held = new Map<number, FrameRequestCallback>();
+  let heldSoFar = 0;
+  window.requestAnimationFrame = (draw) => {
+    if (!isCovered) return nextPicture(draw);
+    heldSoFar -= 1;
+    held.set(heldSoFar, draw);
+    return heldSoFar;
+  };
+  window.cancelAnimationFrame = (id) => {
+    if (!held.delete(id)) forget(id);
+  };
+  const cover = (wanted: boolean): void => {
+    isCovered = wanted;
+    Object.defineProperties(document, {
+      hidden: { configurable: true, value: wanted },
+      visibilityState: { configurable: true, value: wanted ? 'hidden' : 'visible' },
+    });
+    document.dispatchEvent(new Event('visibilitychange', { bubbles: true }));
+    if (wanted) return;
+    for (const draw of held.values()) nextPicture(draw);
+    held.clear();
+  };
+
   // ---- The clock
   let step = 'open';
-  let noted = { gaps: [] as Gap[], answers: [] as Answered[], frames: [] as number[] };
+  let noted = { gaps: [] as Gap[], frames: [] as number[] };
   let tasks: LongTask[] = [];
   let began = 0;
   let isLeaving = false;
+  let hadWorld = false;
   let first: number | null = null;
   let complete: number | null = null;
+  let still: number | null = null;
+  let signs: number[] = [];
+  let hasSign = false;
+  let arrived: number | null = null;
+  /** The colony that was there when the step began. */
+  let runBefore: unknown = null;
+  let lastSlide = 0;
   let lastAsked = 0;
   let last = performance.now();
   const lookAtWorld = (now: number): void => {
@@ -341,8 +388,81 @@ export function hideProbe({
     if (first === null && visit.worldReady && Math.abs(view.slide) < 1) first = now;
     if (first !== null && ready() && view.stage.isComplete) complete = now;
   };
+  const make = new Function(`return (${handsFrom})`) as () => typeof watchHands;
+  const hands: Hands = make()(() => step);
+
+  /** What the page shows of itself, once it is there. */
+  interface Shown {
+    visit: { day: number; run: unknown; running: boolean; worldReady: boolean };
+    view: {
+      position: number;
+      slide: number;
+      camera: {
+        isFree: boolean;
+        orbit: { size: number; lean: number; round: number; over: number };
+        at: { heading: number; focus: { x: number; y: number; z: number } | null };
+      };
+      stage: { isComplete: boolean; solids: { visible: boolean } };
+    };
+  }
+  /** Where the eye is. A tenth of the way, a tenth of the size, and a tenth of a turn count alike. */
+  const eyeOf = ({ view }: Shown): number[] => {
+    const { camera, position, slide } = view;
+    if (!camera.isFree) return [position, slide, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+    const { size, lean, round, over } = camera.orbit;
+    const { heading, focus } = camera.at;
+    const place = focus ? [focus.x, focus.y, focus.z].map((meters) => meters / size) : [0, 0, 0];
+    const turned = [Math.cos(heading), Math.sin(heading), lean, round, over];
+    return [position, slide, Math.log(size), ...turned, ...place];
+  };
+
+  /** Whether something large that shows a picture lies in the middle of the page, beside the live one. */
+  const hasStill = (): boolean =>
+    document.elementsFromPoint(innerWidth / 2, innerHeight / 2).some((node) => {
+      const { width, height } = node.getBoundingClientRect();
+      if (width * height < (innerWidth * innerHeight) / 4) return false;
+      if (node instanceof HTMLImageElement) return node.complete && node.naturalWidth > 0;
+      if (node instanceof SVGSVGElement) return true;
+      if (node instanceof HTMLCanvasElement) return 'still' in node.dataset;
+      return getComputedStyle(node).backgroundImage.includes('url(');
+    });
+  new MutationObserver((changes) => {
+    hasSign ||= changes.some(({ target }) => Boolean(target.textContent?.trim()));
+  }).observe(document, { subtree: true, childList: true, characterData: true });
+
+  /** Runs once a picture is done, and with it all that the page did for it. */
+  const lookAfter = (): void => {
+    const now = performance.now();
+    const shown = page as unknown as Shown | undefined;
+    if (first === null) {
+      // Another world comes in place of the last one, which is a picture too.
+      if (still === null && !hadWorld && hasStill()) {
+        still = now;
+        hasSign = true;
+      }
+      if (shown && shown.view.slide !== lastSlide) {
+        lastSlide = shown.view.slide;
+        hasSign = true;
+      }
+      if (hasSign) signs.push(now);
+      hasSign = false;
+    }
+    hands.look(now, shown?.visit.worldReady ? { eye: eyeOf(shown), day: shown.visit.day } : null);
+    if (arrived === null && shown) {
+      const { visit, view } = shown;
+      const isNew = visit.run !== null && visit.run !== runBefore && !visit.running;
+      if (isNew && view.stage.solids.visible && view.slide === 0) arrived = now;
+    }
+  };
+  const after = new MessageChannel();
+  after.port1.onmessage = lookAfter;
+
+  /** The time in which nobody can see the page is no gap. */
+  document.addEventListener('visibilitychange', () => (last = performance.now()));
   const tick = (): void => {
     requestAnimationFrame(tick);
+    // A message that is sent while a picture is made arrives once it is done.
+    after.port2.postMessage(0);
     const now = performance.now();
     const ms = now - last;
     noted.frames.push(ms);
@@ -383,23 +503,6 @@ export function hideProbe({
         });
     }).observe({ type: kind, buffered: true });
 
-  for (const name of ['click', 'keydown', 'wheel', 'pointerdown'])
-    addEventListener(
-      name,
-      (event) => {
-        if ((event as KeyboardEvent).repeat) return;
-        const channel = new MessageChannel();
-        const during = step;
-        channel.port1.onmessage = () => {
-          const ms = performance.now() - event.timeStamp;
-          noted.answers.push({ step: during, kind: name, ms });
-        };
-        // A message that is sent while a picture is made arrives once it is done.
-        requestAnimationFrame(() => channel.port2.postMessage(0));
-      },
-      { capture: true, passive: true },
-    );
-
   const largest = (): Noted['largest'] => {
     const alike = new Map<string, Noted['largest'][0]>();
     for (const { kind: what, levels, name } of all) {
@@ -414,15 +517,22 @@ export function hideProbe({
   const flow: Flow = {
     begin(name, leaves = false) {
       step = name;
-      noted = { gaps: [], answers: [], frames: [] };
+      noted = { gaps: [], frames: [] };
       tasks = [];
-      began = performance.now();
-      isLeaving = leaves;
-      first = complete = null;
+      // What the tool itself did between two steps belongs to none of them.
+      began = last = performance.now();
+      hands.end(began);
+      isLeaving = hadWorld = leaves;
+      first = complete = still = arrived = null;
+      signs = [];
+      runBefore = (page as unknown as Shown | undefined)?.visit.run ?? null;
     },
+    cover,
+    isComplete: () => complete !== null,
     noted: () => ({
       ...noted,
-      ...{ tasks, began, first, complete, ...card },
+      ...{ tasks, began, first, complete, still, signs, arrived, ...card },
+      answers: hands.end(performance.now()),
       largest: largest(),
       now: performance.now(),
       origin: performance.timeOrigin,
@@ -441,4 +551,5 @@ export const probeFor = (isBlind: boolean): Parameters<typeof hideProbe>[0] => (
   gapMs: GAP_MS,
   isBlind,
   watched: WATCHED,
+  handsFrom: watchHands.toString(),
 });

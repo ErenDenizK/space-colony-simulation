@@ -1,0 +1,217 @@
+import { execFileSync } from 'node:child_process';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { runInNewContext } from 'node:vm';
+import { describe, expect, it } from 'vitest';
+import { STEPS } from '../../tools/flow/steps.ts';
+import type { Written } from '../../tools/flow/written.ts';
+import { Branch } from '../../tools/publish/branch.ts';
+import { faultsOf, missingIn } from '../../tools/publish/gate.ts';
+import { goneTo, leadingTo } from '../../tools/publish/pages.ts';
+import {
+  buildsIn,
+  builtIn,
+  earlier,
+  kept,
+  layOut,
+  lead,
+  namesOf,
+  nextName,
+  settle,
+} from '../../tools/publish/site.ts';
+
+const folder = (): string => mkdtempSync(join(tmpdir(), 'publish-test-'));
+const START = 'import("./assets/ENTRY.js"); ./assets/atkinson-latin-wght-normal.woff2 Sürüm BUILD';
+
+/** A build as Vite leaves it, with one mesh that every build has and one of its own. */
+function made(own: string): string {
+  const place = folder();
+  for (const name of ['assets', 'models']) mkdirSync(join(place, name));
+  writeFileSync(
+    join(place, 'index.html'),
+    `<html><head></head><script type="module" crossorigin src="./assets/index-${own}.js"></script></html>`,
+  );
+  writeFileSync(join(place, 'assets', `index-${own}.js`), own);
+  writeFileSync(join(place, 'assets', `index-${own}.js.map`), '{}');
+  writeFileSync(join(place, 'assets', 'atkinson-latin-wght-normal-BcXVPD7q.woff2'), '');
+  for (const mesh of ['shared', own]) writeFileSync(join(place, 'models', `${mesh}.bin`), mesh);
+  return place;
+}
+
+function add(site: string, name: string): void {
+  const start = folder();
+  writeFileSync(join(start, 'index.html'), START);
+  writeFileSync(join(start, 'maren.jpg'), 'picture');
+  layOut(site, made(name), start, join(folder(), 'maps'), {
+    ...{ name, commit: 'abc', at: name, sources: 's', tablet: 'not tried', gate: {} },
+  });
+}
+
+/** Where a page sends whoever comes with this address. */
+function sentFrom(html: string, address: string): string | null {
+  const script = /<script>([^]*?)<\/script>/.exec(html)![1]!;
+  const { pathname, search, hash } = new URL(address, 'https://here');
+  let to: string | null = null;
+  const location = { pathname, search, hash, replace: (way: string) => (to = way) };
+  runInNewContext(script, { location, URLSearchParams });
+  return to;
+}
+
+describe('the names of builds', () => {
+  it('counts through the letters of a day', () => {
+    expect(nextName('2026-12-28', [])).toBe('2026-12-28-a');
+    expect(nextName('2026-12-28', ['2026-12-27-c'])).toBe('2026-12-28-a');
+    // A build in between may be gone, and its name is not given again.
+    expect(nextName('2026-12-28', ['2026-12-28-a', '2026-12-28-c'])).toBe('2026-12-28-d');
+  });
+
+  it('keeps the last three, the good one, and the ones that the address leads to', () => {
+    const builds = ['a', 'b', 'c', 'd', 'e', 'f'].map((name) => ({ name, commit: '', at: '' }));
+    const names = (more: object): string =>
+      kept({ current: 'f', before: 'e', good: null, builds, ...more })
+        .map(({ name }) => name)
+        .join('');
+    expect(names({})).toBe('def');
+    expect(names({ good: 'b' })).toBe('bdef');
+    expect(names({ current: 'a' })).toBe('adef');
+  });
+});
+
+describe('the site', () => {
+  it('lays builds side by side over one folder of meshes', () => {
+    const site = folder();
+    add(site, '1-a');
+    add(site, '1-b');
+    // The address leads to the first one until somebody says otherwise.
+    expect(buildsIn(site)).toMatchObject({ current: '1-a', before: null });
+    expect(readdirSync(join(site, 'models')).sort()).toEqual(['1-a.bin', '1-b.bin', 'shared.bin']);
+    expect(existsSync(join(site, 'builds', '1-b', 'models'))).toBe(false);
+    expect(builtIn(site, '1-b').models).toEqual(['1-b.bin', 'shared.bin']);
+    const files = readdirSync(join(site, 'builds', '1-b', 'assets'));
+    expect(files.filter((file) => file.endsWith('.map'))).toEqual([]);
+    expect(readFileSync(join(site, 'builds', '1-b', 'index.html'), 'utf8')).toContain('noindex');
+    expect(existsSync(join(site, '.nojekyll'))).toBe(true);
+    const start = readFileSync(join(site, 'builds', '1-b', 'start.html'), 'utf8');
+    expect(start).toBe(
+      'import("./assets/index-1-b.js"); ./assets/atkinson-latin-wght-normal-BcXVPD7q.woff2 Sürüm 1-b',
+    );
+  });
+
+  it('leads forward and back, and forgets the meshes of builds that are gone', () => {
+    const site = folder();
+    for (const name of ['1-a', '1-b']) add(site, name);
+    lead(site, '1-b');
+    expect(buildsIn(site)).toMatchObject({ current: '1-b', before: '1-a' });
+    lead(site, earlier(buildsIn(site)!));
+    expect(buildsIn(site)).toMatchObject({ current: '1-a', before: '1-b' });
+    expect(readFileSync(join(site, 'index.html'), 'utf8')).toContain('builds/1-a/');
+    // A second step back would not lead forward again.
+    expect(() => earlier(buildsIn(site)!)).toThrow('no build before');
+    expect(() => lead(site, '1-z')).toThrow('1-a, 1-b');
+    lead(site, '1-b');
+    settle(site, { ...buildsIn(site)!, before: null });
+    for (const name of ['1-c', '1-d']) add(site, name);
+    expect(namesOf(buildsIn(site))).toEqual(['1-b', '1-c', '1-d']);
+    expect(existsSync(join(site, 'builds', '1-a'))).toBe(false);
+    expect(readdirSync(join(site, 'models'))).not.toContain('1-a.bin');
+    expect(readdirSync(join(site, 'models'))).toContain('shared.bin');
+  });
+
+  it('takes an address along with all that it asks for', () => {
+    const root = leadingTo('1-b');
+    expect(sentFrom(root, '/site/')).toBe('./builds/1-b/start.html');
+    expect(sentFrom(root, '/site/?numbers')).toBe('./builds/1-b/start.html?numbers');
+    expect(sentFrom(root, '/site/?yer=maren&ui=edges')).toBe(
+      './builds/1-b/start.html?yer=maren&ui=edges',
+    );
+    expect(sentFrom(root, '/site/?planet=titan&seed=4#x')).toBe(
+      './builds/1-b/?planet=titan&seed=4#x',
+    );
+    const gone = goneTo('1-b', ['1-b', '1-c']);
+    expect(sentFrom(gone, '/site/builds/0-z/?seed=4')).toBe('/site/builds/1-b/?seed=4');
+    // A build that is there has only lost a file. Leading there would go round in a circle.
+    expect(sentFrom(gone, '/site/builds/1-c/nothing')).toBeNull();
+    expect(sentFrom(gone, '/site/nothing')).toBeNull();
+  });
+});
+
+describe('the branch', () => {
+  it('is one commit, is never taken from somebody else, and can be fetched anew', () => {
+    const remote = folder();
+    const git = (place: string, ...words: string[]): string =>
+      execFileSync('git', words, { cwd: place, encoding: 'utf8' }).trim();
+    git(remote, 'init', '--quiet', '--bare');
+    git(remote, 'config', 'user.name', 'test');
+    const write = (branch: Branch, text: string): void => {
+      writeFileSync(join(branch.site, 'a.txt'), text);
+      branch.commit(text);
+    };
+    const [one, two] = [new Branch(folder(), remote), new Branch(folder(), remote)];
+    one.catchUp();
+    write(one, 'first');
+    expect(one.isAhead).toBe(true);
+    // What is not out yet stays from one call to the next.
+    one.catchUp();
+    expect(readFileSync(join(one.site, 'a.txt'), 'utf8')).toBe('first');
+    one.push();
+    expect(one.isAhead).toBe(false);
+    two.catchUp();
+    expect(two.sent('a.txt')).toBe('first');
+    write(two, 'second');
+    write(one, 'third');
+    two.push();
+    expect(git(remote, 'rev-list', '--count', 'pages')).toBe('1');
+    // A mesh that is there already does not go out again.
+    const objects = (): number =>
+      Number(/^in-pack: (\d+)|^count: (\d+)/m.exec(git(remote, 'count-objects', '-v'))?.[2] ?? 0);
+    const before = objects();
+    two.commit('the same files once more');
+    two.push();
+    expect(objects() - before).toBe(1);
+    expect(() => one.push()).toThrow();
+    expect(() => one.catchUp()).toThrow('Somebody else');
+    one.drop();
+    expect(readFileSync(join(one.site, 'a.txt'), 'utf8')).toBe('second');
+    expect(git(remote, 'show', 'pages:a.txt')).toBe('second');
+  });
+});
+
+describe('the gate', () => {
+  const step = (name: string): Written['steps'][0] => ({
+    ...{ name, firstSeconds: null, completeSeconds: null, still: null, silent: null },
+    ...{ arrives: null, answer: 50, longest: 100, gaps: 0, frozen: 0, stalls: 0, rate: 60 },
+    ...{ slow: 17, seconds: 1, megabytes: 1, requests: 0, heapMegabytes: 1, cardMegabytes: 1 },
+  });
+  const walk = (more: Partial<Written> = {}): Written => ({
+    ...{ commit: 'x', sources: 's', at: '', machine: 'Mac', card: 'Apple M1 Pro', browser: '1' },
+    ...{ wish: { query: 'ui=edges', device: 'laptop', isBlind: false }, steps: STEPS.map(step) },
+    ...{ freezes: [], answers: [], largest: [], troubles: [], ...more },
+  });
+
+  it('lets a whole walk through the same page pass', () => {
+    expect(faultsOf(walk(), { '*': { longest: 250 } }, 's')).toEqual([]);
+    expect(missingIn({})).toEqual(['words', 'tests', 'shaders', 'walk', 'seen']);
+  });
+
+  it('holds back every other one, and says why', () => {
+    const limits = { '*': { longest: 250 } };
+    const faults = (more: Partial<Written>): string => faultsOf(walk(more), limits, 's').join(' ');
+    expect(faults({ sources: 'other' })).toContain('other sources');
+    expect(faults({ card: 'ANGLE (Google, SwiftShader)' })).toContain('real card');
+    expect(faults({ wish: { ...walk().wish, isBlind: true } })).toContain('real card');
+    expect(faults({ wish: { ...walk().wish, query: '' } })).toContain('new face');
+    expect(faults({ steps: STEPS.slice(1).map(step) })).toContain('missing: open');
+    expect(faults({ steps: STEPS.map((name) => ({ ...step(name), longest: 300 })) })).toContain(
+      'longest is 300 and may be 250',
+    );
+    expect(faults({ troubles: ['page error: x'] })).toContain('page error');
+  });
+});

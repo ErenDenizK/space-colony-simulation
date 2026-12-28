@@ -7,6 +7,7 @@ import { extname, join, normalize, sep } from 'node:path';
 import { Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { gzipSync } from 'node:zlib';
+import type { BrowserContext } from 'playwright';
 
 const TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -38,8 +39,19 @@ export interface Served {
 
 const pause = (ms: number): Promise<void> => new Promise((done) => setTimeout(done, ms));
 
-/** Serves a folder on a free port of this computer only. */
-export async function serveBuild(folder: string, road?: Road): Promise<Served> {
+export interface Service {
+  road?: Road;
+  /** The path below which the folder lies, as a project does on GitHub Pages. It has a stroke at both ends. */
+  path?: string;
+  /** Any free one, if it is not said. */
+  port?: number;
+}
+
+/** Serves a folder on this computer only. */
+export async function serveBuild(
+  folder: string,
+  { road, path: below = '/', port: wanted = 0 }: Service = {},
+): Promise<Served> {
   const sent: Served['sent'] = { bytes: 0, requests: 0, under: 0, last: Date.now(), missing: [] };
   const packed = new Map<string, Buffer>();
   /** When the road is free again. All files share it. */
@@ -60,11 +72,17 @@ export async function serveBuild(folder: string, road?: Road): Promise<Served> {
       sent.under += 1;
       if (road) await pause(road.delay);
       const { pathname } = new URL(request.url ?? '/', 'http://here');
-      const name = normalize(decodeURIComponent(pathname)).replace(/[/\\]$/, `${sep}index.html`);
+      const isBelow = pathname.startsWith(below);
+      const name = normalize(decodeURIComponent(pathname.slice(below.length - 1))).replace(
+        /[/\\]$/,
+        `${sep}index.html`,
+      );
       const path = join(folder, name);
-      if (name.includes('..') || !existsSync(path) || !statSync(path).isFile()) {
+      if (!isBelow || name.includes('..') || !existsSync(path) || !statSync(path).isFile()) {
         if (!name.endsWith('favicon.ico')) sent.missing.push(name);
-        response.writeHead(404).end();
+        const words = join(folder, '404.html');
+        response.writeHead(404, { 'Content-Type': TYPES['.html'] });
+        response.end(isBelow && existsSync(words) ? readFileSync(words) : undefined);
         return;
       }
       const { size, mtimeMs } = statSync(path);
@@ -79,8 +97,10 @@ export async function serveBuild(folder: string, road?: Road): Promise<Served> {
       }
       head['Content-Type'] = TYPES[kind] ?? 'application/octet-stream';
       if (PACKED.has(kind)) {
-        const small = packed.get(path) ?? gzipSync(readFileSync(path));
-        packed.set(path, small);
+        // A file may be written anew while the server runs.
+        const key = `${path} ${tag}`;
+        const small = packed.get(key) ?? gzipSync(readFileSync(path));
+        packed.set(key, small);
         sent.bytes += small.length;
         response.writeHead(200, {
           ...head,
@@ -103,14 +123,45 @@ export async function serveBuild(folder: string, road?: Road): Promise<Served> {
         sent.last = Date.now();
       });
   });
-  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+  await new Promise<void>((done) => server.listen(wanted, '127.0.0.1', done));
   const { port } = server.address() as AddressInfo;
   return {
-    url: `http://127.0.0.1:${port}/`,
+    url: `http://127.0.0.1:${port}${below}`,
     sent,
     close: () => {
       server.closeAllConnections();
       server.close();
     },
   };
+}
+
+/** Counts what comes from a server that is not ours, as the browser hears of it. */
+export function countAt(url: string, context: BrowserContext): Served {
+  const sent: Served['sent'] = { bytes: 0, requests: 0, under: 0, last: Date.now(), missing: [] };
+  context.on('request', () => {
+    sent.requests += 1;
+    sent.under += 1;
+  });
+  const isThrough = (): void => {
+    sent.under -= 1;
+    sent.last = Date.now();
+  };
+  context.on('requestfailed', isThrough);
+  context.on('requestfinished', (request) => {
+    isThrough();
+    void request
+      .response()
+      .then(async (response) => {
+        const name = new URL(request.url()).pathname;
+        if (response && response.status() >= 400 && !name.endsWith('favicon.ico'))
+          sent.missing.push(name);
+        const { responseBodySize, responseHeadersSize } = await request.sizes();
+        // What the browser still had goes over no net.
+        if (!response?.fromServiceWorker())
+          sent.bytes += Math.max(0, responseBodySize) + Math.max(0, responseHeadersSize);
+      })
+      // The page may be closed before anybody can ask.
+      .catch(() => {});
+  });
+  return { url, sent, close: () => {} };
 }
