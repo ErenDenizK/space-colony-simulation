@@ -318,8 +318,11 @@ export class FirstDraws {
 
   /**
    * Draws one after another while a still picture covers the page. A card that has built the programs before is
-   * done at once. One that has not would stop the live picture with each of them, so the still one stays until
-   * all are done, also those that could wait. A long draw then never follows a long one, as far as there are
+   * done with each in some milliseconds. It also draws with those that could wait: it may know the way down from
+   * other worlds, and not what only this one needs later. In the live picture, that was a stop of half a second.
+   *
+   * A card that has not built them would stop the live picture with each of them, so the still one stays until
+   * all are done, also those of the eyes. A long draw then never follows a long one, as far as there are
    * short ones to come between them, so the page gives a sign after each.
    */
   async drawBehind(behind: Behind): Promise<void> {
@@ -331,13 +334,13 @@ export class FirstDraws {
     let wasLong = false;
     let stood = 0;
     const hasTime = (): boolean => performance.now() - start < (isNew ? most : least);
-    while (hasTime() && (isNew ? !this.isEmpty || isBusy() : this.isCold)) {
+    while (hasTime() && (!this.isEmpty || (isNew && isBusy()))) {
       const wanted = isNew ? (wasLong ? isShort : isLong) : undefined;
       if (wasLong && !this.cold.some(isShort)) await pause(BREATH.long);
       await inFront();
       const began = performance.now();
       // One at a time, or the keys of the page would stand still with the card.
-      const count = (wanted && this.draw(1, true, wanted)) || this.draw(1, isNew);
+      const count = (wanted && this.draw(1, true, wanted)) || this.draw(1);
       // Programs that the card has not finished yet may still be on their way.
       if (count === 0 && !isBusy()) return;
       // Unfinished, the last of them would hold up the live picture as it comes.

@@ -256,9 +256,16 @@ describe('the first draw with each program', () => {
 
     /**
      * Draws eight programs, the last two of which can wait, and every other one of which is long, on a card that
-     * takes so long for those and a tenth for the others. A new card also gets the two of an eye.
+     * takes so long for those and a tenth for the others. A new card also gets the two of an eye. The one that is
+     * `late` takes as long as a `hiccup`.
      */
-    async function behind(takes: number, most = 30_000, hiccup = takes, isInFront = true) {
+    async function behind(
+      takes: number,
+      most = 30_000,
+      hiccup = takes,
+      isInFront = true,
+      late = 3,
+    ) {
       vi.useFakeTimers({ toFake: ['performance', 'setTimeout'] });
       const make = (_: unknown, i: number): RawShaderMaterial =>
         new RawShaderMaterial({ fragmentShader: ' '.repeat(i % 2 ? 10 : 90_000) });
@@ -286,7 +293,7 @@ describe('the first draw with each program', () => {
           new Promise((done) =>
             setTimeout(
               () => done(true),
-              drawn.length === 3 ? hiccup : isLong() ? takes : takes / 10,
+              drawn.length === late ? hiccup : isLong() ? takes : takes / 10,
             ),
           ),
         isBusy: () => false,
@@ -304,12 +311,18 @@ describe('the first draw with each program', () => {
       return { left, told, signs };
     }
 
-    it('says nothing to a card that knows the programs, and leaves what can wait', async () => {
-      expect(await behind(20)).toMatchObject({ left: 2, told: [] });
+    it('says nothing to a card that knows the programs, and draws also what can wait', async () => {
+      expect(await behind(20)).toMatchObject({ left: 0, told: [] });
     });
 
     it('takes no card for new that was late once', async () => {
-      expect(await behind(20, undefined, 180)).toMatchObject({ left: 2, told: [] });
+      expect(await behind(20, undefined, 180)).toMatchObject({ left: 0, told: [] });
+    });
+
+    it('stays for a world of which the card knows only the way down', async () => {
+      const { left, told } = await behind(20, undefined, 440, true, 7);
+      expect(left).toBe(0);
+      expect(told.at(-1)).toMatch(/^(\d+)\/\1$/);
     });
 
     it('learns nothing about a card from a page that lies behind others', async () => {
