@@ -45,6 +45,10 @@ interface LabRequest {
   quality?: Quality['name'];
   /** Whether the skin of the land is kept in pages, or worked out for each pixel, which is usual. */
   land?: 'pages' | 'pixels';
+  /** Lets pages arrive a few in each picture, as for a visitor, instead of waiting for all of them. */
+  arrives?: boolean;
+  room?: number;
+  coarser?: number;
   /**
    * Draws pictures of this share of the size and lets them add up, as the page does. Left out, each
    * picture is whole and complete by itself.
@@ -69,6 +73,8 @@ export interface LabShot {
   /** Hour as a share of the day, or the star's height as a sine in the evening. */
   clock?: number;
   sine?: number;
+  /** Comes from where the last picture was taken in so many pictures, 30 of them in a second. */
+  glide?: number;
   /** Optical depth of a storm, whatever the weather of that day was. */
   storm?: number;
   /** Seconds that everything has been moving: the sea, people, doors, and rotors. */
@@ -159,6 +165,10 @@ let size = { width: 960, height: 600 };
 /** Where the last picture was taken from, unless that was a place on the way down. */
 let pose: EyePose | undefined;
 let moment = { day: 0, clock: 0 };
+/** Pictures so far, which are the clock of a film. */
+let pictures = 0;
+/** Where the eye of the last picture was, for one that glides on from there. */
+let glidesFrom: EyePose | null = null;
 
 export function planetByName(name: string): Planet {
   const preset = PRESETS.find((p) => p.id === name);
@@ -199,6 +209,16 @@ function shadesOf(picture: HTMLCanvasElement): number {
   return new Set(new Uint32Array(pen.getImageData(0, 0, width, height).data.buffer)).size;
 }
 
+/** An eye on the straight way between two others. */
+function between(from: EyePose, to: EyePose, share: number): EyePose {
+  return {
+    ...to,
+    position: from.position.clone().lerp(to.position, share),
+    target: from.target.clone().lerp(to.target, share),
+    height: from.height + (to.height - from.height) * share,
+  };
+}
+
 /** Height of an eye above the ground of the town, over the round of the planet, in meters. */
 function eyeAbove(eye: EyePose | null): number {
   const radius = view!.radius;
@@ -215,7 +235,10 @@ export const lab = {
     const known = QUALITIES[request.quality ?? 'high'];
     const { samples = known.samples } = request;
     // For three.js, a single one is an image that is never mixed, which it calls 0.
-    const quality: Quality = { ...known, samples: samples === 1 ? 0 : samples };
+    const quality: Quality = {
+      ...{ ...known, samples: samples === 1 ? 0 : samples },
+      pages: request.room ?? known.pages,
+    };
     founded = request.founding ?? null;
     const life = founded === null ? null : new SharedLife(FOUNDING_REHEARSAL).on(founded);
     const drawn = life && (request.survey ?? (sheet as unknown as Survey));
@@ -240,7 +263,8 @@ export const lab = {
     view.stage.resize(size.width, size.height, window.devicePixelRatio);
     view.stage.setScale(request.scale ?? 1, request.scale !== undefined);
     // A picture that is compared with another one waits for all of its pages.
-    view.stage.keepLand(request.land === 'pages', true);
+    view.stage.keepLand(request.land === 'pages', !request.arrives, () => pictures / 30);
+    if (request.coarser !== undefined) view.stage.coarsen(request.coarser);
     if (request.foresees) view.stage.foresee();
     view.setWorld(planet, world, drawn);
     view.setStormAir(planet, buildStormAir(world.look));
@@ -411,7 +435,15 @@ export const lab = {
       else pose = plainEye(view.site, found, shot.look, view.radius);
     }
     if (shot.space) pose = poseInSpace(shot.space, starDirection(planet.parameters, facts, clock));
+    const goal = pose ?? view.pose(aspect);
+    if (shot.glide && glidesFrom && goal)
+      for (let i = 1; i < shot.glide; i += 1) {
+        pictures += 1;
+        view.render(aspect, between(glidesFrom, goal, i / shot.glide));
+      }
+    pictures += 1;
     view.render(aspect, pose);
+    glidesFrom = goal ?? null;
     const gl = view.stage.renderer.getContext();
     gl.finish();
     const own = view.pose(aspect);

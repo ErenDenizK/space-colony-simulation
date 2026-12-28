@@ -32,7 +32,7 @@ import type { TownNow } from './heard.ts';
 import { heapAt, heightWithHeap, standOn, stonesOn, type Stand } from './lookout.ts';
 import { leftOfWreck, packAge, packNeglect, type Beds } from './neglect.ts';
 import { objectModel, type ObjectKind } from './objects/catalog.ts';
-import { meshesArrived, meshesOnTheWay } from './objects/library.ts';
+import { meshesArrived } from './objects/library.ts';
 import { isEarthen } from './objects/homes.ts';
 import { MAX_LAMPS } from './objects/model.ts';
 import { figureOf, RESIDENTS } from './objects/people.ts';
@@ -1164,10 +1164,8 @@ export class ShownColony {
     const { settled } = this.reading.layout;
     if (settled.guessedAt === null || settled.guessedAt === meshesArrived()) return;
     settled.guessedAt = meshesArrived();
-    // The ground moves once, when the last outline is there. One that is lost holds up no other.
-    const { isGuessed, vague } = settled;
-    const isKnown = meshesOnTheWay() > 0 ? vague.every(isExact) : vague.some(isExact);
-    if (!isGuessed && !isKnown) return;
+    // What is far away never needs a finer mesh, so only an arrival that says more counts.
+    if (!settled.isGuessed && !settled.vague.some(isExact)) return;
     settled.key = '';
     this.settleGround();
   }
