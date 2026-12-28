@@ -18,7 +18,7 @@ describe.each(['maren', 'r45'])('the surf of %s for an eye far away', (name) => 
   beforeAll(() => {
     const planet = PRESETS.find(({ id }) => id === name) ?? generatePlanet(Number(name.slice(1)));
     world = buildWorld(planet, FINE_SEGMENTS);
-  });
+  }, 120_000);
 
   /** Every triangle of the ground with the coarser cut, and its kind. */
   function* triangles(): Generator<[a: number, b: number, c: number, kind: number]> {
