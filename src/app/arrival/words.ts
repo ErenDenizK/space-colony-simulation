@@ -14,8 +14,12 @@ export function wordsForStep(step: WorldStep, world: string): string {
       return `Looking for a place to live on ${name}`;
     case 'air':
       return `Working out the air of ${name}`;
+    case 'site':
+      return `Surveying the ground around the landing site on ${name}`;
     case 'land':
       return `Raising the land of ${name}`;
+    case 'surf':
+      return `Letting the waves run up the shores of ${name}`;
     case 'clouds':
       return `Gathering the clouds of ${name}`;
   }

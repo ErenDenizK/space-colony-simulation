@@ -84,7 +84,7 @@ export interface WorldData {
 }
 
 /** What is being worked out about a world, in this order. A sea of clouds has no land. */
-export type WorldStep = 'place' | 'air' | 'land' | 'clouds';
+export type WorldStep = 'place' | 'air' | 'site' | 'land' | 'surf' | 'clouds';
 
 /** Works out a world. `tell` hears of each step as it begins. */
 export function buildWorld(
@@ -116,15 +116,18 @@ export function buildWorld(
     surface.wind,
     (openWater(terrain, frame, front) * facts.radiusKilometers * 1000) / look.radius,
   );
-  if (!look.cloudWorld) tell('land');
+  if (!look.cloudWorld) tell('site');
   const lay = look.landless
     ? openLay(frame.distance, sea)
     : look.cloudWorld
       ? null
       : layAround(terrain, frame, sea);
+  if (!look.cloudWorld) tell('land');
   // The picture draws clouds without a mesh. See `shaders/cloud-deck.ts`.
   const rings = buildTerrainMesh(terrain, frame, look.cloudWorld ? LEAST_SEGMENTS : segments);
-  const mesh = sea && lay && segments >= FINE_SEGMENTS ? refineSurf(rings, lay) : rings;
+  const breaks = sea !== null && lay !== null && segments >= FINE_SEGMENTS;
+  if (breaks) tell('surf');
+  const mesh = breaks ? refineSurf(rings, lay) : rings;
   tell('clouds');
   const clouds = buildCloudMap(look, planet.parameters, frame);
   return {
