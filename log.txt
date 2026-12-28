@@ -1,0 +1,9 @@
+{"name":"Maren","worldMs":5429,"runMs":87,"outcome":{"kind":"alive","day":7300,"event":235},"structures":34}
+A1 {"ms":239,"eye":[-84313,12219,1767],"star":0.12,"clock":0.73,"rain":19.4,"error":0,"triangles":4285824,"calls":545,"textures":15}
+A2 {"ms":256,"eye":[-84313,12219,1767],"star":0.12,"clock":0.73,"rain":18.7,"error":0,"triangles":4626432,"calls":724,"textures":15}
+B1 {"ms":306,"eye":[-84313,12219,1767],"star":0.17,"clock":0.721,"rain":16.6,"error":0,"triangles":4447630,"calls":659,"textures":15}
+B2 {"ms":184,"eye":[-84313,12219,1767],"star":0.15,"clock":0.723,"rain":18.1,"error":0,"triangles":4440075,"calls":607,"textures":15}
+B3 {"ms":346,"eye":[-84313,12219,1767],"star":0.17,"clock":0.721,"rain":16.6,"error":0,"triangles":4602861,"calls":710,"textures":15}
+{"name":"Maren","worldMs":5683,"runMs":85,"outcome":{"kind":"alive","day":7300,"event":231},"structures":36}
+A3 {"ms":269,"eye":[-84313,12219,1767],"star":0.03,"clock":0.745,"rain":13.9,"error":0,"triangles":4477560,"calls":691,"textures":15}
+A4 {"ms":252,"eye":[-84313,12219,1767],"star":0.04,"clock":0.744,"rain":16.3,"error":0,"triangles":4812552,"calls":764,"textures":15}
