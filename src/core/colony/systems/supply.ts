@@ -439,6 +439,7 @@ export const supplySystem: ColonySystem = {
   id: 'supply',
   purpose: 'Brings cargo and people from outside, for as long as someone there cares.',
   reads: [
+    'land',
     'clock',
     'structures',
     'power',
