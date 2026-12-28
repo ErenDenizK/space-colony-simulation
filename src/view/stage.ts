@@ -73,7 +73,7 @@ import { towersAround } from './aloft.ts';
 import { Bodies, type BodySight, type ShownBody } from './bodies.ts';
 import { cloudGrowth, openToward, tornRank } from './clouds.ts';
 import type { ModelMaterials } from './copies.ts';
-import { openedFor, openSeaShare } from './exposure.ts';
+import { adaptedToLowStar, openedFor, openSeaShare } from './exposure.ts';
 import { takeFirstCorner } from './first-corner.ts';
 import { CloudShade } from './cloud-shade.ts';
 import { Gathering, type Passerby } from './gathering.ts';
@@ -3047,8 +3047,9 @@ export class Stage {
       if (stands > 0) {
         const below = airs.reduce((sum, air) => sum + this.lightUnderStorm(air, sine, beneath), 0);
         const closed = (star.irradiance * share * below) / airs.length;
-        // The cloud before a low star is far brighter than the one above, and an eye turned there closes.
-        const faces = smoothstep(0.2, 0.9, toward) * smoothstep(0.65, 0.35, sine);
+        // Whoever looks at a low star through a gap has that gap for a lamp, and the eye closes for it.
+        // Somebody before a house that hides the star is what one looks at there, and not the glow.
+        const faces = smoothstep(0.85, 1, toward) * smoothstep(0.65, 0.35, sine);
         arriving = lerp(open, Math.max(closed, 0.85 * faces * open), stands);
       }
       if (closes > 0) {
@@ -3084,8 +3085,8 @@ export class Stage {
     this.daylight = clamp(Math.log10(total / night) / 2.4, 0, 1);
     // A low star makes the sky far brighter than the land, and an eye turned toward it closes.
     // Houses then stand dark in front of the glow, and their windows shine.
-    const dazzles = smoothstep(-0.4, 0.95, toward) * smoothstep(0.55, 0.1, sine);
-    const lowStar = lerp(0.6, 1, smoothstep(0.05, 0.38, sine)) * lerp(1, 0.13, dazzles);
+    const dazzled = lerp(0.62, 0.15, smoothstep(-0.4, 0.95, toward));
+    const lowStar = lerp(dazzled, 1, smoothstep(0.05, 0.38, sine));
     // A day under smog stays heavy. The sky is the lamp there, so the eye closes until it has a color,
     // and the land lies dark below it.
     const wide = (0.27 + 0.03 * look.cloud.coverage) * lerp(1, 0.55, look.smog);
@@ -3220,7 +3221,12 @@ export class Stage {
       ) as unknown as Rgb;
       // Below a closed cloud there is one light only, and an eye takes that for white, as a camera does.
       const gray = luminance(seen);
-      const tint = seen.map((c) => lerp(c, gray, closes * CLOSED_WHITE)) as unknown as Rgb;
+      // Under an open sky it follows the light of a low star. A storm has a color of its own to show.
+      const opens = (1 - Math.max(closes, stands)) * (1 - height);
+      const low = adaptedToLowStar(look, this.world!.air, sine);
+      const tint = seen.map(
+        (c, i) => lerp(c, gray, closes * CLOSED_WHITE) * lerp(1, low[i]!, opens),
+      ) as unknown as Rgb;
       (this.shared.uStarLight!.value as Vector3).copy(vector(tint, star.irradiance * share));
     } else (this.shared.uStarLight!.value as Vector3).set(0, 0, 0);
     // Stars are as bright by day as by night. Only the eye closes, so they sink below the light of the
