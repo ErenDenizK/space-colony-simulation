@@ -1,48 +1,46 @@
-{"name":"Lilarath","worldMs":3766,"runMs":0}
-101-b {"ms":1748,"eye":[24638,30290,4463],"star":0.54,"error":0,"triangles":3454904,"calls":269,"textures":10}
-{"name":"Lilarath","worldMs":3688,"runMs":0}
-101-a {"ms":390,"eye":[24638,30290,4463],"star":0.9,"error":0,"triangles":3151324,"calls":238,"textures":10}
-{"name":"Talara","worldMs":3710,"runMs":0}
-102-a {"ms":452,"eye":[-31771,39060,5755],"star":0.35,"error":0,"triangles":3762444,"calls":270,"textures":10}
-{"name":"Talara","worldMs":3681,"runMs":0}
-102-b {"ms":354,"eye":[-31771,39060,5755],"star":0.74,"error":0,"triangles":3647967,"calls":254,"textures":10}
-{"name":"Ulten","worldMs":3626,"runMs":0}
-103-b {"ms":370,"eye":[11856,31748,-23413],"star":0.14,"error":0,"triangles":3674225,"calls":270,"textures":10}
-{"name":"Ulten","worldMs":3399,"runMs":0}
-103-a {"ms":329,"eye":[-2994,31748,-26072],"star":0.14,"error":0,"triangles":4019357,"calls":287,"textures":10}
-{"name":"Datesk","worldMs":4641,"runMs":0}
-104-a {"ms":2129,"eye":[10114,29654,22329],"star":0.14,"error":0,"triangles":3907315,"calls":319,"textures":13}
-{"name":"Datesk","worldMs":4427,"runMs":0}
-104-b {"ms":484,"eye":[10893,29654,21959],"star":0.14,"error":0,"triangles":3940671,"calls":318,"textures":13}
-{"name":"Hadun","worldMs":3435,"runMs":0}
-105-a {"ms":346,"eye":[6245,24356,-19140],"star":0.14,"error":0,"triangles":3915371,"calls":288,"textures":10}
-{"name":"Hadun","worldMs":3303,"runMs":0}
-105-b {"ms":340,"eye":[5718,24356,-19304],"star":0.14,"error":0,"triangles":4001471,"calls":293,"textures":10}
-{"name":"Velama","worldMs":4678,"runMs":0}
-106-a {"ms":463,"eye":[-26431,32495,4788],"star":0.11,"error":0,"triangles":3595179,"calls":318,"textures":13}
-{"name":"Velama","worldMs":4372,"runMs":0}
-106-b {"ms":519,"eye":[-26431,32495,4788],"star":0.65,"error":0,"triangles":3606680,"calls":296,"textures":13}
-{"name":"Ulshata","worldMs":3901,"runMs":0}
-107-b {"ms":337,"eye":[10346,29528,22108],"star":0.14,"error":0,"triangles":3856889,"calls":283,"textures":10}
-{"name":"Ulshata","worldMs":3757,"runMs":0}
-107-a {"ms":339,"eye":[-3214,29528,-24196],"star":0.14,"error":0,"triangles":3701311,"calls":277,"textures":10}
-{"name":"Armutema","worldMs":3225,"runMs":0}
-108-b {"ms":472,"eye":[34185,43098,10030],"star":1,"error":0,"triangles":3907811,"calls":302,"textures":13}
-{"name":"Armutema","worldMs":3274,"runMs":0}
-108-a {"ms":545,"eye":[34185,43098,10030],"star":1,"error":0,"triangles":3718703,"calls":305,"textures":13}
-{"name":"Dashata","worldMs":3349,"runMs":0}
-110-a {"ms":324,"eye":[29091,35766,5270],"star":0.45,"error":0,"triangles":3493350,"calls":262,"textures":10}
-{"name":"Dashata","worldMs":3313,"runMs":0}
-110-b {"ms":307,"eye":[29091,35766,5270],"star":0.19,"error":0,"triangles":3365732,"calls":255,"textures":10}
-{"name":"Rovelith","worldMs":3582,"runMs":0}
-112-a {"ms":354,"eye":[1298,24257,-20009],"star":0.14,"error":0,"triangles":3989873,"calls":288,"textures":10}
-{"name":"Rovelith","worldMs":3514,"runMs":0}
-112-b {"ms":328,"eye":[-70339,10207,3252],"star":0.14,"error":0,"triangles":3969937,"calls":291,"textures":10}
-{"name":"Davenon","worldMs":3920,"runMs":0}
-115-a {"ms":344,"eye":[-2587,30343,-24948],"star":0.14,"error":0,"triangles":3987453,"calls":284,"textures":10}
-{"name":"Davenon","worldMs":3852,"runMs":0}
-115-b {"ms":350,"eye":[109,30343,-25082],"star":0.14,"error":0,"triangles":4000425,"calls":285,"textures":10}
-{"name":"Hashalira","worldMs":4388,"runMs":0}
-117-a {"ms":479,"eye":[77070,11376,-14813],"star":0.14,"error":0,"triangles":3609532,"calls":322,"textures":13}
-{"name":"Hashalira","worldMs":4095,"runMs":0}
-117-b {"ms":590,"eye":[8009,27036,-20864],"star":0.14,"error":0,"triangles":3515484,"calls":315,"textures":13}
+open: longest gap 176 ms
+land on Maren: longest gap 404 ms
+another luck: longest gap 291 ms
+a deed: longest gap 225 ms
+
+5c979cda on ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Pro, Unspecified Version), Apple M1 Pro, 10 cores
+
+                   first s whole s   still  silent arrives  answer  behind longest    gaps  frozen  stalls    slow   per s  pixels      MB   files heap MB card MB
+open                   6.9     6.9      21    1568       -       -      96     176       5     431       1      62      34     1.5     0.0       0      88     562
+land on Maren            -       -       -       -    2957      22     0.0     404      73    6985      24      82      32     1.1      11     127     213     556
+another luck             -       -       -       -    1071     104     0.0     291      97    8814      22     130      18     1.0     1.1      13     226     748
+a deed                   -       -       -       -       -     158     0.0     225     139   12357       2     159      12     1.0     1.4      10     251     692
+Times without an s are in milliseconds. A stall stands out of the pace.
+
+   404 ms  land on Maren, after 3.7 s: the browser: layout, memory, or a card that is behind 383
+   291 ms  another luck, after 0.6 s: the browser: layout, memory, or a card that is behind 283
+   229 ms  another luck, after 12.5 s: the page waits, for the card or the screen 157; visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh 56
+   225 ms  a deed, after 3.9 s: the browser: layout, memory, or a card that is behind 219
+   208 ms  land on Maren, after 11.7 s: the browser: layout, memory, or a card that is behind 187
+   198 ms  a deed, after 0.0 s: visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh 99; the browser: layout, memory, or a card that is behind 78; visit.frame > view.render > stage.render 14
+   192 ms  a deed, after 2.5 s: the browser: layout, memory, or a card that is behind 182
+   185 ms  land on Maren, after 12.6 s: the browser: layout, memory, or a card that is behind 166
+   183 ms  land on Maren, after 13.5 s: the browser: layout, memory, or a card that is behind 149; the page waits, for the card or the screen 19
+   182 ms  a deed, after 3.6 s: the browser: layout, memory, or a card that is behind 177
+   182 ms  land on Maren, after 11.1 s: the browser: layout, memory, or a card that is behind 156; visit.frame > view.render 11
+   182 ms  a deed, after 4.6 s: the browser: layout, memory, or a card that is behind 176
+
+The slowest answers:
+   158 ms  a deed, click on "Step in"
+   104 ms  another luck, click on "Other luck"
+    90 ms  a deed, click on "Stop the years"
+    74 ms  a deed, click on "Storm"
+    74 ms  a deed, click on "Year 1"
+    24 ms  another luck, click on "Maren"
+    22 ms  land on Maren, click on "Settle here"
+
+The most on the card: 120 MB in 2 of 140 x 140 x 768 of 0x8058; 78 MB in 4 of 2064 x 1174 of 0x881a; 67 MB in 1 of 4096 x 4096 of 0x81a6; 47 MB in 2 of 2268 x 1290 of 0x881a; 45 MB in 1 of 4096 x 2048 of 0x822f; 39 MB in 1 of 2064 x 1174 of 0x881a with 2 samples
+
+land on Maren: longest is 404 and may be 250
+land on Maren: stalls is 24 and may be 5
+another luck: longest is 291 and may be 250
+another luck: stalls is 22 and may be 5
+another luck: slow is 130 and may be 100
+a deed: slow is 159 and may be 100
+
+.-out/flow.json
