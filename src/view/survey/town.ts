@@ -46,8 +46,11 @@ import { lotsOf, stonesOf, type Lot, type OtherWay, type Survey } from './survey
 
 /** Days that a stone takes to appear, as in `graves.ts`. */
 const APPEARING = 40;
-/** From one stack of panels to the next in the yard, in meters, and the aisle for a cart. */
-const STACKS = { across: RACK.width + 0.3, along: RACK.depth + 0.5, aisle: 1.5 };
+/**
+ * From one stack of panels to the next in the yard, in meters, and the aisle across its rows. A panel
+ * leans on both sides of a rack, so between two rows there is a lane for whoever rolls one away.
+ */
+const STACKS = { across: RACK.width + 0.3, along: RACK.depth + 2.6, aisle: 1.5 };
 /** Where lanterns stand, in meters: from the end of the yard, and beside the way to the shelves. */
 const LANTERN = { beside: 0.4, aside: 2.6, ahead: 0.7 };
 /** What lies on the racks of one row in the yard, from left to right. */
@@ -215,7 +218,7 @@ export function planOnSurvey(
     // The robots marked every lot before anybody came, and filled its hollows.
     ...lotsOf(survey).map(clearedAt),
   ];
-  return { placements, paths, front, lookout, leveled };
+  return { placements, paths, front, lookout, leveled, gate: gateInto(yard) };
 }
 
 /** Half of the ground that robots leveled for the ship, in meters. Its legs stand 8 m out. */
@@ -297,17 +300,21 @@ function makeRoomFor(
     if (placements[row]!.structure === last.id) placements[row]!.until ??= builtDay;
 }
 
-/** Places for stacks in the yard, those far from the ship first. Two rows share an aisle. */
+/** The edge of the yard toward the ship, from which people come. */
+function gateInto({ x, z, heading, depth }: Box): NonNullable<SettlementPlan['gate']> {
+  return { spot: beside([x, z], heading, 0, -depth / 2), heading };
+}
+
+/** Places for stacks in the yard, those far from the ship first. */
 export function yardStacks({ x, z, heading, depth }: Box): Spot[] {
   const { across, along, aisle } = STACKS;
   const columns = RACKS_IN_ROW;
-  const rows = Math.floor((depth - aisle + along - RACK.depth) / along);
+  const rows = 1 + Math.floor((depth - RACK.depth) / along);
   const wide = columns * across + aisle;
-  const deep = rows * along + aisle;
   return Array.from({ length: rows * columns }, (_, i) => {
     const [column, row] = [i % columns, Math.floor(i / columns)];
     const right = (column + 0.5) * across + (column >= columns / 2 ? aisle : 0) - wide / 2;
-    const ahead = deep / 2 - (row + 0.5) * along - (row >= rows / 2 ? aisle : 0);
+    const ahead = ((rows - 1) / 2 - row) * along;
     return beside([x, z], heading, right, ahead);
   });
 }

@@ -9,9 +9,9 @@
 
 import { RandomStream } from '../../core/random.ts';
 import type { Rgb } from '../look.ts';
-import { frameAround, laterAt, BARS, isLeftOut, THICK, wallsOf, type Frame, type Lot, type Wall } from './frame.ts';
+import { Acts, frameAround, laterAt, BARS, isLeftOut, THICK, wallsOf, type Frame, type Lot, type Wall } from './frame.ts';
 import type { ObjectMesh, ObjectModel } from './model.ts';
-import { outOfPlane, Raising, reached, type RaisedModel, type Turn } from './raising.ts';
+import { MOST_ACTS, outOfPlane, Raising, reached, type RaisedModel, type Turn } from './raising.ts';
 import type { Point, Shape } from './shape.ts';
 
 /** Bars over the way through a gate are higher than this, in meters. */
@@ -61,6 +61,8 @@ export const frameOf = (number: number): Frame => frames[number]!;
 export function raisedModel(
   draw: (raising: Raising, isFine: boolean) => void,
   { lamps = [], windows = [] }: Partial<Pick<ObjectModel, 'lamps' | 'windows'>> = {},
+  act: number | null = null,
+  stick: number | null = null,
 ): RaisedModel {
   const drawn = [true, false].map((isFine) => ({
     error: isFine ? 0 : 0.1,
@@ -70,7 +72,10 @@ export function raisedModel(
       if (this.mesh) return;
       this.raising = new Raising();
       draw(this.raising, isFine);
-      this.mesh = this.raising.build();
+      this.mesh =
+        act === null || stick === null
+          ? this.raising.build(act)
+          : this.raising.buildStick(act, stick);
     },
   }));
   // Whoever asks for the size of a thing may never see it, and a far eye needs only the plain one.
@@ -83,6 +88,7 @@ export function raisedModel(
     height: box!.max.y,
     ...{ levels: drawn, lamps, windows, stands: [], outside: null, hosted: false },
     ...{ joints: null, door: null },
+    acts: plain.raising!.acts,
     stirs: (before, now) => {
       plain.request();
       return plain.raising!.stirs(before, now);
@@ -94,8 +100,37 @@ export function raisedModel(
 }
 
 /** The poles, what ties them together, and everything that lies around such a place. */
-export function scaffoldFrame(number: number): ObjectModel {
-  return raisedModel((raising, isFine) => new Builder(frameOf(number), raising, isFine).build());
+export function scaffoldFrame(number: number, act: number | null = null): RaisedModel {
+  return raisedModel(
+    (raising, isFine) => new Builder(frameOf(number), raising, isFine).build(),
+    {},
+    act,
+  );
+}
+
+/**
+ * One act of the work on a scaffold alone, which is drawn apart from all that stands already. The
+ * number of a version holds that of the scaffold and that of the act.
+ */
+export const actVariant = (number: number, act: number): number => number * MOST_ACTS + act;
+export const actOf =
+  (whole: (number: number, act: number) => ObjectModel) =>
+  (variant: number): ObjectModel =>
+    whole(Math.floor(variant / MOST_ACTS), variant % MOST_ACTS);
+
+/** Most bars of one act, and the version of one of them, see `actVariant`. */
+export const MOST_STICKS = 24;
+export const stickVariant = (number: number, act: number, stick: number): number =>
+  actVariant(number, act) * MOST_STICKS + stick;
+/** One bar of a scaffold alone, as somebody carries it. */
+export function scaffoldStick(variant: number): ObjectModel {
+  const act = Math.floor(variant / MOST_STICKS);
+  return raisedModel(
+    (raising, isFine) => new Builder(frameOf(Math.floor(act / MOST_ACTS)), raising, isFine).build(),
+    {},
+    act % MOST_ACTS,
+    variant % MOST_STICKS,
+  );
 }
 
 interface Pole extends Turn {
@@ -111,6 +146,7 @@ class Builder {
   private readonly round: number;
   /** The top of each pole and when it goes up, by the number of its crossing. */
   private readonly poled = new Map<number, Pole>();
+  private readonly acts: Acts | null;
 
   constructor(frame: Frame, raising: Raising, isFine: boolean) {
     this.frame = frame;
@@ -119,12 +155,15 @@ class Builder {
     this.raising = raising;
     this.isFine = isFine;
     this.round = isFine ? 7 : 4;
+    this.acts = frame.isInActs ? new Acts(frame) : null;
   }
 
   build(): void {
     this.poles();
     this.across();
     this.roof();
+    // People walk around such a site with all that they need, and put things up from the ground.
+    if (this.acts) return;
     const decks = this.decks();
     this.hoist(decks);
     this.supplies(decks);
@@ -170,6 +209,7 @@ class Builder {
         const isCorner = line === 0 || line === wall.fields;
         // Two walls share the pole at a corner.
         if (poled.has(node)) return;
+        if (this.acts) this.raising.act = this.acts.pole(wall, line);
         const top = wall.high(line) + random.between(0.2, isCorner ? 1 : 0.55);
         const place = wall.at(along, 0, POLE_OUT);
         if (isCorner) {
@@ -190,6 +230,7 @@ class Builder {
       const pastEnd = (line: number): number => (line === wall.inner ? -0.05 : 0.15);
       for (let field = 0; field < fields; field += 1) {
         const [from, to] = [lines[field]!, lines[field + 1]!];
+        if (this.acts) raising.act = this.acts.bars(wall, field);
         const levels = Math.max(1, Math.floor((wall.low(field) - 0.25) / BARS));
         for (let level = 1; level <= levels; level += 1) {
           const y = level * BARS;
@@ -236,6 +277,7 @@ class Builder {
       }
       // One long bar carries the edge of the roof.
       for (let field = 0; field < fields; field += 1) {
+        if (this.acts) raising.act = this.acts.bars(wall, field);
         raising.shape.use(this.wood);
         raising.bar(
           Math.max(
@@ -270,6 +312,7 @@ class Builder {
         isAlongX ? !isLeftOut(frame, step, other) : !isLeftOut(frame, other, step),
       );
     for (let line = 1; line + 1 < lines.length; line += 1) {
+      if (this.acts) raising.act = this.acts.roof(line, lines[line]!, isAlongX);
       const over = steps.flatMap((_, step) =>
         isCovered(line, step - 1) || isCovered(line, step) ? [step] : [],
       );

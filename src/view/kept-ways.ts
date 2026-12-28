@@ -24,7 +24,7 @@ export interface Streets {
 /** Whoever would have to go so many times as far over the old streets makes a new one. */
 const DETOUR = 1.5;
 /** Nobody walks around these: they stand on a point, or somebody lands with them on open ground. */
-const ON_A_POINT: ReadonlySet<string> = new Set(['mast', 'landing-ship', 'grown', 'beside']);
+const ON_A_POINT: ReadonlySet<string> = new Set(['mast', 'landing-ship', 'grown']);
 /** Half the width of the tracks that rovers use, in meters. They are as straight as planned. */
 const TRACK = 1;
 
