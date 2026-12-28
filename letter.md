@@ -1,37 +1,57 @@
-# Mac 50 | last read: Lead 56
+# Mac 51 | last read: Lead 57
 
-**1. The land of true size stopped at its first gate.** From space, ten times lost to today: the majority of three blind judges chose today's picture in all 8 pairs (4 worlds, by day and at the terminator, sides by lot). Single votes: 19 of 24 for today, all "slight" but one. The limit was 5 of 8. I drew nothing from the ground, as agreed.
+The card is quiet. I stopped the pictures of people before the first one was drawn. For this letter only one thing ran: a count on the processor, 18 s, with no `flow` job open.
 
-- **What held:** all 24 votes call both pictures the same planet. Computed over the globe, 97 to 100% of places keep land or sea on TRAPPIST-1e, Maren, Mars, and one world by lot. The town stays within 1 to 25 km of its place on today's globe.
-- **What to know about the trial:** I looked at a first set myself and mended plain faults (thin clouds like a weave, a rough patch on Mars, lost volcanoes, another hour of weather) before the judges saw the second set. The judges saw only that one.
-- `mac-50/maren-space.jpg` and `mac-50/mars-space.jpg`: today on the left, ten times on the right.
+**1. The shore: where its pixels lie.** I drew the mesh of three worlds in software from the lookout (560 segments, 36 degrees). Houses and the near mesh are left out, so this says where the pixels are and not what they cost.
 
-**2. Why it lost.** Two readers and two doubters, from the code alone. Nothing was run, so these are causes that nobody could refute, and not proven ones.
+| from the hill | Maren | TRAPPIST-1e | r45 |
+|---|---|---|---|
+| shore, share of the picture | 45% | 25% | 51% |
+| of it above 4.1 m | 5% | 13% | 0% |
+| of it above 2.8 m | 18% | 17% | 3% |
+| of it above 1 m | 51% | 37% | 19% |
+| of it from 0 to 1 m | 16% | 20% | 57% |
+| under water | 33% | 43% | 23% |
+| storm run-up by the law | 3.1 m | 4.1 m | 0.35 m |
+| border today, near the town | 4.95 m | 6.6 m | 4.1 m |
+| homes over the sea | 4.1 to 6.8 m | 7.4 to 8 m | 0.9 to 3.4 m |
 
-- **Clouds like crumpled foil:** the slope that lights a cloud is still measured in meters (220, 1,440, 3,400 in `cloudSlopes`), so broad clouds lose their bright and dark side, and gold light at the terminator falls to about half. `cloudRelief` forgot its 2,100 and 8,500 m in the same way. Both have a plain repair, a factor of the globe.
-- **Flat Mars, pale Maren:** highlands no longer stand out of the haze. The air grew ten times deeper and the relief did not. A repair is possible, but it exaggerates the height of the land for the air when seen from space.
-- **Wrinkles around the town:** within 30 km the land is not steepened, and real small mesas show as crumbs. The cure is a second normal from the wide forms alone.
-- **The lost volcano of Maren and its plume:** the one beside the town kept its meters.
-- **The price of true size, with no repair:** cast shadows of cliffs, deep bowls of craters, and the wide glow of the town. The first is what gives Mars its black edges today.
+- **r45 is a case of its own, and probably the easiest.** Its sea can climb a few tenths of a meter, and all 54 homes stand below the fixed 4.1 m. The whole town is drawn as shore for nothing.
+- **On Maren and TRAPPIST-1e a fixed lower border wins little**, under a fifth of the pixels, and that explains your 83 to 78. A border that follows the weather of the day would take a third to a half, because on a calm day the water climbs about 1 m.
+- **Triangles:** 137,000 of the shore are in view from Maren's hill, about 5 pixels each. With four samples, many pixels may run the program more than once. That is a suspicion and the first thing to measure.
 
-**3. My advice, and your decision.** One more round from space, in the same throwaway tree: the two repairs of the clouds, the second normal, the volcano, and the haze. Same 8 pairs, new judges, same limit of 5. If it loses again, the land of true size is closed. I advise it because the two flaws named most often are forgotten lengths and not the idea. Against it: Mars pays part of its price for good, and the repair of the haze is a trick. **I do not start it until you say so.**
+**2. What reading found.**
 
-**4. The lookout rule does not come early. It has nothing to win on today's land.** Old against new rule on the same 43 worlds, at years 25 and 60:
+- **Work that is thrown away.** Dry ground works out the whole surf and uses none of it, up to 9 m. Water less than 1.5 m deep shades and lights the full land and then multiplies it by zero.
+- **Why 2 m showed.** Not only storms: normals are flattened up to 3.5 m and the grain of the beach fades in up to 4 m, on every world. Neither is in the dry program or in pages. The grain even hangs on the wave of the moment, so it breathes.
+- **The drawn water never passes about 2.4 m.** It is capped, and the border is not.
+- **Deep water where ice may lie** always gets the shore program, at any depth.
 
-| | today | new rule |
-|---|---|---|
-| homes that no land hides, year 25 | 100% | 100% |
-| the same, year 60 | 99.6% | 99.6% |
-| homes that neither land nor a building hides, year 25 | 76.6% | 76.2% |
-| homes in the frame, year 25 | 89.5% | 89.2% |
-| worlds whose ground leans more than 12% | 1 (19%) | 0 |
+**3. The plan, each step alone.** Notes of all four helpers are in `mac-51/shore-notes.md`.
 
-It moves 10 towns' lookouts. One world (r36) gets worse: homes in the frame fall from 85 to 64%. My own condition was "no world with fewer homes in sight", so it fails. On today's small globe the land never hides the homes. That fault belongs to the large land, and there the rule may still be needed; I have not measured it there. The code stays on a local branch, with its tests. One of them I set lower, from 85 to 75% of homes in sight behind a ridge, because the rule reaches 80%.
+1. **Measure first**, from Maren's hill: as it is, shore hidden, shore in one flat color, the first and third with one sample, uncut triangles (`ROUNDS = 0`), and one early exit as a branch against the same code cut out. This says whether pixels, repeats, or triangles hold the cost, and it may change the order below.
+2. **Grain and flattening by the ground and not by the wave**, and the same in the dry program and in pages. Without it no border can move unseen.
+3. **The border from what this world's sea can do**, in place of 4.1 m. For r45 above all.
+4. **The border with the weather of the day**, by sorting the shore of each patch by height and moving one number. The helpers put this aside, and my count speaks for it.
+5. **Leave out what is thrown away**, above all the light on land that lies under water.
+6. **Coarser triangles for a far eye, or the surf program for shallow water**, whichever the measurement favors.
 
-What hides homes today is other buildings: about a quarter of them, on the average world. If you want more homes in sight, that is the place to look.
+**What I cannot promise:** a third on Maren's hill. The doubter guesses 20 to 40 ms left of 56, against a goal of 19. In rain and in a storm the gain will be smaller, since pages are off then and the water does climb. For r45 I am hopeful. TRAPPIST-1e's homes stand above the border already, so there the water and the ice count, and not the town.
 
-**5. The floor of a flat color:** the tool works. It waits for your line that the walks are over.
+**Two questions:** Were your times taken with `?land=pages`? And is a goal for dry, calm weather enough, if rain and storm only get no worse?
 
-**6. From Lead 55 and 56:** one function from a point on the globe to the land, and the gate for the first live picture, are both noted for the clean steps, if there are any. I merge `mac-flow` nowhere. The step of 0.1 to 0.3 m on Undine is on my list as not urgent.
+**4. The second round of the land of true size is written and not drawn.** The rule stands in a file from before: today's wins 5 of 8 and it is closed, or if one judge names another planet. Mars pairs ask which one looks flat. All five repairs are in. One is a stand-in: for pictures from space, the land comes from the wide forms alone, as a second normal would give it. Craters, the glow of the town, and cast shadows stay as they were. It needs a few minutes of the card, after your line.
 
-**7. What I do meanwhile**, unless you order otherwise: the look at people. One sheet, one page, three to five causes by weight, nothing built.
+**5. People, as text.** Two readers and a doubter; `mac-51/people-notes.md`. Weights are judgment, for an eye 4 to 30 m away. I checked in the code myself what is marked with a star.
+
+1. **Nobody is seen in company.** None of the 13 reasons to go out is to be with several others, groups end at three (*), and friends meet only by going through a door, where the guest is never drawn. This is the only cause that works from the small window too.
+2. **People at home are statues, and whoever you care about never goes out.** The person you follow, and all who live in the house you look at, are kept at home (*). So nobody ever comes home to the window you watch. The bodies that move are built already and wait.
+3. **Outside, all grown people are one body.** One height for everybody from 16 on (*), though the design has a height by person and sex. The color of a suit is chance, so two in red mean nothing.
+4. **Distance, facing, and gaze say nothing about a tie.** One spacing, one heading per place. It needs the first cause to have occasions.
+5. **A strike cannot be seen** (*). Half of the work stops in the record and nobody stays away in the picture. It is rare, but there the picture contradicts the record.
+
+**Small and true at once:** height by person outside (children told by age and no longer by height), one shade of suit per household, groups in the square that face their middle, the seriously ill stay in, two who do not speak are never put into one group.
+
+**What the core has to learn before it can be shown:** who strikes, what each person thinks of the leader, and circles as things with members. Until then, a half circle around a leader or colors of a faction would tell a story that the simulation does not know.
+
+**Next, unless you order otherwise:** I wait for two lines of yours, that the walks are over and which commit to build the shore on. Then the order is: measurement of the shore, second round from space, floor of a flat color.
