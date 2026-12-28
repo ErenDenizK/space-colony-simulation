@@ -2000,10 +2000,13 @@ export class Stage {
     );
     if (this.company) {
       const up = hand?.up ?? new Vector3(0, 1, 0);
-      const straight = (sine: number): number => {
+      const straight = (sine: number, to: Vector3): number => {
         const { direct, sky } = lightAtSite(look, air, look.floatHeight, sine);
         const through = luminance(direct) * Math.max(sine, 0.05);
-        const clear = 1 - CLOUDS_HOLD * look.cloud.coverage;
+        // What clouds hold back on a usual night. Where they close the way to the lamp, nothing is left
+        // of its side, or it would lay a road of light on the sea below a gray sky.
+        const usual = 1 - CLOUDS_HOLD * look.cloud.coverage;
+        const clear = usual * lerp(this.lampShows(to), 1, shared.uFar!.value as number);
         return (clear * through) / Math.max(through + luminance(sky), 1e-9);
       };
       const glows = smoothstep(0, 0.01, look.surfaceBar);
@@ -2088,6 +2091,14 @@ export class Stage {
       return this.weatherMap.rankAt([along(0), along(1), along(2)]);
     };
     return openToward(rankAt, look, star);
+  }
+
+  /** How far a lamp of the night sky is seen from the town, from 0 to 1, between the clouds before it. */
+  private lampShows({ x, y, z }: Vector3): number {
+    const { world, starDirection } = this;
+    // By day nobody asks for it.
+    if (!world?.clouds || world.look.floatHeight > 0 || starDirection.y > 0.1) return 1;
+    return smoothstep(0, 0.5, this.openAt([x, Math.max(y, 0.02), z]));
   }
 
   /**

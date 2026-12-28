@@ -249,6 +249,16 @@ float mirrorShare(float cosine, float spread) { return mirrorOf(uRipple.y, cosin
  */
 float glitter(vec3 n, vec3 eye, vec3 toLight, float variance, float ahead) { return glintOf(uRipple.y, n, eye, toLight, variance, ahead); }
 
+/**
+ * The road that the lamp of a night lays on water. The band of stars is too wide for one. A planet that is
+ * only a point in the sky lays a road as well. A night in a picture is far brighter than it is, and there
+ * such a road would burn as if the star stood in it. So the smaller the lamp, the softer its road.
+ */
+float nightRoad(vec3 n, vec3 eye, float variance, float ahead) {
+  float road = nightSharp() * glitter(n, eye, key.to, variance + 0.25 * key.wide * key.wide, ahead);
+  return road / (1.0 + road * (1.0 - smoothstep(0.005, 0.03, key.wide)));
+}
+
 /** Share of a bell curve above a border, for a curve of a certain width. */
 float bellAbove(float border, float middle, float width) {
   float x = (border - middle) / max(width, 0.05);
@@ -486,8 +496,7 @@ vec3 waterAt(vec3 p, vec3 up, vec3 eye, float away, vec3 bed, float gust, Light 
   if (sine > 0.002) {
     light += level.beam * glitter(n, eye, uStarDirection, variance + 4e-5, ahead);
   } else if (level.pale > 0.0) {
-    // A giant lays a road of light on the water. The band of stars is too wide for one.
-    light += level.beam * nightSharp() * glitter(n, eye, key.to, variance + 4e-5 + 0.25 * key.wide * key.wide, ahead);
+    light += level.beam * nightRoad(n, eye, variance + 4e-5, ahead);
   }
   light += lampsOnWater(p, n, eye, ahead, variance);
 

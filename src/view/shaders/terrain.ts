@@ -1387,7 +1387,7 @@ void main() {
       float side = 0.5 + 0.5 * dot(ray, uNightSide);
       vec3 image = share * open * (skyMirrored(vPosition - uCenter, up, ray, spread) + uNight * (0.05 + 0.4 * side * side * side));
       if (sine > 0.002) image += light.beam * skin.lit * glitter(n, eye, uStarDirection, rough, ahead);
-      else if (light.pale > 0.0) image += light.beam * skin.lit * nightSharp() * glitter(n, eye, key.to, rough + 0.25 * key.wide * key.wide, ahead);
+      else if (light.pale > 0.0) image += light.beam * skin.lit * nightRoad(n, eye, rough, ahead);
       image += lampsOnWater(vPosition, n, eye, ahead, rough);
       sent = mix(sent, image, bare);
       result *= 1.0 - share * bare;
