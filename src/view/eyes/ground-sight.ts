@@ -2,7 +2,8 @@
 
 import {
   DataTexture,
-  FloatType,
+  DataUtils,
+  HalfFloatType,
   LinearFilter,
   RGFormat,
   Vector2,
@@ -25,9 +26,11 @@ const WATER = new Vector4(0.005, 0.024, 0.041, 1);
 const METHANE = new Vector4(0.013, 0.013, 0.014, 0);
 
 function makeupTexture({ ice, frozenAir }: GroundMakeup): DataTexture {
-  const data = new Float32Array(STEPS * 2);
-  for (let i = 0; i < STEPS; i += 1) data.set([ice[i]!, frozenAir[i]!], i * 2);
-  const texture = new DataTexture(data, STEPS, 1, RGFormat, FloatType);
+  // Half as long as usual, because the cards of many tablets cannot blend between longer numbers.
+  const data = new Uint16Array(STEPS * 2);
+  for (let i = 0; i < STEPS; i += 1)
+    data.set([DataUtils.toHalfFloat(ice[i]!), DataUtils.toHalfFloat(frozenAir[i]!)], i * 2);
+  const texture = new DataTexture(data, STEPS, 1, RGFormat, HalfFloatType);
   texture.minFilter = LinearFilter;
   texture.magFilter = LinearFilter;
   texture.needsUpdate = true;
