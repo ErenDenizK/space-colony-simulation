@@ -1457,6 +1457,7 @@ export class Stage {
     this.foresees = true;
     this.work = work;
     for (const town of this.towns) town.work = work;
+    this.eyes.work = work;
     // three.js would ask for errors at the first use and wait for the answer. `Programs` asks when
     // the card is done.
     this.renderer.debug.checkShaderErrors = false;
