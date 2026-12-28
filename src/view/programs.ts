@@ -132,11 +132,6 @@ export class Programs {
       .map(({ cacheKey }) => cacheKey);
   }
 
-  /** The number of the program that a material is drawn with, or null before there is one. */
-  numberOf(material: Material): number | null {
-    return (this.keptOf(material).currentProgram as { id?: number } | undefined)?.id ?? null;
-  }
-
   /** Whether a program was sent for the material as it is now. */
   private isKnown(material: Material): boolean {
     return this.versions.get(material) === material.version;
