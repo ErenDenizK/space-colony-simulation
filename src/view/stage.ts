@@ -1618,13 +1618,11 @@ export class Stage {
    * card that is new to these programs. See `FirstDraws.drawBehind`.
    */
   async warmUpBehind(
-    { least, most }: { least: number; most: number },
+    { least, most, isWanted }: { least: number; most: number; isWanted: () => boolean },
     tell: (progress: Progress) => void,
   ): Promise<void> {
-    const { world } = this;
     // Another world has draws of its own, and needs a first picture before them.
-    const drawn = async (): Promise<boolean> =>
-      (await this.drawn(LONGEST_DRAW)) && world === this.world;
+    const drawn = async (): Promise<boolean> => (await this.drawn(LONGEST_DRAW)) && isWanted();
     const isBusy = (): boolean => this.programs.isBusy;
     this.warmsBehind = true;
     // No picture has given the shaders a town yet, and three.js cannot send what is not there.

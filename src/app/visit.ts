@@ -1254,13 +1254,20 @@ export class Visit {
     try {
       survey = (await shared?.survey()) ?? null;
       const { name } = wanted;
+      let doing = wordsForStep('place', name);
       const raised = this.jobs.world(wanted, this.quality.terrainSegments, (step) => {
-        if (wanted === this.planet) curtain?.say(wordsForStep(step, name));
+        doing = wordsForStep(step, name);
+        if (wanted === this.planet) curtain?.say(doing);
       });
       // It is only waited for below, and may fail before that.
       raised.catch(() => {});
       if (arriving) await this.gone;
-      if (arriving && wanted === this.planet && this.slidesIn) this.coverFor(true);
+      if (arriving && wanted === this.planet && this.slidesIn) {
+        this.coverFor(true);
+        curtain?.say(doing);
+        // The new land goes to the card in one piece, so what covers for it has to be on the screen before.
+        await this.nextPicture();
+      }
       world = await raised;
       await this.patterns;
     } catch (error) {
@@ -1288,7 +1295,10 @@ export class Visit {
       const count = (progress: Progress): void =>
         curtain.count(wordsForFirstDraws(progress), progress, ONLY_ONCE);
       // Without it, the page only stops more often. Nobody may be left behind the still picture for that.
-      await view.stage.warmUpBehind(WARMING_MILLISECONDS, count).catch(console.error);
+      const isWanted = (): boolean => wanted === this.planet;
+      await view.stage
+        .warmUpBehind({ ...WARMING_MILLISECONDS, isWanted }, count)
+        .catch(console.error);
       if (view.stage.isSlowCard) remember(MACHINE, new Set(['slow-card']));
       if (wanted !== this.planet) return;
       view.slide = 0;
