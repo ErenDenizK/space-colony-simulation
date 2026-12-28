@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   BufferGeometry,
   Group,
@@ -241,7 +241,7 @@ describe('the first draw with each program', () => {
       { material: later, ...rest, isLater: true },
     ];
     draws.expect(uses);
-    draws.slowDown();
+    draws.took(700);
     expect(draws.draw(5)).toBe(1);
     expect(drawn.map(({ material }) => material)).toEqual([later]);
     // The other eyes come once nothing is left, and this one never comes.
@@ -249,5 +249,50 @@ describe('the first draw with each program', () => {
     // The next world meets the same card.
     draws.expect(uses);
     expect([draws.draw(5), draws.awaits(spare)]).toEqual([0, true]);
+  });
+
+  describe('behind a still picture', () => {
+    afterEach(() => void vi.useRealTimers());
+
+    /** Draws eight programs, the last two of which can wait, on a card that takes so long for each. */
+    async function behind(takes: number, most = 14_000): Promise<{ left: number; told: string[] }> {
+      vi.useFakeTimers({ toFake: ['performance', 'setTimeout'] });
+      const materials = Array.from({ length: 8 }, () => new RawShaderMaterial());
+      const draws = new FirstDraws(
+        renderer,
+        () => true,
+        () => null,
+      );
+      const rest = {
+        corners: tinyCopies(),
+        way: 'many',
+        into: new WebGLRenderTarget(8, 8),
+      } as const;
+      draws.expect(materials.map((material, i) => ({ material, ...rest, isLater: i > 5 })));
+      const told: string[] = [];
+      const all = draws.drawBehind({
+        ...{ least: 3000, most },
+        drawn: () => new Promise((done) => setTimeout(() => done(true), takes)),
+        isBusy: () => false,
+        tell: ({ done, all }) => told.push(`${done}/${all}`),
+      });
+      await vi.runAllTimersAsync();
+      await all;
+      return { left: materials.filter((one) => draws.awaits(one)).length, told };
+    }
+
+    it('says nothing to a card that knows the programs, and leaves what can wait', async () => {
+      expect(await behind(20)).toEqual({ left: 2, told: [] });
+    });
+
+    it('stays until a new card has drawn with all of them, and counts', async () => {
+      const { left, told } = await behind(700);
+      expect(left).toBe(0);
+      expect(told).toEqual([1, 2, 3, 4, 5, 6, 7, 8].map((done) => `${done}/8`));
+    });
+
+    it('never stays for ever', async () => {
+      expect((await behind(700, 3500)).left).toBe(3);
+    });
   });
 });

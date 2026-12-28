@@ -50,7 +50,13 @@ import { noteVisit } from './leaving.ts';
 import { MOMENT, type Place } from './place.ts';
 import { lifeOf, type Life } from './lives.ts';
 import type { Arrival } from './arrival/arrival.ts';
-import { LANDS_BY_ITSELF, standsSince, wordsForCard, wordsForStep } from './arrival/words.ts';
+import {
+  LANDS_BY_ITSELF,
+  standsSince,
+  wordsForCard,
+  wordsForFirstDraws,
+  wordsForStep,
+} from './arrival/words.ts';
 import { takePatterns } from '../view/patterns.ts';
 import { Opening } from './opening.ts';
 import { farewell, portrait, type Portrait } from './people.ts';
@@ -102,10 +108,10 @@ const SKY_SINE = 0.12;
 /** Milliseconds that the still picture waits at most for a slow card to finish the first live one. */
 const MOST_FOR_CARD = 60_000;
 /**
- * Milliseconds for which a still picture may stay longer, so that less has to be made ready after it. A card that
- * has been here before needs far less.
+ * Milliseconds for which a still picture may stay longer, so that less has to be made ready after it: on a card
+ * that has been here before, and on one that has not. There, all of it takes an M1 Pro about ten seconds.
  */
-const WARMING_MILLISECONDS = 3000;
+const WARMING_MILLISECONDS = { least: 3000, most: 14_000 };
 /** A face may say more than the usual two sides. */
 const NOTHING_COVERED = { left: 0, right: 0, top: 0, bottom: 0 };
 
@@ -1274,7 +1280,9 @@ export class Visit {
       this.redraw();
       await this.nextPicture();
       if (await view.stage.drawn(MOST_FOR_CARD))
-        await view.stage.warmUpBehind(WARMING_MILLISECONDS);
+        await view.stage.warmUpBehind(WARMING_MILLISECONDS, (progress) =>
+          curtain.say(wordsForFirstDraws(progress)),
+        );
       if (wanted !== this.planet) return;
       await curtain.leave();
       if (wanted !== this.planet) return;

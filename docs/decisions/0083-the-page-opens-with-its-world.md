@@ -20,13 +20,17 @@ After the first picture, more stops came. On Apple cards, a finished program sti
 
 **No click is lost.** A colony needs no land to be computed, so "Settle here" begins at once, and the page says that the colony lands by itself. The same holds for an address with `settle`.
 
-**Each program draws once out of sight** (`src/view/first-draws.ts`): one triangle without size, into a tiny image of the same kind, with corners that lie in memory the same way. Some of it happens behind the still picture, for about 3 s at most, and the rest while nobody touches anything or while the eye waits on its way down. There is one at a time, and the next waits until the card is done with the last.
+**Each program draws once out of sight** (`src/view/first-draws.ts`): one triangle without size, into a tiny image of the same kind, with corners that lie in memory the same way. Most of it happens behind the still picture, and the rest while nobody touches anything or while the eye waits on its way down. There is one at a time, and the next waits until the card is done with the last.
 
 **Such a draw is as long as the one that it spares, so there are few of them.** The card builds the program while the whole browser waits, also when nobody sees the triangle. Three things keep their number low:
 
 - All objects lay out their corners in one way, whether they stay, move, or go up piece by piece (`src/view/objects/at-rest.ts`). Those without joints share the numbers that say so. Before, each program was built twice or three times.
 - Only what a picture can use is drawn. People have no films and do not fall apart, no fine ground around the eye is ever seen from orbit, and from there, the land looks the same with its pages and without.
 - What another program can stand in for waits for a calm moment (`isLater`): ground without craters, parts that are gone, the ground of two towns side by side. They leave the card alone for four times as long as they held it.
+
+**The first visit to a machine waits longer, and says so.** A card that has built these programs before is done within a moment, and the still picture stays 3 s longer at most. Where one draw takes over 120 ms, the card is new to them. Then the still picture stays until all of them are done, 14 s at most, and counts them. Before, the live picture came earlier, and seven stops of 0.5 to 0.7 s followed right after the click on "Settle here". Waiting for something that is counted is not the same as a page that freezes under one's hand.
+
+**Rain comes later.** A shower needs programs of its own, and ground that knows of water. Until all of them have drawn once, no drop falls, and the ground stays dry.
 
 **The shore goes first.** Its program holds land, waves, water, and ice, and its first draw takes an M1 Pro 1.7 s, while plain ground takes 0.46 s and an object 0.8. Nothing that runs beside it makes it longer, and no single part of it is to blame: without the light of the water, it would still take 1.4 s. So it is drawn behind the still picture. The one with the land from far above in it does all of the way down. The smaller ones would only make each picture a little cheaper, so a card that takes more than 0.4 s for a first draw never gets to them. Whoever puts more into this program should measure that time.
 

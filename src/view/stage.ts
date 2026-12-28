@@ -124,6 +124,7 @@ import {
   tinyLand,
   tinyLike,
   tinySquares,
+  type Progress,
   type Use,
 } from './first-draws.ts';
 import { landCorners } from './land-corners.ts';
@@ -440,8 +441,6 @@ const PICTURES_OF_REST = 12;
  * watches would stutter for half a minute otherwise.
  */
 const TIMES_OF_REST = 4;
-/** Milliseconds after which a first draw counts as slow. A card that has built the program before needs a tenth. */
-const SLOW_DRAW = 400;
 
 /** Lamps and openings of a model, or none for a sample that stands for all models. */
 function lampUniforms(model: ObjectModel | null): {
@@ -1569,23 +1568,18 @@ export class Stage {
       const now = performance.now();
       this.restsUntil = now + TIMES_OF_REST * (now - start);
       this.isWarming = false;
-      if (now - start > SLOW_DRAW) this.firstDraws.slowDown();
+      this.firstDraws.took(now - start);
     });
   }
 
-  /** Does as much of the same as fits into `most` milliseconds, while a still picture covers the page. */
-  async warmUpBehind(most: number): Promise<void> {
-    const end = performance.now() + most;
-    while (this.firstDraws.isCold && performance.now() < end) {
-      // One at a time, or the keys of the page would stand still with the card.
-      const start = performance.now();
-      const drawn = this.firstDraws.draw(1, false);
-      // Programs that no first picture needs may still be on their way.
-      if (drawn === 0 && !this.programs.isBusy) return;
-      // Unfinished, the last of them would hold up the live picture as it comes.
-      if (!(await this.drawn(LONGEST_DRAW))) return;
-      if (performance.now() - start > SLOW_DRAW) this.firstDraws.slowDown();
-    }
+  /** Does the same while a still picture covers the page. See `FirstDraws.drawBehind`. */
+  warmUpBehind(
+    { least, most }: { least: number; most: number },
+    tell: (progress: Progress) => void,
+  ): Promise<void> {
+    const drawn = (): Promise<boolean> => this.drawn(LONGEST_DRAW);
+    const isBusy = (): boolean => this.programs.isBusy;
+    return this.firstDraws.drawBehind({ least, most, drawn, isBusy, tell });
   }
 
   /** Asks for all other eyes once nothing else is left, or right away for the one that somebody has opened. */

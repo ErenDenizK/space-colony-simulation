@@ -31,6 +31,14 @@ export function wordsForCard({ done, all }: { done: number; all: number }): stri
   return done < all ? `${words}: ${done} of ${all}` : words;
 }
 
+/**
+ * A card that is new to these programs draws once with each of them, before a visitor could see it stop for
+ * them. Browsers keep the result, so this is mostly said on a first visit.
+ */
+export function wordsForFirstDraws({ done, all }: { done: number; all: number }): string {
+  return `Trying everything out once, so that nothing stops later: ${done} of ${all}`;
+}
+
 /** For whoever has settled before there is land. */
 export const LANDS_BY_ITSELF = 'The colony lands by itself as soon as the planet is there.';
 

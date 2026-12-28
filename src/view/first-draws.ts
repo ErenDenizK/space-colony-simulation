@@ -136,6 +136,31 @@ export function tinyCopies(): BufferGeometry {
   return geometry;
 }
 
+/** How far the first draws have come. */
+export interface Progress {
+  done: number;
+  all: number;
+}
+
+/** What `FirstDraws.drawBehind` needs from the page. */
+export interface Behind {
+  /** Milliseconds that a card gets which has built its programs before, and one that has not. */
+  least: number;
+  most: number;
+  /** Resolves when the card is done, and tells whether it is. */
+  drawn: () => Promise<boolean>;
+  /** Whether the card is still busy with programs that the way down needs. */
+  isBusy: () => boolean;
+  tell: (progress: Progress) => void;
+}
+
+/** Milliseconds after which a first draw counts as slow. A card that has built the program before needs a tenth. */
+const SLOW_DRAW = 400;
+/** A first draw of this length, in milliseconds, is a stop that somebody sees. */
+const SEEN_DRAW = 120;
+/** Milliseconds that the browser gets between two long draws, to show the words that count them. */
+const BREATH = 20;
+
 const isUrgent = (use: Use): boolean => !use.isLater;
 
 export class FirstDraws {
@@ -171,9 +196,9 @@ export class FirstDraws {
     this.take(uses);
   }
 
-  /** The card takes long for a first draw. From now on, it is spared those that only save some time. */
-  slowDown(): void {
-    if (this.isSlow) return;
+  /** Takes how long the card has worked on a first draw. A slow one is spared those that only save some time. */
+  took(milliseconds: number): void {
+    if (this.isSlow || milliseconds <= SLOW_DRAW) return;
     this.isSlow = true;
     this.take(this.cold);
   }
@@ -254,6 +279,42 @@ export class FirstDraws {
     this.cold = left;
     if (drawn > 0) renderer.setRenderTarget(null);
     return drawn;
+  }
+
+  /** How many draws are left. Uses that share a program count once. */
+  private get left(): number {
+    const keys = this.cold.map((use) => this.keyOf(use));
+    return new Set(keys.filter((key) => !this.done.has(key))).size;
+  }
+
+  /**
+   * Draws one after another while a still picture covers the page. A card that has built the programs before is
+   * done at once. One that has not would stop the live picture with each of them, right after the first
+   * click, so the still one stays until all are done, also those that could wait.
+   */
+  async drawBehind({ least, most, drawn, isBusy, tell }: Behind): Promise<void> {
+    const start = performance.now();
+    let all = 0;
+    let isSeen = false;
+    const hasTime = (): boolean => performance.now() - start < (isSeen ? most : least);
+    while (hasTime() && (this.isCold || (isSeen && !this.isEmpty))) {
+      const began = performance.now();
+      // One at a time, or the keys of the page would stand still with the card.
+      const count = this.draw(1, isSeen);
+      // Programs that no picture on the way down needs may still be on their way.
+      if (count === 0 && !(this.isCold && isBusy())) return;
+      // Unfinished, the last of them would hold up the live picture as it comes.
+      if (!(await drawn())) return;
+      const took = performance.now() - began;
+      if (count === 0) continue;
+      this.took(took);
+      isSeen ||= took > SEEN_DRAW;
+      if (!isSeen) continue;
+      const { left } = this;
+      all = Math.max(all, left + 1);
+      tell({ done: all - left, all });
+      await new Promise((done) => setTimeout(done, BREATH));
+    }
   }
 
   private drawOne({ material, corners, way, into }: Use): void {

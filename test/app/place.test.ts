@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { describe, expect, it } from 'vitest';
-import { standsSince, wordsForCard } from '../../src/app/arrival/words.ts';
+import { standsSince, wordsForCard, wordsForFirstDraws } from '../../src/app/arrival/words.ts';
 import { wantsWhole } from '../../src/app/device.ts';
 import type { Notes } from '../../src/app/leaving.ts';
 import { notedPlace, notePlace } from '../../src/app/place.ts';
@@ -57,5 +57,6 @@ describe('the words while a town is on its way', () => {
     expect(standsSince(33.2)).toContain('year 33');
     expect(wordsForCard({ done: 40, all: 120 })).toContain('40 of 120');
     expect(wordsForCard({ done: 120, all: 120 })).not.toContain('120');
+    expect(wordsForFirstDraws({ done: 5, all: 28 })).toContain('5 of 28');
   });
 });
