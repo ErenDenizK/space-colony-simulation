@@ -1,25 +1,16 @@
-{"page":"ui=window&quality=high"}
-p-000 {"ms":94,"day":1953.508,"clock":0.058,"rain":0,"programs":76,"unforeseen":[],"exposure":131.8471108338356,"maps":0}
-p-001 {"ms":3658,"day":1953.523,"clock":0.064,"rain":0,"programs":76,"unforeseen":[],"exposure":134.6882058536496,"maps":0}
-p-002 {"ms":2451,"day":1953.539,"clock":0.071,"rain":0,"programs":76,"unforeseen":[],"exposure":137.55635279858555,"maps":0}
-p-003 {"ms":2557,"day":1953.554,"clock":0.077,"rain":0,"programs":76,"unforeseen":[],"exposure":140.437951294995,"maps":0}
-p-004 {"ms":2662,"day":1953.57,"clock":0.083,"rain":0,"programs":76,"unforeseen":[],"exposure":143.3163283747984,"maps":0}
-p-005 {"ms":2396,"day":1953.585,"clock":0.089,"rain":0,"programs":76,"unforeseen":[],"exposure":146.18070404861388,"maps":0}
-p-006 {"ms":1697,"day":1953.601,"clock":0.095,"rain":0,"programs":76,"unforeseen":[],"exposure":149.0088768750379,"maps":0}
-p-007 {"ms":1413,"day":1953.616,"clock":0.102,"rain":0,"programs":76,"unforeseen":[],"exposure":151.81258307357092,"maps":0}
-p-008 {"ms":1445,"day":1953.632,"clock":0.108,"rain":0,"programs":76,"unforeseen":[],"exposure":154.57529652427556,"maps":0}
-p-009 {"ms":1389,"day":1953.648,"clock":0.114,"rain":0,"programs":76,"unforeseen":[],"exposure":157.2171830468656,"maps":0}
-p-010 {"ms":1464,"day":1953.663,"clock":0.12,"rain":0,"programs":76,"unforeseen":[],"exposure":159.76602543846363,"maps":0}
-p-011 {"ms":1397,"day":1953.679,"clock":0.126,"rain":0,"programs":76,"unforeseen":[],"exposure":162.25112985875214,"maps":0}
-p-012 {"ms":1390,"day":1953.694,"clock":0.133,"rain":0,"programs":76,"unforeseen":[],"exposure":164.67800609926383,"maps":0}
-p-013 {"ms":1491,"day":1953.71,"clock":0.139,"rain":0,"programs":76,"unforeseen":[],"exposure":167.0882126321509,"maps":0}
-p-014 {"ms":1387,"day":1953.725,"clock":0.145,"rain":0,"programs":76,"unforeseen":[],"exposure":169.47753713993677,"maps":0}
-p-015 {"ms":1543,"day":1953.741,"clock":0.151,"rain":0,"programs":76,"unforeseen":[],"exposure":171.81302884882214,"maps":0}
-p-016 {"ms":1436,"day":1953.756,"clock":0.158,"rain":0,"programs":76,"unforeseen":[],"exposure":174.05565796508702,"maps":0}
-p-017 {"ms":1380,"day":1953.772,"clock":0.164,"rain":0,"programs":76,"unforeseen":[],"exposure":176.16988840161966,"maps":0}
-p-018 {"ms":1378,"day":1953.788,"clock":0.17,"rain":0,"programs":76,"unforeseen":[],"exposure":178.2157410025185,"maps":0}
-p-019 {"ms":1438,"day":1953.803,"clock":0.176,"rain":0,"programs":76,"unforeseen":[],"exposure":180.20928532759928,"maps":0}
-p-020 {"ms":1421,"day":1953.819,"clock":0.182,"rain":0,"programs":76,"unforeseen":[],"exposure":182.01593610565084,"maps":0}
-p-021 {"ms":1585,"day":1953.834,"clock":0.189,"rain":0,"programs":76,"unforeseen":[],"exposure":183.5574538362243,"maps":0}
-p-022 {"ms":1413,"day":1953.85,"clock":0.195,"rain":0,"programs":76,"unforeseen":[],"exposure":184.9421409338466,"maps":0}
-p-023 {"ms":1461,"day":1953.865,"clock":0.201,"rain":0,"programs":76,"unforeseen":[],"exposure":186.22873394217922,"maps":0}
+{"name":"Maren","worldMs":6077,"runMs":95,"outcome":{"kind":"alive","day":7300,"event":235},"structures":34}
+b1-012 {"ms":131,"eye":[-84337,12221,1700],"star":0.92,"clock":0.521,"rain":0,"error":0,"triangles":3274293,"calls":592,"textures":15}
+b1-020 {"ms":125,"eye":[-84337,12221,1700],"star":0.52,"clock":0.655,"rain":0,"error":0,"triangles":3766499,"calls":639,"textures":15}
+b4-010 {"ms":169,"eye":[-84337,12221,1700],"star":0.85,"clock":0.434,"rain":0,"error":0,"triangles":3310365,"calls":600,"textures":15}
+b4-019 {"ms":129,"eye":[-84337,12221,1700],"star":0.8,"clock":0.584,"rain":0,"error":0,"triangles":3356491,"calls":602,"textures":15}
+b4-020 {"ms":102,"eye":[-84337,12221,1700],"star":0.75,"clock":0.6,"rain":0,"error":0,"triangles":3386390,"calls":591,"textures":15}
+b4-021 {"ms":104,"eye":[-84337,12221,1700],"star":0.69,"clock":0.617,"rain":0,"error":0,"triangles":3477803,"calls":601,"textures":15}
+{"name":"Maren","worldMs":5584,"runMs":91,"outcome":{"kind":"alive","day":7300,"event":235},"structures":34}
+c-060 {"ms":126,"eye":[-84337,12221,1700],"star":0.93,"clock":0.497,"rain":0,"error":0,"triangles":3292094,"calls":593,"textures":15}
+c-075 {"ms":172,"eye":[-84337,12221,1700],"star":0.81,"clock":0.58,"rain":0,"error":0,"triangles":3353395,"calls":594,"textures":15}
+c-095 {"ms":172,"eye":[-84337,12221,1700],"star":0.34,"clock":0.691,"rain":0,"error":0,"triangles":3946032,"calls":664,"textures":15}
+c-110 {"ms":134,"eye":[-84337,12221,1700],"star":-0.33,"clock":0.774,"rain":0,"error":0,"triangles":3846651,"calls":666,"textures":15}
+{"name":"Maren","worldMs":5522,"runMs":88,"outcome":{"kind":"alive","day":7300,"event":235},"structures":34}
+b2-020 {"ms":130,"eye":[-84337,12221,1700],"star":0.77,"clock":0.594,"rain":0,"error":0,"triangles":3407105,"calls":602,"textures":15}
+c-050-up {"ms":140,"eye":[-84337,12221,1700],"star":0.87,"clock":0.441,"rain":0,"error":0,"triangles":3301019,"calls":580,"textures":15}
+c-075-up {"ms":119,"eye":[-84337,12221,1700],"star":0.81,"clock":0.58,"rain":0,"error":0,"triangles":3377482,"calls":582,"textures":15}
