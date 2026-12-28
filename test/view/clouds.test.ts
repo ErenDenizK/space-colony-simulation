@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { derivePlanet } from '../../src/core/planet/physics.ts';
-import { frontOf, movedBy } from '../../src/core/planet/weather-systems.ts';
-import { buildCloudMap, cloudFieldOf, DRAWN_AT, withFront } from '../../src/view/clouds.ts';
+import { frontOf, standingPart } from '../../src/core/planet/weather-systems.ts';
+import { buildCloudMap, cloudFieldOf, openToward, withFront } from '../../src/view/clouds.ts';
 import { createLook } from '../../src/view/look.ts';
 import { frameAt } from '../../src/view/terrain.ts';
 import { atOnce } from '../../src/view/work.ts';
@@ -116,9 +116,74 @@ describe('a storm in the weather of a planet', () => {
     const edge = 1 - look.cloud.coverage;
     expect(southOf(0)).toBeGreaterThan(edge + 0.2);
     // The wind blows to the south here, so what has not come yet lies there.
-    const ahead = DRAWN_AT - movedBy(front, -0.4);
-    const behind = DRAWN_AT - movedBy(front, 1.7);
-    expect(southOf(ahead)).toBeLessThan(edge);
-    expect(southOf(behind)).toBeLessThan(edge);
+    const where = (part: number): number => {
+      let at = part < 0.5 ? 1.2 : -1.2;
+      const step = part < 0.5 ? -0.01 : 0.01;
+      while (Math.abs(standingPart(front, at, 0) - part) > 0.03) at += step;
+      return at;
+    };
+    expect(southOf(where(-0.75))).toBeLessThan(edge);
+    expect(southOf(where(1.85))).toBeLessThan(edge);
   });
+});
+
+describe('openToward', () => {
+  it('lets no star through a closed storm, and a low one in where the sky is open', () => {
+    const planet = planetNamed('maren');
+    const { parameters } = planet;
+    const facts = derivePlanet(parameters);
+    const look = createLook(planet, facts);
+    const frame = frameAt([0.6, 0.36, Math.sqrt(1 - 0.6 ** 2 - 0.36 ** 2)], look.radius);
+    const calm = buildCloudMap(look, parameters, frame)!;
+    const front = frontOf(parameters, facts);
+    const stormy = atOnce(withFront(calm, look, parameters, frame, front, 0));
+    expect(openToward(stormy, look, frame, [0, 1, 0])).toBeLessThan(0.05);
+    const low = [-3, -2, -1, 0, 1, 2, 3, 4].map((i) => {
+      const angle = (i * Math.PI) / 4;
+      return openToward(stormy, look, frame, [Math.sin(angle), 0.03, Math.cos(angle)]);
+    });
+    // Along the arm the cloud goes on beyond the horizon, and across it one sees its edge.
+    expect(Math.min(...low)).toBeLessThan(0.2);
+    expect(Math.max(...low)).toBeGreaterThan(0.6);
+  });
+});
+
+describe('a storm over any world', () => {
+  // From worlds with a third of the sky under clouds up to those that are closed all around.
+  const worlds = ['maren', 'undine', 'trappist-1e', 'r24', 'r32', 'r43'];
+  for (const name of worlds)
+    it(`closes the sky over the town of ${name} and opens none that is closed`, () => {
+      const planet = planetNamed(name);
+      const { parameters } = planet;
+      const facts = derivePlanet(parameters);
+      const look = createLook(planet, facts);
+      const frame = frameAt([0.6, 0.36, Math.sqrt(1 - 0.6 ** 2 - 0.36 ** 2)], look.radius);
+      const calm = buildCloudMap(look, parameters, frame)!;
+      const stormy = atOnce(
+        withFront(calm, look, parameters, frame, frontOf(parameters, facts), 0.7),
+      );
+      const edge = 1 - look.cloud.coverage;
+      let thinned = 0;
+      const { width, height, data, turn } = stormy;
+      for (let row = 0; row < height; row += 1) {
+        const latitude = ((row + 0.5) / height - 0.5) * Math.PI;
+        for (let column = 0; column < width; column += 1) {
+          const longitude = ((column + 0.5) / width - 0.5) * Math.PI * 2 - turn;
+          const [x, y, z] = [
+            Math.cos(latitude) * Math.cos(longitude),
+            Math.sin(latitude),
+            Math.cos(latitude) * Math.sin(longitude),
+          ];
+          const near = x * frame.up[0]! + y * frame.up[1]! + z * frame.up[2]!;
+          const at = row * width + column;
+          // Up to 2 degrees from the town, which is far more than one sees from there.
+          if (near > Math.cos((2 * Math.PI) / 180))
+            expect(data[at], `${latitude} ${longitude}`).toBeGreaterThan(edge + 0.1);
+          if (calm.data[at]! > edge + 0.05 && data[at]! < edge) thinned += 1;
+        }
+      }
+      const share = thinned / data.length;
+      if (look.cloud.coverage > 0.92) expect(share).toBe(0);
+      expect(share).toBeLessThan(0.05);
+    });
 });

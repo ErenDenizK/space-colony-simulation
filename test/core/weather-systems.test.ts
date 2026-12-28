@@ -3,10 +3,13 @@ import { derivePlanet } from '../../src/core/planet/physics.ts';
 import { PRESETS } from '../../src/core/planet/presets.ts';
 import {
   frontOf,
+  bandAt,
   lightBeneath,
-  movedBy,
   passedOver,
   spellOn,
+  standingPart,
+  standsAt,
+  turnedBy,
   whirlsOf,
   type Front,
 } from '../../src/core/planet/weather-systems.ts';
@@ -20,21 +23,38 @@ const maren = PRESETS.find(({ id }) => id === 'maren')!;
 const facts = derivePlanet(maren.parameters);
 
 describe('the front of a storm', () => {
-  it('lies over the town with exactly the part that its shower has reached', () => {
+  it('turns a band over the town with exactly the part that its shower has reached', () => {
     for (const [name, front] of fronts)
       for (const part of [-0.8, -0.2, 0, 0.3, 0.83, 1, 1.9])
-        expect(passedOver(front, -movedBy(front, part), 0), `${name} ${part}`).toBeCloseTo(part, 4);
+        expect(passedOver(front, 0, 0, turnedBy(part)), `${name} ${part}`).toBeCloseTo(part, 4);
   });
 
-  it('always moves on while its shower does', () => {
+  it('stands over the town as long as the storm lasts', () => {
     for (const [name, front] of fronts) {
-      let last = -Infinity;
-      for (let part = -0.8; part <= 1.9; part += 0.05) {
-        const moved = movedBy(front, part);
-        expect(moved, `${name} ${part}`).toBeGreaterThan(last);
-        last = moved;
-      }
+      expect(standsAt(standingPart(front, 0, 0)), name).toBe(1);
+      expect(standsAt(standingPart(front, -0.1, 0)), name).toBe(1);
     }
+  });
+
+  it('shows no band where one could see it leap', () => {
+    expect(bandAt(-0.8)).toBe(0);
+    expect(bandAt(1.9)).toBe(0);
+    for (const part of [-0.4, 0, 0.5, 1, 1.25]) expect(bandAt(part), `${part}`).toBe(1);
+  });
+
+  it('keeps worlds in order, however wide or narrow their weather is', () => {
+    const at = (rotationHours: number): number => {
+      const parameters = { ...maren.parameters, rotationHours };
+      return frontOf(parameters, derivePlanet(parameters)).reach;
+    };
+    let last = 0;
+    for (const hours of [6, 12, 24, 59, 200, 900, 4000]) {
+      const reach = at(hours);
+      expect(reach, `${hours}`).toBeGreaterThan(last);
+      last = reach;
+    }
+    expect(at(6)).toBeGreaterThan(0.15);
+    expect(last).toBeLessThan(0.47);
   });
 
   it('is smaller on a planet that turns faster, and winds around its low there', () => {
@@ -55,9 +75,9 @@ describe('the front of a storm', () => {
 
   it('lets a star shine in beneath its edge, and not through its middle', () => {
     const front = frontOf(maren.parameters, facts);
-    const moved = movedBy(front, 0.8);
-    expect(lightBeneath(front, moved, 0, 0)).toBe(0);
-    expect(lightBeneath(front, moved, -0.5, 0)).toBe(1);
+    expect(lightBeneath(front, 0.8, 0, 0)).toBe(0);
+    // Behind a band that has nearly passed, the sky is open.
+    expect(lightBeneath(front, 0.8, -0.5, 0)).toBe(1);
   });
 });
 

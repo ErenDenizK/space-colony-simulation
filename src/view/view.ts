@@ -812,7 +812,7 @@ export class ColonyView {
       if (depth === before && this.storms[i] !== undefined) return;
       this.storms[i] = depth;
       this.stage.setStorm(town, depth);
-      this.bringFront(this.recordOver(colony));
+      if (depth > 0) this.bringFront(this.recordOver(colony));
       changed = true;
     });
     return changed;

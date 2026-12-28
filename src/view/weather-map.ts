@@ -28,6 +28,7 @@ import { SCREEN_VERTEX } from './shaders/passes.ts';
 import { WEATHER_MAP_FRAGMENT } from './shaders/weather-map.ts';
 import type { Vector } from './terrain.ts';
 import { deckOf, normalOf } from './weather-ranks.ts';
+import { atOnce } from './work.ts';
 
 /** The map is drawn in so many strips, so that a slow card never works on one task for long. */
 export const STRIPS = 32;
@@ -106,7 +107,7 @@ export class WeatherMap {
     if (!clouds) return;
     const edge = normalOf(1 - cover);
     this.even = evenTexture(clouds.even);
-    this.calm = this.sheetOf(clouds, RGFormat);
+    this.calm = this.sheetOf(atOnce(sourceOf(clouds)), RGFormat);
     const longitude = Math.atan2(up[2], up[0]) + clouds.turn;
     const flat = Math.hypot(up[0], up[2]);
     this.town.set(flat * Math.cos(longitude), up[1], flat * Math.sin(longitude));
@@ -118,9 +119,9 @@ export class WeatherMap {
   }
 
   /** Begins to draw the weather of the same planet with a storm in it, or forgets the storm. */
-  setStorm(clouds: CloudMap | null): void {
+  setStorm(source: DataTexture | null): void {
     this.stormy = discard(this.stormy);
-    if (clouds) this.stormy = this.sheetOf(clouds, RGBAFormat);
+    if (source) this.stormy = this.sheetOf(source, RGBAFormat);
   }
 
   /** The graphics card has lost it. */
@@ -160,7 +161,7 @@ export class WeatherMap {
     uniforms.uCalm!.value = this.clear;
   }
 
-  private sheetOf(clouds: CloudMap, format: typeof RGFormat | typeof RGBAFormat): Sheet {
+  private sheetOf(source: DataTexture, format: typeof RGFormat | typeof RGBAFormat): Sheet {
     const target = new WebGLRenderTarget(this.width, this.width / 2, {
       type: HalfFloatType,
       format,
@@ -171,7 +172,7 @@ export class WeatherMap {
     });
     target.texture.name = 'weather map';
     target.scissorTest = true;
-    return { source: sourceTexture(clouds), target, drawn: 0 };
+    return { source, target, drawn: 0 };
   }
 }
 
@@ -181,10 +182,20 @@ function discard(sheet: Sheet | null): null {
   return null;
 }
 
-function sourceTexture({ data, origins, width, height }: CloudMap): DataTexture {
+/** So many texels are written before others get their turn. */
+const PIECE = 60_000;
+
+/** Puts the weather of a planet into a texture, as `WEATHER_MAP_FRAGMENT` reads it. Yields between pieces. */
+export function* sourceOf({
+  data,
+  origins,
+  width,
+  height,
+}: CloudMap): Generator<void, DataTexture> {
   const texels = new Float32Array(width * height * 4);
-  // The page waits for this, and a view of the origins for each texel would take ten times as long.
+  // A view of the origins for each texel would take ten times as long.
   for (let i = 0; i < data.length; i += 1) {
+    if (i % PIECE === 0) yield;
     texels[i * 4] = data[i]!;
     texels[i * 4 + 1] = origins[i * 3]!;
     texels[i * 4 + 2] = origins[i * 3 + 1]!;

@@ -26,7 +26,7 @@ const STRIPS = 8;
  */
 const ROUND = 8;
 /** From this change of the cover on, or if the clouds have drifted so far, all of it is drawn at once. */
-const JUMP = { cover: 0.004, meters: 25, left: 0.2, storm: 0.02 };
+const JUMP = { cover: 0.004, meters: 25, left: 0.2, storm: 0.04 };
 
 /** What the map was drawn for. */
 interface Weather {
@@ -37,9 +37,10 @@ interface Weather {
   /** Share of the small clouds that is left for an eye as high as this one. */
   fairLeft: number;
   veil: number;
-  /** Meters that the front of a storm has moved on, and how much of that storm there is, from 0 to 1. */
-  front: number;
+  /** How much of a storm there is, and of a band of its rain, and how far that has moved, in meters. */
   storm: number;
+  band: number;
+  moved: number;
 }
 
 export class CloudShade {
@@ -72,7 +73,7 @@ export class CloudShade {
     if (layer.x <= 0) return;
     const fair = shared.uFair!.value as Vector2;
     const veil = shared.uVeil!.value as Vector4;
-    const storm = (shared.uShadeLeft!.value as Vector4).w;
+    const { x: turned, z: band } = shared.uShower!.value as Vector4;
     const now: Weather = {
       clouds: shared.uCloudMap!.value as Texture | null,
       layer: layer.clone(),
@@ -80,12 +81,9 @@ export class CloudShade {
       fair: fair.x,
       fairLeft: fair.y,
       veil: veil.x,
-      front:
-        storm > 0
-          ? ((shared.uShower!.value as Vector4).x / Math.abs(veil.z)) *
-            (shared.uRadius!.value as number)
-          : 0,
-      storm,
+      storm: (shared.uShadeLeft!.value as Vector4).w,
+      band,
+      moved: band > 0 ? (turned / Math.abs(veil.z)) * (shared.uRadius!.value as number) : 0,
     };
     const { target, strips, last } = this;
     const moved = last ? carriedOn(last, now) : 0;
@@ -117,7 +115,7 @@ export class CloudShade {
 const carriedOn = (before: Weather, now: Weather): number =>
   Math.max(
     now.fair > 0 ? before.drift.distanceTo(now.drift) : 0,
-    now.storm > 0 ? Math.abs(now.front - before.front) : 0,
+    now.band > 0 && before.band > 0 ? Math.abs(now.moved - before.moved) : 0,
   );
 
 function hasJumped(before: Weather, now: Weather): boolean {
@@ -128,6 +126,7 @@ function hasJumped(before: Weather, now: Weather): boolean {
     Math.abs(before.fair - now.fair) > JUMP.cover ||
     Math.abs(before.fairLeft - now.fairLeft) > JUMP.left ||
     Math.abs(before.storm - now.storm) > JUMP.storm ||
+    Math.abs(before.band - now.band) > JUMP.storm ||
     carriedOn(before, now) > JUMP.meters
   );
 }
@@ -138,6 +137,7 @@ function isSame(before: Weather, now: Weather): boolean {
     before.fair === now.fair &&
     before.fairLeft === now.fairLeft &&
     before.storm === now.storm &&
+    before.band === now.band &&
     carriedOn(before, now) === 0
   );
 }

@@ -9,9 +9,11 @@
 import type { PlanetParameters } from '../core/planet/parameters.ts';
 import { lightThrough } from '../core/planet/physics.ts';
 import {
-  passedOver,
   spinOf,
+  standingPart,
+  standsAt,
   whirlsOf,
+  withinStorm,
   type Front,
   type Whirl,
 } from '../core/planet/weather-systems.ts';
@@ -421,41 +423,44 @@ function chooseTurn(data: Float32Array, look: Look, frame: SiteFrame, locked: bo
     .reduce((best, moment) => (moment.around > best.around ? moment : best)).turn;
 }
 
-/** How far a front has moved past the town where the map shows it, in reaches. */
-export const DRAWN_AT = 0.25;
-
 /** Size of the whirl of a low, in reaches of its front, and how far it has turned the weather. */
 const LOW = { radius: 0.62, twist: 2.6 };
-/** Beyond so many reaches from the middle of the low, its arm is gone. */
-const ARM_ENDS = { from: 2.2, to: 3.1 };
+/** Shares of the sky under clouds between which a storm no longer opens gaps in them. */
+const CLOSED = { from: 0.7, to: 0.92 };
+/** How far the weather shifts the border of a storm, in parts of its arm, so that it is no even line. */
+const FRAYS = 0.2;
 /**
  * Work that is done before others get their turn, counted in texels that a storm does not reach, and how
- * many of those one that it does reach is worth (measured in Node: about 2 ms for a piece).
+ * many of those one that it does reach is worth.
  */
-const PIECE = 15_000;
+const PIECE = 5_000;
 const REACHED = 12;
 
-/** What a storm does to the weather at a place: how far it fills the sky, and how far it empties it. */
+/**
+ * What a storm does to the weather at a place: how far it fills the sky, and how far it empties it.
+ * `part` is that of the arm that stands over the town, and `away` the way to the low, in reaches.
+ */
 function stormAt(part: number, away: number): { fills: number; clears: number } {
-  const reaches = 1 - smoothstep(ARM_ENDS.from, ARM_ENDS.to, away);
-  const arm = smoothstep(-0.2, -0.04, part) * (1 - smoothstep(0.95, 1.2, part));
+  const reaches = withinStorm(away);
   // Around the middle all of it runs together.
-  const middle = 1 - smoothstep(0.08, 0.24, away);
+  const middle = 1 - smoothstep(0.08, 0.3, away);
   // Behind the arm, dry air sinks and winds into the low with it. Before it, the sky is fair.
   const dry =
-    smoothstep(1.05, 1.35, part) *
-    (1 - smoothstep(2, 2.9, part)) *
-    smoothstep(0.15, 0.35, away) *
-    (1 - smoothstep(1.6, 2.4, away));
+    smoothstep(1, 1.7, part) *
+    (1 - smoothstep(2.1, 3.1, part)) *
+    smoothstep(0.15, 0.4, away) *
+    (1 - smoothstep(1.5, 2.4, away));
   const fair =
-    smoothstep(-1, -0.6, part) * (1 - smoothstep(-0.2, -0.06, part)) * smoothstep(0.3, 0.6, away);
-  const fills = reaches * Math.max(arm, middle);
+    smoothstep(-1.5, -0.8, part) * (1 - smoothstep(-0.7, 0, part)) * smoothstep(0.3, 0.7, away);
+  const fills = reaches * Math.max(standsAt(part), middle);
   return { fills, clears: reaches * (1 - fills) * Math.max(dry, 0.8 * fair) };
 }
 
 /**
- * The same weather with a storm in it. `way` is the angle around y toward which the wind blows at the
- * town. Everything beyond the reach of the storm stays as it is, to the bit. Yields after every piece.
+ * The same weather with a storm in it: a low, and the arm of cloud that stands over the town. `way` is
+ * the angle around y toward which the wind blows there. Bands of rain are no part of it, see `withBand`
+ * in `shaders/air.ts`. Everything beyond the reach of the storm stays as it is, to the bit. Yields after
+ * every piece.
  */
 export function* withFront(
   calm: CloudMap,
@@ -467,24 +472,24 @@ export function* withFront(
 ): Generator<void, CloudMap> {
   const { reach, turns, wound } = front;
   const [s, c] = [Math.sin(way), Math.cos(way)];
-  const turned = (longitude: number): number => longitude + calm.turn;
   // Places on a map around the town that keeps areas. Angles and short ways are true on it.
-  const low = placeOnGlobe(
-    frame,
-    DRAWN_AT * reach * s + turns * reach * c,
-    DRAWN_AT * reach * c - turns * reach * s,
-  );
+  const low = placeOnGlobe(frame, turns * reach * c, -turns * reach * s);
   const { carry, swirls, even } = weatherOf(look, parameters, {
     ...windingOf({
       latitude: Math.asin(clamp(low[1], -1, 1)),
-      longitude: turned(Math.atan2(low[2], low[0])),
+      longitude: Math.atan2(low[2], low[0]) + calm.turn,
       radius: LOW.radius * reach,
       twist: -turns * wound * LOW.twist,
     }),
   });
   const data = calm.data.slice();
+  yield;
   const origins = calm.origins.slice();
-  const edge = normalOf(1 - look.cloud.coverage);
+  const { coverage } = look.cloud;
+  const edge = normalOf(1 - coverage);
+  // Under a sky that is closed all over the planet, a storm is deeper cloud, and never a hole.
+  const opens = 1 - smoothstep(CLOSED.from, CLOSED.to, coverage);
+  const deep = Math.max(edge + 1.1, 0.8);
   const from: Carried = { x: 0, y: 0, z: 0, early: 0 };
   const { width, height } = calm;
   let done = 0;
@@ -509,26 +514,56 @@ export function* withFront(
       if (up < -0.9) continue;
       const wide = Math.sqrt(2 / (1 + up)) / reach;
       const [east, south] = [along(frame.east) * wide, along(frame.south) * wide];
-      const ahead = east * s + south * c - DRAWN_AT;
+      const ahead = east * s + south * c;
       const aside = turns * (east * c - south * s);
       const away = Math.hypot(ahead, aside - 1);
-      if (away > ARM_ENDS.to) continue;
+      // How far the weather of before gives way to that of the storm.
+      const taken = withinStorm(away);
+      if (taken <= 0) continue;
       done += REACHED;
       const at = row * width + column;
-      // How far the weather of before gives way to that of the storm.
-      const taken = 1 - smoothstep(ARM_ENDS.from, ARM_ENDS.to, away);
       carry(latitude, longitude, from);
       const place = [from.x * even, from.y * even, from.z * even];
       for (let axis = 0; axis < 3; axis += 1)
         origins[at * 3 + axis] = lerp(calm.origins[at * 3 + axis]!, place[axis]!, taken);
       const stormy = rankIn(calm.ranks, swirls(from, 0.02).value + from.early);
       const usual = normalOf(lerp(calm.data[at]!, stormy, taken));
-      const { fills, clears } = stormAt(passedOver(front, ahead, aside), away);
-      const filled = lerp(usual, edge + 1.45 + 0.55 * usual, fills);
-      data[at] = rankOf(lerp(filled, edge - 1.1 + 0.4 * usual, clears));
+      const heaped = clamp(usual, -1, 2);
+      const { fills, clears } = stormAt(standingPart(front, ahead, aside) + FRAYS * heaped, away);
+      const filled = lerp(usual, Math.max(usual, deep + 0.45 * heaped), fills);
+      data[at] = rankOf(lerp(filled, edge - 1.1 + 0.4 * usual, clears * opens));
     }
   }
   return { ...calm, data, origins };
+}
+
+/**
+ * Share of a star's light that gets past the clouds of a map on its way to a town, straight and from
+ * just beside. `star` is its direction as the town sees it: east, up, and south. The border of the clouds
+ * is that of `cloudBorder` in `shaders/air.ts`, without what is smaller than a texel.
+ */
+export function openToward(map: CloudMap, look: Look, frame: SiteFrame, star: Vector): number {
+  const { base, top, coverage } = look.cloud;
+  const { width, height, data, turn } = map;
+  const along = look.radius * star[1];
+  let open = 0;
+  for (const rises of [base, (base + top) / 2, top]) {
+    const far = look.radius + rises;
+    const way = (Math.sqrt(along ** 2 + far ** 2 - look.radius ** 2) - along) / far;
+    const [a, b, c] = [star[0] * way, star[1] * way + look.radius / far, star[2] * way];
+    const [x, y, z] = [0, 1, 2].map(
+      (axis) => frame.east[axis]! * a + frame.up[axis]! * b + frame.south[axis]! * c,
+    ) as unknown as Vector;
+    const column = Math.floor(((Math.atan2(z, x) + turn) / (Math.PI * 2) + 0.5) * width);
+    const row = Math.floor((Math.asin(clamp(y, -1, 1)) / Math.PI + 0.5) * height);
+    for (let v = -1; v <= 1; v += 1)
+      for (let u = -1; u <= 1; u += 1) {
+        const at = clamp(row + v, 0, height - 1) * width + ((column + u + width) % width);
+        const border = (data[at]! - 1 + coverage + 0.06) / 0.46;
+        open += (1 - smoothstep(0, 0.7, border)) / 27;
+      }
+  }
+  return open;
 }
 
 /** Direction from the center of the planet to a place on such a map, with x and z in radii. */

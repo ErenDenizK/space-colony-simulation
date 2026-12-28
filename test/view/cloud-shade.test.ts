@@ -13,8 +13,8 @@ function worstLag(metersEach: number, frontEach = 0): { lag: number; strips: num
     uFair: { value: new Vector2(1, 1) },
     // A front whose reach is half of the radius of its planet.
     uVeil: { value: new Vector4(0, 0, 2, 1) },
-    uShadeLeft: { value: new Vector4(1, 0, 0, frontEach > 0 ? 1 : 0) },
-    uShower: { value: new Vector4() },
+    uShadeLeft: { value: new Vector4(1, 0, 0, 0) },
+    uShower: { value: new Vector4(0, 0, frontEach > 0 ? 1 : 0, 1) },
     uRadius: { value: 40_000 },
   };
   const { height } = shade.target;
@@ -47,7 +47,7 @@ describe('the shade of the clouds', () => {
     expect(worstLag(4.5).lag).toBeLessThan(10);
   });
 
-  it('keeps up with the front of a storm', () => {
+  it('keeps up with a band of rain', () => {
     expect(worstLag(0, 4.5).lag).toBeLessThan(10);
   });
 });
