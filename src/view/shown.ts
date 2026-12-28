@@ -236,6 +236,8 @@ export class ShownColony {
   private leaving: TargetWindow | null = null;
   /** Whether the eye is nearer to the next window than to the one that it leaves. */
   private isBehind = false;
+  /** Whether the eye is still on its way from there. Then the rooms that it leaves wait for nothing. */
+  private isOnTheWay = false;
   /** How the lamps burn in the picture. */
   private burnsNow = new Float32Array(0);
   /** Who has the front window of every home of theirs: whoever is followed, or was until now. */
@@ -284,6 +286,8 @@ export class ShownColony {
   private planned: { key: string; day: number; seconds: number } | null = null;
   /** Whether the day has changed since then while nobody saw it. */
   private isOutdated = false;
+  /** Whether the rooms were filled while nobody knew who is outside. */
+  private isGuessed = false;
   /** Things that a tool looks at. They stand on the ground. */
   beside: readonly Staged[] = [];
   /** Those of them that stand in the town, and the list that they come from. */
@@ -729,6 +733,8 @@ export class ShownColony {
   /** Whether everything but the heap is where it should be. */
   private get isStill(): boolean {
     const { away, risen, fallen, burning, stores, rooms } = this;
+    // Whoever has gone out since, or was kept for the eye that left, would be there twice.
+    if ((this.isGuessed && !this.isOutdated) || (rooms.hasKept && !this.isOnTheWay)) return false;
     return [away, risen, fallen, burning, stores, rooms].every(({ isSettled }) => isSettled);
   }
 
@@ -838,7 +844,13 @@ export class ShownColony {
   leave(window: TargetWindow | null): void {
     this.leaving = window;
     this.isBehind = false;
+    this.isOnTheWay = window !== null;
     if (!window && this.atFront !== this.followed) this.giveFront(this.followed);
+  }
+
+  /** The eye has come to its window. What it has left stays drawn, but changes like all others. */
+  arrive(): void {
+    this.isOnTheWay = false;
   }
 
   get isLeaving(): boolean {
@@ -945,6 +957,7 @@ export class ShownColony {
   appear(closeUp: boolean, watch: Watch): void {
     const { state, plan, lights, day } = this;
     const homes = this.homeRows();
+    this.isGuessed = closeUp && this.isOutdated;
     const inside = this.rooms
       .fit(
         closeUp ? this.households() : [],
@@ -1239,8 +1252,8 @@ export class ShownColony {
 
   /** Whether a house stands around the window that the eye leaves, and not around the next one. */
   private isLeftBehind(row: number): boolean {
-    const { leaving, middleOfInterest: next } = this;
-    if (!leaving) return false;
+    const { leaving, isOnTheWay, middleOfInterest: next } = this;
+    if (!leaving || !isOnTheWay) return false;
     const { placements } = this.plan;
     const [{ x, z }, old] = [placements[row]!, placements[leaving.placement]!];
     return Math.hypot(x - old.x, z - old.z) < Math.hypot(x - next.x, z - next.z);

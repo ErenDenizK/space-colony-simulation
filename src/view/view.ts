@@ -630,6 +630,7 @@ export class ColonyView {
     this.haste = 1;
     this.turnPlan = null;
     this.lastOfTurn = null;
+    if (!before) for (const colony of this.colonies) colony.arrive();
     // At the end of a turn, the last window is behind the eye already.
     if (!before && this.colonies.some(({ isLeaving }) => isLeaving)) this.leaveWindows(false);
   }

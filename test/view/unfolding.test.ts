@@ -206,8 +206,9 @@ describe('people at home', () => {
     const [child, woman] = [somebody(1), somebody(2)];
     rooms.fit([child], 0, () => 1, watch);
     expect(rooms.fit([woman], 1, () => 1, { ...watch, isLeft: () => true })).toEqual([child]);
-    expect(rooms.isWaiting(7)).toBe(false);
+    expect([rooms.isWaiting(7), rooms.hasKept]).toEqual([false, true]);
     rooms.fit([woman], 2, () => 1, watch);
+    expect(rooms.hasKept).toBe(false);
     expect(rooms.isWaiting(7)).toBe(true);
   });
 

@@ -40,6 +40,8 @@ export class Rooms {
   private waiting = new Set<number>();
   /** Whether people have just changed in the dark, so that a lamp has to come on again. */
   private isRelit = false;
+  /** Whether a room is not as it should be, only because the eye was leaving it. */
+  private isBehindhand = false;
   /** The last moment in which years passed, in the seconds of the visitor. */
   private playedAt = -Infinity;
 
@@ -50,6 +52,11 @@ export class Rooms {
 
   get isSettled(): boolean {
     return this.waiting.size === 0 && !this.isRelit;
+  }
+
+  /** Whether some room has to be looked at again as soon as the eye has left. */
+  get hasKept(): boolean {
+    return this.isBehindhand;
   }
 
   /**
@@ -74,6 +81,7 @@ export class Rooms {
     const waited = this.waiting;
     this.waiting = new Set();
     this.isRelit = false;
+    this.isBehindhand = false;
     if (atOnce) this.rooms.clear();
     if (playing) this.playedAt = passed;
     const isStopping = !playing && passed - this.playedAt <= STOPS_FOR;
@@ -99,7 +107,11 @@ export class Rooms {
       }
       if (playing) room.late = null;
       else if (isStopping) room.late = key;
-      if (room.late === key || isLeft(house)) continue;
+      if (room.late === key) continue;
+      if (isLeft(house)) {
+        this.isBehindhand = true;
+        continue;
+      }
       if (!playing || passed - room.since >= HOLD_SECONDS) this.waiting.add(house);
     }
     return [...this.rooms.values()].flatMap(({ people }) => people);

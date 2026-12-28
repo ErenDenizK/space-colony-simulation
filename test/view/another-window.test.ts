@@ -164,21 +164,32 @@ function turnsOf(
 
 /** What the tests know about the inside of a town. */
 interface Inside {
-  rooms: { rooms: Map<number, { key: string }> };
+  rooms: { rooms: Map<number, { key: string; people: readonly { key: string; house: number }[] }> };
+  households(): { house: number }[];
   traffic: { people: ReadonlySet<number> };
   staysNow: readonly { person: number; house: number; from: number; to: number }[];
   lights: Float32Array;
 }
 
+/** What a visitor sees behind the window that they leave. */
+interface Left {
+  /** Just before they ask for another window. */
+  before: string;
+  /** In every picture of the turn, although everybody there goes out meanwhile. */
+  during: Set<string>;
+  /** Some seconds after the turn. */
+  after: string;
+  /** The darkest that the lamp has been since it was lit on the way down. */
+  darkest: number;
+  /** Those who are in a room and outside at once, before the turn. */
+  twice: string[];
+}
+
 /**
- * What a visitor sees behind their window just before they ask for another one, and in every picture
- * of the turn. They come down from orbit to a home of which somebody was outside when they arrived,
- * and look into it for some `seconds`.
+ * Leaves a window. The visitor comes down from orbit to a home of which somebody was outside when they
+ * arrived, and looks into it for some `seconds`. The hour stands still from then on.
  */
-function roomLeft(
-  { planetId, years }: { planetId: string; years: number },
-  seconds: number,
-): { before: string; during: Set<string> } {
+function roomLeft({ planetId, years }: { planetId: string; years: number }, seconds: number): Left {
   const planet = findPreset(planetId);
   const facts = derivePlanet(planet.parameters);
   const { state } = runColony(createExperiment(planet, 3, {}, years + 10));
@@ -211,34 +222,60 @@ function roomLeft(
   view.furnished = true;
   view.retarget();
   expect(colony.house).toBe(house);
+  const lamp = (): number => inside.lights[colony.rowOf(house)! * MAX_LAMPS]!;
+  let [wasLit, darkest] = [false, 1];
   const begun = view.position;
   for (let i = 0; i < seconds * PICTURES; i += 1) {
     view.position = Math.min(1, begun + ((1 - begun) * i) / (16 * PICTURES));
     view.advance(1 / PICTURES);
+    wasLit ||= lamp() > 0.99;
+    if (wasLit) darkest = Math.min(darkest, lamp());
   }
-  const shown = (): string => {
-    const lamp = inside.lights[colony.rowOf(house)! * MAX_LAMPS]!;
-    return `${inside.rooms.rooms.get(house)?.key} with a lamp of ${lamp.toFixed(2)}`;
-  };
+  const shown = (): string =>
+    `${inside.rooms.rooms.get(house)?.key} with a lamp of ${lamp().toFixed(2)}`;
   const before = shown();
+  const twice = [...inside.rooms.rooms.values()]
+    .flatMap((room) => room.people.map(({ key }) => key))
+    .filter((key) => inside.traffic.people.has(Number(key.replace('person ', ''))));
   const during = new Set<string>();
   visited.clear();
   visited.add(house);
   view.retarget(true);
+  const { households } = inside;
+  vi.spyOn(inside, 'households').mockImplementation(() =>
+    households.call(inside).filter((one) => one.house !== house),
+  );
+  view.setMoment(day, eveningClock(planet.parameters, facts, -0.1));
   do {
     view.advance(1 / PICTURES);
     during.add(shown());
   } while (view.isTurning);
-  return { before, during };
+  for (let i = 0; i < 5 * PICTURES; i += 1) view.advance(1 / PICTURES);
+  return { before, during, after: shown(), darkest, twice };
 }
 
 describe('the room that the eye leaves', () => {
-  it('stays the same one until nobody can look in', () => {
-    // In orbit, nobody plans anew who is outside. Somebody who has come home since was missing.
-    const { before, during } = roomLeft({ planetId: 'mars', years: 90 }, 32);
-    expect(before).toContain('person');
-    expect([...during]).toEqual([before]);
+  let left: Left;
+
+  beforeAll(() => {
+    left = roomLeft({ planetId: 'mars', years: 90 }, 32);
   }, 240_000);
+
+  it('holds everybody from the beginning, and nobody who is outside', () => {
+    // In orbit, nobody plans anew who is outside. Somebody who has come home since was missing.
+    expect(left.before).toContain('person');
+    expect(left.darkest).toBeGreaterThan(0.99);
+    // Neighbors who go out as the eye comes down once stayed behind their window as well.
+    expect(left.twice).toEqual([]);
+  });
+
+  it('stays the same one until nobody can look in', () => {
+    expect([...left.during]).toEqual([left.before]);
+  });
+
+  it('changes like all others once the eye has come to the next window', () => {
+    expect(left.after).toMatch(/^ with a lamp of 1/);
+  });
 });
 
 describe('a turn to another window', () => {
