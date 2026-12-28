@@ -85,6 +85,6 @@ Left open for the next steps:
 - **A calm town in a gap was chosen for its beauty.** With real weather, the first view of a world may be gray. The page can open on the day that the list gives, and yet rest a moment on a clear one when nobody has asked for a day. The loved frames need days that are clear in the list.
 - **Storms of 10 to 160 days** are right for dust and wrong for rain. Step 4 makes wet storms short and frequent, which moves the balance of every wet world.
 - **Eren's first wish is beauty.** Clouds that move are worth nothing if they look worse than the still ones. The still map took days to get right, so its look is the bar.
-- **The four loved frames of the volcano** stand in a storm of the record, so step 1 has changed them: the white fog is gone, and hills and giant are clear. `shore-walk` has changed a little. Eren has to see both. The other frames are the same as before.
+- **The four loved frames of the volcano** stand in a storm of the record, so step 1 has changed them. The white fog is gone and the mountain is clear, but the giant and the stars are now behind the clouds of the storm. In the evening those clouds glow. `shore-walk` has changed a little. Eren has to see all five. The other fifteen are the same as before.
 - Not measured yet: what one strip costs on a real card.
 - Clouds from above ([C16](board.md)) take the side of a small cloud from `fairHeap`, which `cloudBorder` in `air.ts` notes by the way. Whoever changes `cloudBorder` keeps that line.
