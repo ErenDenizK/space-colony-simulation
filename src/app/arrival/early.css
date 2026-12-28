@@ -86,6 +86,16 @@ body {
   animation: at-work 2.4s ease-in-out infinite alternate;
 }
 
+/*
+ * What is counted fills the line. A graphics card that builds a program stops everything that moves by itself,
+ * also what the browser moves without the page.
+ */
+#first-words.counts::before {
+  background: linear-gradient(90deg, #f3b56d, #f3b56d) no-repeat left / calc(100% * var(--done)) 1px;
+  background-color: #ebe5da33;
+  animation: none;
+}
+
 .failed::before {
   visibility: hidden;
 }

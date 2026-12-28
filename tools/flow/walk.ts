@@ -497,18 +497,7 @@ class Visitor {
     if (wish.visitor === 'comes back') await this.comeBefore(address.href);
     await this.enter();
     const { page } = this;
-    const shown: number[] = [];
-    if (wish.query.includes('screencast') && this.devtools) {
-      const cast = this.devtools;
-      cast.on('Page.screencastFrame', ({ sessionId, metadata }) => {
-        shown.push((metadata.timestamp ?? 0) * 1000);
-        void cast.send('Page.screencastFrameAck', { sessionId });
-      });
-      await cast.send('Page.startScreencast', { format: 'jpeg', quality: 20, maxWidth: 300, maxHeight: 200 });
-    }
     await this.step('open', () => page.goto(address.href), { opens: true });
-    (result as never as { shown: number[] }).shown = shown;
-    (result as never as { origin: number }).origin = await page.evaluate(() => performance.timeOrigin);
     result.card = await page.evaluate(() => {
       const gl = document.querySelector('canvas')!.getContext('webgl2')!;
       const more = gl.getExtension('WEBGL_debug_renderer_info');

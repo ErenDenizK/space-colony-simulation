@@ -39,6 +39,9 @@ export function wordsForFirstDraws({ done, all }: { done: number; all: number })
   return `Trying everything out once, so that nothing stops later: ${done} of ${all}`;
 }
 
+/** Every world has some programs of its own, so a new one takes a while as well. */
+export const ONLY_ONCE = 'Only the first visit to a world on this device takes this long.';
+
 /** For whoever has settled before there is land. */
 export const LANDS_BY_ITSELF = 'The colony lands by itself as soon as the planet is there.';
 

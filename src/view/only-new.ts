@@ -20,25 +20,6 @@ function isSame(kept: Float32Array, numbers: Numbers): boolean {
 
 /** Lets everything that draws through this context spare what the card knows already. */
 export function sendOnlyNew(gl: WebGL2RenderingContext): void {
-  const isOff = location.search.includes('cache=no');
-  const count = { sent: 0, spared: 0, draws: 0, pictures: 0 };
-  const byProgram = new Map<string, number>();
-  void byProgram;
-  const draw = gl.drawElementsInstanced.bind(gl);
-  gl.drawElementsInstanced = (...words) => {
-    count.draws += 1;
-    draw(...words);
-  };
-  const next = (): void => {
-    count.pictures += 1;
-    if (count.pictures === 600) {
-      const { sent, spared, draws } = count;
-      console.error(`numbers in each of 600 pictures: sent ${(sent / 600).toFixed()}, spared ${(spared / 600).toFixed()}, draws ${(draws / 600).toFixed()}`);
-      Object.assign(count, { sent: 0, spared: 0, draws: 0, pictures: 0 });
-    }
-    requestAnimationFrame(next);
-  };
-  requestAnimationFrame(next);
   // A place belongs to one program, and a program that is made anew has new places.
   const known = new WeakMap<WebGLUniformLocation, Float32Array>();
   const isKnown = (place: WebGLUniformLocation | null, numbers: Numbers): boolean => {
@@ -53,9 +34,7 @@ export function sendOnlyNew(gl: WebGL2RenderingContext): void {
   for (const name of CALLS) {
     const send = gl[name].bind(gl) as (place: WebGLUniformLocation | null, data: Numbers) => void;
     gl[name] = (place: WebGLUniformLocation | null, data: Numbers) => {
-      const is = isKnown(place, data) && !isOff;
-      count[is ? 'spared' : 'sent'] += 1;
-      if (!is) send(place, data);
+      if (!isKnown(place, data)) send(place, data);
     };
   }
   for (const name of MATRICES) {
@@ -65,9 +44,7 @@ export function sendOnlyNew(gl: WebGL2RenderingContext): void {
       data: Numbers,
     ) => void;
     gl[name] = (place: WebGLUniformLocation | null, turned: boolean, data: Numbers) => {
-      const is = isKnown(place, data) && !isOff;
-      count[is ? 'spared' : 'sent'] += 1;
-      if (!is) send(place, turned, data);
+      if (!isKnown(place, data)) send(place, turned, data);
     };
   }
 }

@@ -146,6 +146,11 @@ export class Eyes {
     return this.kind !== null && !this.open.some(({ kind }) => kind === this.kind);
   }
 
+  /** Whether the card still builds the programs of the eye that somebody has opened. */
+  get isPreparing(): boolean {
+    return this.isWaiting && !this.canOpen(this.kind!);
+  }
+
   /** Whether an open eye reads the map of prints and pebbles around it. */
   get readsFloor(): boolean {
     return this.open.some(({ kind }) => kind !== 'stores');

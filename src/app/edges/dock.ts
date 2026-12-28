@@ -19,7 +19,7 @@ import { Drawer } from './drawer.ts';
 import { Flyout } from './flyout.ts';
 import { isHeldIn } from './held-key.ts';
 import { inHand } from './in-hand.ts';
-import { remember, remembered } from './memory.ts';
+import { remember, remembered } from '../memory.ts';
 import { key, mark, say, show } from './parts.ts';
 import { BAR, GAP, type Room, edge, isStacked } from './room.ts';
 import { TOOL_SIGNS, trayOf, type TrayName } from './trays.ts';
@@ -55,6 +55,8 @@ export class Dock {
   private readonly used = remembered(MEMORY);
   private readonly drawer: Drawer;
   private drawerHolds = '';
+  /** Whether it said last that the open eye is still being prepared. */
+  private isPreparing = false;
 
   private readonly tray: Flyout;
   /** Which of the trays stands open, what it was made of, and what it shows. */
@@ -144,6 +146,11 @@ export class Dock {
   advance(seconds: number): void {
     this.worlds.advance(seconds);
     const { visit } = this;
+    // An eye gets ready by itself.
+    if (visit.run && this.play.sight && visit.view.isEyePreparing !== this.isPreparing) {
+      this.isPreparing = visit.view.isEyePreparing;
+      this.updateTools();
+    }
     if (visit.run || !visit.running) return;
     if (this.staysWide > 0) {
       this.staysWide -= seconds;
