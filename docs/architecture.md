@@ -368,6 +368,12 @@ three.js makes a program when something is first drawn with it, and then waits f
 
 Until the card is done, the last picture stays. After that, a picture leaves out what has no program yet, the ground keeps to its simple programs, and the eye waits halfway down. Nothing waits for ever: after 12 seconds without an answer, or 40 in all, everything is drawn as if it were ready. Tools do not switch this on, because each of their pictures has to be whole.
 
+A finished program is not enough on Apple cards, which build the last part at the first draw. `src/view/first-draws.ts` therefore draws one triangle without size with each of them, into tiny images of the same kind. `Stage.firstUses` lists the uses. The other eyes follow when all of that is done, and `Eyes` opens none of them before it can be drawn.
+
+### The opening
+
+The page file holds a still picture, one line of words, and a small script, `src/app/arrival/early.ts`, which `tools/arrival/plugin.ts` writes into it. `Visit` tells it each step through `window.arrival` and lets the live picture fade in once the card has drawn it. `src/view/orbit-view.ts` holds the numbers of the eye in orbit without three.js, so that both pictures agree. After a change to a planet or to how it looks from orbit, run `node tools/stills.ts` ([decision 0083](decisions/0083-the-page-opens-with-its-world.md)).
+
 `npm run land` lands on a few planets without a card and fails if a picture needed a program that nobody had foreseen. It cannot say how long a real card takes.
 
 ### The descent
