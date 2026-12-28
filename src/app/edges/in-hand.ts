@@ -64,11 +64,13 @@ export function inHand(visit: Visit, play: Play, justDone: Question | undefined)
       make: () => held(tool.words, `Choose a ${place}`, 'Put it back', () => play.hold(null)),
     };
   const sight = SIGHTS.find(({ eye }) => eye !== null && eye === play.sight);
-  if (sight)
+  if (sight) {
+    const hint = visit.view.isEyePreparing ? 'is being prepared' : '';
     return {
-      name: sight.name,
-      make: () => held(sight.name, '', 'Back to daylight', () => play.see(null)),
+      name: `${sight.name} ${hint}`,
+      make: () => held(sight.name, hint, 'Back to daylight', () => play.see(null)),
     };
+  }
   if (!justDone) return null;
   return {
     name: `done ${visit.run?.deeds.length} ${justDone.label}`,

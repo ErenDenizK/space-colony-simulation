@@ -18,7 +18,7 @@ import { asideOf } from './aside.ts';
 import { Detail, type Reach, type Size } from './detail.ts';
 import { key, mark, originOf } from './parts.ts';
 import { isTrouble, type Shown } from './reading.ts';
-import { EDGE, isNarrow, underTop, type Room } from './room.ts';
+import { HAS_FINGERS, type Room, edge, isNarrow, underTop } from './room.ts';
 import { Turn } from './one-line.ts';
 
 const QUESTIONS: Record<Field, { readonly words: string; readonly asks: string }> = {
@@ -200,8 +200,8 @@ export class Readings {
   private isAsked = false;
   private origin: HTMLElement | null = null;
   /** Where its upper left corner stands. */
-  private left = EDGE;
-  private top = EDGE;
+  private left = edge.left;
+  private top = edge.top;
   /** Whether somebody has pulled it to a place of its own. */
   isMoved = false;
 
@@ -271,7 +271,7 @@ export class Readings {
     this.pages[this.field].opened?.detail.renew();
     if (!this.isMoved) {
       // It hangs below its key, and ends where the glass with the key does.
-      this.left = isNarrow() ? EDGE : from.getBoundingClientRect().right + 1 - this.size.width;
+      this.left = isNarrow() ? edge.left : from.getBoundingClientRect().right + 1 - this.size.width;
       this.top = underTop();
     }
     this.stepAside();
@@ -330,12 +330,17 @@ export class Readings {
 
   /** Takes the size that the window of the browser and the number of futures ask for. */
   private fit(): void {
-    const width = Math.min(innerWidth - 2 * EDGE, WIDEST);
+    const width = Math.min(innerWidth - edge.left - edge.right, WIDEST);
     const { content, isDouble } = this;
-    const size = { ...SIZE, ...(isDouble && DOUBLE), ...(isNarrow() && { ...LARGE, width }) };
+    const size = {
+      ...SIZE,
+      ...(isDouble && DOUBLE),
+      ...(HAS_FINGERS && LARGE),
+      ...(isNarrow() && { ...LARGE, width }),
+    };
     this.size = size;
     this.isWriting = true;
-    content.classList.toggle('large', isNarrow());
+    content.classList.toggle('large', isNarrow() || HAS_FINGERS);
     content.style.width = `${size.width}px`;
     for (const { rows } of Object.values(this.pages))
       for (const { detail } of rows) detail.fit(size);
@@ -425,7 +430,7 @@ export class Readings {
     if (!this.isOpen) return;
     this.fit();
     this.settleRows(false);
-    if (isNarrow() && !this.isMoved) this.left = EDGE;
+    if (isNarrow() && !this.isMoved) this.left = edge.left;
     this.moveTo(this.left, this.top);
     this.pane.follow(this.place);
   }
@@ -455,8 +460,12 @@ export class Readings {
 
   private moveTo(left: number, top: number): void {
     const { offsetWidth: width, offsetHeight: height } = this.content;
-    this.left = Math.round(clamp(left, EDGE, Math.max(EDGE, innerWidth - width - EDGE)));
-    this.top = Math.round(clamp(top, EDGE, Math.max(EDGE, innerHeight - height - EDGE)));
+    this.left = Math.round(
+      clamp(left, edge.left, Math.max(edge.left, innerWidth - width - edge.right)),
+    );
+    this.top = Math.round(
+      clamp(top, edge.top, Math.max(edge.top, innerHeight - height - edge.bottom)),
+    );
   }
 
   private pullTo(left: number, top: number): void {

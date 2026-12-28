@@ -12,7 +12,7 @@ As of the evening of 28 December 2026.
 - **What is still missing:** Eren cannot enter a build yet. Nobody can found a colony and come back to it. None of the [five scenes](scenes.md) has passed its measure.
 - **What waits beside the main line:** several finished pieces that nobody can see on the page ([the list](working/board.md#finished-and-not-joined)). They are joined before any new piece begins.
 - **How good the picture is:** models that had not built it gave 7 of 10 or more to [10 of 48 views by lot](look/lots-1226.md), before the nights and the new ground. The goal is nine of ten.
-- **How fast it is:** in a town, the first build draws 13 to 32 pictures a second on the MacBook (`docs/working/builds.md` on `work/smooth-pages`). Nothing has been measured on an iPad.
+- **How fast it is:** in a town, the first build draws 13 to 32 pictures a second on the MacBook ([builds](working/builds.md)). Nothing has been measured on an iPad.
 - **Only Eren can decide:** [this list](working/agreed.md#waits-for-eren).
 
 ## What stands
@@ -45,8 +45,8 @@ Finish these before anything new begins, in this order.
 
 | Work | State | Next step | It is done when |
 |---|---|---|---|
-| **The first build that Eren can enter** ([how](working/builds.md)) | Joined on `work/smooth-pages`. It still misses a few of its own limits | Pass the gate, and send the finished files to the branch `pages` | He walks from orbit to a window on his Mac and on his iPad, and nothing freezes |
-| **Join what is finished:** smooth pages, one weather with the light of a storm (`work/front`), proposed places (`work/places`) | The cause that is tried is merged. The rest is built on three branches ([the list, with a trap](working/board.md#finished-and-not-joined)) | One at a time. The storms that Eren loves become loved frames before `work/front` goes in | All of them are in the main line, every program compiles, and no loved frame has become worse |
+| **The first build that Eren can enter** ([how](working/builds.md)) | In the main line since 28 December. Tests and shaders pass, and both walks miss a few limits: stops of 0.26 and 0.28 s and 32 s of waiting on the very first visit, and one stall too many after that | Pass the gate, and send the finished files to the branch `pages` | He walks from orbit to a window on his Mac and on his iPad, and nothing freezes |
+| **Join what is finished:** one weather with the light of a storm (`work/front`), proposed places (`work/places`) | The cause that is tried and the smooth pages are merged. The rest is built on two branches ([the list, with a trap](working/board.md#finished-and-not-joined)) | One at a time. The storms that Eren loves become loved frames before `work/front` goes in | All of them are in the main line, every program compiles, and no loved frame has become worse |
 | **People as the second leg** ([what was agreed](working/agreed.md#scenes-and-what-comes-later)) | [The design](working/society.md) is joined, and a laboratory is being built outside the program | Run the laboratory, and add customs, taboos, and stories that come from the land | Same planet and luck, other people: the towns differ in a way that a stranger can tell, and by more than luck alone does |
 
 ### Next
