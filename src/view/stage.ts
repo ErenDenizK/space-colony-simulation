@@ -731,6 +731,8 @@ export class Stage {
   private isMissing = false;
   /** Whether the card is still busy with the last first draw. */
   private isWarming = false;
+  /** Whether first draws go on behind a still picture. Whoever draws live ones meanwhile only holds them up. */
+  warmsBehind = false;
   /** Whether the programs of the other eyes have been asked for in this world. */
   private eyesAsked = false;
   /** The noise that all shaders share. It is empty until there is a world. */
@@ -1533,6 +1535,7 @@ export class Stage {
   private getReadyFor(world: WorldData): void {
     // Asked for in the middle of a picture, that much room would hold it up.
     if (this.pages && world.pageMap && !this.pages.setUp()) this.keepLand(false);
+    this.warmsBehind = false;
     this.programs.prepare(this.allPrograms(world));
     this.firstDraws.expect(this.firstUses(world));
     const { first, now, later } = this.groundPrograms(world);
@@ -1573,13 +1576,21 @@ export class Stage {
   }
 
   /** Does the same while a still picture covers the page. See `FirstDraws.drawBehind`. */
-  warmUpBehind(
+  async warmUpBehind(
     { least, most }: { least: number; most: number },
     tell: (progress: Progress) => void,
   ): Promise<void> {
-    const drawn = (): Promise<boolean> => this.drawn(LONGEST_DRAW);
+    const { world } = this;
+    // Another world has draws of its own, and needs a first picture before them.
+    const drawn = async (): Promise<boolean> =>
+      (await this.drawn(LONGEST_DRAW)) && world === this.world;
     const isBusy = (): boolean => this.programs.isBusy;
-    return this.firstDraws.drawBehind({ least, most, drawn, isBusy, tell });
+    this.warmsBehind = true;
+    try {
+      await this.firstDraws.drawBehind({ least, most, drawn, isBusy, tell });
+    } finally {
+      this.warmsBehind = false;
+    }
   }
 
   /** Asks for all other eyes once nothing else is left, or right away for the one that somebody has opened. */

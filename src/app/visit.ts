@@ -1787,7 +1787,10 @@ export class Visit {
     if (moving && this.view.camera.isFree) this.noticePlace();
     this.face.follow(now);
     if (this.curtain?.isUp) this.curtain.fit({ ...NOTHING_COVERED, ...this.face.covered() });
-    if (moving || this.dirty) {
+    this.dirty ||= moving;
+    const { stage } = this.view;
+    // Nobody sees a picture behind the still one, and each of them would hold up the card.
+    if (this.dirty && !stage.warmsBehind) {
       Object.assign(this.view.covered, this.face.covered());
       if (this.other) {
         const { left } = this.view.covered;
@@ -1803,7 +1806,7 @@ export class Visit {
       }
       if (moving) this.keepPace(elapsed);
       this.refine();
-    } else if (this.view.stage.isUnfinished) {
+    } else if (stage.isUnfinished && !stage.warmsBehind) {
       this.view.render(this.aspect, undefined, true);
       this.refine();
     }
