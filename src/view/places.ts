@@ -129,7 +129,7 @@ export class Places {
           : 'stone' in goal
             ? this.stone(goal.stone, key)
             : 'site' in goal
-              ? before(key, this.sites.get(goal.site), STAY.site)
+              ? siteAt(goal.site, this.sites.get(goal.site))
               : goal.place === 'pad'
                 ? this.ship(key)
                 : goal.place === 'square'
@@ -222,6 +222,10 @@ export class Places {
     return { key, path, passage: null, heading: heading + Math.PI, staySeconds: STAY.stone };
   }
 }
+
+/** Where people come to the site on a plot, at the end of the way from it. */
+export const siteAt = (plot: number, way: ArrayLike<number> | undefined): Place | null =>
+  before(`site ${plot}`, way, STAY.site);
 
 /** The end of a way, where people stand and look at what it leads to. */
 function before(

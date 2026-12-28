@@ -95,6 +95,11 @@ export class Carts {
     this.all.splice(0, Infinity, ...BAYS.map((_, bay) => this.waiting(bay)));
   }
 
+  /** One of them waits there again, as if nobody had used it. */
+  putBack(cart: Cart): void {
+    Object.assign(cart, this.waiting(cart.bay));
+  }
+
   private waiting(bay: number): Cart {
     const kind = bay < CARTS ? 'cart' : 'gear-wagon';
     return {

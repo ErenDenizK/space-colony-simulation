@@ -54,7 +54,7 @@ import { loadOf, loadVariant, PANELS_IN_STACK, RACK, slotOf } from './objects/pl
 import { PORCH } from './objects/porch.ts';
 import { afterActs, stickPose, type RaisedModel, type TimedAct } from './objects/raising.ts';
 import { actVariant, stickVariant } from './objects/scaffold.ts';
-import type { Place } from './places.ts';
+import { siteAt, type Place } from './places.ts';
 import { besideOf, isIn, isThrough, routeAround, type Block } from './routes.ts';
 import type { Placement } from './settlement.ts';
 import { isBehind, type Cover } from './sites.ts';
@@ -272,6 +272,8 @@ interface Site {
   bearer: number | null;
   racks: readonly Placement[];
   way: ArrayLike<number>;
+  /** Since when nobody finishes what is left to do at a house that is done, in seconds. */
+  alone: number | null;
 }
 
 /** What the state says about a site at a moment. */
@@ -482,6 +484,34 @@ export class Works {
     this.settle();
   }
 
+  /**
+   * Puts away what the last ones have left behind at a house that is done. The state sends nobody
+   * there any more, and its people would wait for good.
+   */
+  private tidy(seconds: number, people: ReadonlyMap<number, Outsider>): void {
+    for (const site of this.sites.values()) {
+      const isMissed =
+        site.done >= 1 &&
+        !this.isLeft(site.plot) &&
+        ![...this.jobs.values()].some(({ plot }) => plot === site.plot) &&
+        ![...people.values()].some(({ errand, homeward }) => {
+          const to = !homeward && errand?.to;
+          return to && 'site' in to && to.site === site.plot;
+        });
+      if (!isMissed || site.alone === null || seconds < site.alone)
+        site.alone = isMissed ? seconds : null;
+      else if (seconds - site.alone > LOST) this.clear(site);
+    }
+  }
+
+  private clear(site: Site): void {
+    site.over = 2 * site.acts.length;
+    site.doing.clear();
+    Object.assign(site, { lamp: 'wagon', wagon: null });
+    for (const cart of this.carts.all) if (cart.plot === site.plot) this.carts.putBack(cart);
+    this.changes += 1;
+  }
+
   private begin(plot: number, cover: Cover): Site {
     const { at, frame } = cover;
     const kinds = { scaffold: 'scaffold', cloth: 'site-cloth' } as const;
@@ -502,6 +532,7 @@ export class Works {
       ...{ plot, at, frame, acts, counts, over: 0, doing: new Map(), done: 0 },
       ...{ brought: 0, told: 0, asked: 0, picked: 0, set: 0, taken: 0, bearer: null },
       ...{ racks: [], way: [], used: { sticks: 0, rolls: 0 }, wagon: null, lamp: 'wagon' },
+      alone: null,
       ...{
         raker: null,
         rammer: null,
@@ -956,6 +987,12 @@ export class Works {
   /** Whether people at a goal do what this says, so nobody has to wait there first. */
   leads(to: Goal): boolean {
     return 'site' in to && this.has(to.site);
+  }
+
+  /** Where a site is on which people still are. Its stakes are gone once the state has the house. */
+  placeOf(to: Goal): Place | null {
+    const site = 'site' in to ? this.sites.get(to.site) : undefined;
+    return site ? siteAt(site.plot, site.way) : null;
   }
 
   /**
@@ -2064,6 +2101,7 @@ export class Works {
       this.carts.pull(cart, by);
       hands.set(cart.puller!, this.carts.grips(cart, by));
     }
+    this.tidy(seconds, people);
     this.seenAt = seconds;
     this.things = [
       ...[

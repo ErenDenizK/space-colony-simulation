@@ -106,6 +106,8 @@ export interface Foreman {
   next: (person: number, to: Errand['to'], at: Place) => { place: Place; corners: number[] } | null;
   /** Whether it has something to do for whoever comes to a goal. */
   leads: (to: Errand['to']) => boolean;
+  /** Where people work whom it still leads, although the plan of the town has nothing there any more. */
+  placeOf: (to: Errand['to']) => Place | null;
   /**
    * How far somebody can go to each side before they are in what is built, in meters. It is below 0
    * where they have to come back from that side.
@@ -321,7 +323,8 @@ export class Traffic {
       if (!isUsed(house)) continue;
       if ('structure' in to && kind !== 'repair' && !isUsed(to.structure)) continue;
       const home = this.places.of({ structure: house }, people[0]!);
-      const goal = this.places.of(to, people[0]!, kind === 'repair');
+      const goal =
+        this.places.of(to, people[0]!, kind === 'repair') ?? this.foreman?.placeOf(to) ?? null;
       if (!home || !goal || (goal.rafts && !goal.rafts.some(stands))) continue;
       const fetches = errand.from ? this.places.of(errand.from, people[0]!) : null;
       if (errand.from && !fetches) continue;
