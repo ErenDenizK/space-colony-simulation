@@ -833,7 +833,7 @@ export class ColonyView {
   }
 
   /** Lets the storms of the shown day rain. Returns whether the picture has to be drawn again. */
-  private letRain(seconds: number): boolean {
+  letRain(seconds: number): boolean {
     this.rains.isMoving = false;
     if (!this.place || !this.stage.mayRain) return false;
     let changed = false;
