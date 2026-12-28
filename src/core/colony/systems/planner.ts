@@ -78,6 +78,7 @@ import {
 } from '../waiting.ts';
 import { DISTANCE_ROOMS, SEALED_SPOILS, ruleOf, sealedDays } from '../rules.ts';
 import { yearlyUpkeep } from './industry.ts';
+import { barTo, setsFor, SET_FOR } from '../crafts.ts';
 import { answeredBy } from './interventions.ts';
 import { dailyNeeds, foodTargetDays } from './life-support.ts';
 import { stormsMatter } from './environment.ts';
@@ -152,9 +153,22 @@ function costPerKilowatt(context: ColonyContext, kind: StructureKind): number {
 
 /** The generator that serves this world best, or null when nothing works here. */
 export function bestGenerator(context: ColonyContext): StructureKind | null {
+  return cheapestGenerator(context, (kind) => barTo(context.state, kind) === null);
+}
+
+/** The same if every craft and every tool were there, so that people know what they miss. */
+export function bestIfNobodyWereMissing(context: ColonyContext): StructureKind | null {
+  return cheapestGenerator(context, () => true);
+}
+
+function cheapestGenerator(
+  context: ColonyContext,
+  canBuild: (kind: StructureKind) => boolean,
+): StructureKind | null {
   let best: StructureKind | null = null;
   let lowest = Infinity;
   for (const kind of GENERATORS) {
+    if (!canBuild(kind)) continue;
     const cost = costPerKilowatt(context, kind);
     if (cost < lowest) {
       lowest = cost;
@@ -542,7 +556,7 @@ function addBackup(context: ColonyContext, add: AddNeed): void {
   let best: StructureKind | null = null;
   let lowest = Infinity;
   for (const kind of GENERATORS) {
-    if (kind === 'solar-field') continue;
+    if (kind === 'solar-field' || barTo(context.state, kind) !== null) continue;
     const cost = costPerKilowatt(context, kind);
     if (cost < lowest) {
       lowest = cost;
@@ -653,7 +667,7 @@ export const plannerSystem: ColonySystem = {
     'power',
     'farm',
   ],
-  writes: ['ship', 'projects', 'stocks', 'flows', 'supply', 'counters', 'metal', 'log'],
+  writes: ['load', 'ship', 'projects', 'stocks', 'flows', 'supply', 'counters', 'metal', 'log'],
   step(context) {
     const { state } = context;
     // A council that still builds its first town also meets when people stand idle.
@@ -674,6 +688,7 @@ export const plannerSystem: ColonySystem = {
     for (const need of needs) {
       if (state.projects.length >= slots) break;
       if (need.kind === 'reactor' && state.supply.reactorKits < 1) continue;
+      if (barTo(state, need.kind) !== null) continue;
       const type = STRUCTURE_TYPES[need.kind];
       const filled = roomsToFill(context, need.kind);
       // Saving up helps with parts. It does not help with air.
@@ -705,6 +720,7 @@ export const plannerSystem: ColonySystem = {
           filled,
           berths,
           need.kind === 'reactor' ? state.supply.reactorKits : Infinity,
+          setsFor(state, need.kind),
           material > 0 ? (state.stocks.material - keepPanels) / material : Infinity,
           type.parts > 0 ? (state.stocks.parts - keepParts) / type.parts : Infinity,
           type.parts > 0 ? metal / type.parts : Infinity,
@@ -723,6 +739,8 @@ export const plannerSystem: ColonySystem = {
         electronics: -electronics * count,
       });
       if (need.kind === 'reactor') state.supply.reactorKits -= count;
+      const set = SET_FOR[need.kind];
+      if (state.load && set) state.load.sets[set] -= count;
       const left = {
         parts: state.stocks.parts - keepParts,
         electronics: state.stocks.electronics - keepElectronics,

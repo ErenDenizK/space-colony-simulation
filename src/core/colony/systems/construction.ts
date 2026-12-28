@@ -75,7 +75,7 @@ function whoBuilt({ people }: ColonyState, { lead, crew, begunDay, growth }: Pro
 export const constructionSystem: ColonySystem = {
   id: 'construction',
   purpose: 'Spends the hands that are left on the projects that the council started.',
-  reads: ['labor', 'projects', 'clock', 'society', 'people', 'rules'],
+  reads: ['labor', 'projects', 'clock', 'society', 'people', 'rules', 'load'],
   writes: ['projects', 'structures', 'counters', 'labor', 'ship', 'log'],
   step(context) {
     const { state } = context;

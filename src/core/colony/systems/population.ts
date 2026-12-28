@@ -28,6 +28,7 @@ import {
   type ColonyContext,
   type ColonyState,
   type ColonySystem,
+  type Craft,
   type Occupation,
   type Person,
   type Site,
@@ -45,6 +46,9 @@ export interface NewPerson {
   female?: boolean;
   /** The family name, where it is known already. */
   family?: string;
+  /** The whole name of somebody who stood on a list at home. */
+  name?: string;
+  craft?: Craft;
 }
 
 /** One of the names that the fewest people here have, because the log calls people by them. */
@@ -96,10 +100,11 @@ export function addPerson(context: ColonyContext, draft: NewPerson): Person {
     return `${random.pick(female ? FIRST_NAMES_FEMALE : FIRST_NAMES_MALE)} ${familyName}`;
   };
   const name =
+    draft.name ??
     // Where many share a family name, two of them would soon be called the same.
-    context.experiment.founding === 'gradual' || draft.family
+    (context.experiment.founding === 'gradual' || draft.family
       ? nameApart(state, random, female, draft)
-      : nameByChance();
+      : nameByChance());
   const bornDay = Math.round(state.clock.day - draft.ageYears * DAYS_PER_YEAR);
   const person: Person = {
     id,
@@ -114,6 +119,7 @@ export function addPerson(context: ColonyContext, draft: NewPerson): Person {
     occupation: null,
     trades: [],
     skill: draft.skill,
+    ...(draft.craft ? { craft: draft.craft } : {}),
     health: 0.95,
     morale: 0.65,
     temperament: clamp(random.normal(0, 0.08), -0.2, 0.2),

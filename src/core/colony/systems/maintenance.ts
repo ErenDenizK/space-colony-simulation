@@ -21,6 +21,7 @@ import {
 } from '../colony.ts';
 import { mainLoss, raysAbove } from '../burden.ts';
 import { GENERATORS, GREENHOUSE_FEEDS, HOUSE_CAPACITY } from '../content.ts';
+import { hasHandsFor } from '../crafts.ts';
 import { EMPTY_AT, FUEL_LASTS, afterLastReactor } from '../fuel.ts';
 import { isAfloat, jointWork, raftRows, windNow } from '../afloat.ts';
 import { clearWrecks, isLastFoundry, keepWorn } from '../metal.ts';
@@ -174,6 +175,7 @@ export const maintenanceSystem: ColonySystem = {
     'supply',
     'air',
     'metal',
+    'load',
   ],
   writes: ['structures', 'stocks', 'flows', 'people', 'society', 'log'],
   step(context) {
@@ -329,11 +331,13 @@ function repair(
   const { state } = context;
   const type = typeOf(structure);
   const downDays = state.clock.day - (structure.timeline.at(-1)?.day ?? state.clock.day);
+  // A pump is a pump, but nobody opens a reactor who has not learned it.
+  const isBeyondThem = structure.kind === 'reactor' && !hasHandsFor(state, 'reactor');
   const parts = type.parts * 0.07;
   const electronics = electronicsFor(state, structure.kind) * 0.12;
   // Machines that run without their electronics never run well.
   let improvised = structure.improvised;
-  if (needed && structure.repair === 0) {
+  if (needed && structure.repair === 0 && !isBeyondThem) {
     if (state.stocks.parts < parts || state.stocks.electronics < electronics) {
       salvage(context, structure, parts, electronics, occupied);
     }
@@ -521,6 +525,7 @@ function overhaul(context: ColonyContext, structure: Structure, hands: number): 
   const reserve = type.priority > 2 ? 9_000 * state.society.caution : 0;
   if (
     hands < 0.7 ||
+    (structure.kind === 'heat-well' && !hasHandsFor(state, 'heat-well')) ||
     state.stocks.parts < parts * 1.6 + reserve ||
     state.stocks.electronics < electronics * 1.3
   )

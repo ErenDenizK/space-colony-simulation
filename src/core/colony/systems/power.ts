@@ -21,6 +21,7 @@ import {
   kindsWhere,
 } from '../content.ts';
 import { mainLoss, raysAbove } from '../burden.ts';
+import { barsBehind, lostCraft } from '../crafts.ts';
 import { watchFuel } from '../fuel.ts';
 import { heatingLeft } from '../heat.ts';
 import { shipPower } from '../home-ship.ts';
@@ -308,6 +309,7 @@ export const powerSystem: ColonySystem = {
     'supply',
     'projects',
     'ship',
+    'load',
   ],
   writes: ['power', 'shortages', 'log'],
   step(context) {
@@ -330,7 +332,11 @@ export const powerSystem: ColonySystem = {
       begins: 'There is not enough power. The colony switches off what it can do without.',
       ends: 'The power is back.',
       worse: 'There is far less power than before. Only life support still gets all it needs.',
-      causes: () => explainPowerShortage(context),
+      causes: () => [
+        ...barsBehind(context.state, ['heat-well', 'reactor']),
+        ...lostCraft(context.state, 'reactor'),
+        ...explainPowerShortage(context),
+      ],
       otherwise: describeWeakPower(context, total, generation),
     });
   },

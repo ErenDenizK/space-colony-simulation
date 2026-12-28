@@ -4,6 +4,7 @@ import { clamp } from '../../math.ts';
 import { nitrogenFor } from '../air.ts';
 import { ageYears, living, structuresOf } from '../colony.ts';
 import { STRUCTURE_KINDS, STRUCTURE_TYPES } from '../content.ts';
+import { timeForWork } from '../crafts.ts';
 import { DISTANCE_SHARE, SECOND_DOOR_DAYS, WATCHER_SHARE, ruleOf } from '../rules.ts';
 import {
   DAYS_PER_YEAR,
@@ -67,7 +68,15 @@ function workOf(state: ColonyState, person: Person, effort: number): number {
   if (person.occupation === null || age < WORKING_AGE) return 0;
   const vigor = age > RETIREMENT_AGE ? 0.25 : age > 62 ? 0.75 : 1;
   const will = 0.65 + 0.45 * person.morale;
-  return WORK_DAYS_PER_STEP * vigor * person.health * will * effort * (0.55 + 0.55 * person.skill);
+  return (
+    WORK_DAYS_PER_STEP *
+    vigor *
+    person.health *
+    will *
+    effort *
+    (0.55 + 0.55 * person.skill) *
+    timeForWork(state, person)
+  );
 }
 
 /** Somebody with the days that they have left for building in one step. */
@@ -188,6 +197,7 @@ export const laborSystem: ColonySystem = {
     'rules',
     'air',
     'environment',
+    'load',
   ],
   writes: ['labor'],
   step(context) {

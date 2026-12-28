@@ -35,6 +35,7 @@ import {
   type Person,
   type Site,
 } from '../types.ts';
+import { careFactor } from '../crafts.ts';
 import { lonelyRisk, lossOf } from './ties.ts';
 import { OUTSIDE, WORKING_AGE, worksOutside } from './labor.ts';
 import { NO_CHILDREN } from './population.ts';
@@ -74,7 +75,7 @@ export function medicalCare(context: ColonyContext): number {
   const clinics = structuresOf(state, 'clinic').length;
   const people = living(state).length;
   const room = clamp((clinics * 160) / Math.max(1, people) + sickBay(state), 0, 1);
-  return clamp((0.35 + 0.65 * room) * state.labor.coverage.medic, 0, 1);
+  return clamp((0.35 + 0.65 * room) * state.labor.coverage.medic * careFactor(state), 0, 1);
 }
 
 /**
@@ -170,7 +171,17 @@ function placeOfAccident(
 export const healthSystem: ColonySystem = {
   id: 'health',
   purpose: 'Decides who falls ill, who recovers, and who dies, and of what.',
-  reads: ['clock', 'structures', 'projects', 'labor', 'shortages', 'rules', 'ties', 'environment'],
+  reads: [
+    'load',
+    'clock',
+    'structures',
+    'projects',
+    'labor',
+    'shortages',
+    'rules',
+    'ties',
+    'environment',
+  ],
   writes: ['people', 'society', 'ship', 'log'],
   step(context) {
     const { state, facts, experiment } = context;
@@ -323,7 +334,9 @@ function explainDeath(
   }
   const causes: EventCause[] = [];
   if (weakness > 0) causes.push(...shortageCause(state, 'food'), ...shortageCause(state, 'warmth'));
-  if (care < 0.5) causes.push({ fact: 'Too few medics and clinics are left for the sick.' });
+  const noMedicine = state.load?.noMedicine;
+  if (noMedicine != null && cause !== 'old age') causes.push({ event: noMedicine });
+  else if (care < 0.5) causes.push({ fact: 'Too few medics and clinics are left for the sick.' });
   if (cause === 'old age') {
     // Where no children came, every old death brings the end closer.
     const silence = eventsOf(state, 'milestone').find((event) => event.text === NO_CHILDREN);

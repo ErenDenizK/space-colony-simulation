@@ -1,5 +1,6 @@
 /** Air, water, food, and warmth: what is made, what is used, and who goes without. */
 
+import { blightFactor, harvestFactor } from '../crafts.ts';
 import { clamp } from '../../math.ts';
 import { dailyLeak, OXYGEN_PER_CUBIC_METER } from '../air.ts';
 import {
@@ -92,7 +93,8 @@ export function dailyHarvest(context: ColonyContext): number {
   for (const greenhouse of structuresOf(state, 'greenhouse')) {
     harvest += GREENHOUSE_FEEDS * FOOD_USE * (0.6 + 0.4 * greenhouse.condition);
   }
-  const healthy = 1 - (state.farm.blight?.share ?? 0);
+  const healthy =
+    (1 - (state.farm.blight?.share ?? 0) * blightFactor(state)) * harvestFactor(state);
   return harvest * lit * (0.25 + 0.75 * care) * knowledge * healthy;
 }
 
@@ -210,6 +212,7 @@ export const lifeSupportSystem: ColonySystem = {
     'air',
     'farm',
     'ship',
+    'load',
   ],
   writes: ['stocks', 'flows', 'site', 'people', 'society', 'shortages', 'log'],
   step(context) {
