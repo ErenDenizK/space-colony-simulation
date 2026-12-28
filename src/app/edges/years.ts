@@ -24,7 +24,7 @@ import { Film } from './film.ts';
 import { HandOnStrip } from './hand-on-strip.ts';
 import { knownOf, yearOf } from './meaning.ts';
 import { key, mark } from './parts.ts';
-import { BAR, type Room, edge, isStacked, LONGER } from './room.ts';
+import { BAR, EDGE, isNarrow, type Room } from './room.ts';
 import { Sentence } from './sentence.ts';
 import { Strip, between, type Frame, type Meant } from './strip.ts';
 
@@ -32,8 +32,8 @@ import { Strip, between, type Frame, type Meant } from './strip.ts';
 const BEFORE = 12;
 const AFTER = 14;
 /** Width of the row at rest, in pixels, and where the line lies in it. */
-const WIDTH = 288 + LONGER;
-const REST: Frame = { first: 158 + LONGER, last: WIDTH - AFTER, line: BAR / 2 };
+const WIDTH = 288;
+const REST: Frame = { first: 158, last: WIDTH - AFTER, line: BAR / 2 };
 /** The least width when it has unfolded, which a sentence needs, and the most. */
 const NARROWEST = 400;
 const WIDEST = 620;
@@ -166,7 +166,7 @@ export class Years {
   }
 
   private get place(): { left: number; top: number; x: number; y: number } {
-    return { left: edge.left, top: innerHeight - edge.bottom, x: 0, y: 1 };
+    return { left: EDGE, top: innerHeight - EDGE, x: 0, y: 1 };
   }
 
   // -------------------------------------------------------------------------
@@ -277,8 +277,8 @@ export class Years {
 
   /** A young colony has few years and few people to show, and gets a small glass. */
   private get width(): number {
-    if (isStacked()) return innerWidth - edge.left - edge.right;
-    const most = Math.min(WIDEST, this.tools() - APART - edge.left);
+    if (isNarrow()) return innerWidth - 2 * EDGE;
+    const most = Math.min(WIDEST, this.tools() - APART - EDGE);
     const width = lerp(NARROWEST, most, Math.min(1, this.strip.share / WIDE_FROM));
     return Math.min(Math.floor(most), Math.ceil(width / WIDER) * WIDER);
   }
@@ -340,14 +340,7 @@ export class Years {
   private get line(): { frame: Frame; bloom: number } {
     const { frame, bloom } = this.strip.placed;
     const { first, last, line } = frame;
-    return {
-      frame: {
-        first: edge.left + first,
-        last: edge.left + last,
-        line: edge.bottom + line,
-      },
-      bloom,
-    };
+    return { frame: { first: EDGE + first, last: EDGE + last, line: EDGE + line }, bloom };
   }
 
   // -------------------------------------------------------------------------
