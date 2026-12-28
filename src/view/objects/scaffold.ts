@@ -9,9 +9,17 @@
 
 import { RandomStream } from '../../core/random.ts';
 import type { Rgb } from '../look.ts';
-import { frameAround, laterAt, BARS, isLeftOut, THICK, wallsOf, type Frame, type Lot, type Wall } from './frame.ts';
+import { Acts, frameAround, laterAt, BARS, isLeftOut, THICK, wallsOf, type Frame, type Lot, type Wall } from './frame.ts';
 import type { ObjectMesh, ObjectModel } from './model.ts';
-import { outOfPlane, Raising, reached, type RaisedModel, type Turn } from './raising.ts';
+import {
+  MOST_ACTS,
+  outOfPlane,
+  Raising,
+  reached,
+  type PieceModel,
+  type RaisedModel,
+  type Turn,
+} from './raising.ts';
 import type { Point, Shape } from './shape.ts';
 
 /** Bars over the way through a gate are higher than this, in meters. */
@@ -57,45 +65,129 @@ export function scaffoldCount(): number {
 /** The frame that a scaffold and its cloth have in common. */
 export const frameOf = (number: number): Frame => frames[number]!;
 
-/** What the scaffold and the cloth have in common. */
-export function raisedModel(
-  draw: (raising: Raising, isFine: boolean) => void,
-  { lamps = [], windows = [] }: Partial<Pick<ObjectModel, 'lamps' | 'windows'>> = {},
-): RaisedModel {
-  const drawn = [true, false].map((isFine) => ({
+/** Lets `draw` make all parts of something, once with all that is fine, or as a plain one. */
+const raisedBy = (draw: (raising: Raising, isFine: boolean) => void, isFine: boolean): Raising => {
+  const raising = new Raising();
+  draw(raising, isFine);
+  raising.build();
+  return raising;
+};
+type Lit = Partial<Pick<ObjectModel, 'lamps' | 'windows'>>;
+
+/** A model of a fine mesh and a plain one, each of which is made when somebody asks for it. */
+function modelBy(make: (isFine: boolean) => ObjectMesh, lit: Lit): PieceModel {
+  const levels = [true, false].map((isFine) => ({
     error: isFine ? 0 : 0.1,
     mesh: null as ObjectMesh | null,
-    raising: null as Raising | null,
     request(): void {
-      if (this.mesh) return;
-      this.raising = new Raising();
-      draw(this.raising, isFine);
-      this.mesh = this.raising.build();
+      this.mesh ??= make(isFine);
     },
   }));
   // Whoever asks for the size of a thing may never see it, and a far eye needs only the plain one.
-  const plain = drawn[1]!;
+  const plain = levels[1]!;
   plain.request();
   const { boundingBox: box } = plain.mesh!.geometry.computeBoundingBox() ?? plain.mesh!.geometry;
   return {
     width: 2 * Math.max(-box!.min.x, box!.max.x),
     depth: 2 * Math.max(-box!.min.z, box!.max.z),
     height: box!.max.y,
-    ...{ levels: drawn, lamps, windows, stands: [], outside: null, hosted: false },
+    ...{ levels, lamps: [], windows: [], stands: [], outside: null, hosted: false },
     ...{ joints: null, door: null },
-    stirs: (before, now) => {
-      plain.request();
-      return plain.raising!.stirs(before, now);
-    },
+    ...lit,
     forget: () => {
-      for (const level of drawn) level.mesh = level.raising = null;
+      for (const level of levels) level.mesh = null;
     },
   };
 }
 
+/** What the scaffold and the cloth have in common. `drawn` gives its parts, fine or plain. */
+export function raisedModel(drawn: (isFine: boolean) => Raising, lit: Lit = {}): RaisedModel {
+  const known = new Map<boolean, Raising>();
+  const of = (isFine: boolean): Raising => {
+    const raising = known.get(isFine) ?? drawn(isFine);
+    known.set(isFine, raising);
+    return raising;
+  };
+  const model = modelBy((isFine) => of(isFine).build(), lit);
+  return {
+    ...model,
+    acts: of(false).acts,
+    stirs: (before, now) => of(false).stirs(before, now),
+    forget: () => {
+      known.clear();
+      model.forget();
+    },
+  };
+}
+
+/** The same for what is made on its own and has no pieces. */
+export const raisedAlone = (draw: (raising: Raising, isFine: boolean) => void): RaisedModel =>
+  raisedModel((isFine) => raisedBy(draw, isFine));
+
+/** People work at no more than so many sites at once, and at each of them with poles and cloth. */
+const SITES_KEPT = 4;
+
+/**
+ * Keeps what was drawn for the last few sites where people build act by act. Every bar and every
+ * strip that somebody has in their hands is cut out of that, whether the whole is seen or not.
+ */
+export class Drawings {
+  private readonly kept = new Map<string, Raising>();
+  private readonly draw: (frame: Frame, raising: Raising, isFine: boolean) => void;
+
+  constructor(draw: (frame: Frame, raising: Raising, isFine: boolean) => void) {
+    this.draw = draw;
+  }
+
+  of(number: number, isFine: boolean): Raising {
+    const frame = frameOf(number);
+    const key = `${number} ${isFine}`;
+    const raising =
+      this.kept.get(key) ?? raisedBy((one, fine) => this.draw(frame, one, fine), isFine);
+    if (!frame.isInActs) return raising;
+    // The last one that somebody has asked for comes last, and the first one goes.
+    this.kept.delete(key);
+    this.kept.set(key, raising);
+    if (this.kept.size > 2 * SITES_KEPT) this.kept.delete(this.kept.keys().next().value!);
+    return raising;
+  }
+}
+
+const scaffolds = new Drawings((frame, raising, isFine) =>
+  new Builder(frame, raising, isFine).build(),
+);
+
 /** The poles, what ties them together, and everything that lies around such a place. */
-export function scaffoldFrame(number: number): ObjectModel {
-  return raisedModel((raising, isFine) => new Builder(frameOf(number), raising, isFine).build());
+export const scaffoldFrame = (number: number): RaisedModel =>
+  raisedModel((isFine) => scaffolds.of(number, isFine));
+
+/**
+ * One act of the work on a scaffold alone, which is drawn apart from all that stands already. The
+ * number of a version holds that of the scaffold and that of the act.
+ */
+export const actVariant = (number: number, act: number): number => number * MOST_ACTS + act;
+/** What goes up in one act alone, out of the drawing of the whole. */
+export const actModel = (drawings: Drawings, variant: number, lit: Lit): PieceModel =>
+  modelBy(
+    (isFine) =>
+      drawings.of(Math.floor(variant / MOST_ACTS), isFine).cutAct(variant % MOST_ACTS),
+    lit,
+  );
+
+/** Most bars of one act, and the version of one of them, see `actVariant`. */
+export const MOST_STICKS = 24;
+export const stickVariant = (number: number, act: number, stick: number): number =>
+  actVariant(number, act) * MOST_STICKS + stick;
+/** One bar of a scaffold alone, as somebody carries it. */
+export function scaffoldStick(variant: number): PieceModel {
+  const act = Math.floor(variant / MOST_STICKS);
+  return modelBy(
+    (isFine) =>
+      scaffolds
+        .of(Math.floor(act / MOST_ACTS), isFine)
+        .cutStick(act % MOST_ACTS, variant % MOST_STICKS),
+    {},
+  );
 }
 
 interface Pole extends Turn {
@@ -111,6 +203,7 @@ class Builder {
   private readonly round: number;
   /** The top of each pole and when it goes up, by the number of its crossing. */
   private readonly poled = new Map<number, Pole>();
+  private readonly acts: Acts | null;
 
   constructor(frame: Frame, raising: Raising, isFine: boolean) {
     this.frame = frame;
@@ -119,12 +212,15 @@ class Builder {
     this.raising = raising;
     this.isFine = isFine;
     this.round = isFine ? 7 : 4;
+    this.acts = frame.isInActs ? new Acts(frame) : null;
   }
 
   build(): void {
     this.poles();
     this.across();
     this.roof();
+    // People walk around such a site with all that they need, and put things up from the ground.
+    if (this.acts) return;
     const decks = this.decks();
     this.hoist(decks);
     this.supplies(decks);
@@ -170,6 +266,7 @@ class Builder {
         const isCorner = line === 0 || line === wall.fields;
         // Two walls share the pole at a corner.
         if (poled.has(node)) return;
+        if (this.acts) this.raising.act = this.acts.pole(wall, line);
         const top = wall.high(line) + random.between(0.2, isCorner ? 1 : 0.55);
         const place = wall.at(along, 0, POLE_OUT);
         if (isCorner) {
@@ -190,6 +287,7 @@ class Builder {
       const pastEnd = (line: number): number => (line === wall.inner ? -0.05 : 0.15);
       for (let field = 0; field < fields; field += 1) {
         const [from, to] = [lines[field]!, lines[field + 1]!];
+        if (this.acts) raising.act = this.acts.bars(wall, field);
         const levels = Math.max(1, Math.floor((wall.low(field) - 0.25) / BARS));
         for (let level = 1; level <= levels; level += 1) {
           const y = level * BARS;
@@ -236,6 +334,7 @@ class Builder {
       }
       // One long bar carries the edge of the roof.
       for (let field = 0; field < fields; field += 1) {
+        if (this.acts) raising.act = this.acts.bars(wall, field);
         raising.shape.use(this.wood);
         raising.bar(
           Math.max(
@@ -270,6 +369,7 @@ class Builder {
         isAlongX ? !isLeftOut(frame, step, other) : !isLeftOut(frame, other, step),
       );
     for (let line = 1; line + 1 < lines.length; line += 1) {
+      if (this.acts) raising.act = this.acts.roof(line, lines[line]!, isAlongX);
       const over = steps.flatMap((_, step) =>
         isCovered(line, step - 1) || isCovered(line, step) ? [step] : [],
       );
