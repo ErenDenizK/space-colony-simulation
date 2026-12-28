@@ -1,0 +1,12 @@
+{"name":"Maren","worldMs":5425,"runMs":86,"outcome":{"kind":"alive","day":7300,"event":235},"structures":34}
+a-000 {"ms":107,"eye":[-84313,12219,1767],"star":0.1,"clock":0.733,"rain":9.1,"error":0,"triangles":3611932,"calls":443,"textures":15}
+a-030 {"ms":96,"eye":[-84313,12219,1767],"star":0.07,"clock":0.737,"rain":1.2,"error":0,"triangles":3426845,"calls":396,"textures":15}
+{"name":"Undine","worldMs":2689,"runMs":68,"outcome":{"kind":"alive","day":2920,"event":113},"structures":59}
+b-000 {"ms":27,"eye":[3169,34164,-28075],"star":0.14,"clock":0.725,"rain":8.4,"error":0,"triangles":1371025,"calls":128,"textures":15}
+b-030 {"ms":67,"eye":[3768,34164,-28000],"star":0.1,"clock":0.733,"rain":0.2,"error":0,"triangles":1118988,"calls":127,"textures":15}
+{"name":"Veduras","worldMs":3161,"runMs":83,"outcome":{"kind":"alive","day":4380,"event":230},"structures":62}
+c-000 {"ms":90,"eye":[7796,35589,28367],"star":0.34,"clock":0.694,"rain":0,"error":0,"triangles":3116710,"calls":266,"textures":15}
+c-030 {"ms":91,"eye":[6971,35589,28581],"star":0.23,"clock":0.711,"rain":0,"error":0,"triangles":3041789,"calls":243,"textures":15}
+{"name":"Monyn","worldMs":5330,"runMs":66,"outcome":{"kind":"alive","day":2920,"event":167},"structures":65}
+d-000 {"ms":171,"eye":[33219,40794,6168],"star":0.16,"clock":0.5,"rain":55.5,"error":0,"triangles":3128071,"calls":726,"textures":15}
+d-030 {"ms":213,"eye":[33219,40794,6168],"star":0.16,"clock":0.5,"rain":0,"error":0,"triangles":3037983,"calls":726,"textures":15}
