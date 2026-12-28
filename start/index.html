@@ -1,0 +1,474 @@
+<!doctype html>
+<!--
+  The page from which Eren enters a build. It is the only one in Turkish. `tools/publish.ts` lays it beside
+  each build, and writes the names of its files into the places of ENTRY, BUILD, and the two fonts.
+-->
+<html lang="tr">
+  <head>
+    <meta charset="utf-8" />
+    <title>Space colony simulation</title>
+    <meta name="robots" content="noindex" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <style id="start-style">
+      @font-face {
+        font-family: 'Atkinson Start';
+        font-weight: 200 800;
+        src: url('./assets/atkinson-hyperlegible-next-latin-wght-normal.woff2') format('woff2');
+        unicode-range: U+0000-00FF, U+0131, U+2000-206F, U+20AC;
+      }
+      @font-face {
+        font-family: 'Atkinson Start';
+        font-weight: 200 800;
+        src: url('./assets/atkinson-hyperlegible-next-latin-ext-wght-normal.woff2') format('woff2');
+        unicode-range: U+0100-0130, U+0132-02BA, U+1E00-1EFF;
+      }
+      :root {
+        --ground: #0c0d10;
+        --text: #ecebe7;
+        --quiet: #a7a7a3;
+        --line: #26282d;
+        --lamp: #f3c779;
+      }
+      * {
+        box-sizing: border-box;
+        margin: 0;
+      }
+      body {
+        background: var(--ground);
+        color: var(--text);
+        font:
+          400 16px/1.5 'Atkinson Start',
+          system-ui,
+          sans-serif;
+        -webkit-text-size-adjust: 100%;
+      }
+      #start {
+        max-width: 1160px;
+        margin: 0 auto;
+        padding: 36px max(28px, env(safe-area-inset-right)) 48px
+          max(28px, env(safe-area-inset-left));
+      }
+      h1 {
+        font-size: 28px;
+        font-weight: 640;
+        line-height: 1.2;
+        letter-spacing: -0.01em;
+      }
+      .lead {
+        margin-top: 8px;
+        color: var(--quiet);
+        max-width: 62ch;
+        text-wrap: pretty;
+      }
+      .places {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 28px 20px;
+        margin-top: 26px;
+        padding: 0;
+        list-style: none;
+      }
+      .place {
+        color: inherit;
+        text-decoration: none;
+        display: block;
+        width: 100%;
+        border-radius: 10px;
+        -webkit-tap-highlight-color: transparent;
+      }
+      .place img {
+        display: block;
+        width: 100%;
+        height: auto;
+        aspect-ratio: 16 / 10;
+        object-fit: cover;
+        border-radius: 10px;
+        background: #17191d;
+        transition: filter 0.2s;
+      }
+      .place .name {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        gap: 12px;
+        margin-top: 11px;
+        font-weight: 640;
+        font-size: 17px;
+      }
+      .place .year {
+        font-weight: 400;
+        font-size: 14px;
+        color: var(--quiet);
+        white-space: nowrap;
+      }
+      .place .what {
+        display: block;
+        margin-top: 2px;
+        color: var(--quiet);
+        font-size: 15px;
+        line-height: 1.45;
+        text-wrap: pretty;
+      }
+      .place:hover img {
+        filter: brightness(1.09);
+      }
+      .place:active img {
+        filter: brightness(0.9);
+      }
+      :focus-visible {
+        outline: 2px solid var(--lamp);
+        outline-offset: 4px;
+      }
+      .own {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        column-gap: 20px;
+        align-items: center;
+        margin-top: 30px;
+      }
+      .own img {
+        grid-column: span 2;
+        aspect-ratio: 3 / 1;
+        object-position: 50% 0;
+      }
+      .own .name {
+        margin-top: 0;
+      }
+      .inside {
+        margin-top: 38px;
+        padding-top: 24px;
+        border-top: 1px solid var(--line);
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 28px 20px;
+      }
+      h2 {
+        font-size: 17px;
+        font-weight: 640;
+      }
+      .inside ul {
+        grid-column: span 2;
+        list-style: none;
+        padding: 0;
+        display: grid;
+        gap: 9px;
+      }
+      .inside li {
+        display: grid;
+        grid-template-columns: 11em minmax(0, 1fr);
+        gap: 14px;
+        font-size: 15px;
+      }
+      .inside li b {
+        font-weight: 640;
+      }
+      .inside li span,
+      .aside p {
+        color: var(--quiet);
+      }
+      .aside {
+        font-size: 15px;
+        display: grid;
+        gap: 12px;
+        align-content: start;
+      }
+      .aside label {
+        display: flex;
+        gap: 11px;
+        align-items: flex-start;
+        padding: 6px 0;
+        cursor: pointer;
+      }
+      .aside input {
+        width: 20px;
+        height: 20px;
+        margin: 1px 0 0;
+        flex: none;
+        accent-color: var(--lamp);
+      }
+      @media (max-width: 760px) {
+        .places {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        .own,
+        .inside {
+          grid-template-columns: minmax(0, 1fr);
+          row-gap: 11px;
+        }
+        .own img,
+        .inside ul {
+          grid-column: auto;
+        }
+      }
+      @media (max-width: 500px) {
+        #start {
+          padding-left: 18px;
+          padding-right: 18px;
+        }
+        .places {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .inside li {
+          grid-template-columns: minmax(0, 1fr);
+          gap: 0;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main id="start" hidden>
+      <h1>Nereye gitmek istersiniz?</h1>
+      <p class="lead">
+        Altı gezegende birer kasaba yıllardır ayakta. Birini seçin; program orada açılır, göz
+        yörüngeden kasabaya iner ve zaman siz başlatana kadar durur.
+      </p>
+      <ul class="places"></ul>
+      <a class="place own" data-place="kendi">
+        <img src="./start/kendi.jpg" width="1200" height="500" alt="" />
+        <span>
+          <span class="name">Kendi gezegeniniz</span>
+          <span class="what"
+            >Program baştan açılır. Alttaki sıradan bir dünya seçin. Sol üstteki ada dokunursanız
+            değerlerini değiştirirsiniz. Sonra “Settle here” ile insanları indirin.</span
+          >
+        </span>
+      </a>
+      <section class="inside">
+        <ul aria-label="İçeride ne nerede">
+          <li>
+            <b>Sürüklemek</b
+            ><span
+              >Yer değiştirir. İki parmakla yaklaşır ve dönersiniz. Farede tekerlek yaklaştırır, sağ
+              tuş döndürür.</span
+            >
+          </li>
+          <li>
+            <b>Eve, insana dokunmak</b><span>Kim olduğunu ve başından ne geçtiğini gösterir.</span>
+          </li>
+          <li>
+            <b>Sol alt</b
+            ><span>Üçgen yılları başlatır ve durdurur. Çizgiden istediğiniz yıla gidersiniz.</span>
+          </li>
+          <li><b>Sağ alt</b><span>Uzaklık: sistem, gezegen, kasaba, pencere.</span></li>
+          <li>
+            <b>Alt orta</b
+            ><span
+              >Üç araç: başka bir gözle görmek (See), müdahale etmek (Step in), “ya öyle olmasaydı”
+              diye sormak (What if).</span
+            >
+          </li>
+          <li><b>Üst orta</b><span>“Yerler” bu sayfaya döndürür.</span></li>
+        </ul>
+        <div class="aside">
+          <p>Programın içindeki yazılar şimdilik İngilizce. İlk açılış bir dakikayı bulabilir.</p>
+          <label
+            ><input type="checkbox" id="light" /><span
+              >Hafif görüntü. Takılırsa bunu işaretleyip yeniden girin.</span
+            ></label
+          >
+          <p>Gözünüze çarpan her şeyi, küçük de olsa, yeri ve yılıyla sohbete yazın.</p>
+          <p>Sürüm BUILD</p>
+        </div>
+      </section>
+    </main>
+    <script>
+      (() => {
+        'use strict';
+        const ENTRY = './assets/ENTRY.js';
+        /**
+         * What each card puts into the address. `still` is the year that is shown, with the years at
+         * rest. `hour` keeps the light in which the planet was reached, or else evening falls.
+         * `light` is an hour of our own, given to the program once the colony stands.
+         */
+        const PLACES = [
+          {
+            id: 'trappist',
+            name: 'TRAPPIST-1e',
+            what: 'Kıyıda küçük bir kasaba. Yıldız ne doğar ne batar; ışık hep akşam ışığı.',
+            planet: 'trappist-1e',
+            seed: 4,
+            still: 40,
+          },
+          {
+            id: 'maren',
+            name: 'Maren',
+            what: 'Deniz ile yanardağ arasında. Çizgili dev gezegen gökte hep aynı yerde.',
+            planet: 'maren',
+            seed: 1,
+            still: 30,
+            hour: 'kept',
+            light: 0.7325,
+          },
+          {
+            id: 'titan',
+            name: 'Titan',
+            what: 'Turuncu pus ve kalın hava. Basınç giysisi gerekmez; öldüren soğuk.',
+            planet: 'titan',
+            seed: 1,
+            still: 40,
+            hour: 'kept',
+          },
+          {
+            id: 'undine',
+            name: 'Undine',
+            what: 'Kıyısı olmayan bir deniz. Kasaba suyun üstünde yüzer.',
+            planet: 'undine',
+            seed: 1,
+            still: 30,
+          },
+          {
+            id: 'yildizsiz',
+            name: 'Yıldızsız gezegen',
+            what: 'Güneşi yok. Tek ışık pencerelerde ve yıldızlarda.',
+            planet: 'starless',
+            seed: 1,
+            still: 40,
+          },
+          {
+            id: 'orver',
+            name: 'Orver',
+            what: 'Programın kurayla çizdiği bir gezegen. Yıldız ufkun hemen üstünde asılı.',
+            planet: 'r123',
+            seed: 4,
+            still: 40,
+          },
+          { id: 'kendi', name: 'Kendi gezegeniniz' },
+        ];
+        /** The address of a place. The program reads all of it but `yer`, which names the card. */
+        function linkTo(place, isLight) {
+          const asked = new URLSearchParams({ yer: place.id, ui: 'edges' });
+          if (isLight) asked.set('quality', 'low');
+          if (new URLSearchParams(location.search).has('numbers')) asked.set('numbers', 'yes');
+          if (place.planet) {
+            for (const name of ['planet', 'seed', 'still', 'hour'])
+              if (place[name] !== undefined) asked.set(name, place[name]);
+            asked.set('settle', 'yes');
+          }
+          return `?${asked}`;
+        }
+
+        /** A small key at the upper edge, in a tree of its own, so that no style of the program reaches it. */
+        function wayBack(place) {
+          const host = document.createElement('div');
+          host.id = 'way-back';
+          const root = host.attachShadow({ mode: 'open' });
+          root.innerHTML = `
+            <style>
+              :host { position: fixed; z-index: 3; top: max(14px, env(safe-area-inset-top)); left: 50%; translate: -50% 0; transition: opacity 0.4s; }
+              :host(.away) { opacity: 0; pointer-events: none; }
+              a { box-sizing: border-box; text-decoration: none; height: 30px; padding: 0 12px 0 9px; display: flex; align-items: center; gap: 5px; border-radius: 15px;
+                font: 460 12px/1 'Atkinson Hyperlegible Next Variable', system-ui, sans-serif; color: rgb(255 255 255 / 0.78); background: rgb(12 13 16 / 0.42); position: relative; }
+              a::after { content: ''; position: absolute; inset: -8px -6px; }
+              a:hover { color: #fff; background: rgb(12 13 16 / 0.66); }
+              a:focus-visible { outline: 2px solid #f3c779; outline-offset: 2px; }
+              p { position: absolute; top: 44vh; left: 50%; translate: -50% 0; margin: 0; width: min(90vw, 30em); text-align: center; pointer-events: none;
+                font: 400 15px/1.5 system-ui, sans-serif; color: rgb(255 255 255 / 0.72); }
+            </style>
+            <a href="?" title="Yerler sayfasına dön"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.5 2 3.5 6l4 4" /></svg>Yerler</a>
+            <p role="status" lang="tr"></p>`;
+          document.body.append(host);
+          // It draws back with the pieces of the program: while somebody only watches, and in the film.
+          const { classList } = document.documentElement;
+          new MutationObserver(() =>
+            host.classList.toggle(
+              'away',
+              classList.contains('quietly') || classList.contains('filming'),
+            ),
+          ).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+          // In the middle, unless the readings in the corner need that room.
+          const stand = () => {
+            const corner = document.querySelector('.corner');
+            const free = (corner?.getBoundingClientRect().right ?? 0) + 8;
+            host.style.left = `${Math.round(Math.max(innerWidth / 2, free + root.querySelector('a').offsetWidth / 2))}px`;
+          };
+          const seen = new ResizeObserver(stand);
+          addEventListener('resize', stand);
+          const come = setInterval(() => {
+            const corner = document.querySelector('.corner');
+            if (!corner) return;
+            clearInterval(come);
+            for (const node of [corner, ...corner.querySelectorAll('*')]) seen.observe(node);
+          }, 200);
+          const words = root.querySelector('p');
+          words.textContent = place.planet ? `${place.name} hazırlanıyor…` : 'Hazırlanıyor…';
+          return words;
+        }
+
+        const until = (isTrue) =>
+          new Promise((done) => {
+            const look = setInterval(() => {
+              if (!isTrue()) return;
+              clearInterval(look);
+              done();
+            }, 100);
+          });
+
+        async function open(place) {
+          document.querySelector('#start').remove();
+          document.querySelector('#start-style').remove();
+          document.documentElement.lang = 'en';
+          document.documentElement.style.background = '#000';
+          const canvas = document.createElement('canvas');
+          canvas.id = 'view';
+          canvas.setAttribute('aria-label', 'The planet and its settlement');
+          document.body.prepend(canvas);
+          const words = wayBack(place);
+          try {
+            await import(ENTRY);
+            const { visit, ready } = window.page;
+            await until(() => visit.worldReady);
+            words.textContent = '';
+            const { options } = visit;
+            if (!options.has('still')) return;
+            await until(() => visit.run && ready());
+            if (place.light !== undefined) visit.chooseHour(place.light);
+            // With `still`, the eye stays in orbit. This is what the key of the town does.
+            if (!options.has('if') && !options.has('life')) visit.goTo('town');
+            // The next landing of this visit begins at its beginning, as anywhere else.
+            options.delete('still');
+            options.delete('hour');
+          } catch (error) {
+            console.error(error);
+            words.textContent =
+              'Program bu tarayıcıda açılamadı. 3B çizim (WebGL 2) gerekiyor. Başka bir tarayıcıyla deneyin.';
+          }
+        }
+
+        const known = PLACES.find(
+          ({ id }) => id === new URLSearchParams(location.search).get('yer'),
+        );
+        if (known) {
+          void open(known);
+          return;
+        }
+        const list = document.querySelector('.places');
+        for (const { id, name, what, planet, still } of PLACES) {
+          if (!planet) continue;
+          const item = document.createElement('li');
+          item.innerHTML = `<a class="place" data-place="${id}"><img src="./start/${id}.jpg" width="960" height="600" alt="" /><span class="name">${name}<span class="year">${still}. yıl</span></span><span class="what">${what}</span></a>`;
+          list.append(item);
+        }
+        const light = document.querySelector('#light');
+        const aim = () => {
+          for (const card of document.querySelectorAll('[data-place]'))
+            card.href = linkTo(
+              PLACES.find(({ id }) => id === card.dataset.place),
+              light.checked,
+            );
+        };
+        try {
+          light.checked = localStorage.getItem('light-picture') === 'yes';
+        } catch {}
+        light.addEventListener('change', () => {
+          try {
+            localStorage.setItem('light-picture', light.checked ? 'yes' : 'no');
+          } catch {}
+          aim();
+        });
+        aim();
+        document.querySelector('#start').hidden = false;
+      })();
+    </script>
+  </body>
+</html>
