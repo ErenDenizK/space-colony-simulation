@@ -644,10 +644,13 @@ export class ColonyView {
     return this.colonies[0]?.isHidden(person) ?? false;
   }
 
+  /** Whether a house stands in every future that is shown. */
+  private readonly inAll = (house: number): boolean =>
+    this.colonies.every((colony) => colony.rowOf(house) !== null);
+
   /** Points the way down at one window, which has to stand in every future that is shown. */
   private aim(): void {
-    const inAll = (house: number): boolean =>
-      this.colonies.every((colony) => colony.rowOf(house) !== null);
+    const { inAll } = this;
     // A window that the eye already goes to stays the one, even if another future joins it.
     let from = this.colonies.find((colony) => colony.house !== null && inAll(colony.house));
     let chosen = from?.target ?? null;
@@ -804,9 +807,12 @@ export class ColonyView {
   retarget(another = false): void {
     const { lead } = this;
     if (lead?.target) {
-      // Whoever has seen every home starts over.
-      if (this.visited.size >= lead.litHomes) this.visited.clear();
       if (another) this.visited.add(lead.house!);
+      // Whoever has seen every home starts over.
+      if (!lead.hasNew(this.visited, this.inAll)) {
+        this.visited.clear();
+        if (another) this.visited.add(lead.house!);
+      }
     }
     const before = this.leftBehind;
     const house = lead?.house ?? null;

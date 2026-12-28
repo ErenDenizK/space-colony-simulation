@@ -1974,6 +1974,28 @@ export class ShownColony {
     return found;
   }
 
+  /** Whether the eye could go to a house: one that stands, and that suits whoever asks. */
+  private isHome(row: number, suits: (structure: number) => boolean): boolean {
+    const { kind, structure } = this.plan.placements[row]!;
+    const stands = kind === 'house' && this.growthOf(row) >= 1 && suits(structure!);
+    return stands && !this.isTakenApart(structure);
+  }
+
+  private isLit(row: number): boolean {
+    return (this.due[row * MAX_LAMPS] ?? 0) > 0;
+  }
+
+  /** Whether there is a lit window that somebody who knows the `visited` houses has not seen. */
+  hasNew(visited: ReadonlySet<number>, suits: (structure: number) => boolean): boolean {
+    return this.plan.placements.some(
+      ({ structure }, row) =>
+        this.isHome(row, suits) &&
+        this.isLit(row) &&
+        !visited.has(structure!) &&
+        !this.isUnderCloth(row),
+    );
+  }
+
   /**
    * Picks a lit front window with a free view, so that the eye can come close.
    * Once nobody is left, it prefers a home of the last people alive.
@@ -1983,17 +2005,16 @@ export class ShownColony {
     visited: ReadonlySet<number>,
     suits: (structure: number) => boolean = () => true,
   ): TargetWindow | null {
-    const { plan, due: lights } = this;
+    const { plan } = this;
     const { planet, facts } = this.place;
     const stands = (row: number): boolean => this.growthOf(row) >= 1;
     const star = facts.star
       ? starDirection(planet.parameters, facts, this.clock)
       : new Vector3(0, -1, 0);
-    const rated: { row: number; score: number }[] = [];
+    const rated: { row: number; score: number; isNew: boolean }[] = [];
     plan.placements.forEach((p, row) => {
-      if (p.kind !== 'house' || !stands(row) || !suits(p.structure!)) return;
-      if (this.isTakenApart(p.structure)) return;
-      const lit = (lights[row * MAX_LAMPS] ?? 0) > 0;
+      if (!this.isHome(row, suits)) return;
+      const lit = this.isLit(row);
       const sin = Math.sin(p.heading);
       const cos = Math.cos(p.heading);
       let blocked = 0;
@@ -2030,12 +2051,14 @@ export class ShownColony {
         facing * 2 +
         shade * 1.5 -
         Math.hypot(p.x, p.z) * 0.002;
-      rated.push({ row, score });
+      rated.push({ row, score, isNew: visited.size > 0 && lit && !visited.has(p.structure!) });
     });
     // Before a house at work, the eye would end at bare cloth.
     const open = rated.filter(({ row }) => !this.isUnderCloth(row));
     if (open.length > 0) rated.splice(0, rated.length, ...open);
-    rated.sort((a, b) => b.score - a.score);
+    // Where every home stands behind another, a poor view of a new one is still worth more than the
+    // best view of one that the visitor has seen.
+    rated.sort((a, b) => Number(b.isNew) - Number(a.isNew) || b.score - a.score);
     // Of the best ones, the eye takes the first that it can reach. On the ground, it always can.
     const reached = plan.aloft
       ? rated.slice(0, 12).find(({ row }) => this.bendTo(row) !== null)
