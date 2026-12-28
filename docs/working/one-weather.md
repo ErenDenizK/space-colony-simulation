@@ -134,6 +134,8 @@ A stranger looked at the films, and a doubter ran the parts without a card. What
 - **Bright lines ran around thin clouds,** because their rims stood in full light. And **the sea had a dark edge of stairs,** because mist was measured from the bed of the sea.
 - **Eight loved frames were gray.** They stand on clear days close by now, see [the choice](../look/choice.md).
 
+The same walk through the built page costs what it did after the first round: 10 pictures a second in the first days, 10 in the street, 37 on the way up to space, and 53 MB more on the card than before step 2.
+
 One finding was no fault of the weather: **a morning that turned to night** for five pictures is an eclipse by the giant of Maren. It lasts 1.8 hours, or 36 seconds at a week an hour, and its light goes and comes within a few seconds.
 
 **How often the star is hidden** on calm days, over the hours of day: 30 percent on Maren and 46 percent on TRAPPIST-1e. On Maren, the longest gray spell at noon was 6.3 days, which is 54 minutes for a visitor. Whether a town should be gray that often is a question for Eren. One rule for all worlds could make clouds less likely over towns outside of storms.
