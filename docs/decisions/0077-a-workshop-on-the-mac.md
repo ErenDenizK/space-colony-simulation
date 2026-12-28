@@ -9,13 +9,13 @@ The lead works in the cloud, on four cores and without a graphics card. Six smal
 
 ## Decision
 
-A small program, `tools/workshop.ts serve`, runs on the Mac. It takes jobs from one branch, does them in worktrees of its own, and puts the results on another. `tools/shoot.ts`, `tools/lots.ts`, and `tools/look/loved.ts` ask it by themselves when a session in the cloud runs them, and draw on their own machine when it does not answer. It also runs tests and compiles the shaders.
+A small program, `tools/workshop.ts serve`, runs on the Mac. It takes jobs from one branch, does them in worktrees of its own, and puts the results on another. `tools/shoot.ts`, `tools/lots.ts`, and `tools/look/loved.ts` ask it by themselves when a session in the cloud runs them, and draw on their own machine when it does not answer. It also runs tests, compiles the shaders, and walks through the built page.
 
 ## Reasons
 
 - **No session has to read anything.** Drawing is work for a machine. Only looking at the result is not.
 - **Git is the one road that both sides already have.** It needs no account, no open port, and no new package.
-- **It runs three things and no other.** A job names one of them, with a list of pictures or test files. It cannot hold a command.
+- **It runs a few things and no other.** A job names one of them, with a list of pictures or test files, or the options of a walk. It cannot hold a command.
 
 What spoke for the other way, a second session that only starts what it is sent, is that nothing keeps running on the Mac. But each job would still wake it, and it would read its whole conversation each time.
 
@@ -25,7 +25,7 @@ What spoke for the other way, a second session that only starts what it is sent,
 - The code of a job runs on the Mac. So whoever may push to this repository may run code there. The lead cannot see that list, so Eren checks it before the start. Close the workshop before anybody else gets that right.
 - The two branches grow with each job. The cloud cannot delete branches. Delete both on GitHub now and then, while the workshop is closed. The next job makes them anew.
 - Pictures from the Mac and from the cloud differ a little. Both sides of a pair come from the same machine.
-- Times of frames are never measured while the workshop works. So it closes for that, and for up to a quarter of an hour after it has closed, jobs wait in line for it instead of being drawn in the cloud, which takes as long and slows down everybody there.
+- Times of frames are never measured while the workshop does something else. A walk through the built page (`tools/flow.ts`), its fourth kind of job since the night of 27 December, waits until everything before it is done, and everything after it waits for the walk. For other measurements it closes, and for up to a quarter of an hour after it has closed, jobs wait in line for it instead of being drawn in the cloud, which takes as long and slows down everybody there.
 - It ends with the Mac or with `node tools/workshop.ts stop`, and does not start by itself. It takes no job below half a charge without a plug.
 
 ## What it brought
