@@ -28,6 +28,11 @@ export interface Face {
   readonly secondsPerMoment?: number;
   /** How far one planet has left, or the next one has come, after a share of the time for it. */
   slideShare?(passed: number, isLeaving: boolean): number;
+  /**
+   * Draws once behind a still picture what the browser would otherwise learn to draw while somebody watches.
+   * Resolves when that is done.
+   */
+  rehearse?(cover: HTMLElement): Promise<void>;
   /** Another planet has been chosen. `words` is what the page says to somebody new there. */
   showPlanet(words: string): void;
   /** What follows from the values of the planet has changed. */
