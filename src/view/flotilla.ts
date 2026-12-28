@@ -147,29 +147,17 @@ export class Flotilla {
   }
 
   /**
-   * Where an eye is that rides with the town. That of the film rides with the raft that it visits, or
-   * with its place at the lookout, and not with each raft that it flies over. Neighbors are meters
-   * apart in a high sea, and the eye would jump at every edge. A free one stands beside what it looks
-   * at, and rides with that, so the middle of its picture is still. High above the town, nothing
-   * lifts either.
+   * Where an eye is that rides with the town. That of the film stands over the raft that it visits. A
+   * free one stands beside what it looks at, and rides with that, so the middle of its picture is
+   * still. High above the town, nothing lifts either.
    */
-  aboard(eye: Pick<EyePose, 'position' | 'hand' | 'ridesWith'>): Vector3 {
-    const { position, hand, ridesWith } = eye;
+  aboard({ position, hand }: Pick<EyePose, 'position' | 'hand'>): Vector3 {
     const { x, y, z } = position;
     if (hand) {
       const lift =
         smoothstep(HELD.from, HELD.to, hand.size) *
         liftAround(this.planes, this.fleet.front, hand.focus);
       return new Vector3(x, y + lift, z);
-    }
-    if (ridesWith) {
-      const moved = position.clone();
-      const low = smoothstep(BOARDS.from, BOARDS.to, y);
-      for (const { at, share } of low > 0 ? ridesWith : []) {
-        const now = new Vector3(...riddenAt(this.planes, this.fleet.front, at.x, at.y, at.z));
-        moved.addScaledVector(now.sub(at), share * low);
-      }
-      return moved;
     }
     const steps = nearestCell(x, z, this.fleet.front);
     const share =

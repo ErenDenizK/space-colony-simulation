@@ -26,7 +26,7 @@
 /* Many tools stand close together. A thin line parts what is used on one thing from what all feel. */
 .deeds-list {
   width: 262px;
-  max-width: calc(100vw - var(--key) - 36px);
+  max-width: calc(100vw - 64px);
 }
 
 .deed-grid {
@@ -48,7 +48,7 @@
 /* In a narrow window the column of distances keeps its place beside them, and long words break. */
 @media (width < 760px) {
   .told-list {
-    max-width: calc(100vw - var(--key) - 36px);
+    max-width: calc(100vw - 64px);
   }
 
   .told-list .key.line {
@@ -63,20 +63,7 @@
   --radius: 13px;
 }
 
-.fingers .tray-list {
-  width: 176px;
-}
-
-.fingers .told-list {
-  width: max-content;
-}
-
-.fingers .deeds-list {
-  width: 320px;
-}
-
-.tray-list.questions,
-.fingers .tray-list.questions {
+.tray-list.questions {
   width: 292px;
 }
 

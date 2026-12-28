@@ -282,42 +282,32 @@ export class Shape {
     // Bars come last, because the picture draws them in their own way when they are thin.
     const solid: number[] = [];
     const thin: number[] = [];
-    const { positions, normals, paints, traits, indices } = this;
-    // A scaffold has thousands of corners and is built while people look, so nothing is copied here.
-    const isBar = (at: number): boolean => traits[indices[at]! * 4 + 3]! > 0;
-    for (let i = 0; i < indices.length; i += 3)
-      (isBar(i) || isBar(i + 1) || isBar(i + 2) ? thin : solid).push(
-        indices[i]!,
-        indices[i + 1]!,
-        indices[i + 2]!,
-      );
-    const count = positions.length / 3;
+    for (let i = 0; i < this.indices.length; i += 3) {
+      const corners = this.indices.slice(i, i + 3);
+      (corners.some((corner) => this.traits[corner * 4 + 3]! > 0) ? thin : solid).push(...corners);
+    }
+    const count = this.positions.length / 3;
     const normal = new Int8Array(count * 4);
     const paint = new Uint8Array(count * 4);
     const trait = new Uint8Array(count * 4);
     for (let i = 0; i < count; i += 1) {
-      const [at, own] = [i * 3, i * 4];
-      const finish = paints[own + 3]!;
+      const [x, y, z] = this.normals.slice(i * 3, i * 3 + 3) as [number, number, number];
+      const [r, g, b, finish] = this.paints.slice(i * 4, i * 4 + 4) as [number, number, number, number];
+      const [gloss, slot, soiled, bar] = this.traits.slice(i * 4, i * 4 + 4) as [number, number, number, number];
       const inside = finish === FINISH.room;
       // Close to the ground, half of the view is taken by the thing itself.
-      const high = Math.min(1, Math.max(0, positions[at + 1]! / 1.6));
+      const high = Math.min(1, Math.max(0, this.positions[i * 3 + 1]! / 1.6));
       const open = inside ? 0.12 : 0.62 + 0.38 * high * high * (3 - 2 * high);
-      normal.set(normalBytes(normals[at]!, normals[at + 1]!, normals[at + 2]!, open), own);
-      paint.set(paintBytes(paints[own]!, paints[own + 1]!, paints[own + 2]!, finish), own);
-      trait.set(
-        traitBytes(inside ? 0.8 : traits[own]!, traits[own + 1]!, traits[own + 2]!, traits[own + 3]!),
-        own,
-      );
+      normal.set(normalBytes(x, y, z, open), i * 4);
+      paint.set(paintBytes(r, g, b, finish), i * 4);
+      trait.set(traitBytes(inside ? 0.8 : gloss, slot, soiled, bar), i * 4);
     }
-    const index = count > 65535 ? new Uint32Array(indices.length) : new Uint16Array(indices.length);
-    index.set(solid);
-    index.set(thin, solid.length);
     return meshOf({
-      position: new Float32Array(positions),
+      position: Float32Array.from(this.positions),
       normal,
       paint,
       trait,
-      index,
+      index: count > 65535 ? Uint32Array.from([...solid, ...thin]) : Uint16Array.from([...solid, ...thin]),
       parts: [solid.length, thin.length, 0],
     });
   }

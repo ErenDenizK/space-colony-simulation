@@ -10,6 +10,7 @@ import { closesAt, DRY, showerClimate, Showers, type Wetness } from '../core/pla
 import { dampOf, fallingNow, type RainFacts, type Shower } from './rain.ts';
 import type { Place } from './reading.ts';
 import type { ShownColony } from './shown.ts';
+import { opensUnder } from './weather-field.ts';
 import { stormDepthOn, wetStorm, type StormRecord } from './weather.ts';
 
 /** Seconds in which the picture goes over from one weather to another that does not follow from it. */
@@ -92,7 +93,11 @@ export class Rains {
     this.rates.set(colony, now.rate);
     const wanted: Pictured = skims
       ? { ...DRY, water: dampOf(wetStorm(place.world.look, storm)), shown: 0 }
-      : { ...now, shown: Number.isFinite(now.part) ? 1 : 0 };
+      : {
+          ...now,
+          tears: now.tears * opensUnder(place.world.look.cloud.coverage),
+          shown: Number.isFinite(now.part) ? 1 : 0,
+        };
     // Each shower has a cloud and drops of its own, so one never turns into the next.
     const isOther = wanted.begins !== one.wanted.begins && one.wanted.shown + wanted.shown > 0;
     const hasJumped = !skims && Math.abs(day - one.day) > JUMP_DAYS;
@@ -173,6 +178,8 @@ function between(a: Pictured, b: Pictured, turned: number): Pictured {
     peak: one.peak,
     rate: isOne ? lerp(a.rate, b.rate, share) : one.rate * strength,
     part,
+    hours: one.hours,
+    tears: isOne ? lerp(a.tears, b.tears, share) : one.tears * strength,
     closes: isOne ? closesAt(part) : one.closes * strength,
     shown: isOne ? lerp(a.shown, b.shown, share) : one.shown * strength,
     water: lerp(a.water, b.water, share),
