@@ -1,0 +1,28 @@
+{"name":"Undine","worldMs":3006,"runMs":361,"outcome":{"kind":"alive","day":21900,"event":1363},"structures":77}
+u-star-n {"ms":65,"eye":[4078,34164,27968],"star":-0.21,"error":0,"triangles":1616451,"calls":451,"textures":15,"pages":{"kept":0,"drawn":0}}
+u-side-n {"ms":62,"eye":[4794,34164,27858],"star":-0.07,"error":0,"triangles":2047975,"calls":465,"textures":15,"pages":{"kept":0,"drawn":0}}
+u-low-n {"ms":76,"eye":[6568,34164,27501],"star":0.11,"error":0,"triangles":1948804,"calls":504,"textures":15,"pages":{"kept":0,"drawn":0}}
+u-noon-n {"ms":55,"eye":[27903,34164,-5025],"star":0.91,"error":0,"triangles":1633910,"calls":457,"textures":15,"pages":{"kept":0,"drawn":0}}
+u-over-n {"ms":55,"eye":[8934,34164,26836],"star":0.3,"error":0,"triangles":2051269,"calls":394,"textures":15,"pages":{"kept":0,"drawn":0}}
+{"name":"Ligonosk","worldMs":3255,"runMs":245,"outcome":{"kind":"alive","day":14600,"event":1046},"structures":81}
+r-day-n {"ms":102,"eye":[-13393,29537,20416],"star":0.85,"error":0,"triangles":2712313,"calls":234,"textures":14,"pages":{"kept":0,"drawn":0}}
+r-low-n {"ms":101,"eye":[4969,29537,23905],"star":0.11,"error":0,"triangles":3249472,"calls":296,"textures":14,"pages":{"kept":0,"drawn":0}}
+{"name":"Arlath","worldMs":3657,"runMs":204,"outcome":{"kind":"alive","day":14600,"event":886},"structures":78}
+r2-day-n {"ms":54,"eye":[-22303,33509,16588],"star":0.75,"error":0,"triangles":3716635,"calls":491,"textures":14,"pages":{"kept":557,"drawn":720}}
+{"name":"Ulnyril","worldMs":6709,"runMs":249,"outcome":{"kind":"died-out","day":12380,"event":1532},"structures":95}
+r3-low-n {"ms":108,"eye":[5314,36656,30212],"star":0.16,"error":0,"triangles":4221538,"calls":623,"textures":14,"pages":{"kept":347,"drawn":499}}
+{"name":"Maren","worldMs":6219,"runMs":108,"outcome":{"kind":"alive","day":7300,"event":235},"structures":34}
+m-day-n {"ms":100,"eye":[-84313,12219,1767],"star":0.04,"clock":0.744,"rain":0,"error":0,"triangles":3923765,"calls":616,"textures":15,"pages":{"kept":527,"drawn":640}}
+m-eve-n {"ms":99,"eye":[-84313,12219,1767],"star":0.03,"error":0,"triangles":3867229,"calls":668,"textures":15,"pages":{"kept":724,"drawn":949}}
+m-high-n {"ms":87,"eye":[-84313,12219,1767],"star":0.24,"error":0,"triangles":4519596,"calls":703,"textures":15,"pages":{"kept":813,"drawn":1038}}
+{"name":"Undine","worldMs":2966,"runMs":361,"outcome":{"kind":"alive","day":21900,"event":1363},"structures":77}
+u-star-sheet {"ms":62,"eye":[4078,34164,27968],"star":-0.21,"error":0,"triangles":1616451,"calls":451,"textures":15,"pages":{"kept":0,"drawn":0}}
+u-star-tower {"ms":59,"eye":[4078,34164,27968],"star":-0.21,"error":0,"triangles":908558,"calls":248,"textures":15,"pages":{"kept":0,"drawn":0}}
+u-star-p2 {"ms":54,"eye":[4078,34164,27968],"star":-0.21,"error":0,"triangles":908558,"calls":248,"textures":15,"pages":{"kept":0,"drawn":0}}
+u-noon-sheet {"ms":59,"eye":[27903,34164,-5025],"star":0.91,"error":0,"triangles":1458243,"calls":453,"textures":15,"pages":{"kept":0,"drawn":0}}
+u-noon-tower {"ms":61,"eye":[27903,34164,-5025],"star":0.91,"error":0,"triangles":899493,"calls":269,"textures":15,"pages":{"kept":0,"drawn":0}}
+u-noon-p2 {"ms":49,"eye":[27903,34164,-5025],"star":0.91,"error":0,"triangles":899493,"calls":269,"textures":15,"pages":{"kept":0,"drawn":0}}
+{"name":"Ligonosk","worldMs":3169,"runMs":244,"outcome":{"kind":"alive","day":14600,"event":1046},"structures":81}
+r-low-sheet {"ms":96,"eye":[4969,29537,23905],"star":0.11,"error":0,"triangles":3249448,"calls":272,"textures":14,"pages":{"kept":0,"drawn":0}}
+r-low-tower {"ms":94,"eye":[4969,29537,23905],"star":0.11,"error":0,"triangles":637605,"calls":75,"textures":14,"pages":{"kept":0,"drawn":0}}
+r-low-p2 {"ms":93,"eye":[4969,29537,23905],"star":0.11,"error":0,"triangles":637605,"calls":75,"textures":14,"pages":{"kept":0,"drawn":0}}
