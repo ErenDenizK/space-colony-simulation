@@ -10,8 +10,8 @@ import { noiseBlock } from '../../src/view/patterns.ts';
 import { TERRAIN_FRAGMENT, TERRAIN_VERTEX } from '../../src/view/shaders/terrain.ts';
 import { Stage } from '../../src/view/stage.ts';
 import { buildWorld, type WorldData } from '../../src/view/world.ts';
-import { filled } from '../../tools/cost/programs.ts';
-import { preprocessed } from '../../tools/cost/shader-text.ts';
+import { filled, variantsOf } from '../../tools/cost/programs.ts';
+import { preprocessed, type Defines } from '../../tools/cost/shader-text.ts';
 
 const WORLDS = ['maren', 'trappist-1e', 'r45', 'r22', 'r19'].map((name) => {
   const planet = PRESETS.find(({ id }) => id === name) ?? generatePlanet(Number(name.slice(1)));
@@ -298,6 +298,20 @@ describe('the programs of a shore', () => {
       { tide: { fallen: 1 } },
     );
     expect(bared(lab).sort()).toEqual(['mildShore', 'nearMildShore', 'nearShore', 'shore']);
+    // The tool that compiles all programs, and the test of their text, only see what is in this list.
+    const textWith = (defines: object): string =>
+      preprocessed(filled(TERRAIN_FRAGMENT), defines as Defines);
+    const listed = new Set(
+      variantsOf(TERRAIN_FRAGMENT)
+        .filter((one) => 'BARED' in one)
+        .map(textWith),
+    );
+    for (const name of bared(lab)) {
+      const defines = defined(stage.materials[name]!);
+      expect(defines).toHaveProperty('VENTS');
+      const values = Object.entries(defines).map(([word, value]) => [word, String(value)]);
+      expect(listed.has(textWith(Object.fromEntries(values))), name).toBe(true);
+    }
     const wetted = preprocessed(filled(TERRAIN_FRAGMENT), { SEA: '1', WETTED: '1' });
     expect(wetted).toContain('wetLight(');
     expect(wetted).not.toMatch(/uBed|bedShare/);

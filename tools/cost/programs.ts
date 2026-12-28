@@ -114,7 +114,11 @@ export function variantsOf(source: string): Defines[] {
     !BORROWED.some(([, text]) => text === source)
   )
     planets.push(...planets.map((planet) => ({ ...planet, WETTED: '1' })));
-  if (asks('BARED')) planets.push({ WETTED: '1', BARED: '1' });
+  // The tide can bare a bed on each of them.
+  if (asks('BARED'))
+    planets.push(
+      ...planets.filter((one) => 'WETTED' in one).map((planet) => ({ ...planet, BARED: '1' })),
+    );
   // Blocks and pages are never drawn as from orbit, and neither is what an eye sees.
   if (asks('AFAR') && !BORROWED.some(([, text]) => text === source))
     shapes.push(
