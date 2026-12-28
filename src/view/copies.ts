@@ -29,7 +29,7 @@ import type { Level, ObjectMesh, ObjectModel } from './objects/model.ts';
 import { REST } from './objects/manifest.ts';
 import { outlineOf } from './objects/outline.ts';
 import { POSE, writePose, type Movement } from './objects/motions.ts';
-import type { RaisedModel } from './objects/raising.ts';
+import type { PieceModel } from './objects/raising.ts';
 import type { Work } from './work.ts';
 
 /** Largest error of a mesh on the screen, in device pixels. */
@@ -181,7 +181,7 @@ export class Copies {
         if (!('forget' in batch.model)) continue;
         this.drop(batch);
         this.batches.delete(batch.model);
-        (batch.model as RaisedModel).forget();
+        (batch.model as PieceModel).forget();
       }
     const place = new Vector3();
     for (const [model, group] of groups) {
