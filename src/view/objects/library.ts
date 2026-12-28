@@ -12,7 +12,9 @@ import { decodeTracks } from './tracks.ts';
 export type Reader = (file: string) => Promise<ArrayBuffer>;
 
 let read: Reader = async (file) => {
-  const response = await fetch(new URL(`models/${file}`, document.baseURI));
+  // Builds that lie side by side share one folder of meshes. See `tools/publish.ts`.
+  const folder = (import.meta.env['VITE_MODELS'] as string | undefined) ?? 'models/';
+  const response = await fetch(new URL(`${folder}${file}`, document.baseURI));
   if (!response.ok) throw new Error(`${file}: ${response.status}`);
   return response.arrayBuffer();
 };
