@@ -53,6 +53,8 @@ const THICK = 0.5;
 const PENS = { parts: 3_000, material: 6_000 } as const;
 /** Years after which a sea is known well enough to think of pens (assumed). */
 const FIRST_YEARS = 3;
+/** Years for which a refusal stands while nobody goes hungry (assumed). */
+const LAW_YEARS = 30;
 /** Escapes for each greenhouse and year, through drains, boots, and broken walls (assumed). */
 const ESCAPES = 0.001;
 /** Days after which a few cells have become a green shore (from the growth of cultures). */
@@ -161,6 +163,11 @@ function judgePens(context: ColonyContext): void {
   // Each council is asked once, and once more when people go hungry.
   const term = `${council.nextVoteDay}${hungry ? ' in hunger' : ''}`;
   if (rule === 'council' && answer.asked === term) return;
+  // A refusal is a law. It falls in hunger, after an escape, or once hardly anybody recalls why.
+  if (answer.refused !== undefined && !hungry && !answer.green) {
+    const since = state.clock.day - state.log[answer.refused]!.day;
+    if (since < LAW_YEARS * DAYS_PER_YEAR) return;
+  }
   answer.asked = term;
   const wish =
     0.04 +
@@ -175,12 +182,19 @@ function judgePens(context: ColonyContext): void {
     { fact: 'Plants in open water need no lamps and no walls.' },
   ];
   if (rule === 'council' && !asked.chance(clamp(wish, 0.02, 0.9))) {
-    if (answer.green || answer.refused !== undefined) return;
+    if (answer.green || hungry) return;
     answer.refused = record(state, {
       kind: 'decision',
       weight: 2,
-      text: `${nameOf(state)} keeps the sea clean. Nothing alive may leave the greenhouses.`,
-      causes: [{ fact: 'Whatever gets out there can never be called back.' }, ...need],
+      text:
+        answer.refused === undefined
+          ? `${nameOf(state)} keeps the sea clean. Nothing alive may leave the greenhouses.`
+          : `${nameOf(state)} looks at the old law again, and keeps the sea clean.`,
+      causes: [
+        ...(answer.refused === undefined ? [] : [{ event: answer.refused }]),
+        { fact: 'Whatever gets out there can never be called back.' },
+        ...need,
+      ],
       people: council.leader === null ? [] : [council.leader],
     });
     return;
@@ -192,7 +206,11 @@ function judgePens(context: ColonyContext): void {
     text: answer.green
       ? `${nameOf(state)} sets nets into the green water. What has got out shall feed them.`
       : `${nameOf(state)} opens the sea. Green pens float off the shore, and nobody can ever take back what swims out of them.`,
-    causes: [...(answer.green ? [{ event: answer.green.event }] : []), ...need],
+    causes: [
+      ...(answer.green ? [{ event: answer.green.event }] : []),
+      ...need,
+      ...(answer.refused === undefined ? [] : [{ event: answer.refused }]),
+    ],
     people: council.leader === null ? [] : [council.leader],
   });
   answer.pens = { event, since: state.clock.day, best: 0, closedUntil: null, poisoned: null };
