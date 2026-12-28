@@ -80,7 +80,7 @@ export class World {
       name: 'Live through this world once more, with other luck',
       act: () => {
         this.close();
-        this.luck?.act();
+        afterPicture(() => this.luck?.act());
       },
     });
     const leaveKey = key({
@@ -89,7 +89,7 @@ export class World {
       act: () => {
         this.close();
         // The colony ends where its conditions change, even if they stay the same.
-        visit.changeColony(visit.colony, visit.seed);
+        afterPicture(() => visit.changeColony(visit.colony, visit.seed));
       },
     });
     this.shelves = GROUPS.map((group) => ({
@@ -384,4 +384,12 @@ function hasIssue(planet: Planet, parameters: PlanetParameters, issue: PlanetIss
   const settled = settle(parameters);
   const found = checkPlanet(settled, derivePlanet(settled), planet.companions);
   return found.some((one) => kindOf(one) === kindOf(issue));
+}
+
+/**
+ * Does something once a picture has shown that it was asked for. A town that goes is drawn once more
+ * and kept as a picture, and that alone can take a tenth of a second.
+ */
+function afterPicture(does: () => void): void {
+  requestAnimationFrame(() => requestAnimationFrame(does));
 }
