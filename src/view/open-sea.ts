@@ -25,6 +25,9 @@ const RAGGED_ICE = 0.11;
 /** Less ice than this in the climate never makes a floe. See `floes` in `shaders/terrain.ts`. */
 const NO_FLOES = 0.24;
 
+/** The middle of a town, where most ways and footprints lie, reaches so far, in meters. */
+const TOWN_MIDDLE = 100;
+
 /** What a corner belongs to. */
 export const LAND = 0;
 export const SHORE = 1;
@@ -68,6 +71,22 @@ export function kindsOf(
     const far = Math.hypot(x, z) > DRY_FAR.from ? DRY_FAR.meters + ebb : 0;
     return low > Math.max(dryAbove, far) ? LAND : SHORE;
   });
+}
+
+/** Whether people have settled so low that much of what they tread on belongs to the shore. */
+export function standsOnShore({
+  positions,
+  kinds,
+}: Pick<TerrainMeshData, 'positions' | 'kinds'>): boolean {
+  if (!kinds) return false;
+  let shore = 0;
+  let all = 0;
+  // Rings of corners lie around the town, the closest ones first.
+  for (; all < kinds.length; all += 1) {
+    if (Math.hypot(positions[all * 3]!, positions[all * 3 + 2]!) > TOWN_MIDDLE) break;
+    if (kinds[all] === SHORE) shore += 1;
+  }
+  return shore > all / 4;
 }
 
 /** Puts the triangles of each patch in the order of their kinds. */
