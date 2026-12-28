@@ -83,7 +83,11 @@ export interface Shower {
   begins?: number | undefined;
   /** How much of it has passed over the town, and how much of its cloud the picture shows, from 0 to 1. */
   part: number;
+  /** How far the deck of the storm is torn behind that cloud, from 0 to 1. */
+  tears: number;
   shown: number;
+  /** Hours for which it falls. */
+  hours: number;
   liquid: Liquid;
   /** Speed of small waves on puddles, against those of water on Earth. */
   haste: number;
@@ -165,7 +169,7 @@ export type Shown = Omit<Wetness, 'begins'> & { begins?: number; shown?: number 
 
 /** The drops of a shower, and the water that it has brought so far. */
 export function fallingNow(
-  { begins, rate, peak: hardest, water, eaves, closes, part, shown = 1 }: Shown,
+  { begins, rate, peak: hardest, water, eaves, closes, tears, part, hours, shown = 1 }: Shown,
   liquid: Liquid,
   facts: RainFacts,
   cloud = CLOUD_DEPTH,
@@ -184,6 +188,8 @@ export function fallingNow(
     eaves,
     closes,
     part,
+    tears,
+    hours,
     shown: Number.isFinite(part) ? shown : 0,
     liquid,
     haste: rippleSpeed(RING_METERS, facts.gravity, liquid) / RING_SPEED,
@@ -232,6 +238,8 @@ export function showerOf(
     closes: falls > 0 ? 1 : 0,
     // Its middle, where it falls hardest. The lab knows no cloud that comes or goes.
     part: falls > 0 ? 0.4 : -Infinity,
+    hours: Math.max(minutes / 60, 0.1),
+    tears: 0,
   };
   return fallingNow(wetness, liquid, facts, cloud);
 }

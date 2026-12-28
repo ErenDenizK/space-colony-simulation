@@ -9,7 +9,7 @@
  * All lengths of a front count in its reach: the way from the town to the middle of a low that passes.
  */
 
-import { atan2, clamp, DEGREES, exp, log, sin, smoothstep, TAU } from '../math.ts';
+import { atan2, clamp, cos, DEGREES, exp, log, sin, smoothstep, TAU } from '../math.ts';
 import type { PlanetParameters } from './parameters.ts';
 import type { PlanetFacts } from './physics.ts';
 import { COMES_BEFORE, LEAVES_AFTER, OPENS } from './showers.ts';
@@ -78,6 +78,16 @@ export const ARM = {
   ends: { from: 2.2, to: 3 },
 } as const;
 
+/**
+ * Parts of the band between which the deck of a storm tears behind it and closes again, because air
+ * sinks there. Such gaps follow many fronts on Earth. How wide they are is an estimate.
+ */
+export const TEAR = { from: 1, open: 1.45, closing: 3, shut: 4.4 } as const;
+
+/** How far the deck is torn where so much of the band has passed, from 0 to 1. */
+export const tornAt = (part: number): number =>
+  smoothstep(TEAR.from, TEAR.open, part) * (1 - smoothstep(TEAR.closing, TEAR.shut, part));
+
 /** Angle around the low by which a band has turned past the town once this part of it is over the town. */
 export const turnedBy = (part: number): number => part * ARM.band;
 
@@ -114,6 +124,22 @@ export function passedOver(
  */
 export const bandAt = (part: number): number =>
   smoothstep(-COMES_BEFORE, -0.5, part) * (1 - smoothstep(OPENS[1], 1 + LEAVES_AFTER, part));
+
+/**
+ * How far the deck is torn in a direction from the center of the planet, as the town sees it: east, up,
+ * and south. So much of the band has passed over the town.
+ */
+export function tornOver(
+  { front, way }: { front: Front; way: number },
+  part: number,
+  [x, y, z]: readonly [number, number, number],
+): number {
+  const reaches = Math.sqrt(2 / Math.max(1 + y, 0.05)) / front.reach;
+  const [s, c] = [sin(way), cos(way)];
+  const ahead = (x * s + z * c) * reaches;
+  const aside = front.turns * (x * c - z * s) * reaches;
+  return bandAt(part) * tornAt(passedOver(front, ahead, aside, turnedBy(part)));
+}
 
 /**
  * Share of a star's light that reaches the town beneath the edge of the cloud above it, where the star

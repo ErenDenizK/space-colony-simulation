@@ -7,7 +7,7 @@
 import type { PlanetParameters } from '../core/planet/parameters.ts';
 import { lightThrough, type PlanetFacts } from '../core/planet/physics.ts';
 import { LAYER_DAYS, windsOf } from '../core/planet/weather-course.ts';
-import { clamp, smoothstep } from '../core/math.ts';
+import { clamp, lerp, smoothstep } from '../core/math.ts';
 import type { Look } from './look.ts';
 import type { SiteFrame, Vector } from './terrain.ts';
 import { ranksOf, WeatherField, type Ranks, type WeatherKind } from './weather-field.ts';
@@ -144,6 +144,16 @@ export function cloudFieldOf(
   );
   return (direction, finest) => field.rawAt(direction, finest);
 }
+
+/**
+ * What is left of the clouds where the deck of a storm is torn, on the scale of the map: a share of the
+ * border, and more where the weather there was deeper, which leaves tatters.
+ */
+export const TORN = { share: 0.6, left: 0.6 } as const;
+
+/** The weather at a place where the deck is torn so far. As `withBand` in `shaders/air.ts`. */
+export const tornRank = (rank: number, coverage: number, torn: number): number =>
+  lerp(rank, (1 - coverage) * (TORN.share + TORN.left * (rank - 0.5)), torn);
 
 /** Directions from which the light of a star comes in between clouds: straight, and from just beside. */
 const BESIDE = [
