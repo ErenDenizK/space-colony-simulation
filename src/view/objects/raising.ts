@@ -223,6 +223,8 @@ export class Raising {
    */
   cutStick(act: number, stick: number): ObjectMesh {
     const parts: Part[] = this.sticksOf([...this.spans().keys()][act] ?? NaN)[stick] ?? [];
+    // Not every number of a version names a bar. Such a version still has a size.
+    if (parts.length === 0) return this.build();
     const { mesh } = this.cut(parts);
     const ends = parts[0]?.ends;
     if (!ends) return mesh;
@@ -244,9 +246,9 @@ export class Raising {
   /** Only what goes up in one act, which takes all of its time. */
   cutAct(act: number): ObjectMesh {
     const [order, span] = [...this.spans()][act] ?? [NaN, null];
+    if (!span) return this.build();
     const parts = this.parts.filter((part) => part.act?.order === order);
     const { mesh, corners } = this.cut(parts);
-    if (!span) return mesh;
     const long = span.ends - span.begins;
     const origins = new Float32Array(corners.length * 4);
     const { position } = this.drawn!.geometry.attributes as Record<string, BufferAttribute>;
