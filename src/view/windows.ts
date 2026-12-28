@@ -5,7 +5,6 @@
  * scattered for effect: when people die or leave, their windows go dark.
  */
 
-import { lid } from './lid.ts';
 import { kindsWhere } from '../core/colony/content.ts';
 import type { Person, Structure } from '../core/colony/types.ts';
 import { smoothstep } from '../core/math.ts';
@@ -178,10 +177,7 @@ export function windowLights(inputs: LightInputs): Float32Array {
   const power = signs.power(day);
   const lit = signs.lit(day);
   // The homes come last. First they go without the lamps at their doors.
-  // Under a lid so deep that rooms are dark at noon, doors get more light, and each home leaves a lamp in
-  // its front room for whoever is out.
-  const gloom = clock !== null && !atWork(clock) ? 0 : lid.lamps;
-  const entrance = (0.7 + 2.8 * gloom) * smoothstep(ENTRANCES_OFF, 1, power.lifeSupport);
+  const entrance = 0.7 * smoothstep(ENTRANCES_OFF, 1, power.lifeSupport);
   const rooms = 0.45 + 0.55 * Math.min(1, power.lifeSupport / ENTRANCES_OFF);
 
   for (const stay of stays) {
@@ -191,10 +187,7 @@ export function windowLights(inputs: LightInputs): Float32Array {
     // Whoever has a home leaves its entrance lit, so that the others find it.
     for (let lamp = HOME_LAMPS; lamp < MAX_LAMPS; lamp += 1)
       lights[row * MAX_LAMPS + lamp] = entrance;
-    if (!awakeAtHome(stay, clock)) {
-      if (gloom > 0 && stay.slot === 0) lights[row * MAX_LAMPS] = Math.max(lights[row * MAX_LAMPS]!, gloom * rooms);
-      continue;
-    }
+    if (!awakeAtHome(stay, clock)) continue;
     const tone = new RandomStream('lamp', stay.person).between(0.72, 1.12);
     lights[row * MAX_LAMPS + stay.slot] = Math.max(
       lights[row * MAX_LAMPS + stay.slot]!,
