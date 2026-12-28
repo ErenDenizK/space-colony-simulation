@@ -77,11 +77,15 @@ export type Trend = 'growing' | 'steady' | 'shrinking';
 export interface Report {
   outcome: 'alive' | 'died-out' | 'abandoned';
   years: number;
+  name: string;
   /** One sentence that says how it ended. */
   headline: string;
-  /** Where the end began, or an empty text while the colony lives. */
+  /** Where the trail of the end begins, or an empty text while the colony lives. */
   root: string;
-  /** Why it ended, in a few sentences: what had weakened the colony, and what came then. */
+  /**
+   * What the trail of the end tells, in a few sentences: what had weakened the colony, and what
+   * came then. It says what came before what. Only `inquiry.ts` finds out what decided anything.
+   */
   why: string;
   /** One person whose life stands for the colony, in a sentence. Empty if nobody fits. */
   witness: string;
@@ -542,8 +546,8 @@ function describeWeakness(
 }
 
 /**
- * Tells why a colony ended. A trouble that it had often come through before is only the last
- * push, so the weakness comes first. Anything else is where the trail begins.
+ * Tells what the trail of an end shows. Behind a trouble that the colony had often come through
+ * before, something had weakened it, so that comes first. Anything else is where the trail begins.
  */
 function explainEnding(context: ColonyContext, chain: readonly CauseStep[]): string {
   const { state } = context;
@@ -557,8 +561,8 @@ function explainEnding(context: ColonyContext, chain: readonly CauseStep[]): str
   const sudden = (state.outcome?.day ?? state.clock.day) - root.day < 5 * DAYS_PER_YEAR;
   return [
     weakness,
-    // Some colonies fall at once, and some never get over it.
-    `${sudden ? 'The last push came' : 'What it never got over came'} in year ${year}. ${root.text}`,
+    // Some colonies fall at once, and others live on for years.
+    `${sudden ? 'The last trouble on the trail came in' : 'The trail leads back to'} year ${year}. ${root.text}`,
     `The colony had come through ${usual} before it.`,
   ]
     .filter(Boolean)
@@ -1004,6 +1008,7 @@ export function writeReport(context: ColonyContext): Report {
   return {
     outcome: state.outcome?.kind ?? 'alive',
     years: (state.outcome?.day ?? state.clock.day) / DAYS_PER_YEAR,
+    name: context.experiment.colony.name,
     headline: headline(context),
     root: ended ? describeRoot(state, chain) : '',
     why: ended
