@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { DRY, HOLDS } from '../../src/core/planet/showers.ts';
+import { derivePlanet } from '../../src/core/planet/physics.ts';
+import { PRESETS } from '../../src/core/planet/presets.ts';
+import { DRY, HOLDS, showerClimate, Showers } from '../../src/core/planet/showers.ts';
 import {
   dropsAbove,
   fallingNow,
@@ -73,6 +75,24 @@ describe('fallingNow', () => {
     expect(weak!.meanDiameter).toBe(strong!.meanDiameter);
     expect(weak!.largestSpeed).toBe(strong!.largestSpeed);
     expect(strong!.crowd / weak!.crowd).toBeCloseTo(30, 6);
+  });
+
+  it('lets no gust change how fast drops fall, and still counts the drops that it brings', () => {
+    const climate = showerClimate(
+      derivePlanet(PRESETS.find(({ id }) => id === 'maren')!.parameters),
+      'water',
+    );
+    const showers = new Showers(climate, 3, () => 1);
+    const fall = Array.from({ length: 40 }, (_, span) => showers.fallIn(span)).find(Boolean)!;
+    const moments = Array.from({ length: 200 }, (_, i) =>
+      showers.at((fall.begins + ((i + 0.5) / 200) * fall.hours) / 24),
+    );
+    // Gusts bring more than the mean curve at its peak. That is what this test is about.
+    expect(Math.max(...moments.map(({ rate, peak }) => rate / peak))).toBeGreaterThan(1.05);
+    const rains = moments.map((wet) => fallingNow(wet, 'water', EARTH));
+    expect(new Set(rains.map(({ meanDiameter }) => meanDiameter)).size).toBe(1);
+    expect(new Set(rains.map(({ extinction }) => extinction)).size).toBe(1);
+    for (const { crowd, crowdAtPeak } of rains) expect(crowd).toBeLessThanOrEqual(crowdAtPeak);
   });
 });
 
