@@ -1,4 +1,7 @@
-/** Draws the weather of a whole planet once, in every size down to 150 m. Goes with `SCREEN_VERTEX`. */
+/**
+ * Draws the weather of a whole planet on one day, in every size down to 150 m, out of the small map that
+ * `shaders/weather-field.ts` works out. Goes with `SCREEN_VERTEX`.
+ */
 
 /**
  * What the map adds to the one that it begins with. `strength` moves the borders of the clouds, and
@@ -18,8 +21,6 @@ export const SIZES = [
 export const MAPPED = {
   /** The noise repeats after so many times the size of what it shows. */
   period: 13,
-  /** Meters from the town at which the small sizes begin, and where they are whole. */
-  gap: { from: 900, to: 5200 },
   /** Some weather is smooth and some is broken into heaps: `strength` counts between so many times. */
   broken: { from: 0.15, to: 1.85 },
   /**
@@ -91,6 +92,9 @@ export const MAPPED = {
   winitzki: 0.147,
 } as const;
 
+/** Each layer lies so many meters further in the noise, for each unit of its shift. */
+const LAYER_METERS = 97;
+
 /** \`uEven\` holds normal values from minus this to this. */
 export const EVEN_REACH = 5;
 
@@ -117,11 +121,14 @@ const list = (values: readonly number[]): string =>
 
 export const WEATHER_MAP_FRAGMENT = /* glsl */ `
 precision highp float;
-uniform sampler2D uSource; // rank and origin of the large weather. See \`CloudMap\`.
+uniform sampler2D uFirst; // where the first layer of the large weather comes from, and its normal value
+uniform sampler2D uSecond; // where the second layer comes from
+uniform vec2 uWeights; // of both layers. Their squares add up to 1.
+uniform vec3 uShifts[2]; // where in the noise each layer lies
+uniform float uOffset; // see \`WEATHER_FIELD_FRAGMENT\`
 uniform sampler2D uEven; // see \`evenness\`
 uniform highp sampler3D uNoise;
 uniform float uRadius;
-uniform vec3 uTownOnMap; // direction of the town, along the axes of the map
 uniform float uEdge; // normal value at which clouds begin
 uniform float uDeck; // see \`deckOf\`
 in vec2 vUv;
@@ -162,8 +169,8 @@ vec4 curve(float f) {
     f * (0.5 + f * (2.0 - 1.5 * f)), f * f * (-0.5 + 0.5 * f)
   );
 }
-vec4 source(vec2 uv) {
-  ivec2 size = textureSize(uSource, 0);
+vec4 source(sampler2D from, vec2 uv) {
+  ivec2 size = textureSize(from, 0);
   vec2 at = uv * vec2(size) - 0.5;
   ivec2 first = ivec2(floor(at)) - 1;
   vec4 beside = curve(fract(at.x));
@@ -172,7 +179,7 @@ vec4 source(vec2 uv) {
   for (int y = 0; y < 4; y++)
     for (int x = 0; x < 4; x++)
       sum += beside[x] * below[y]
-        * texelFetch(uSource, ivec2((first.x + x + size.x) % size.x, clamp(first.y + y, 0, size.y - 1)), 0);
+        * texelFetch(from, ivec2((first.x + x + size.x) % size.x, clamp(first.y + y, 0, size.y - 1)), 0);
   return sum;
 }
 
@@ -223,55 +230,85 @@ vec4 streaksAt(vec3 at, vec3 along, float grain) {
   return sum * ${(1 / (MAPPED.streaks.reads * MAPPED.streaks.spread)).toFixed(5)};
 }
 
-void main() {
-  float longitude = (vUv.x - 0.5) * 2.0 * PI;
-  float latitude = (vUv.y - 0.5) * PI;
-  vec3 way = vec3(cos(latitude) * cos(longitude), sin(latitude), cos(latitude) * sin(longitude));
-  // Over the town, the source has promised a gap.
-  float free = smoothstep(${MAPPED.gap.from}.0, ${MAPPED.gap.to}.0, distance(way, uTownOnMap) * uRadius);
-  vec4 from = source(vUv);
-  // Small weather lies along the large one: along the arms of a storm, and finer where it is wound tight.
+/** What the lows and belts have done to a layer at a place. */
+struct Drawn {
+  vec3 at; // where it comes from, in meters
+  vec3 along; // the way in which it is drawn out
+  float carried; // how much of the small weather lies along the large one
+  float strands; // how much of it streaks take over
+};
+Drawn drawnBy(vec3 origin, vec3 shift, vec3 here, vec2 texel) {
+  Drawn drawn;
+  drawn.at = origin * uRadius;
   // How much the weather is squeezed there, whichever way that goes, is the larger singular value.
-  vec3 at = from.yzw * uRadius;
-  vec3 here = way.zxy * uRadius;
-  vec2 texel = vec2(max(length(dFdx(here)), 1e-3), length(dFdy(here)));
-  vec3 across = dFdx(at) / texel.x;
-  vec3 up = dFdy(at) / texel.y;
+  vec3 across = dFdx(drawn.at) / texel.x;
+  vec3 up = dFdy(drawn.at) / texel.y;
   vec2 differ = vec2(dot(across, across) - dot(up, up), 2.0 * dot(across, up));
   float squeezed = sqrt(0.5 * (dot(across, across) + dot(up, up) + length(differ)));
-  vec4 carried = mix(CARRIED, vec4(1.0), smoothstep(${range(MAPPED.drawn.along)}, squeezed));
-  float drawn = smoothstep(${range(MAPPED.drawn.strands)}, squeezed);
-  // Two independent patterns keep their spread of 1 like this.
-  vec4 waves = sqrt(carried) * wavesAt(at) + sqrt(1.0 - carried) * wavesAt(here);
-  if (drawn > 0.0) {
-    // An arm runs at a right angle to the way that is squeezed most.
-    float tight = 0.5 * atan(differ.y, differ.x);
-    vec3 along = cos(tight) * dFdy(here) / texel.y - sin(tight) * dFdx(here) / texel.x;
-    float streaked = ${MAPPED.streaks.share} * drawn;
-    waves = sqrt(1.0 - streaked) * waves + sqrt(streaked) * streaksAt(here, along, max(texel.x, texel.y));
+  drawn.carried = smoothstep(${range(MAPPED.drawn.along)}, squeezed);
+  drawn.strands = smoothstep(${range(MAPPED.drawn.strands)}, squeezed);
+  // An arm runs at a right angle to the way that is squeezed most.
+  float tight = 0.5 * atan(differ.y, differ.x);
+  drawn.along = cos(tight) * dFdy(here) / texel.y - sin(tight) * dFdx(here) / texel.x;
+  drawn.at += shift * ${LAYER_METERS.toFixed(1)};
+  return drawn;
+}
+
+void main() {
+  float longitude = (vUv.x - 0.5) * 2.0 * PI - uOffset;
+  float latitude = (vUv.y - 0.5) * PI;
+  vec3 way = vec3(cos(latitude) * cos(longitude), sin(latitude), cos(latitude) * sin(longitude));
+  vec4 from = source(uFirst, vUv);
+  // Small weather lies along the large one: along the arms of a low, and finer where it is wound tight.
+  vec3 here = way.zxy * uRadius;
+  vec2 texel = vec2(max(length(dFdx(here)), 1e-3), length(dFdy(here)));
+  Drawn one = drawnBy(from.xyz, uShifts[0], here, texel);
+  Drawn two = drawnBy(source(uSecond, vUv).xyz, uShifts[1], here, texel);
+  // Independent patterns keep their spread of 1 like this.
+  vec2 share_ = uWeights * uWeights;
+  vec4 a = share_.x * mix(CARRIED, vec4(1.0), one.carried);
+  vec4 b = share_.y * mix(CARRIED, vec4(1.0), two.carried);
+  vec4 waves = sqrt(max(1.0 - a - b, 0.0)) * wavesAt(here);
+  if (share_.x > 0.001) waves += sqrt(a) * wavesAt(one.at);
+  if (share_.y > 0.001) waves += sqrt(b) * wavesAt(two.at);
+  vec2 strands = share_ * vec2(one.strands, two.strands);
+  float drawn = strands.x + strands.y;
+  if (drawn > 0.001) {
+    vec2 streaked = ${MAPPED.streaks.share} * strands;
+    float wide = max(texel.x, texel.y);
+    waves *= sqrt(1.0 - streaked.x - streaked.y);
+    if (streaked.x > 0.0005) waves += sqrt(streaked.x) * streaksAt(here, one.along, wide);
+    if (streaked.y > 0.0005) waves += sqrt(streaked.y) * streaksAt(here + 5300.0, two.along, wide);
   }
-  float broken = textureLod(uNoise, TURN_B * at / 31000.0, 1.0).g;
-  float rank = clamp(from.x, 0.0, 1.0);
-  float large = normalOf(rank);
+  vec2 slow = vec2(
+    textureLod(uNoise, TURN_B * one.at / 31000.0, 1.0).g, textureLod(uNoise, TURN_A * one.at / ${MAPPED.deck.patches.period}.0, 1.0).g
+  ) - 0.5;
+  vec2 slower = vec2(
+    textureLod(uNoise, TURN_B * two.at / 31000.0, 1.0).g, textureLod(uNoise, TURN_A * two.at / ${MAPPED.deck.patches.period}.0, 1.0).g
+  ) - 0.5;
+  slow = clamp(0.5 + uWeights.x * slow + uWeights.y * slower, 0.0, 1.0);
+  float broken = slow.x;
+  float large = from.w;
   float beside = (large - uEdge) / mix(${MAPPED.border.width}, ${MAPPED.deck.width}, uDeck);
-  vec4 share = STRENGTHS * mix(vec4(1.0), DECK_TORN, uDeck * (1.0 - drawn)) * free
+  vec4 share = STRENGTHS * mix(vec4(1.0), DECK_TORN, uDeck * (1.0 - drawn))
     * mix(${MAPPED.broken.from}, ${MAPPED.broken.to}, broken)
     * mix(mix(${MAPPED.border.beyond}, ${MAPPED.streaks.beyond}, drawn), 1.0, exp(-0.5 * beside * beside));
   // The small sizes move ranks about, and more of them near the edge. \`uEven\` knows what rank the
   // sum has among all sums, so a threshold is still a share of the sky.
   float normal = large + dot(share, waves);
   float even = rankOf(normal) + texture(uEven, vec2(normal / ${2 * EVEN_REACH}.0 + 0.5, 0.5)).r;
-  float patches = ${MAPPED.deck.patches.back} * smoothstep(${range([MAPPED.deck.patches.from, MAPPED.deck.patches.to])}, textureLod(uNoise, TURN_A * at / ${MAPPED.deck.patches.period}.0, 1.0).g);
+  float patches = ${MAPPED.deck.patches.back} * smoothstep(${range([MAPPED.deck.patches.from, MAPPED.deck.patches.to])}, slow.y);
   vec4 heaps = DEPTHS * mix(vec4(1.0), DECK_HEAPS, uDeck * (1.0 - patches));
   // Swells take the place of the heaps that are missing, so the spread stays 1.
-  // Over the town there are none: a thick one is as wide as the gap and would close it.
   float missing = sqrt(max(1.0 - dot(heaps, heaps) / dot(DEPTHS, DEPTHS), 0.0));
-  float swells = free * ${(1 / SWELL_SPREAD).toFixed(3)} * missing * (1.0 - drawn);
+  float swells = ${(1 / SWELL_SPREAD).toFixed(3)} * missing * (1.0 - drawn);
   float deep = mix(0.5, 1.5, broken) * dot(mix(heaps, ${MAPPED.streaks.depth} * DEPTHS, drawn), waves);
-  float grain = max(length(dFdx(at)), length(dFdy(at)));
-  if (swells > 0.01) deep += swells * (${swell('TURN_C', 'at', MAPPED.swells[0])} + ${swell('TURN_D', 'at', MAPPED.swells[1])});
-  grain = max(texel.x, texel.y);
-  if (drawn > 0.0) deep += free * drawn * (${swell('TURN_A', 'here', MAPPED.streaks.patches[0])} + ${swell('TURN_B', 'here', MAPPED.streaks.patches[1])});
-  outColor = vec4(mix(rank, even, free), deep, 0.0, 1.0);
+  float grain = max(texel.x, texel.y);
+  if (swells > 0.01) deep += swells * (
+    uWeights.x * (${swell('TURN_C', 'one.at', MAPPED.swells[0])} + ${swell('TURN_D', 'one.at', MAPPED.swells[1])})
+    + uWeights.y * (${swell('TURN_C', 'two.at', MAPPED.swells[0])} + ${swell('TURN_D', 'two.at', MAPPED.swells[1])}));
+  if (drawn > 0.0) deep += drawn * (${swell('TURN_A', 'here', MAPPED.streaks.patches[0])} + ${swell('TURN_B', 'here', MAPPED.streaks.patches[1])});
+  // Each half of the map holds a moment, and only one of them is open.
+  outColor = vec4(even, deep, even, deep);
 }
 `;

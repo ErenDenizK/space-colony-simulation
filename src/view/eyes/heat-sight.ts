@@ -27,7 +27,6 @@ import type { ShownColony } from '../shown.ts';
 import { SignRecord } from '../signs.ts';
 import { starDirection, trueDirection } from '../sky.ts';
 import type { Town } from '../town.ts';
-import { atOnce, type Work } from '../work.ts';
 import { BODY_WATTS, groundWarmth, HeatRecord, outsideAt, skinOf } from './heat.ts';
 import type { Shape, TownWarmth, Warmth } from './heat.ts';
 import { letsOut, liningOf, type Lining } from './lining.ts';
@@ -147,10 +146,13 @@ function halfFloats(
   height: number,
   format: typeof RedFormat | typeof RGBAFormat,
 ): DataTexture {
-  const halves = new Uint16Array(values.length);
-  // Four times as fast here as `from`, which asks an iterator for each of up to 65,536 numbers.
-  for (let i = 0; i < halves.length; i += 1) halves[i] = DataUtils.toHalfFloat(values[i]!);
-  const texture = new DataTexture(halves, width, height, format, HalfFloatType);
+  const texture = new DataTexture(
+    Uint16Array.from(values, (value) => DataUtils.toHalfFloat(value)),
+    width,
+    height,
+    format,
+    HalfFloatType,
+  );
   texture.minFilter = LinearFilter;
   texture.magFilter = LinearFilter;
   texture.needsUpdate = true;
@@ -211,8 +213,6 @@ export class HeatSight implements Sight {
   private readonly worlds = new WeakMap<Place, World>();
   private readonly designs = new Map<ObjectModel, Design>();
   private measured = 0;
-  private measuring = 0;
-  private readonly workNow: () => Work | null;
   /** What each town was last told, and for which moment. */
   private readonly towns = new Map<Town, Told>();
   private readonly own: Record<string, IUniform> = {
@@ -240,14 +240,12 @@ export class HeatSight implements Sight {
 
   /**
    * `materials` holds what draws the light of each object that has been drawn so far, and `shared` the
-   * uniforms of all shaders. `workNow` tells where long work is done, if not at once.
+   * uniforms of all shaders.
    */
   constructor(
     materials: ReadonlyMap<ObjectModel, ModelMaterials>,
     shared: Record<string, IUniform>,
-    workNow: () => Work | null = () => null,
   ) {
-    this.workNow = workNow;
     this.materials = materials;
     this.shared = shared;
   }
@@ -256,10 +254,10 @@ export class HeatSight implements Sight {
     this.uniforms.uLook.value = LOOKS[(look ?? 'white') as HeatLook] ?? LOOKS.white;
   }
 
-  tell(colony: ShownColony, { place, day, clock }: Moment): void {
+  tell(colony: ShownColony, { place, day, clock }: Moment, isOpen: boolean): void {
     const { town, state, plan } = colony;
     const placements = town.rows;
-    this.measure(placements, state.structures);
+    this.measure(placements, state.structures, isOpen);
     const storm = this.stormOver(place);
     const key = `${day.toFixed(1)} ${clock.toFixed(3)} ${storm.toFixed(2)}`;
     const told = this.towns.get(town);
@@ -267,8 +265,7 @@ export class HeatSight implements Sight {
       told?.state === state &&
       told.key === key &&
       told.placements === placements &&
-      // The range of the camera follows once for all linings, and not after each of them.
-      (told.linings === this.measured || this.measuring > 0)
+      told.linings === this.measured
     )
       return;
     let record = this.records.get(state);
@@ -367,15 +364,12 @@ export class HeatSight implements Sight {
     return design;
   }
 
-  /** Whether some lining is still measured, or was since anybody was told. */
-  get isUnfinished(): boolean {
-    const { measured, measuring } = this;
-    return measuring > 0 || [...this.towns.values()].some(({ linings }) => linings !== measured);
-  }
-
-  /** Measures the linings of designs that are new here: between pictures, or at once in a tool. */
-  private measure(placements: readonly Placement[], structures: readonly Structure[]): void {
-    const work = this.workNow();
+  /** Measures the linings of designs that are new here: all, or one if somebody is waiting. */
+  private measure(
+    placements: readonly Placement[],
+    structures: readonly Structure[],
+    all: boolean,
+  ): void {
     for (const { kind, variant, structure } of placements) {
       if (structure === null) continue;
       const model = objectModel(kind, variant);
@@ -390,40 +384,27 @@ export class HeatSight implements Sight {
       // The last lamp hangs over the front door, unless all belong to one hall.
       const rooms = new Set(model.lamps.map(({ room }) => room));
       const porch = model.outside ?? model.lamps.at(-1)?.room ?? null;
-      const does = liningOf(level.mesh.geometry, rooms.size > 1 ? porch : null);
-      const skin = skinOf(structures[structure]!.kind);
-      if (!work) {
-        this.line(design, atOnce(does), skin);
-        continue;
-      }
-      this.measuring += 1;
-      const { done } = work.add({ name: 'the lining of a design', rank: 'now', does });
-      void done
-        .then((lining) => this.line(design, lining, skin))
-        .finally(() => (this.measuring -= 1));
+      const lining = liningOf(level.mesh.geometry, rooms.size > 1 ? porch : null);
+      if (!lining) continue;
+      design.lining = lining;
+      const { uniforms } = design;
+      uniforms.uLining.value = depthTexture(lining.depths, lining.cells);
+      // Texels lie in the middle of their cells, and the space ends at the outer ones.
+      const cell = lining.size.map((size, axis) => size / (lining.cells[axis]! - 1));
+      uniforms.uLiningLow.value.fromArray(lining.low.map((low, axis) => low - cell[axis]! / 2));
+      uniforms.uLiningSize.value.fromArray(lining.size.map((size, axis) => size + cell[axis]!));
+      uniforms.uSpread.value = skinOf(structures[structure]!.kind) / lining.letsOutAll;
+      uniforms.uEarthen.value = lining.isEarthen ? 1 : 0;
+      this.measured += 1;
+      if (!all) return;
     }
-  }
-
-  /** Lets a design give off its heat where its lining lies close to the skin. */
-  private line(design: Design, lining: Lining | null, skin: number): void {
-    if (!lining) return;
-    design.lining = lining;
-    const { uniforms } = design;
-    uniforms.uLining.value = depthTexture(lining.depths, lining.cells);
-    // Texels lie in the middle of their cells, and the space ends at the outer ones.
-    const cell = lining.size.map((size, axis) => size / (lining.cells[axis]! - 1));
-    uniforms.uLiningLow.value.fromArray(lining.low.map((low, axis) => low - cell[axis]! / 2));
-    uniforms.uLiningSize.value.fromArray(lining.size.map((size, axis) => size + cell[axis]!));
-    uniforms.uSpread.value = skin / lining.letsOutAll;
-    uniforms.uEarthen.value = lining.isEarthen ? 1 : 0;
-    this.measured += 1;
   }
 
   /** Optical depth of what a storm has brought into the air, for visible light. */
   private stormOver({ world: { look } }: Place): number {
-    const { uHaze, uHazeHeight } = this.shared;
-    if (!uHaze || !uHazeHeight) return 0;
-    const now = (uHaze.value as Vector3).y * (uHazeHeight.value as number);
+    const { uHaze, uAirShape } = this.shared;
+    if (!uHaze || !uAirShape) return 0;
+    const now = (uHaze.value as Vector3).y * (uAirShape.value as Vector4).z;
     return Math.max(0, now - look.haze.extinction[1] * look.haze.scaleHeight);
   }
 
