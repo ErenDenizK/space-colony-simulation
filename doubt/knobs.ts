@@ -1,0 +1,5 @@
+// which single number does all the work? each constant 20% up and down, same 60 towns; and the choice of a sky's harvest
+const { runTown } = await import('../lab/town.ts'); const { madeSky } = await import('../lab/sky.ts'); const { C } = await import('../lab/constants.ts');
+const N=60,from=39001;const go=(c:any)=>{let a=0,y=0,f=0,p=0,o=0;for(let i=0;i<N;i++){const s=from+i;const r=runTown({sky:madeSky('hard',s),crew:s,luck:s,c});a+=+r.alive;y+=r.months/12;f+=r.falls;p+=r.parted;o+=r.formChanges;}return [100*a/N,100*f/y,100*p/y,100*o/y];};
+const b=go({});console.log('base alive, falls/c, splits/c, changes of rule/c',b.map(v=>v.toFixed(1)).join(' '));
+for(const k of ['fed','births','riseBase','seatLoss','blameCost','markSize','goalDist','goalWeary','loadWork','loadHunger','wear','partAt','whoHand','goSeat','sdLean','sdCenter','talk']){const u=go({[k]:(C as any)[k]*1.2}),d=go({[k]:(C as any)[k]*.8});console.log(k.padEnd(11),'-20%:',d.map(v=>v.toFixed(1)).join(' ').padEnd(24),'+20%:',u.map(v=>v.toFixed(1)).join(' '));}

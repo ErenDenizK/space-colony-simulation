@@ -1,0 +1,2 @@
+import { runTown } from './town.ts'; import { madeSky } from './sky.ts';
+for (const [k, n, c] of [['mild', 40, {}], ['mild', 300, {}], ['mild', 1000, {}], ['mild', 1000, {births: .75}]] as any) { const t = process.cpuUsage().user; const pops: number[] = []; const r = runTown({ sky: madeSky(k, 3), crew: 3, luck: 3, n, c, watch: (x) => { if (x.m % 120 === 0) pops.push(x.live.length); } }); console.log(k, n, JSON.stringify(c), Math.round((process.cpuUsage().user - t) / 1000), 'ms', r.months, pops.join(' '), 'log', r.log.length); }

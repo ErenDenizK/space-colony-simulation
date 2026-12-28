@@ -1,0 +1,12 @@
+// is "two halves" more than what any town with tables shows? rewire ties across tables at random, keep everything else, and count again.
+const { runTown } = await import('../lab/town.ts'); const { madeSky } = await import('../lab/sky.ts');
+let z0=5;const R=()=>{z0=(Math.imul(z0,1664525)+1013904223)>>>0;return z0/4294967296;};
+function gap(n:number[],W:number[][]){ // same measure as measureCircles: leading direction beyond chance
+ const k=n.length,deg=W.map(r=>r.reduce((a,b)=>a+Math.max(0,b),0));const sum=deg.reduce((a,b)=>a+b,0);if(k<3||sum<=0)return null;let s=n.map(()=>R()-.5);for(let it=0;it<40;it++){const dot=s.reduce((a,v,i)=>a+v*deg[i],0);const t=s.map((_,a)=>{let x=0;for(let b=0;b<k;b++)x+=W[a][b]*s[b];return x-deg[a]*dot/sum+deg[a]*s[a];});const big=Math.max(...t.map(Math.abs));s=t.map(v=>big?v/big:0);}
+ let n1=0,d1=0,ac=0,all=n.reduce((a,b)=>a+b,0);for(let a=0;a<k;a++){if(s[a]>0){n1+=n[a];d1+=deg[a];}for(let b=0;b<k;b++)if(s[a]>0!==s[b]>0)ac+=Math.max(0,W[a][b]);}const ch=2*d1*(sum-d1)/sum;const g=ch>0?ac/ch:1;return {two:Math.min(n1,all-n1)>=Math.max(5,.2*all)&&g<.25,g};}
+let real=0,nul=0,cnt=0;const by:any={};
+for(let i=0;i<40;i++){const s=32001+i;runTown({sky:madeSky(i%2?'hard':'mild',s),crew:s,luck:s,watch:(t:any)=>{if(t.m%60||t.m<60)return;const ids:number[]=[];t.tables.forEach((l:any,x:number)=>{if(l&&l.filter(t.grown).length>=2)ids.push(x);});if(ids.length<3)return;const ix=new Map(ids.map((x,j)=>[x,j]));const n=ids.map(x=>t.tables[x].filter(t.grown).length);const mk=()=>ids.map(()=>ids.map(()=>0));const W=mk(),N=mk();const cross:[number,number][]=[];
+ for(const p of t.live){if(!t.grown(p))continue;const a=ix.get(t.table[p]);if(a===undefined)continue;for(let j=p*t.T;j<p*t.T+t.T;j++){const q=t.tw[j];if(q<0||!t.grown(q))continue;const b=ix.get(t.table[q]);if(b===undefined)continue;const v=t.tv[j]>.3?t.tv[j]:0;if(!v)continue;W[a][b]+=v;W[b][a]+=v;if(a===b){N[a][a]+=2*v;}else cross.push([a,v]);}}
+ const tot=n.reduce((a,b)=>a+b,0);for(const [a,v] of cross){let b=a;while(b===a){let u=R()*tot;b=0;while(u>=n[b]&&b<n.length-1){u-=n[b];b++;}}N[a][b]+=v;N[b][a]+=v;}
+ const x=gap(n,W),y=gap(n,N);if(!x||!y)return;cnt++;real+=+x.two;nul+=+y.two;const key=ids.length<6?'3-5 tables':ids.length<10?'6-9':'10+';(by[key]??=[0,0,0]);by[key][0]+=+x.two;by[key][1]+=+y.two;by[key][2]++;}});}
+console.log('snapshots',cnt,'in two halves: real',(100*real/cnt).toFixed(0)+'%','with ties across tables dealt at random',(100*nul/cnt).toFixed(0)+'%',JSON.stringify(by));

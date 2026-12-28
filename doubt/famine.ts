@@ -1,0 +1,6 @@
+const { runTown } = await import('../lab/town.ts'); const { madeSky } = await import('../lab/sky.ts');
+const N=+process.argv[2];const avg=(x:number[])=>x.reduce((a,b)=>a+b,0)/Math.max(1,x.length);
+for(const [label,opt] of [['land aged 20-45',{}],['land aged 3-60',{ages:[3,60]}],['land aged 3-45',{ages:[3,45]}],['20-45, all obey, no risings',{obey:true,off:'rising'}],['20-45, 60 land',{n:60}]] as any){
+ let alive=0,yrs=0;const dec=new Array(10).fill(0);const loss:number[]=[];const lossOver:any[]=[];let falls=0;
+ for(let i=0;i<N;i++){const s=35001+i;let ep:any=null,quiet=0;const r=runTown({sky:madeSky('hard',s),crew:s,luck:s,...opt,watch:(t:any)=>{const P=t.live.length;if(t.food<1){if(!ep)ep={p:P,m:t.m,low:P};quiet=0;}if(ep){ep.low=Math.min(ep.low,P);if(t.days>30){quiet++;if(quiet>=3){loss.push(1-ep.low/ep.p);ep=null;}}}}});if(ep)loss.push(1-(r.alive?ep.low/ep.p:0));alive+=+r.alive;yrs+=r.months/12;falls+=r.falls;if(!r.alive)dec[Math.min(9,Math.floor(r.months/120))]++;}
+ const h=[0,0,0,0,0];for(const l of loss)h[Math.min(4,Math.floor(l*5))]++;console.log(label.padEnd(30),'alive',(100*alive/N).toFixed(0)+'%','years',(yrs/N).toFixed(0),'falls/c',(100*falls/yrs).toFixed(1),'ended by decade',dec.join(' '),'| empty stores',loss.length,'share of the town lost, by fifths',h.join(' '));}

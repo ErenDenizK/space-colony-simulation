@@ -1,0 +1,7 @@
+// "had become a pair ... sat together again": does a pair across tables, a long table, or a rescue make a joining likelier in the next year?
+const { runTown } = await import('../lab/town.ts'); const { madeSky } = await import('../lab/sky.ts');
+let apart=0,joins=0;const w:any={pair:[0,0],good:[0,0],door:[0,0]};let named:any={};
+for(let i=0;i<80;i++){const s=37001+i;const r=runTown({sky:madeSky(i%2?'hard':'mild',s),crew:s,luck:s});const L=r.log;const spans:[number,number,boolean][]=[];let a=-1;for(const e of L){if(e.kind==='parted')a=e.m;if(e.kind==='joined'){spans.push([a,e.m,true]);const c=L[e.cause[0]];named[c?.kind]=(named[c?.kind]??0)+1;a=-1;}}if(a>=0)spans.push([a,r.months,false]);
+ const ev=(k:string)=>L.filter((e:any)=>k==='pair'?e.kind==='pair'&&e.x.across:k==='good'?e.kind==='good'&&e.a===0:e.kind==='door'&&e.a===1).map((e:any)=>e.m);const E:any={pair:ev('pair'),good:ev('good'),door:ev('door')};
+ for(const [x,y,j] of spans){joins+=+j;for(let m=x+12;m<=y;m+=6){apart++;const J=+(j&&m+6>y);for(const k of ['pair','good','door']){const near=E[k].some((q:number)=>q>m-12&&q<=m);w[k][near?0:1]+=J;(w[k+'N']??=[0,0])[near?0:1]++;}}}}
+console.log('half-years apart',apart,'joinings',joins,'cause named',named);for(const k of ['pair','good','door'])console.log(k,'joining in a half-year: with one in the last 12 months',(100*w[k][0]/w[k+'N'][0]).toFixed(1)+'%',`(${w[k][0]}/${w[k+'N'][0]})`,'without',(100*w[k][1]/w[k+'N'][1]).toFixed(1)+'%',`(${w[k][1]}/${w[k+'N'][1]})`);

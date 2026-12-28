@@ -1,0 +1,7 @@
+import { runTown } from './town.ts'; import { madeSky, realSky } from './sky.ts';
+const [kind, s, every, from, to] = [process.argv[2]!, Number(process.argv[3]), Number(process.argv[4] ?? 12), Number(process.argv[5] ?? 0), Number(process.argv[6] ?? 100)];
+const q = (x: number[], d = 1) => Array.from(x).map((v) => v.toFixed(d)).join(' ');
+const sky = ['mild', 'hard', 'thin'].includes(kind) ? madeSky(kind, s) : realSky(kind, s);
+runTown({ sky, crew: s, luck: s, watch: (t) => { if (t.m % every || t.m < from * 12 || t.m > to * 12) return; const g = t.live.filter(t.grown); const nt = t.tables.filter((l: any) => l?.length).map((l: any) => l.length);
+  let warm = 0, cold = 0; for (const p of g) for (let j = p * t.T; j < p * t.T + t.T; j++) if (t.tw[j] >= 0) { if (t.tv[j] > .3) warm++; if (t.tv[j] < -.2) cold++; }
+  console.log((t.m / 12).toFixed(1), 'P', t.live.length, 'adults', g.length, 'days', t.days.toFixed(0), 'air', t.air.toFixed(0), 'parts', t.parts.toFixed(0), 'pan', t.panels.toFixed(2), 'beds', t.beds, 'n/h', (t.need / t.have).toFixed(2), 'w', (g.reduce((a: number, p: number) => a + t.weary[p], 0) / g.length).toFixed(2), 'c', (g.reduce((a: number, p: number) => a + t.seatTie[p], 0) / g.length).toFixed(2), 'sup', q(t.supply), '| need', q(t.needs), '| tables', nt.join(','), 'warm', (warm / g.length).toFixed(1), 'cold', (cold / g.length).toFixed(1), 'S', q(t.rStrain.slice(0, t.rows)), t.seats.form); } });

@@ -1,0 +1,2 @@
+import { runTown } from './town.ts'; import { madeSky } from './sky.ts';
+for (const f of ['leave','pupils','paper','']) { let y = 0, n = [0,0,0,0,0,0], w = 0, fa = 0, al = 0; for (let s = 1; s <= 40; s++) { const r = runTown({ sky: madeSky('hard', s), crew: s, luck: s, ...(f ? { force: { craft: f } } : {}) }); y += r.months / 12 / 40; fa += r.falls; al += +r.alive; for (const e of r.log) if (e.kind === 'craft lost') n[e.n!]++; } console.log(f || 'free', 'years', y.toFixed(1), 'alive', al, 'falls', fa / 40, 'lost by trade', n.join(' ')); }

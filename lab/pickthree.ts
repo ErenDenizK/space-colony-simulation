@@ -1,0 +1,2 @@
+import { runTown } from './town.ts'; import { madeSky } from './sky.ts';
+for (let s = 10201; s <= 10206; s++) for (let c = 1; c <= 8; c++) { const r = runTown({ sky: madeSky('hard', s), crew: 10300 + c, luck: s }); console.log(s, 10300 + c, r.alive ? 'alive' : 'ended ' + Math.round(r.months / 12), r.popAt.join('/'), 'falls', r.falls, 'failed', r.failed, 'split', r.parted + '/' + r.joined, 'sent', r.sentences, 'forms', JSON.stringify(r.forms), 'c', r.centers[0]!.map((x) => x.toFixed(1)).join(' ')); }
