@@ -1,0 +1,105 @@
+open: longest gap 45 ms
+land on Maren: longest gap 144 ms
+another luck: longest gap 175 ms
+a deed: longest gap 178 ms
+another world: longest gap 149 ms
+land: longest gap 151 ms
+first days: longest gap 198 ms
+to a street: longest gap 166 ms
+walk: longest gap 79 ms
+turn: longest gap 79 ms
+ten years: longest gap 122 ms
+a hundred years: longest gap 187 ms
+up to space: longest gap 84 ms
+down to a window: longest gap 135 ms
+each eye: longest gap 120 ms
+panels: longest gap 81 ms
+turn the page: longest gap 101 ms
+away and back: longest gap 69 ms
+a third world: longest gap 116 ms
+back again: longest gap 66 ms
+second visit: longest gap 47 ms
+second visit: longest gap 23 ms
+second visit: longest gap 24 ms
+second visit: longest gap 23 ms
+second visit: longest gap 27 ms
+
+0f5cb5ff3 on ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Pro, Unspecified Version), Apple M1 Pro, 10 cores
+
+                   first s whole s   still  silent arrives  answer  behind longest    gaps  frozen  stalls    slow   per s  pixels      MB   files heap MB card MB
+open                   7.0     7.0      32    1586       -       -      82      45       0     0.0       0      38      48     1.5     0.0       0      90     562
+land on Maren            -       -       -       -    2912      96     0.0     144      84    6134       8      75      30     1.5      11     125     213     687
+another luck             -       -       -       -    1086      26     0.0     175      99    7816       9      97      19     1.1     1.3      14     235     749
+a deed                   -       -       -       -       -      84     0.0     178     168   12718       1     102      13     1.0     1.5      11     253     694
+another world          5.8     5.8    5846    1171       -      85      33     149      49    3536       1      81      22     1.0     0.3      10     246     684
+land                     -       -       -       -    6744      18     0.0     151       3     279       1      31      48     1.0     1.4      23     305     650
+first days               -       -       -       -       -       -     0.0     198     302   18606       5      69      23     1.0     3.3      29     395     736
+to a street              -       -       -       -       -     170     0.0     166      54    4218       0      91      16     1.0     6.1      38     457     777
+walk                     -       -       -       -       -      20     0.0      79      88    5040       0      66      19     1.0     0.0       0     478     793
+turn                     -       -       -       -       -      38     0.0      79      89    5280       0      69      18     1.0     0.7       5     483     795
+ten years                -       -       -       -       -      50     0.0     122      75    4810       4      72      22     1.0     0.0       0     459     777
+a hundred years          -       -       -       -       -     140     0.0     187      83    5347       1      99      16     1.0     1.9       7     466     767
+up to space              -       -       -       -       -      29     0.0      84      23    1621       0      82      16     1.0     0.0       0     466     771
+down to a window         -       -       -       -       -     107     0.0     135     180   13477      17     103      21     1.0     2.2      28     503     787
+each eye                 -       -       -       -       -      75     0.0     120     271   18117       0      79      15     1.0     0.0       0     512     787
+panels                   -       -       -       -       -      61     0.0      81     126    7624       0      66      17     1.0     0.0       0     512     787
+turn the page            -       -       -       -       -       -     0.0     101      20    1249       1      61      25     1.0     0.0       0     513     788
+away and back            -       -       -       -       -       -     0.0      69      49    2926       0      62      18     1.0     0.0       0     512     788
+a third world          8.1     8.1    8124    1150       -      68     567     116      31    1936       1      62      34     1.0     0.0       0     428     777
+back again             3.2     3.2    3237    1149       -      18      25      66       5     313       0      47      42     1.0     0.0       0     435     796
+second visit           7.0     7.0      23    1583       -       -      81      47       0     0.0       0      36      48     1.5     0.0       0      90     562
+second visit            11      11      20     966       -       -      98      23       0     0.0       0      20      57     1.5     0.0       0      90     562
+second visit           8.1     8.1      24     966       -       -     105      24       0     0.0       0      20      57     1.5     0.0       0      90     562
+second visit           7.9     7.9      26     882       -       -      99      23       0     0.0       0      20      56     1.5     0.0       0      90     562
+second visit           8.1     8.1      26     966       -       -      82      27       0     0.0       0      20      57     1.5     0.0       0      90     562
+Times without an s are in milliseconds. A stall stands out of the pace.
+
+   567 ms  a third world, after 5.1 s, behind the still picture: the browser: layout, memory, or a card that is behind 567
+   198 ms  first days, after 33.3 s: the browser: layout, memory, or a card that is behind 117; visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh 58; visit.frame > view.render > stage.render 17
+   189 ms  a third world, after 4.9 s, behind the still picture: the browser: layout, memory, or a card that is behind 188
+   187 ms  a hundred years, after 2.1 s: visit.frame > visit.moveTo > view.setMoment > view.refresh 186
+   178 ms  a deed, after 0.1 s: visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh 94; the browser: layout, memory, or a card that is behind 68; visit.frame > view.render > stage.render 9.1
+   175 ms  another luck, after 12.2 s: the browser: layout, memory, or a card that is behind 165
+   174 ms  first days, after 33.5 s: the browser: layout, memory, or a card that is behind 122; visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh 34; visit.frame > view.render > stage.render 12
+   166 ms  to a street, after 2.1 s: visit.frame > view.render > stage.render > card.bufferData 64; the browser: layout, memory, or a card that is behind 57; visit.frame 15; visit.frame > view.render > stage.render 12
+   151 ms  land, after 7.1 s: visit.moveTo > view.setMoment > view.refresh 54; script without a mark: FrameRequestCallback 32; visit.show 27; visit.frame 14
+   149 ms  another world, after 2.0 s: the browser: layout, memory, or a card that is behind 141
+   144 ms  land on Maren, after 11.4 s: the browser: layout, memory, or a card that is behind 118; visit.frame > view.render > stage.render 6.7; visit.frame > view.render > stage.render > stage.layNearGround 6.6
+   135 ms  down to a window, after 12.6 s: the browser: layout, memory, or a card that is behind 88; visit.frame 17; visit.frame > view.render 16; visit.frame > view.render > stage.render 7.5
+
+The slowest answers:
+   170 ms  to a street, wheel on "The planet and its settlement"
+   140 ms  a hundred years, click on "Year 18 Nobody knows"
+   107 ms  down to a window, click on "Window"
+    96 ms  land on Maren, click on "Settle here"
+    85 ms  another world, click on "Maren"
+    84 ms  a deed, click on "Stop the years"
+    79 ms  a deed, click on "Year 1"
+    75 ms  each eye, click on "StoresWhat is left of food, spare parts,"
+    71 ms  another world, click on "Another world"
+    68 ms  a third world, click on "Mars"
+    66 ms  a hundred years, click on "Year 99 Nobody knows"
+    61 ms  panels, click on "What if"
+
+The most on the card: 120 MB in 2 of 140 x 140 x 768 of 0x8058; 67 MB in 1 of 4096 x 4096 of 0x81a6; 58 MB in 3 of 2064 x 1174 of 0x881a; 47 MB in 2 of 2268 x 1290 of 0x881a; 45 MB in 1 of 4096 x 2048 of 0x822f; 39 MB in 1 of 2064 x 1174 of 0x881a with 2 samples
+
+error: TT ?ui=edges&planet=maren raise 221 | rehearsed 3077 | raised 5064 | placed 5110 | ready 7745 | warm 7745 | begin n=0 left=73 urgent=61 new=false busy=true took= at 7745 | end n=128 left=0 urgent=0 new=true busy=false took=2164,185,59,673,47,265,58,394,46,514,25,318,13,433,25,306,71,1251,36,455,141,24,225,35,37,129,25,153,58,738,44,247,23,519,84,588,11,718,11,544,24,568,24,662,23,633,36,709,24,36,305,36,190,25,187,25,187,24,11,213,23,175,23,25,83,202,25,12,12,12,11,334,24,333,25,328,10,348,24,11,236,23,202,163,140,22,12,83,232,60,13,330,13,339,12,13,81,59,36,207,141,189,190,105,118,118,177,61,85,73,81,81,72,82,83,73,35,25,69,185,82,81,96,60,71,82,128,35 at 32202 | warmed slow=true 32202 | drawn 32324
+error: TT ?ui=edges&planet=mars raise 34735 | raised 37144 | placed 37167 | ready 38039 | warm 38039 | begin n=0 left=63 urgent=52 new=false busy=true took= at 38039 | none n=34 left=0 urgent=0 new=true busy=false took=330,459,352,404,339,14,260,304,12,231,484,541,13,412,444,12,219,199,212,14,12,152,142,13,144,388,385,390,13,13,315,309,14,306 at 48768 | warmed slow=true 48768 | drawn 48919
+error: TT ?ui=edges&planet=titan raise 51266 | raised 53136 | placed 53158 | ready 53894 | warm 53894 | begin n=0 left=63 urgent=52 new=false busy=true took= at 53894 | none n=20 left=0 urgent=0 new=true busy=false took=216,221,466,274,314,259,13,555,594,13,12,13,13,13,11,313,308,305,14,12 at 58965 | warmed slow=true 58965 | drawn 59070
+error: TT ?ui=edges&planet=maren raise 150 | rehearsed 3022 | raised 4996 | placed 5043 | ready 5773 | warm 5773 | begin n=0 left=71 urgent=61 new=false busy=false took= at 5773 | end n=71 left=0 urgent=0 new=false busy=false took=48,13,12,12,12,13,13,12,12,13,12,11,13,12,12,12,12,13,12,82,13,14,12,11,13,13,12,11,13,13,12,11,13,13,13,12,12,12,12,12,13,12,10,12,13,12,12,12,12,10,12,12,12,12,12,12,11,12,13,12,12,13,13,11,13,13,13,12,12,13,13 at 6747 | warmed slow=true 6747 | drawn 6866
+error: TT ?ui=edges&planet=mars raise 56712 | raised 59114 | placed 59130 | ready 59355 | warm 59355 | begin n=0 left=63 urgent=52 new=false busy=false took= at 59355 | end n=16 left=0 urgent=0 new=false busy=false took=37,12,12,12,11,12,13,13,12,11,13,12,11,12,12,12 at 59574 | warmed slow=true 59574 | drawn 59712
+error: TT ?ui=edges&planet=titan raise 213013 | raised 214948 | placed 214968 | ready 215167 | warm 215167 | begin n=0 left=63 urgent=52 new=false busy=false took= at 215167 | none n=20 left=0 urgent=0 new=true busy=false took=60,13,12,12,12,218,13,603,656,11,13,13,12,10,13,309,295,308,13,13 at 218303 | warmed slow=true 218303 | drawn 218388
+error: TT ?ui=edges&planet=mars raise 220689 | raised 223067 | placed 223086 | ready 223104 | warm 223104 | begin n=0 left=63 urgent=52 new=false busy=false took= at 223104 | none n=0 left=0 urgent=0 new=false busy=false took= at 223104 | warmed slow=true 223104 | drawn 223247
+error: TT ?ui=edges&planet=maren raise 124 | rehearsed 2977 | raised 4941 | placed 4987 | ready 5625 | warm 5625 | begin n=0 left=71 urgent=61 new=false busy=false took= at 5626 | end n=71 left=0 urgent=0 new=false busy=false took=49,14,13,12,12,13,12,11,12,12,11,12,13,12,10,12,12,12,13,83,13,12,11,12,13,12,11,13,13,13,11,13,13,13,13,13,13,12,12,12,12,11,12,13,13,11,13,13,12,12,13,14,13,13,12,14,13,12,13,13,13,15,14,11,13,14,14,12,12,14,14 at 6620 | warmed slow=true 6620 | drawn 6761
+error: TT ?ui=edges&planet=maren raise 115 | rehearsed 2982 | raised 4895 | placed 4942 | ready 5548 | warm 5548 | begin n=0 left=71 urgent=61 new=false busy=true took= at 5548 | end n=128 left=0 urgent=0 new=true busy=false took=569,138,36,23,21,23,12,11,82,11,13,12,12,13,13,12,12,13,13,13,12,13,13,13,12,12,13,13,12,11,13,12,12,13,13,13,11,13,13,13,12,12,13,294,13,364,12,11,260,12,211,13,12,82,238,12,12,352,13,366,12,13,11,12,13,13,11,13,13,12,10,12,13,12,12,12,13,12,12,12,12,12,11,13,13,11,12,13,12,11,13,13,12,12,12,13,12,12,12,14,13,11,13,13,11,12,13,13,11,13,12,12,11,12,12,12,13,12,12,12,12,13,13,12,12,13,13,11 at 10285 | warmed slow=true 10285 | drawn 10412
+error: TT ?ui=edges&planet=maren raise 115 | rehearsed 2983 | raised 4840 | placed 4886 | ready 5460 | warm 5460 | begin n=0 left=71 urgent=61 new=false busy=true took= at 5461 | end n=128 left=0 urgent=0 new=true busy=false took=402,121,25,33,23,33,13,12,80,13,11,13,13,13,12,13,13,13,11,11,14,13,12,12,13,13,11,13,13,13,11,11,13,14,13,11,13,12,12,12,12,13,13,12,13,13,14,12,14,16,13,14,13,13,12,13,14,12,11,12,12,13,11,13,13,13,12,12,13,13,12,11,12,12,11,12,13,12,11,13,12,12,13,13,13,13,12,10,11,11,13,13,12,12,13,12,12,12,13,14,13,13,13,13,13,13,12,13,13,12,11,13,13,12,11,13,13,12,12,11,12,11,12,13,12,11,13,12 at 7811 | warmed slow=true 7811 | drawn 7933
+error: TT ?ui=edges&planet=maren raise 119 | rehearsed 2967 | raised 4645 | placed 4691 | ready 5267 | warm 5267 | begin n=0 left=71 urgent=61 new=false busy=true took= at 5268 | end n=128 left=0 urgent=0 new=true busy=false took=424,135,34,23,33,12,12,11,79,13,13,13,12,12,13,13,13,11,13,13,13,11,13,14,12,11,12,13,12,11,13,12,13,11,12,13,13,11,12,13,12,13,12,12,12,12,14,13,13,12,13,13,12,11,13,14,12,12,13,13,13,13,11,13,13,12,12,13,14,12,11,12,12,12,11,12,12,12,12,13,13,12,12,13,13,12,12,11,12,11,13,13,12,11,13,12,12,12,12,13,13,11,13,12,11,13,13,12,13,12,13,12,12,12,13,13,11,12,13,13,12,12,13,13,12,13,13,12 at 7628 | warmed slow=true 7628 | drawn 7762
+error: TT ?ui=edges&planet=maren raise 117 | rehearsed 2966 | raised 4837 | placed 4883 | ready 5455 | warm 5455 | begin n=0 left=71 urgent=61 new=false busy=true took= at 5456 | end n=128 left=0 urgent=0 new=true busy=false took=467,114,34,23,32,13,11,81,12,13,12,11,12,13,12,13,14,13,12,12,12,13,13,12,11,11,13,12,13,13,13,13,11,13,12,13,12,12,12,12,11,12,12,11,12,13,13,12,12,13,12,12,11,12,13,11,11,13,12,11,13,12,13,12,13,13,13,11,14,13,12,12,12,13,13,11,12,12,12,11,12,12,11,13,13,13,12,11,13,12,11,13,13,13,11,12,13,13,11,13,13,12,12,13,13,13,12,13,13,12,11,13,13,12,11,13,13,12,11,13,12,12,11,13,13,12,13,13 at 7830 | warmed slow=true 7830 | drawn 7958
+land on Maren: stalls is 8.0 and may be 5
+another luck: stalls is 9.0 and may be 5
+a deed: slow is 102 and may be 100
+down to a window: stalls is 17 and may be 5
+down to a window: slow is 103 and may be 100
+second visit: firstSeconds is 11 and may be 9
+
+.-out/flow.json
