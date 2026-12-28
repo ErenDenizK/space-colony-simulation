@@ -35,7 +35,7 @@ export interface LiquidFacts {
 
 /**
  * Water at 0.01 °C and about 15 °C, methane at its triple point and about 94 K (all from memory of
- * tables, rounded). How methane bends light is from an excerpt: about 1.286 at 111 K.
+ * tables, rounded).
  */
 export const LIQUIDS: Record<Liquid, LiquidFacts> = {
   water: {
@@ -54,7 +54,7 @@ export const LIQUIDS: Record<Liquid, LiquidFacts> = {
     known: { kelvin: 90.7, pascals: 11_700 },
     tension: 0.017,
     mirrors: 0.0155,
-    refraction: 1.286,
+    refraction: 1.28,
   },
 };
 
@@ -198,8 +198,6 @@ export interface Wetness {
    * cloud is on the way, and above 1 it is leaving.
    */
   part: number;
-  /** Hours for which it falls. */
-  hours: number;
   /** Millimeters that stand on open ground. */
   water: number;
   /** Millimeters that run off the roofs in an hour. */
@@ -213,7 +211,6 @@ export const DRY: Wetness = {
   peak: 1,
   begins: -Infinity,
   part: -Infinity,
-  hours: 1,
   water: 0,
   eaves: 0,
   closes: 0,
@@ -315,7 +312,6 @@ export class Showers {
       peak: shown.peak,
       begins: shown.begins,
       part,
-      hours: shown.hours,
       water,
       eaves,
       closes: closesAt(part),

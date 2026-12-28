@@ -173,7 +173,6 @@ function between(a: Pictured, b: Pictured, turned: number): Pictured {
     peak: one.peak,
     rate: isOne ? lerp(a.rate, b.rate, share) : one.rate * strength,
     part,
-    hours: one.hours,
     closes: isOne ? closesAt(part) : one.closes * strength,
     shown: isOne ? lerp(a.shown, b.shown, share) : one.shown * strength,
     water: lerp(a.water, b.water, share),
