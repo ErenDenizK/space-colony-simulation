@@ -82,6 +82,8 @@ export interface Obstacle {
 /** Part of the way on which buildings matter, and the number of steps it is cut into. */
 const OVER_FROM = 0.55;
 const OVER_STEPS = 90;
+/** So many steps are looked over together. */
+const STRETCH = 8;
 /** Room between a roof and the eye, in meters. */
 const HEADROOM = 2.4;
 
@@ -201,15 +203,24 @@ export function ease(s: number): number {
 export function clearOf(obstacles: readonly Obstacle[], path: DescentPath): DescentPath {
   if (obstacles.length === 0 || path.floating) return path;
   const need = new Float32Array(OVER_STEPS + 1);
-  for (let k = 0; k <= OVER_STEPS; k += 1) {
+  const places = Array.from(need, (_, k) => {
     const e = OVER_FROM + ((1 - OVER_FROM) * k) / OVER_STEPS;
-    const { x, z, distance } = placeAt(path, e, 1.6);
-    if (distance > 900) continue;
+    return { k, ...placeAt(path, e, 1.6) };
+  }).filter(({ distance }) => distance <= 900);
+  // Most things are far from all of the way, and this is asked for whenever a house grows a little.
+  for (let i = 0; i < places.length; i += STRETCH) {
+    const stretch = places.slice(i, i + STRETCH);
+    const [xs, zs] = [stretch.map(({ x }) => x), stretch.map(({ z }) => z)];
+    const [left, right] = [Math.min(...xs) - 1.5, Math.max(...xs) + 1.5];
+    const [back, front] = [Math.min(...zs) - 1.5, Math.max(...zs) + 1.5];
     for (const thing of obstacles) {
-      const gap = Math.hypot(thing.x - x, thing.z - z) - thing.radius - 1.5;
-      if (gap > 0) continue;
-      const rise = thing.top + HEADROOM - path.window.y;
-      need[k] = Math.max(need[k]!, Math.asin(clamp(rise / distance, 0, 0.6)));
+      if (thing.x + thing.radius < left || thing.x - thing.radius > right) continue;
+      if (thing.z + thing.radius < back || thing.z - thing.radius > front) continue;
+      for (const { k, x, z, distance } of stretch) {
+        if (Math.hypot(thing.x - x, thing.z - z) - thing.radius - 1.5 > 0) continue;
+        const rise = thing.top + HEADROOM - path.window.y;
+        need[k] = Math.max(need[k]!, Math.asin(clamp(rise / distance, 0, 0.6)));
+      }
     }
   }
   for (let k = OVER_STEPS - 1; k >= 0; k -= 1) need[k] = Math.max(need[k]!, need[k + 1]! * 0.985);

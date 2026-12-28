@@ -601,13 +601,24 @@ function show(mesh: InstancedMesh, count: number): void {
   mesh.visible = count > 0;
 }
 
+/** Copies one row. A part of an array would be thrown away, and every picture asks for hundreds. */
+function copyRow(
+  from: ArrayLike<number>,
+  row: number,
+  to: { [at: number]: number },
+  at: number,
+  size: number,
+): void {
+  for (let i = 0; i < size; i += 1) to[at * size + i] = from[row * size + i]!;
+}
+
 /** Copies some rows of a batch to the graphics card. */
 function gather(batch: Batch, rows: readonly number[], shown: Rows): void {
   const { matrices, state } = shown;
   if (rows.length === 0) return;
   rows.forEach((row, i) => {
-    matrices.array.set(batch.matrices.array.subarray(row * 16, row * 16 + 16), i * 16);
-    state.array.set(batch.state.array.subarray(row * 4, row * 4 + 4), i * 4);
+    copyRow(batch.matrices.array, row, matrices.array, i, 16);
+    copyRow(batch.state.array, row, state.array, i, 4);
   });
   for (const attribute of [matrices, state]) {
     attribute.clearUpdateRanges();
@@ -621,7 +632,7 @@ function gather(batch: Batch, rows: readonly number[], shown: Rows): void {
 function gatherPoses(batch: Batch, rows: readonly number[], { poses }: Rows): void {
   if (!poses || rows.length === 0) return;
   rows.forEach((row, i) => {
-    poses.array.set(batch.poses.subarray(row * POSE, (row + 1) * POSE), i * POSE);
+    copyRow(batch.poses, row, poses.array, i, POSE);
   });
   poses.clearUpdateRanges();
   poses.addUpdateRange(0, rows.length * POSE);
