@@ -21,6 +21,11 @@ const at = (day: number, seconds: number, runs: Runs, seed = 1): WeatherMoment =
 });
 /** Weather over the town and beside it, as a day by itself would have it. */
 const PLACES = [frame.up, around(frame.up, 0.4), around(frame.up, -0.3)];
+/** Directions that are spread evenly over a planet. */
+const SPREAD_OUT = Array.from({ length: 1000 }, (_, i) => {
+  const y = 1 - (2 * (i + 0.5)) / 1000;
+  return around([Math.sqrt(1 - y * y), y, 0], i * 2.39996);
+});
 const exactly = (day: number, seed = 1, earlier?: WeatherMoment['stormsOn']): number[] => {
   const map = new WeatherMap({ value: null }, 64);
   map.setWorld(clouds, facts, look.radius);
@@ -174,6 +179,35 @@ describe('the map of the weather', () => {
     expect(shown.leap()).toBeLessThan(0.08);
     for (let i = 0; i < 200; i += 1) shown.show(day, 1 / 30, 'stands');
     exactly(day).forEach((value, i) => expect(shown.seen[i]).toBeCloseTo(value, 6));
+  });
+
+  it('keeps as many clouds halfway between two skies as those have', () => {
+    // Few clouds are the first to go. The star of r263 never moves, so its skies stay alike.
+    for (const name of ['r409', 'r199', 'r263', 'r175']) {
+      const other = planetNamed(name);
+      const its = derivePlanet(other.parameters);
+      const sight = createLook(other, its);
+      const map = new WeatherMap({ value: null }, 64);
+      map.setWorld(buildCloudMap(sight, other.parameters, its, frame, 1)!, its, sight.radius);
+      const covered = (): number =>
+        SPREAD_OUT.filter((place) => map.rankAt(place) > 1 - sight.cloud.coverage).length / 1000;
+      map.follow(at(20, 0, 'stands'));
+      map.draw(() => {});
+      let lack = 0;
+      const days = 12;
+      for (let day = 1; day <= days; day += 1) {
+        const before = covered();
+        const between: number[] = [];
+        do {
+          map.follow(at(20 + day * 9, 1 / 10, 'stands'));
+          map.draw(() => {});
+          if (Math.abs(map.share - 0.5) < 0.2) between.push(covered());
+        } while (map.isChanging);
+        const mean = between.reduce((sum, value) => sum + value, 0) / between.length;
+        lack += (mean / ((before + covered()) / 2) - 1) / days;
+      }
+      expect(Math.abs(lack), name).toBeLessThan(0.15);
+    }
   });
 
   it('keeps up with few pictures in a second', () => {

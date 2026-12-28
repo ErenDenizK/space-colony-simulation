@@ -42,7 +42,7 @@ import {
 import { WEATHER_MAP_FRAGMENT } from './shaders/weather-map.ts';
 import type { Vector } from './terrain.ts';
 import { around, WeatherField } from './weather-field.ts';
-import { deckOf, rankOf } from './weather-ranks.ts';
+import { deckOf, meltedRank, rankOf } from './weather-ranks.ts';
 
 /** The map is drawn in so many strips, so that a slow card never works on one task for long. */
 export const STRIPS = 32;
@@ -71,6 +71,12 @@ const MOST_TURN = 0.03;
 /** While years race by, the clock comes in steps. Its pace is the mean over so many seconds. */
 const PACE_SECONDS = 0.6;
 
+/**
+ * How much of the weather of one moment is still in another one, as measured on nine planets: nothing
+ * after so many days, or so many radians away. Where the star never moves, a part of it always stays.
+ */
+const ALIKE = { days: 3.2, radians: 0.4, locked: 0.45 };
+
 /** What the clock does: it stands, it goes on as fast as weather can follow, or days race by. */
 export type Runs = 'stands' | 'lives' | 'races';
 
@@ -94,6 +100,7 @@ interface Held {
   /** How far the map has been turned beside the place to which the wind would have brought it. */
   offset: number;
   field: WeatherField;
+  seed: number;
   /** What else it follows from than the day, see `causesOn`. */
   causes: string;
   /** How many strips are drawn. */
@@ -114,6 +121,8 @@ export class WeatherMap {
   /** Share of the second half of the map in the picture, from 0 to 1, and how far the map is turned. */
   share = 0;
   turn = 0;
+  /** How little both halves have to do with each other, in eighths. See `meltedRank`. */
+  apart = 0;
   private clouds: CloudMap | null = null;
   private facts: PlanetFacts | null = null;
   private moment: WeatherMoment = {
@@ -287,6 +296,7 @@ export class WeatherMap {
     const { shown, coming } = this;
     const gone = this.isMelting ? smoothstep(0, 1, this.gone) : this.gone;
     this.share = coming ? lerp(shown.half, coming.half, gone) : shown.half;
+    this.apart = coming ? Math.round(8 * (1 - this.likeness(shown, coming))) : 0;
   }
 
   /** Draws the next strips, or all that are left. */
@@ -314,7 +324,9 @@ export class WeatherMap {
     if (!shown) return 0;
     const of = ({ field, offset }: Held): number =>
       rankOf(field.normalAt(around(direction, this.turn - offset)));
-    return coming && gone > 0 ? lerp(of(shown), of(coming), gone) : of(shown);
+    if (!coming || gone <= 0) return of(shown);
+    const share = this.isMelting ? smoothstep(0, 1, gone) : gone;
+    return meltedRank(of(shown), of(coming), share, this.apart);
   }
 
   /** The storms of the record at this moment, as weather that has a place. */
@@ -411,7 +423,7 @@ export class WeatherMap {
     const { kind, ranks } = clouds!;
     const own = { ...kind, key: [...kind.key, moment.seed] };
     const field = new WeatherField(own, day, this.coursesOn(day), ranks);
-    return { half, day, offset, field, causes: this.causesOn(day), drawn: 0 };
+    return { half, day, offset, field, seed: moment.seed, causes: this.causesOn(day), drawn: 0 };
   }
 
   private coursesOn(day: number): readonly Course[] {
@@ -436,6 +448,14 @@ export class WeatherMap {
   /** Whether it is still the weather of its day. Another luck or another record makes it old. */
   private isTrue(held: Held): boolean {
     return held.causes === this.causesOn(held.day);
+  }
+
+  /** How much two moments have in common, from 0 to 1. */
+  private likeness(a: Held, b: Held): number {
+    const days = 1 - smoothstep(0, ALIKE.days, Math.abs(a.day - b.day));
+    const place = 1 - smoothstep(0, ALIKE.radians, Math.abs(wrapped(a.offset - b.offset)));
+    const least = this.clouds!.kind.parameters.tidallyLocked ? ALIKE.locked : 0;
+    return a.seed === b.seed ? lerp(least, 1, days * place) : least;
   }
 
   /** Whether one moment becomes the other as days pass, so that a picture may stand between them. */

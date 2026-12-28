@@ -113,7 +113,7 @@ uniform highp sampler3D uNoise;
 uniform vec3 uDrift;
 uniform vec4 uCloud; // coverage, optical depth per meter, base, top
 uniform vec4 uCloudColor; // and how clouds grow from edge to core, see \`cloudGrowth\` in \`clouds.ts\`
-uniform vec4 uShadeLeft; // share of the shade of the clouds that reaches the ground, less than 1 where they have opened for a free eye, and 1 while the star flies over the sky, so that nobody could follow a shadow; and how far the clouds have turned around the planet; and the share of the second of the two moments that the map holds
+uniform vec4 uShadeLeft; // share of the shade of the clouds that reaches the ground, less than 1 where they have opened for a free eye, and 1 while the star flies over the sky, so that nobody could follow a shadow; and how far the clouds have turned around the planet; and the share of the second of the two moments that the map holds with 2 more for every eighth by which they differ, see \`WeatherMap.apart\`
 uniform float uCloudWorld;
 uniform float uFar; // 0 near the ground, and 1 for an eye that sees all of the air from outside
 uniform vec4 uSkyHalo; // glow around the star, as a share of its beam, and how many times as much again film takes from the sky, see \`GLOW_ON_FILM\`
@@ -269,10 +269,23 @@ vec3 adrift(vec3 p) {
 
 /** Width of a texel of that map, in meters. */
 float cloudTexel() { return 2.0 * PI * uRadius / float(textureSize(uCloudMap, 0).x); }
-/** What the map says about the weather. It holds two moments, and the picture goes from one to the other. */
+/**
+ * What the map says about the weather. It holds two moments, and the picture goes from one to the other.
+ * Means of two that have little to do with each other crowd in the middle, so they are spread evenly
+ * again, or all clouds of a planet would thin out halfway. Matches \`meltedRank\`.
+ */
 vec2 cloudRead(vec2 uv, float level) {
   vec4 both = textureLod(uCloudMap, uv, level);
-  return mix(both.rg, both.ba, uShadeLeft.w);
+  float eighths = floor(0.5 * uShadeLeft.w);
+  float share = uShadeLeft.w - 2.0 * eighths;
+  vec2 mean = mix(both.rg, both.ba, share);
+  if (eighths <= 0.0) return mean;
+  float less = min(share, 1.0 - share);
+  float more = 1.0 - less;
+  float rank = mean.x < less ? mean.x * mean.x / (2.0 * less * more)
+    : mean.x > more ? 1.0 - (1.0 - mean.x) * (1.0 - mean.x) / (2.0 * less * more)
+    : (mean.x - 0.5 * less) / more;
+  return mix(mean, vec2(rank, mean.y / length(vec2(less, more))), 0.125 * eighths);
 }
 /**
  * The same with the band of rain that sweeps over the town. It lifts the weather above the border of the

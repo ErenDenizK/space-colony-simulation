@@ -85,7 +85,7 @@ export class CloudShade {
       fair: fair.x,
       fairLeft: fair.y,
       veil: veil.x,
-      share: weather.w,
+      share: weather.w % 2,
       band,
       moved: band > 0 ? (turned / Math.abs(veil.z)) * (shared.uRadius!.value as number) : 0,
     };

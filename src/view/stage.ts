@@ -3004,7 +3004,7 @@ export class Stage {
     this.shared.uCloudMap!.value = weatherMap.texture;
     const clouds = this.shared.uShadeLeft!.value as Vector4;
     clouds.z = weatherMap.turn;
-    clouds.w = weatherMap.share;
+    clouds.w = weatherMap.share + 2 * weatherMap.apart;
     const eye = this.aboard(pose);
     const { renderer, camera, shared } = this;
     const { look, frame } = this.world;
