@@ -14,7 +14,6 @@ import {
   InstancedBufferAttribute,
   InstancedInterleavedBuffer,
   InstancedMesh,
-  InterleavedBufferAttribute,
   Matrix4,
   Sphere,
   Vector3,
@@ -23,13 +22,14 @@ import {
 } from 'three';
 import { isTakenApart, TONE_ROOM } from './marks.ts';
 import { isCut, wreckIn } from './neglect.ts';
+import { dropMesh, layPoses, layRest } from './objects/at-rest.ts';
 import { BAR_MOST } from './objects/corners.ts';
 import { meshesOnTheWay, type Arrival } from './objects/library.ts';
 import type { Level, ObjectMesh, ObjectModel } from './objects/model.ts';
 import { REST } from './objects/manifest.ts';
 import { outlineOf } from './objects/outline.ts';
 import { POSE, writePose, type Movement } from './objects/motions.ts';
-import type { PieceModel } from './objects/raising.ts';
+import type { RaisedModel } from './objects/raising.ts';
 import type { Work } from './work.ts';
 
 /** Largest error of a mesh on the screen, in device pixels. */
@@ -66,13 +66,6 @@ export interface ModelMaterials {
   films: RawShaderMaterial;
   depth: RawShaderMaterial;
   hidden: RawShaderMaterial;
-}
-
-/** The plainest of these meshes that is good enough, or the finest one. */
-export function wantedLevel(levels: ObjectModel['levels'], error: number): number {
-  let wanted = 0;
-  while (wanted + 1 < levels.length && levels[wanted + 1]!.error <= error) wanted += 1;
-  return wanted;
 }
 
 export interface Copy {
@@ -188,7 +181,7 @@ export class Copies {
         if (!('forget' in batch.model)) continue;
         this.drop(batch);
         this.batches.delete(batch.model);
-        (batch.model as PieceModel).forget();
+        (batch.model as RaisedModel).forget();
       }
     const place = new Vector3();
     for (const [model, group] of groups) {
@@ -337,7 +330,7 @@ export class Copies {
       for (const mesh of shown ? [...shown.seen, shown.depth] : []) {
         mesh.removeFromParent();
         mesh.dispose();
-        if ('forget' in batch.model) mesh.geometry.dispose();
+        if ('forget' in batch.model) dropMesh(mesh.geometry);
       }
   }
 
@@ -354,10 +347,8 @@ export class Copies {
         geometry.setAttribute(name, attribute);
       geometry.setIndex(mesh.geometry.index);
       geometry.setAttribute('state', state);
-      if (poses) {
-        geometry.setAttribute('pose', new InterleavedBufferAttribute(poses, 4, 0));
-        geometry.setAttribute('other', new InterleavedBufferAttribute(poses, 4, 4));
-      }
+      if (poses) layPoses(geometry, poses);
+      layRest(geometry, capacity);
       for (const { start, count, materialIndex } of mesh.geometry.groups)
         geometry.addGroup(start, count, materialIndex);
       return geometry;
@@ -428,7 +419,7 @@ export class Copies {
     const { levels, joints } = model;
     // The bones of a body rest in a pose that nobody ever stands in, so it waits for its motions.
     if (joints && REST in joints.motions && joints.address === null) return -1;
-    const wanted = wantedLevel(levels, error);
+    const wanted = levels.indexOf(wantedOf(model, error));
     if (levels[wanted]!.mesh) return wanted;
     if (!isShadow || levels.slice(0, wanted).some(({ mesh }) => mesh)) this.ask(model, wanted);
     for (let i = wanted + 1; i < levels.length; i += 1) if (levels[i]!.mesh) return i;

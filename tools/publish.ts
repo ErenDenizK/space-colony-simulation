@@ -8,7 +8,7 @@
  *                                             takes a result of the workshop for `tests`, `shaders`, or `walk`
  *   npm run publish:pages -- seen "<words>"   notes who has looked at which pictures
  *   npm run publish:pages -- serve [port]     shows the site here, below the same path as on GitHub
- *   npm run publish:pages -- push             sends everything but builds that have not passed all of it
+ *   npm run publish:pages -- push             sends it, if each new build has passed everything
  *   npm run publish:pages -- lead <name>      lets the address of the site lead to this build
  *   npm run publish:pages -- back [name]      the same, to the build before or to an earlier one
  *   npm run publish:pages -- good <name>      Eren has called it good, so it stays
@@ -33,15 +33,7 @@ import type { Limits } from './flow/numbers.ts';
 import { serveBuild } from './flow/serve.ts';
 import type { Written } from './flow/written.ts';
 import { Branch } from './publish/branch.ts';
-import {
-  faultOf,
-  faultsOf,
-  missingIn,
-  PARTS,
-  type Part,
-  type Passed,
-  type Result,
-} from './publish/gate.ts';
+import { faultsOf, missingIn, PARTS, type Part, type Passed } from './publish/gate.ts';
 import {
   builtIn,
   buildsIn,
@@ -52,12 +44,11 @@ import {
   nextName,
   readJson,
   settle,
-  without,
   writeBuilt,
   type Builds,
   type Built,
 } from './publish/site.ts';
-import { checkedOf, cleanCommit, sourcesOf } from './publish/sources.ts';
+import { cleanCommit, sourcesOf } from './publish/sources.ts';
 
 /** The path of the site on GitHub, which is the name of the repository. */
 const PATH = '/space-colony-simulation/';
@@ -115,9 +106,9 @@ async function makeOne(): Promise<void> {
     logLevel: 'error',
     build: { outDir: made, emptyOutDir: true, sourcemap: 'hidden' },
   });
-  const [sources, checked] = [sourcesOf(here), checkedOf(here)];
+  const sources = sourcesOf(here);
   layOut(site, made, join(here, 'start'), join(work, 'maps', name), {
-    ...{ name, commit, at, sources, checked, tablet: 'not tried on an iPad', gate: {} },
+    ...{ name, commit, at, sources, tablet: 'not tried on an iPad', gate: {} },
   });
   rmSync(made, { recursive: true });
   branch.commit(`build ${name} from ${commit}`);
@@ -195,27 +186,21 @@ function partFrom(word: string | undefined): Part {
   return word as Part;
 }
 
-/** Sends what is ready. A build that still waits for its gate stays here and holds up nothing else. */
 function push(): void {
   const all = builds();
   const out = JSON.parse(branch.sent('builds.json') ?? '{"builds":[]}') as Pick<Builds, 'builds'>;
   const isOut = new Set(out.builds.map(({ name }) => name));
-  const held = namesOf(all).flatMap((name) => {
+  const held = all.builds.flatMap(({ name }) => {
     const missing = isOut.has(name) ? [] : missingIn(builtIn(site, name).gate);
-    return missing.length > 0 ? [{ name, why: `${name} misses ${missing.join(', ')}.` }] : [];
+    return missing.length > 0 ? [`${name} misses ${missing.join(', ')}.`] : [];
   });
-  const stays = held.map(({ name }) => name);
-  const why = held.map((one) => ` ${one.why}`).join('');
-  if (stays.includes(all.current))
-    throw new Error(`Nothing was sent, because the address would lead to ${all.current}.${why}`);
-  const commit = branch.commitAfter(`the site leads to ${all.current}`, () => without(site, stays));
-  if (branch.isOut(commit)) {
-    console.log(`Nothing new can go out.${why}`);
+  if (held.length > 0) throw new Error(`Nothing was sent. ${held.join(' ')}`);
+  if (!branch.isAhead) {
+    console.log('Nothing is new.');
     return;
   }
-  branch.push(commit);
+  branch.push();
   console.log(`Sent. The address of the site leads to ${all.current} within ten minutes.`);
-  if (stays.length > 0) console.log(`Still only here:${why}`);
 }
 
 const orders: Record<string, () => void | Promise<void>> = {
@@ -230,10 +215,11 @@ const orders: Record<string, () => void | Promise<void>> = {
     if (!second) throw new Error('Usage: passed <tests | shaders | walk> <folder>');
     if (part === 'walk') return passWalk(second);
     const kind = { tests: 'test', shaders: 'shaders', words: null, seen: null }[part];
-    if (kind === null) throw new Error(`The workshop does not check ${part}.`);
-    const result = readJson<Result>(join(second, 'result.json'));
-    const fault = faultOf(result, kind, newest().checked);
-    if (fault) throw new Error(fault);
+    const result = readJson<{ id: string; kind: string; code: number }>(
+      join(second, 'result.json'),
+    );
+    if (result.kind !== kind) throw new Error(`That is no result for ${part}.`);
+    if (result.code !== 0) throw new Error(`That ended with ${result.code}.`);
     if (part === 'tests') isWholeSuite(readFileSync(join(second, 'log.txt'), 'utf8'));
     pass(part, { at: now(), how: `workshop, job ${result.id}` });
   },
@@ -281,11 +267,7 @@ const orders: Record<string, () => void | Promise<void>> = {
       console.log(`${name}  ${commit}  ${marks.join(', ')}`);
     }
     tellGate();
-    if (branch.isLost)
-      console.log(
-        'The server has lost the branch. This is the only copy, and `push` sends it again.',
-      );
-    else console.log(branch.isAhead ? 'Something here is not out yet.' : 'All of this is out.');
+    console.log(branch.isAhead ? 'Something here is not out yet.' : 'All of this is out.');
   },
 };
 
