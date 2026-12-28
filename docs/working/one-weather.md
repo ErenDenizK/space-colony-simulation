@@ -1,12 +1,12 @@
 # One weather, from space down to the street
 
-The design of [C28](board.md#work-for-the-mac), begun on 27 December 2026. **Steps 1 and 2 are built on the branch `work/front`, and Eren has not seen them.** Nothing else here is built. Where the design below and what was built differ, [what step 2 does](#what-step-2-does) holds. It belongs to [weather by its causes](worlds-and-weather.md) and to the water of C25.
+The design of [C28](board.md#work-for-the-mac), begun on 27 December 2026. **Nothing here is built.** Step 1 begins when the water of C25 is one. It belongs to [weather by its causes](worlds-and-weather.md) and to the water of C25.
 
 Eren: whoever looks at the planet has to be able to read the weather there, because it belongs to clouds that move over the whole planet. A simulation has to be one whole, from near and from afar.
 
-## What was wrong
+## What is wrong today
 
-Seen before step 1 in the code and in [four pictures](../look/storm-from-space.jpg):
+Seen in the code and in [four pictures](../look/storm-from-space.jpg):
 
 - The clouds are laid out once for each world and never move (`buildCloudMap` in `src/view/clouds.ts`). One number, `turn`, picks a moment with a gap over the town, for ever.
 - A storm is one number for the town (`opticalDepth` in the state). The picture turns the whole sky of the planet thicker with it (`cloudsIn` in `src/view/weather.ts`).
@@ -61,70 +61,11 @@ A doubter took the first version apart on 27 December, with scripts and pictures
 
 **Until step 4, nobody sees a storm come days ahead.** The rules draw it on the day on which it begins, and a living colony is computed only up to today. So until then, a system is born upwind on that day and reaches the town within the four days in which a storm rises today. It never reads its end before that day has passed. Ordinary whirls pass beside the town, because the record knows nothing of them.
 
-## What step 1 does
-
-Built on 28 December 2026, and built a second time on the same day after a stranger and a doubter had looked at it. `src/core/planet/weather-systems.ts` holds the whirls and the storm. [Decision 0084](../decisions/0084-one-weather.md) says why it is as it is.
-
-- **A storm stands.** A low lies beside the town for as long as the record says that there is a storm. An arm of cloud winds out of it and covers the town all that time, so the sky over the town is closed between two showers as well. Behind the arm dry air winds in, and the sky opens there.
-- **Each shower is a band that turns around the low,** like the hand of a clock. It has the shape of the arm. It gathers upwind and dissolves downwind, both far from the town, so none of them leaps.
-- **One shape for all distances.** `passedOver` says how much of a band has passed over any place. The clouds from space, the cloud of the shower from below, its rain, and its light all ask the same function, and over the town it gives exactly the part that `showers.ts` counts. It exists twice, in TypeScript and as `armPart` in `shaders/air.ts`. A test runs the text of the shader and compares the two.
-- **Its size follows from the planet:** from how far cold air flows before rotation turns it aside. On Maren the low lies 0.36 radii from the town and the arm is 11 km wide. Undine turns faster, so its low is smaller. A world that hardly turns gets a straight wall. A soft curve holds the size between 0.16 and 0.46 radii, so worlds keep their order.
-- **The map held both skies** until step 2, the calm one and the one with the storm. The calm one is copied as it is. The strength of the storm blends them, and the map goes when the storm has gone.
-- **A sky that is closed all over the planet stays closed.** There a storm is only deeper cloud. The first version cut holes into such worlds.
-- **The eye reads the same map.** `openToward` asks the weather how much of the star's light gets past the clouds on its way to the town. So a star that stands lower than the edge of the cloud lights houses and wet ground while the sky above is closed. The shader asks the same with `openFor`, so rain glows only in front of a real gap. Before, the whole sky on that side turned yellow.
-- **A storm stays shut for an eye above it.** On other days, clouds make way over the town for whoever comes down.
-
-Left open then, and changed by step 2 where it says so:
-
-- The low stands still while its bands turn. Step 2 gave it a way.
-- Two futures on one stage share one map and the bands of the one that is drawn. The light for each town follows its own shower. Nobody has looked at that yet.
-- The old whirls wind against the way in which the planet turns, and the new low winds with it. Step 2 turned all of them the right way.
-- What is invented: the arm is 0.8 of its reach wide, the reach is 0.6 of the radius of deformation, and the borders of the arm are half as wide as the arm itself.
-
-## What step 2 does
-
-Built on 28 December 2026. `src/core/planet/weather-course.ts` says where lows are on a day, `src/view/weather-field.ts` turns that into the large weather, and `src/view/weather-map.ts` keeps it going in the picture.
-
-**First in the small.** Strips of small maps were drawn for days 0 to 8, on Maren, on a world bound to its star, and on a closed one, before anything was built. Two renewed layers alone keep the weather fresh, but a whirl in them has no life: it is as wound up on its first day as on its last. So the winding went to the lows:
-
-- **A low is born, winds up, and fades** within some days. Two layers of noise, each renewed every five days and half a turn apart, carry the clouds that it winds.
-- **All of it goes along with the wind.** The whole sky turns around the axis at one speed, and the belts slide past each other in that frame. To move all clouds, a picture only turns the map, which costs nothing.
-- **A storm lays no shape on the sky.** The first strip had an arm drawn for each low, and it looked stamped. Now a storm only makes clouds more likely over the town and less likely behind, with wide borders, and the usual swirls draw them. During a storm of many weeks, lows follow each other, and the cloud over the town stays shut from the first half day until the storm has passed.
-- **Its end is not told.** `courseOn` takes the end of a storm only from the day on which the record knows it. Until then, the next low is always on its way.
-
-**One angle for everything.** `adrift` in `shaders/air.ts` turns a place by the same angle for clouds, their shade, the mirrored sky, the heaps over the town, and the curls at their edges. A shower turns with the low that was nearest when it began. Only fog and steam still follow the wind at the ground.
-
-**The card works the weather out, not the worker.** A small pass finds where the weather of each place comes from, and a large one draws the clouds, in 36 strips together. So no map crosses from the worker, and any day can be had at once. The worker only learns once for each world how often each value comes, about 0.1 s.
-
-**Two moments side by side.** The large map holds one moment in two of its channels and a later one in the other two. At a week an hour they lie 24 seconds of the visitor apart, and the picture goes over from one to the other just as the clock does. Between two moments of the page, a planet seen from space rests, as before. If the clock leaps, the picture melts in 1.5 s. While years race by, it melts from one weather into a later one, and the sky never turns faster than 0.03 radians in a second.
-
-**The sky over the town is what the weather gives.** The gap for ever is gone. On Maren, open, broken, and gray hours follow each other within days. The eye gets used to the cloud that is really there.
-
-**An evening glows only through a gap.** Overhead clouds made two old shortcuts visible. A star that had set lit every cloud from below, so a closed sky burned out in beige. `openFor` now asks whether the light found a way in, and a gray evening is gray, while broken clouds glow in front of dark ones. And clouds right above the town had smooth, cut borders, because they were read as coarsely as distant ones. They now show all that the map knows.
-
-Measured on the M1 Pro of the workshop, headless Chrome, 1440 x 900:
-
-| | |
-| --- | --- |
-| One strip | 0.1 ms in the middle, 0.2 ms in 19 of 20. The clock of the browser counts in steps of 0.1 ms, and an empty read takes as long |
-| A whole picture, clock standing, a week an hour, a year an hour | From orbit 18.7, 18.6, 18.6 ms. In the town 33.4, 33.6, 33.8 ms |
-| Work of the page for the weather in a picture | Below 0.02 ms |
-| A walk through the built page, before and after | From first days to ten years: 9 to 11 pictures in a second before, and 10 to 11 after. This branch lacks the later work on the pace of the page |
-| Memory on the card | 85 MB for the large map with its coarser copies and 17 MB for the small one, at medium and high quality. 21 and 17 MB at low quality. Worked out from the sizes. Before it was 51 MB on calm days and 144 MB in a storm. In the walk, the whole page held 51 to 59 MB more than before |
-
-The large weather exists twice, on the card and in TypeScript, because the page has to know how open the sky over the town is. `node tools/weather.ts` reads the card back: the two are 0.01 to 0.02 apart on average, on a scale from 0 to 1.
-
-Left open:
-
-- **The first view of a world can be gray.** Resting on a clear day when nobody has asked for one is not built. It belongs into `src/app/visit.ts`.
-- **Two futures side by side share one sky,** that of the first of them.
-- **The small globe of the interface** draws clouds of its own. They are of the same kind, and they stand still.
-- Storms still last 10 to 160 days, and still begin by lot (step 4).
-
 ## What speaks against it
 
 - **A calm town in a gap was chosen for its beauty.** With real weather, the first view of a world may be gray. The page can open on the day that the list gives, and yet rest a moment on a clear one when nobody has asked for a day. The loved frames need days that are clear in the list.
 - **Storms of 10 to 160 days** are right for dust and wrong for rain. Step 4 makes wet storms short and frequent, which moves the balance of every wet world.
 - **Eren's first wish is beauty.** Clouds that move are worth nothing if they look worse than the still ones. The still map took days to get right, so its look is the bar.
-- **The four loved frames of the volcano** stand in a storm of the record, so step 1 has changed them. The white fog is gone and the mountain is clear, but the giant and the stars are now behind the clouds of the storm. In the evening those clouds glow. `shore-walk` has changed a little. Eren has to see all five. The other fifteen are the same as before.
+- **The four loved frames of the volcano** stand in a storm of the record, so step 1 changes them. They move to a calm day first, or Eren sees both.
+- Not measured yet: what one strip costs on a real card.
 - Clouds from above ([C16](board.md)) take the side of a small cloud from `fairHeap`, which `cloudBorder` in `air.ts` notes by the way. Whoever changes `cloudBorder` keeps that line.

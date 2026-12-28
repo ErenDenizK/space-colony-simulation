@@ -154,7 +154,7 @@ export function buildWorld(planet: Planet, segments: number, tide?: Tide): World
       : mesh,
     vents: terrain.vents,
     crater: craterOf(terrain, frame),
-    clouds: buildCloudMap(look, planet.parameters, facts, frame, surface.wind),
+    clouds: buildCloudMap(look, planet.parameters, frame),
     surface,
     tones: tonesOf(look, rings, frame),
     sea,
