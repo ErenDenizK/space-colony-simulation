@@ -327,6 +327,11 @@ export class Visit {
   private reshapeAt = Infinity;
   /** Not null while no picture is drawn, so that the card gets done before the canvas changes its size. */
   private clearing: { isDone: boolean } | null = null;
+  /**
+   * Whether the card finishes the pictures behind the still one. They are never shown, so the browser does not wait
+   * for them: the page would ask for one after another, and the first live one would stand behind all of them.
+   */
+  private catchesUp = false;
   private last = performance.now();
   private lastMoment = 0;
   private lastAttended = -Infinity;
@@ -1326,7 +1331,8 @@ export class Visit {
       this.slideEnd = 0;
       this.redraw();
       await this.nextPicture();
-      await view.stage.drawn(MOST_FOR_CARD);
+      this.catchesUp = true;
+      await view.stage.drawn(MOST_FOR_CARD).finally(() => (this.catchesUp = false));
       if (wanted !== this.planet) return;
       await curtain.leave();
       if (wanted !== this.planet) return;
@@ -1859,6 +1865,7 @@ export class Visit {
     const isHidden =
       stage.warmsBehind ||
       this.clearing !== null ||
+      this.catchesUp ||
       (!this.worldReady && this.curtain?.isUp === true);
     if (this.dirty && !isHidden) {
       Object.assign(this.view.covered, this.face.covered());
