@@ -4,6 +4,13 @@ Surprises worth remembering, newest first. The [guide](guide.md#learning-as-we-g
 
 An entry is a few lines: what happened, why, and what it cost or saved. Name the model and effort when they mattered.
 
+## 2026-12-28: The first build, after a reviewer and two visitors
+
+- **A folder with the right name was somebody else's.** The build was to be made in `pages`, where trials of the ground lay. All of them, letters too, went into the commit of the site, and only a look at the list of files showed it. Look at what goes out, not only at whether the page opens. The tool refuses such a folder now.
+- **A house was missing in the map of its own lamp for one turn.** Maps take turns, and what comes to rest passes from "moves" to "stays" in one picture. A map that waited in just that picture heard of neither. Whoever makes something wait has to ask what it misses meanwhile.
+- **A result that nobody writes cannot be checked.** The gate read `result.json`, and no tool had ever written one into that folder.
+- **The kept loved frames are two days old and older than the homes.** Every one of the 20 "has moved", which says nothing. The base of the merge, drawn on the same day by the same card, is what to compare with.
+
 ## 2026-12-28: The ground of a town
 
 - **The place of a dune depended on which file came first.** The page measured the foot of a house from the first mesh that arrived, so the same town had other dunes for another eye. After the outlines were measured ahead, 12 of 20 loved frames had moved by more than the noise. The old code with the exact mesh gave the new dunes in 18 of 20 frames. When a repair moves the picture, change only the suspect in the old code and draw again.
