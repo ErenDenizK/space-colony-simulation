@@ -3,13 +3,16 @@
 import type { Stone } from '../core/colony/stones.ts';
 import { RandomStream } from '../core/random.ts';
 import type { AtRail } from './deck-ways.ts';
+import type { Circle } from './circles.ts';
 import { passageOf, type Passage } from './doors.ts';
 import { ABOARD, type Goal } from './errands.ts';
 import { ROW_METERS, SLAB_METERS } from './graves.ts';
+import { Meetings, pathOf, type Meeting } from './meeting.ts';
 import type { ObjectKind } from './objects/catalog.ts';
 import type { Placement, SettlementPlan } from './settlement.ts';
-import type { Stance } from './stance.ts';
+import type { BondOf, Stance } from './stance.ts';
 import type { Spot } from './together.ts';
+import type { Stand } from './walk.ts';
 import { Net, waysOf } from './ways.ts';
 import { spotsOf, Yards } from './yards.ts';
 
@@ -39,7 +42,9 @@ export interface Place {
   readonly depth?: readonly [ahead: number, behind: number];
   /** The same place on another side, for whoever finds no room here. */
   readonly elsewhere?: Place;
-  /** Seconds that they spend here. */
+  /** Where each person stands, by person, if everybody has a place of their own here. */
+  readonly seats?: ReadonlyMap<number, Stand>;
+  /** Seconds that they spend here. It is `Infinity` where they stay until their errand is over. */
   readonly staySeconds: number;
   /** Whether they stand right there for just that long, because of what they do. See `works.ts`. */
   readonly isExact?: true;
@@ -112,6 +117,10 @@ export class Places {
   /** Made when somebody first sets out. */
   private net: Net | null = null;
   private readonly yards: Yards | null;
+  /** Made when circles first meet. */
+  private meetings: Meetings | null = null;
+  /** Where the circles of the day stand, by their keys. */
+  private grounds: ReadonlyMap<string, Meeting> = new Map();
 
   constructor(plan: SettlementPlan, stones: readonly Stone[], height: HeightProbe) {
     this.plan = plan;
@@ -134,8 +143,53 @@ export class Places {
     }
   }
 
-  /** The place of a goal. `mends` is set for whoever works on a building from outside. */
-  of(goal: Goal, person: number, mends = false): Place | null {
+  /**
+   * Finds the ground of every circle of a day. `homes` tells who lives in which house. Before that,
+   * no circle has a place outside.
+   */
+  gather(circles: readonly Circle[], homes: ReadonlyMap<number, number>, bondOf: BondOf): void {
+    this.meetings ??= new Meetings({
+      ...{ plan: this.plan, height: this.height },
+      isTaken: (at) => this.yards?.holds(at) ?? false,
+      pathFrom: (structure) => this.paths.get(structure)?.path ?? null,
+      yard: this.stocks.get('yard') ?? null,
+    });
+    this.grounds = this.meetings.on(circles, homes, bondOf);
+  }
+
+  /** Every place at which somebody of a circle stands on this day, whether they are there or not. */
+  get seats(): readonly Stand[] {
+    return [...this.grounds.values()].flatMap(({ stands }) => [...stands.values()]);
+  }
+
+  /** The place of some members of a circle, who come together. */
+  private ofCircle(circle: Circle, people: readonly number[]): Place | null {
+    const { at, key, members } = circle;
+    if (typeof at !== 'string') {
+      const place = this.of({ structure: at.inside }, people[0]!);
+      return place?.passage ? { ...place, staySeconds: Infinity } : null;
+    }
+    const ground = this.grounds.get(key);
+    if (!ground) return null;
+    const { middle, stands, rafts } = ground;
+    const path = pathOf(ground, people);
+    return {
+      // If the circle moves or its people change, everybody gets another place in it.
+      key: `circle ${key}: ${members.join(' ')} at ${middle.map((one) => one.toFixed(1)).join(' ')}`,
+      ...{ path, passage: null, stance: 'meet', seats: stands, staySeconds: Infinity },
+      heading: Math.atan2(middle[0] - path[0]!, middle[1] - path[1]!),
+      ...(rafts && { rafts }),
+    };
+  }
+
+  /** The place of a goal for some people who go there together. `mends` is set for whoever works on a building from outside. */
+  of(
+    goal: Goal,
+    person: number,
+    mends = false,
+    people: readonly number[] = [person],
+  ): Place | null {
+    if ('circle' in goal) return this.ofCircle(goal.circle, people);
     // At sea, the evening and the dead lead to the same place: the rail before the open water.
     if (this.plan.rail && 'stone' in goal) return this.atRail(goal.stone);
     if (this.plan.rail && 'place' in goal && goal.place === 'square') return this.atRail(person);

@@ -19,6 +19,8 @@ export type BondOf = (one: number, other: number) => Bond;
 export const STRANGERS: Bond = { kind: 'stranger', strength: 0 };
 export const SILENT: Bond = { kind: 'silent', strength: 0 };
 
+/** Age from which somebody is grown up here, in years. */
+export const GROWN = 16;
 /** Below this age, a child stays as close to its parents as they do to each other, in years. */
 const SMALL = 9;
 /**

@@ -15,7 +15,9 @@ import {
   type Structure,
 } from '../core/colony/types.ts';
 import type { Asked } from '../view/asking.ts';
-import { ABOARD, GROWN, type Errand, type Goal } from '../view/errands.ts';
+import type { Circle } from '../view/circles.ts';
+import { ABOARD, type Errand, type Goal } from '../view/errands.ts';
+import { GROWN } from '../view/stance.ts';
 import { cracksOf } from '../view/marks.ts';
 import { statusAt } from '../view/windows.ts';
 import { howItBegan, sleepsAboard } from './building-words.ts';
@@ -193,6 +195,32 @@ class Words {
         }
         const [host] = others;
         return `${name} ${goes} ${where}${company}. ${firstName(host!)}’s ${wordOn(this.state, host!, target!, day) ?? 'family'} ${firstName(target!)} lives there.`;
+      }
+      case 'together': {
+        const { circle } = to as { circle: Circle };
+        const { members, at } = circle;
+        const mates = members.filter((one) => one !== id).map((one) => this.person(one));
+        // Whether they stand before a door or on the square is for the picture to show.
+        const where = typeof at === 'string' ? '' : ` in ${this.place(at.inside)}`;
+        if (mates.length === 0) {
+          const does = where ? (homeward ? 'has eaten' : 'eats') : homeward ? 'was out' : 'is out';
+          return `${name} ${does} alone${where}.`;
+        }
+        // Whoever comes along knows some of the others only through their friends.
+        const known = mates.filter((one) => wordOn(this.state, person, one, day) !== null);
+        const strange = mates.filter((one) => !known.includes(one));
+        const named = [
+          ...known.map((one) => this.relative(person, one)),
+          ...strange.map(({ name: other }) => other),
+        ];
+        const ties = tiesOf(this.state, id, day);
+        const [oldest] = ties
+          .filter(({ person: one, relation }) => relation === 'friend' && members.includes(one))
+          .sort((a, b) => a.since - b.since);
+        const since = oldest
+          ? ` ${firstName(person)} and ${firstName(this.person(oldest.person))} have been friends for ${span(day - oldest.since)}.`
+          : '';
+        return `${name} ${homeward ? 'was with' : 'meets'} ${listOf(named)}${where}.${since}`;
       }
       case 'square': {
         const [mate] = others;

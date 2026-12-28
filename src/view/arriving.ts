@@ -79,16 +79,31 @@ function groupAt(
  * look: as close to each other as their ties say.
  */
 export const standsFor = (walk: Walk, place: Place, bondOf: BondOf): Stand[] =>
-  groupAt(walk, place, bondOf).standsAround(place.path[0]!, place.path[1]!);
+  seatsOf(walk, place) ?? groupAt(walk, place, bondOf).standsAround(place.path[0]!, place.path[1]!);
+
+/** The places that a group has of its own at some place, or null where it has none. */
+export function seatsOf({ figures }: Pick<Walk, 'figures'>, { seats }: Place): Stand[] | null {
+  const own = figures.flatMap(({ person }) => seats?.get(person) ?? []);
+  return own.length === figures.length ? own : null;
+}
 
 /**
  * The place around whose first corner a group has room, as far as their ties say from `others` who
- * are there already or on the way there. It is the place itself, or another spot of it.
+ * are there already or on the way there. It is the place itself, or another spot of it. They leave
+ * `kept` free for others who will come.
  */
-export function placeFor(walk: Walk, place: Place, others: readonly Walk[], bondOf: BondOf): Place {
-  const usual = roomAround(walk, place, others, bondOf);
+export function placeFor(
+  walk: Walk,
+  place: Place,
+  others: readonly Walk[],
+  bondOf: BondOf,
+  kept: readonly Stand[] = [],
+): Place {
+  if (seatsOf(walk, place)) return place;
+  const usual = roomAround(walk, place, others, bondOf, kept);
   const { elsewhere } = place;
-  const other = usual.room < 0 && elsewhere ? roomAround(walk, elsewhere, others, bondOf) : null;
+  const other =
+    usual.room < 0 && elsewhere ? roomAround(walk, elsewhere, others, bondOf, kept) : null;
   const [{ spot }, at] = other && other.room > usual.room ? [other, elsewhere!] : [usual, place];
   const isUsual = Math.hypot(spot[0] - place.path[0]!, spot[1] - place.path[1]!) < 1e-3;
   return isUsual ? place : movedTo(at, spot);
@@ -103,6 +118,7 @@ function roomAround(
   place: Place,
   others: readonly Walk[],
   bondOf: BondOf,
+  kept: readonly Stand[],
 ): { spot: Spot; room: number } {
   const { figures, errand } = walk;
   const { stance = 'work', key } = place;
@@ -123,6 +139,9 @@ function roomAround(
   /** 1 where there is room enough, and less the closer they are to somebody. */
   const roomAt = (stands: readonly Stand[]): number => {
     let [room, away] = [1, 1];
+    for (const { x, z } of stands)
+      for (const at of kept)
+        room = Math.min(room, Math.hypot(x - at.x, z - at.z) / apartAt('meet', STRANGERS));
     stands.forEach((stand, i) => {
       for (const { at, as, person } of taken) {
         const meters = Math.hypot(stand.x - at.x, stand.z - at.z);

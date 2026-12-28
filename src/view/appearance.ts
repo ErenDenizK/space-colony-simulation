@@ -6,7 +6,7 @@
  */
 
 import { growthAt, outlineFor } from '../../objects/src/body/stature.ts';
-import { GROWN } from './errands.ts';
+import { GROWN } from './stance.ts';
 
 export interface Appearance {
   readonly ageYears: number;

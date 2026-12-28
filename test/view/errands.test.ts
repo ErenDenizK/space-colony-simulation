@@ -11,12 +11,12 @@ import { sittersOn } from '../../src/view/bench.ts';
 import {
   ABOARD,
   ErrandRecord,
-  GROWN,
   RARE,
   WORKPLACES,
   type Errand,
   type Goal,
 } from '../../src/view/errands.ts';
+import { GROWN } from '../../src/view/stance.ts';
 import { FOUNDING_REHEARSAL, SharedLife, withWorkUnderWay } from '../../src/core/shared.ts';
 import { shipAwayOn, touchdownsOf } from '../../src/view/pad.ts';
 import { inGroups } from '../../src/view/together.ts';
@@ -105,7 +105,11 @@ describe('errands', () => {
               id === people[1] && from <= day && (until === null || until > day),
           ),
         ).toBe(true);
-      else {
+      else if (kind === 'together') {
+        const { circle } = to as Extract<Goal, { circle: unknown }>;
+        expect(record.on(day, null).circles!.map(({ key }) => key)).toContain(circle.key);
+        for (const id of people) expect(circle.members).toContain(id);
+      } else {
         expect(kind).toBe('work');
         expect(statusAt(goal!, day)).toBe('working');
         // Somebody who learned another trade later still goes to the old place on that day.

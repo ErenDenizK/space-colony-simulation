@@ -900,7 +900,7 @@ export class ShownColony {
    * pass, `passed` has to go on with the seconds for which the visitor has been looking.
    */
   moveTo(day: number, clock: number, passed = 0, playing = false): void {
-    const { state, plan } = this;
+    const { state } = this;
     this.isJump ||= Math.abs(day - this.day) > LEAP;
     this.day = day;
     this.clock = clock;
@@ -917,10 +917,19 @@ export class ShownColony {
     this.unfold(seconds);
     const areUpToIt = feelLikeSitting(this.reading.signs.morale(day), this.outdoors);
     this.sitters = areUpToIt ? sittersOn(state, day) : [];
+    this.light(seconds);
+  }
+
+  /** Lights the lamps of this moment within some seconds, or at once with null. */
+  private light(seconds: number | null): void {
+    const { state, plan } = this;
+    const { away, guests } = this.traffic.whereabouts(this.walkedTo);
     const lights = windowLights({
       placements: plan.placements,
       structures: state.structures,
-      stays: this.staysNow,
+      // Whoever is outside has left no lamp burning at home.
+      stays: this.staysNow.filter(({ person }) => !away.has(person)),
+      guests,
       signs: this.reading.signs,
       populated: this.day < this.reading.neglect.endedDay,
       day: this.day,
@@ -1354,13 +1363,20 @@ export class ShownColony {
     );
     this.planned = { key, day, seconds: walked };
     this.isOutdated = false;
+    // Only now it is known who is outside, and nobody has seen their lamps burn.
+    if (anew && this.isNewPicture) {
+      this.walkedTo = walked;
+      this.light(null);
+      this.burnsNow.set(this.lights);
+      this.town.setLights(this.burnsNow, this.isBehind ? this.target : (leaving ?? target));
+    }
   }
 
   /**
    * Nobody goes home with a panel in their hands, and those who move into a new house have nothing
    * else to do until they are there.
    */
-  private withWorks({ errands, idle, homes, living }: Outings): Outings {
+  private withWorks({ errands, idle, homes, living, circles }: Outings): Outings {
     const { works, movingOut, plan, state, day } = this;
     const inBed = inBedOn(state, day);
     works.inBed = inBed;
@@ -1401,7 +1417,7 @@ export class ShownColony {
           movingOut.isUnderWay(person) ? ABOARD : house,
         ]),
       ),
-      living,
+      ...{ living, circles },
     };
   }
 
