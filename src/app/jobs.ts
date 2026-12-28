@@ -7,8 +7,9 @@ import type { ColonyState, Experiment } from '../core/colony/types.ts';
 import { clamp } from '../core/math.ts';
 import type { Planet } from '../core/planet/parameters.ts';
 import type { Look } from '../view/look.ts';
+import type { Patterns } from '../view/patterns.ts';
 import type { StormAir } from '../view/weather.ts';
-import type { WorldData } from '../view/world.ts';
+import type { WorldData, WorldStep } from '../view/world.ts';
 import type { Request, Response, SharedSource } from './worker.ts';
 
 interface Task {
@@ -24,11 +25,17 @@ function startWorker(): Worker {
 class LatestOnly {
   private worker = this.start();
   private task: Task | null = null;
+  /** Hears what the worker does while somebody waits for its answer. */
+  onStep: (step: WorldStep) => void = () => {};
 
   private start(): Worker {
     const worker = startWorker();
     worker.onmessage = ({ data }: MessageEvent<Response>) => {
       const { task } = this;
+      if (data.kind === 'step') {
+        this.onStep(data.step);
+        return;
+      }
       this.task = null;
       if (data.kind === 'error') task?.reject(new Error(data.message));
       else task?.resolve(data);
@@ -66,8 +73,32 @@ export class Jobs {
   /** Workers that ask the same question under other lucks. */
   private triers: Worker[] = [];
 
-  /** Builds a planet. Null if another one was asked for in the meantime. */
-  async world(planet: Planet, segments: number): Promise<WorldData | null> {
+  /**
+   * Makes the patterns that all worlds share. A worker of its own does it once, beside the one that
+   * builds the first world, and is gone afterwards.
+   */
+  patterns(): Promise<Patterns> {
+    const worker = startWorker();
+    return new Promise<Patterns>((resolve, reject) => {
+      worker.onmessage = ({ data }: MessageEvent<Response>) => {
+        if (data.kind === 'patterns') resolve(data.patterns);
+        if (data.kind === 'error') reject(new Error(data.message));
+      };
+      worker.onerror = ({ message }) => reject(new Error(message || 'The worker did not start.'));
+      const request: Request = { kind: 'patterns' };
+      worker.postMessage(request);
+    }).finally(() => worker.terminate());
+  }
+
+  /**
+   * Builds a planet, and tells what is being done. Null if another one was asked for in the meantime.
+   */
+  async world(
+    planet: Planet,
+    segments: number,
+    tell: (step: WorldStep) => void,
+  ): Promise<WorldData | null> {
+    this.builder.onStep = tell;
     const answer = await this.builder.ask({ kind: 'world', planet, segments });
     return answer?.kind === 'world' ? answer.world : null;
   }
