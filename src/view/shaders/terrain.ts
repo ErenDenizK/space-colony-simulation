@@ -1061,12 +1061,16 @@ void main() {
   }
 #endif
 #endif
-#if defined(SEA) || defined(DRY)
-  // The triangles are too coarse to draw the water's edge beside a town. Dry land asks the same map: its
-  // triangles are off by half a meter in places, and the border to the shore would show there.
+#ifdef SEA
+  // The triangles are too coarse to draw the water's edge beside a town.
   vec4 coast = coastAt(vPosition.xz, vSea);
-  // The same holds for the light on the last steps down to the water.
-  float levels = evenedBySea(coast.x, away);
+  float still = coast.x;
+#elif defined(DRY)
+  float still = aboveSea(vPosition, vSea);
+#endif
+#if defined(SEA) || defined(DRY)
+  // The triangles would show in the light on the last steps down to the water as well.
+  float levels = evenedBySea(still, away);
 #if defined(SEA) && defined(WETTED)
   levels *= 1.0 - tide.share;
 #endif
@@ -1127,7 +1131,7 @@ void main() {
     float walls = block ? 0.0 : max(smoothstep(0.9, 0.66, level), vGround.r * smoothstep(0.985, 0.86, level));
     float bare = 1.0 - walls;
 #if defined(SEA) || defined(DRY)
-    bare *= grainBySea(coast.x);
+    bare *= grainBySea(still);
 #endif
     foot = widthOf(away, eye, n);
     Land land = Land(0.0, 0.1, block ? 1.0 : 0.0, 0.5, 0.5, 0.5);

@@ -1644,7 +1644,7 @@ export class Stage {
    * Builds into the programs of the ground only what this planet has. What is never used costs time
    * as well: the graphics card keeps room for it at every pixel.
    */
-  private fitGround({ look, vents, bed, surface }: WorldData): void {
+  private fitGround({ look, vents, bed, surface, sea }: WorldData): void {
     // Where the ground is damp, water stands in it on dry days as well, and all of it is drawn in one way.
     // So the first drop of a shower finds the programs that it needs.
     const wetted = Boolean(bed) || surface.footing.wet > 0;
@@ -1673,6 +1673,11 @@ export class Stage {
       delete defines.METHANE;
       if (craterNumbers(look).shares[0] > 0 && !smoothOnes.has(material)) defines.CRATERS = 1;
       if (vents.length > 0) defines.VENTS = 1;
+      // The same program reads the pages of every planet. Beside a sea it has more to do.
+      if (material.fragmentShader === LAND_FRAGMENT) {
+        delete defines.DRY;
+        if (sea) defines.DRY = 1;
+      }
       // Only water that somebody has brought needs this. No page of the land keeps it.
       if (wetted && material.vertexShader === TERRAIN_VERTEX) defines.WETTED = 1;
       if (defines.WETTED && isMethane) defines.METHANE = 1;

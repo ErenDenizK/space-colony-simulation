@@ -146,9 +146,15 @@ float climbAt(vec2 at, float arrival, float reach) {
 /**
  * What the sea takes from the land beside it. The shore, dry land, and pages of the land all ask here.
  * With a rule of its own, each of them would show where it ends. So both go by the height above the
- * still sea: a height above the wave of the moment would make the beach breathe.
+ * still sea: a height above the wave of the moment would make the beach breathe. Goes with `SURF`.
  */
 export const BESIDE_SEA = /* glsl */ `
+/**
+ * Height of land that no wave reaches above the still sea. The triangles are off by half a meter in
+ * places, and by more at cliffs, so a border to the shore would show. The map of the coast knows better, and
+ * the shore goes by it too. But on the far side of the planet, x and z lead to the town as well.
+ */
+float aboveSea(vec3 p, float otherwise) { return p.y < uCenter.y ? otherwise : coastAt(p.xz, otherwise).x; }
 /** How far the last slopes down to the water are evened out, from 0 to 1. The triangles there would show. */
 float evenedBySea(float above, float away) { return 0.85 * smoothstep(3.5, 0.0, above) * smoothstep(2500.0, 900.0, away); }
 /** Share of the streaks, ridges, and nets of open ground that waves have left. */

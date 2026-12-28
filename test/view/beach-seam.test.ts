@@ -1,9 +1,11 @@
+import { RawShaderMaterial } from 'three';
 import { describe, expect, it } from 'vitest';
 import { generatePlanet } from '../../src/core/planet/generate.ts';
 import { PRESETS } from '../../src/core/planet/presets.ts';
 import { LAND_FRAGMENT } from '../../src/view/shaders/land.ts';
-import { TERRAIN_FRAGMENT } from '../../src/view/shaders/terrain.ts';
+import { TERRAIN_FRAGMENT, TERRAIN_VERTEX } from '../../src/view/shaders/terrain.ts';
 import { climbAt, coastAt, type Surf } from '../../src/view/shore.ts';
+import { Stage } from '../../src/view/stage.ts';
 import { GROUND_PATCHES } from '../../src/view/terrain-mesh.ts';
 import { Water } from '../../src/view/water.ts';
 import { buildWorld, type WorldData } from '../../src/view/world.ts';
@@ -30,13 +32,13 @@ function ruleOf(defines: Defines, line: RegExp, result: string): Rule {
   const found = [...text.slice(text.indexOf('void main()')).matchAll(line)];
   expect(found, `${JSON.stringify(defines)} has the rule once`).toHaveLength(1);
   const source = `${text}
-float ruled_(vec4 coast, float sea, float away) {
+float ruled_(float still, float sea, float away) {
   float bare = 1.0;
   ${found[0]![0]}
   return ${result};
 }`;
   const { ruled_ } = shaderFunctions(source, ['evenedBySea', 'grainBySea', 'ruled_']);
-  return (still, wave, away) => ruled_!([still, 0, 1, 0], wave, away) as number;
+  return (still, wave, away) => ruled_!(still, wave, away) as number;
 }
 
 const RULES = Object.entries(PROGRAMS).map(([name, defines]) => ({
@@ -44,6 +46,20 @@ const RULES = Object.entries(PROGRAMS).map(([name, defines]) => ({
   grain: ruleOf(defines, /bare \*= .*;/g, 'bare'),
   levels: ruleOf(defines, /float levels = .*;/g, 'levels'),
 }));
+
+/** The middle of a planet, far below its town. */
+const MIDDLE = [0, -4e6, 0];
+
+/**
+ * A function in a text that asks for the map of the coast. In place of the map, x is the height that it
+ * holds, because no texture can be read here.
+ */
+function onCoast(text: string, names: string[]): ReturnType<typeof shaderFunctions> {
+  const source = `${text.replace('coastAt(p.xz, otherwise)', 'mapped_(p.xz, otherwise)')}
+vec4 mapped_(vec2 at, float otherwise) { return vec4(at.x, 0.0, 1.0, 0.0); }`;
+  expect(source.match(/mapped_/g)).toHaveLength(2);
+  return shaderFunctions(source, ['mapped_', ...names], { uCenter: ['vec3', MIDDLE] });
+}
 
 /** Two known worlds, and one by lot whose whole town lies on ground that is drawn as shore. */
 const WORLDS = ['maren', 'trappist-1e', 'r45'].map((name) => {
@@ -144,9 +160,11 @@ describe.each(WORLDS)('the beach of %s', (_, world) => {
     for (const [name, defines] of Object.entries(PROGRAMS)) {
       const text = preprocessed(filled(TERRAIN_FRAGMENT), defines);
       const main = text.slice(text.indexOf('void main()'));
-      expect(main.match(/vec4 coast = .*;/g), name).toEqual([
-        'vec4 coast = coastAt(vPosition.xz, vSea);',
-      ]);
+      expect(main.match(/(?:vec4 coast|float still) = .*;/g), name).toEqual(
+        'SEA' in defines
+          ? ['vec4 coast = coastAt(vPosition.xz, vSea);', 'float still = coast.x;']
+          : ['float still = aboveSea(vPosition, vSea);'],
+      );
     }
     // By the height of the triangles, the same place would have another grain in places.
     const [{ grain }] = RULES as [(typeof RULES)[number]];
@@ -158,35 +176,80 @@ describe.each(WORLDS)('the beach of %s', (_, world) => {
   });
 });
 
-describe('snow on a paged slope beside the sea', () => {
-  it('faces a low star as the shore beside it does', () => {
-    const [line] = /vec3 evened = .*;/.exec(preprocessed(LAND_FRAGMENT, {}))!;
-    const source = `${LAND_FRAGMENT}
-vec3 paged_(vec3 broad, vec3 up, float vSea, float away) {
-  ${line}
-  return evened;
-}`;
-    const { paged_ } = shaderFunctions(source, ['evenedBySea', 'paged_']);
-    const up = [0, 1, 0];
-    // A slope of 8 % that falls away from a star 3 degrees above the horizon.
-    const slope = [0.08, 1, 0].map((part) => part / Math.hypot(0.08, 1));
-    const star = [-Math.cos(0.052), Math.sin(0.052), 0];
-    const faces = (n: number[]): number => n.reduce((sum, part, i) => sum + part * star[i]!, 0);
-    const { levels } = RULES[0]!;
-    for (const [still, away] of [
-      [0.5, 200],
-      [1.5, 700],
-      [2.8, 1400],
-      [3.4, 100],
-    ] as const) {
-      const share = levels(still, still, away);
-      const mixed = slope.map((part, i) => part + (up[i]! - part) * share);
-      const shore = mixed.map((part) => part / Math.hypot(...mixed));
-      const paged = paged_!(slope, up, still, away) as number[];
-      expect(faces(paged)).toBeCloseTo(faces(shore), 9);
-      expect(faces(paged)).toBeGreaterThan(faces(slope));
+describe('dry land', () => {
+  it('knows the map of the town from the far side of the planet, where x and z are small too', () => {
+    for (const text of [TERRAIN_FRAGMENT, LAND_FRAGMENT]) {
+      const { aboveSea } = onCoast(preprocessed(text, { DRY: '1' }), ['aboveSea']);
+      expect(aboveSea!([1.4, 5, 30], 5.3)).toBe(1.4);
+      expect(aboveSea!([1.4, 2 * MIDDLE[1]! - 40, 30], 100)).toBe(100);
     }
-    // Land without a sea has a height of 100 m there, and keeps the slope of its triangles.
-    expect(faces(paged_!(slope, up, 100, 200) as number[])).toBeCloseTo(faces(slope), 12);
+  });
+});
+
+describe('a paged slope beside the sea', () => {
+  const text = preprocessed(LAND_FRAGMENT, { DRY: '1' });
+  const [lines] = /vec3 held = broad;[^]*?held = .*;/.exec(text)!;
+  const given = 'vec3 vPosition, float vSea, float away, vec3 broad, vec3 up';
+  const paged = onCoast(`${text}\nvec3 held_(${given}) { ${lines} return held; }`, [
+    'evenedBySea',
+    'aboveSea',
+    'held_',
+  ]);
+  const shore = RULES[0]!;
+  const unit = (v: number[]): number[] => v.map((part) => part / Math.hypot(...v));
+  /** A normal with a share of it turned up, as the shader of the ground does it. */
+  const evened = (n: number[], up: number[], share: number): number[] =>
+    unit(n.map((part, i) => part + (up[i]! - part) * share));
+  const slope = unit([0.08, 1, 0.03]);
+
+  /** Height on the map and on the mesh, how far away the eye is, and the width of the texel that it reads. */
+  const SIGHTS = [
+    [1, 1, 400, 1.28], // on foot, where a pixel is many times as long as it is wide
+    [1, 1.3, 700, 1.28], // from a hill of ten meters
+    [1, 1, 1450, 2.56],
+    [1.43, 5.35, 300, 0.32], // the triangles do not know the beach below a cliff
+    [2.8, 2.4, 1700, 1.28],
+    [0.5, 0.5, 6000, 5.12],
+    [100, 100, 900, 1.28],
+  ] as const;
+
+  it.each(SIGHTS)(
+    'turns snow toward a low star by the same share as the shore: %s m on the map, %s m on the mesh, %s m away',
+    (still, mesh, away) => {
+      const up = [0, 1, 0];
+      // The slope falls away from a star 3 degrees above the horizon.
+      const star = [-Math.cos(0.052), Math.sin(0.052), 0];
+      const faces = (n: number[]): number => n.reduce((sum, part, i) => sum + part * star[i]!, 0);
+      const held = paged.held_!([still, 0, 30], mesh, away, slope, up) as number[];
+      const share = shore.levels(still, still, away);
+      expect(faces(held)).toBeCloseTo(faces(evened(slope, up, share)), 9);
+      if (share > 0.01) expect(faces(held)).toBeGreaterThan(faces(slope));
+    },
+  );
+
+  it('is built into what reads the pages only where there is a sea', () => {
+    const make = (fragmentShader: string, defines = {}): RawShaderMaterial =>
+      new RawShaderMaterial({ vertexShader: TERRAIN_VERTEX, fragmentShader, defines });
+    const materials = {
+      land: make(LAND_FRAGMENT),
+      nearLand: make(LAND_FRAGMENT, { FINE: 1 }),
+      dryLand: make(TERRAIN_FRAGMENT, { DRY: 1 }),
+      shore: make(TERRAIN_FRAGMENT, { SEA: 1 }),
+    };
+    const composeMaterial = new RawShaderMaterial();
+    const { fitGround } = Stage.prototype as unknown as { fitGround: (world: WorldData) => void };
+    const hasDry = (sea: WorldData['sea']): boolean[] => {
+      const world = { ...WORLDS[0]![1], sea };
+      fitGround.call({ materials, afar: new Map(), pages: null, composeMaterial }, world);
+      return Object.values(materials).map(({ defines }) => 'DRY' in (defines as object));
+    };
+    expect(hasDry(WORLDS[0]![1].sea)).toEqual([true, true, true, false]);
+    expect(hasDry(null)).toEqual([false, false, true, false]);
+  });
+
+  it('keeps its pages as they are on a planet without a sea', () => {
+    const dry = preprocessed(LAND_FRAGMENT, {});
+    expect(dry).not.toMatch(/evenedBySea|coastAt|page\.rises [+*]?=/);
+    expect(dry).toContain('dot(held, key.to)');
   });
 });

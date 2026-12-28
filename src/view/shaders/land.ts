@@ -8,7 +8,7 @@ import { AIR, LIGHT } from './air.ts';
 import { CRATERS } from './craters.ts';
 import { FIND_KEY } from './night-light.ts';
 import { LEVELED, ON_MAP, PAGES } from './pages.ts';
-import { BESIDE_SEA } from './sea.ts';
+import { BESIDE_SEA, SURF } from './sea.ts';
 import { GROUND, MOLTEN } from './terrain.ts';
 
 /** Goes with `TERRAIN_VERTEX`. */
@@ -22,14 +22,17 @@ ${CRATERS}
 ${LEVELED}
 ${ON_MAP}
 ${PAGES}
+#ifdef DRY
+${SURF}
 ${BESIDE_SEA}
+#endif
 uniform float uPixelsPerRadian;
 ${LAND_AFAR}
 uniform vec4 uShadeFrom; // the lamp that the pages are shaded from in place of the star, and whether there is one
 in vec3 vPosition;
 in vec3 vNormal;
 in float vRaise;
-in float vSea; // far above any beach where there is no sea
+in float vSea;
 centroid in vec4 vGround;
 centroid in vec4 vCover;
 centroid in float vHole;
@@ -66,6 +69,10 @@ void main() {
   vec2 dx = dFdx(at);
   vec2 dy = dFdy(at);
   Page page = landOf(at, dx, dy);
+  vec3 held = broad; // the same with what the sea takes from it
+#ifdef DRY
+  held = normalize(mix(broad, up, evenedBySea(aboveSea(vPosition, vSea), away)));
+#endif
   // Halfway down, hills are too gentle to read. Drawn steeper, as on a map, they give the land its shape.
   float region = smoothstep(700.0, 2400.0, away) * (1.0 - smoothstep(9000.0, 24000.0, away));
   vec2 rises = page.rises * (1.0 + 1.5 * region);
@@ -85,10 +92,8 @@ void main() {
   skin.film = page.film;
   skin.snow = page.snow;
   skin.foot = sqrt(max(min(dot(dx, dx), dot(dy, dy)), 1e-8));
-  // The slopes of the page are evened out beside the sea already. Snow on them would still go dark by the
-  // slope of the triangles, and only on this side of the border to the shore.
-  vec3 evened = normalize(mix(broad, up, evenedBySea(vSea, away)));
-  skin.day = smoothstep(-0.02, 0.14, dot(evened, key.to));
+  // By the slope of the triangles alone, snow beside the sea would go dark on this side of the border only.
+  skin.day = smoothstep(-0.02, 0.14, dot(held, key.to));
   // Dust does not stay on walls.
   skin.powder = (1.0 - uFeel.z) * (1.0 - page.snow) * mix(0.45, 1.0, 1.0 - smoothstep(6e-5, 2e-4, uWindFeel.z)) * (1.0 - 0.6 * uFeel.y)
     * smoothstep(0.66, 0.9, dot(n, up));
