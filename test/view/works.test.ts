@@ -464,6 +464,30 @@ describe('a house that people build act by act', { timeout: 240_000 }, () => {
       );
   });
 
+  it('is left by those who fall ill, once their hands are empty, and goes on after that', () => {
+    let left = 0;
+    for (const day of [40, 80, 150]) {
+      const living = townOn(day);
+      living.watch(90);
+      const { sick } = living.colony.state.ship!;
+      const isAtWork = ({ errand }: Outsider): boolean => !!errand && 'site' in errand.to;
+      const ill = new Set(living.people.filter(isAtWork).map(({ person }) => person));
+      const before = [...sick];
+      for (const person of ill) sick.push({ person, event: 0, until: day + 30 });
+      watchClosely(living, 100);
+      const still = living.people.filter((one) => ill.has(one.person) && isAtWork(one));
+      expect(
+        still.map(({ person }) => person),
+        `on day ${day}`,
+      ).toEqual([]);
+      left += ill.size;
+      // Whatever they were about to do is free again for others, or for them once they are well.
+      sick.splice(0, sick.length, ...before);
+      expect(watchClosely(living, 420).acts, `on day ${day}`).toBeGreaterThan(0);
+    }
+    expect(left).toBeGreaterThan(5);
+  });
+
   it('comes out of its cloth before its last day, and stands dark and shut', () => {
     const living = townOn(55.2);
     expect(watchClosely(living, 600).acts).toBeGreaterThan(2);

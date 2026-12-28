@@ -1354,6 +1354,8 @@ export class ShownColony {
    */
   private withWorks({ errands, idle, homes, living }: Outings): Outings {
     const { works, movingOut, plan, state, day } = this;
+    const inBed = inBedOn(state, day);
+    works.inBed = inBed;
     const speak = (one: number, other: number): boolean => !quarrelOf(state, one, other, day);
     const under = new Map<number, Outsider['errand']>();
     // While figures change hands, two of them may stand for one person. The one at work counts.
@@ -1366,7 +1368,7 @@ export class ShownColony {
     };
     const others = this.traffic.people;
     const moving = movingOut
-      .errands(this.hour, isReady, speak, inBedOn(state, day))
+      .errands(this.hour, isReady, speak, inBed)
       .filter(({ people }) =>
         people.every(
           (one) => !others.has(one) || under.get(one)?.kind === 'move in' || !under.has(one),
