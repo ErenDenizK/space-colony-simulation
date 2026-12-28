@@ -19,9 +19,9 @@ const COVERED = 2.2;
 /** Above this height, no wave has changed the ground of any world, in meters and in climbs of the highest. */
 const DRY = { meters: 4.1, climbs: 1.6 };
 /**
- * Farther than this from the town, the shore goes on up to the second height, both in meters. All of
- * the damp rim that an eye far away sees belongs to it there, because dry land knows only the ice
- * at the town. See `rimOnLand` in `shaders/sea.ts`.
+ * Farther than this from the town, the shore goes on up to the second height, both in meters. The
+ * highest mark is worked out for the ice near the town. Elsewhere the climate can leave less of it,
+ * and higher waves.
  */
 const FAR = { from: 1200, dry: 6.4 };
 /**
