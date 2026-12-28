@@ -4,7 +4,7 @@ For whoever works on loading, on smooth pictures, or on what goes out. Eren ente
 
 ## 1. What a visitor feels
 
-Milliseconds unless it says more. "First" is the limit for the first build on the Mac. "Before" is `8c35c8e`, and "now" is `20116c8c` of 28 December, both in Chrome on the M1 Pro in the new face. Nobody else drew during the walk of "now". While others draw, single stops come out up to four times as long, so such a walk says nothing. **Nothing was measured on Safari or an iPad,** so those goals are chosen. **Bold** is above the limit.
+Milliseconds unless it says more. "First" is the limit for the first build on the Mac. "Before" is `8c35c8e`, and "now" is `20116c8c` of 28 December, both in Chrome on the M1 Pro. A walk an hour earlier, two merges before, had stops of 390 to 587 ms at the opening, the landing, and a new world. Pictures were waiting in the workshop then, which may be the cause, but nobody has proven it. Walk twice before believing one stop. **Nothing was measured on Safari or an iPad,** so those goals are chosen. **Bold** is above the limit.
 
 | What | In the tool | Goal: Mac, iPad | First | Before | Now |
 |---|---|---|---|---|---|
@@ -92,7 +92,7 @@ First users: the layout at a landing, meshes, uploads of land, scaffolds. `Progr
 
 S is up to two hours, M half a day, L more. Two open branches change `stage.ts`, `town.ts`, `shown.ts`, `floor.ts`, and `copies.ts`, so repairs there stay a few lines long. After repair 4, one walk on the resting Mac shows what a town still waits for.
 
-**Done for the first build:** 1 to 10a, and 10b. Beside them, what a review and two visitors found: the opening that says what goes wrong, one light from the still picture to the town, coming closer that ends at a house, shadows of the lamp without gaps, people who stay when the years stop, a reload that leads back, and the way out of a window over the roofs. What each repair was for stays below, with the words of the time.
+**In the first build:** 1 to 10a, and 10b. Nobody has held 7 in the hand or watched the film of 9. Beside them, what a review and two visitors found: the opening that says what goes wrong, one light from the still picture to the town, coming closer that ends at a house, shadows of the lamp without gaps, people who stay when the years stop, a reload that leads back, and the way out of a window over the roofs. What each repair was for stays below, with the words of the time.
 
 **Next, in this order:** the stop when a world changes, then the pixels of a town (`slow`, C27 and the ground from pages), the first live picture (14), and clouds that fall into slices from 2 to 4 km, in both qualities (C16).
 
