@@ -1427,6 +1427,8 @@ void main() {
   float dome = 3.0 / 7.0 * (1.0 + 2.0 * max(dot(ray, normalize(from)), 0.0));
   vec3 bow = uBow.w > 0.0 ? bowOf(cosine) : vec3(0.0);
   // What clouds leave of a light behind them. The march below forgets where they were.
+  float mine = dot(normalize(from), uStarDirection);
+  float bends = mix(uBend, 1.0, max(uFar, smoothstep(0.02, -0.06, mine)));
   vec4 hang = vec4(first.at, first.kept, second.at, second.kept);
   float before = 0.0;
   vec3 along[STEPS + 1];
@@ -1441,7 +1443,7 @@ void main() {
     vec3 p = from + ray * t;
     float r = length(p);
     float height = max(r - uRadius, 0.0);
-    float sine = dot(p, uStarDirection) / r;
+    float sine = mix(mine, dot(p, uStarDirection) / r, bends);
     vec3 site = p + uCenter;
     float high = airHeight(height);
     vec3 gas = gasBelow * exp(-high / uAirShape.y);
@@ -2148,6 +2150,7 @@ uniform sampler2D uImage;
 uniform sampler2D uGlowImage;
 uniform float uExposure;
 uniform float uGlowShare;
+uniform float uHold;
 uniform vec2 uContrast; // more from orbit, where no air lies in between; and what a low star adds
 uniform float uColorfulness; // 1 leaves colors as they are
 uniform float uPivot; // brightness that the contrast leaves as it is
@@ -2186,7 +2189,7 @@ void main() {
   float stops = log2(max(light, 1e-5) / uPivot);
   // Before a low star the land sinks. The sky there is bright enough, and with the same contrast a
   // third of it would be white.
-  color *= exp2(stops * (uContrast.x - 1.0) + stops / (1.0 + max(stops, 0.0)) * uContrast.y);
+  color *= exp2(stops * (uContrast.x - 1.0) + stops / (1.0 + max(stops, 0.0)) * uContrast.y * (stops > 0.0 ? 1.0 - 2.0 * uHold : 1.0));
   color *= mix(uShade, vec3(1.0), smoothstep(-1.2, 1.4, stops));
   vec3 shown = encode(develop(color));
   outColor = vec4(shown, dot(shown, vec3(0.299, 0.587, 0.114)));

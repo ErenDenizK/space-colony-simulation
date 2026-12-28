@@ -273,6 +273,7 @@ function eyeAbove(eye: EyePose | null): number {
 
 export const lab = {
   load(request: LabRequest): Record<string, unknown> | Promise<Record<string, unknown>> {
+    (globalThis as any).__try = (request as any).try;
     if (request.page)
       return FilmedPage.open(request.page, canvas, request).then((opened) => {
         filmed = opened;
