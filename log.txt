@@ -1,43 +1,241 @@
-open: longest gap 74 ms
-land on Maren: longest gap 143 ms
-another luck: longest gap 229 ms
-a deed: longest gap 321 ms
-
-6b5639b0 on ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Pro, Unspecified Version), Apple M1 Pro, 10 cores
-
-                   first s whole s   still  silent arrives  answer  behind longest    gaps  frozen  stalls    slow   per s  pixels      MB   files heap MB card MB
-open                   6.6     6.6      25    1552       -       -     134      74       1      74       0      20      56     1.5     0.0       0      88     562
-land on Maren            -       -       -       -    2748      72     0.0     143      79    5691       4      75      31     1.2      11     129     214     687
-another luck             -       -       -       -    1149      84     0.0     229     101    8239       6      96      18     1.1     1.1      14     231     718
-a deed                   -       -       -       -       -      59     0.0     321     159   12604       3     107      13     1.0     1.5      12     248     691
-Times without an s are in milliseconds. A stall stands out of the pace.
-
-   321 ms  a deed, after 0.0 s: the browser: layout, memory, or a card that is behind 221; visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh 82
-   233 ms  a deed, after 11.4 s: the browser: layout, memory, or a card that is behind 218
-   229 ms  another luck, after 0.7 s: the browser: layout, memory, or a card that is behind 221
-   218 ms  a deed, after 12.5 s: the page waits, for the card or the screen 198; visit.frame > view.render > stage.render 13
-   212 ms  another luck, after 2.2 s: the browser: layout, memory, or a card that is behind 196
-   205 ms  another luck, after 11.8 s: the browser: layout, memory, or a card that is behind 139; visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh 50; visit.frame > view.render > stage.render 9.5
-   143 ms  land on Maren, after 3.3 s: visit.frame > view.render > stage.render 102; visit.frame > face.update 7.2; visit.frame > face.update > face.updateState 5.8; the page waits, for the card or the screen 5.8
-   134 ms  open, after 5.0 s, behind the still picture: the browser: layout, memory, or a card that is behind 132
-   129 ms  land on Maren, after 11.4 s: the browser: layout, memory, or a card that is behind 106; visit.frame > view.render > stage.render 5.8
-   120 ms  a deed, after 8.4 s: the browser: layout, memory, or a card that is behind 106; the page waits, for the card or the screen 8.8
-   115 ms  a deed, after 9.2 s: the browser: layout, memory, or a card that is behind 102; the page waits, for the card or the screen 8.2
-   113 ms  land on Maren, after 9.1 s: the browser: layout, memory, or a card that is behind 94; the page waits, for the card or the screen 12; visit.frame > view.render > stage.render 4.7
-
-The slowest answers:
-    84 ms  another luck, click on "Other luck"
-    72 ms  land on Maren, click on "Settle here"
-    59 ms  a deed, click on "Stop the years"
-    52 ms  a deed, click on "Year 1"
-    51 ms  another luck, click on "Maren"
-    33 ms  a deed, click on "Storm"
-    18 ms  a deed, click on "Step in"
-
-The most on the card: 120 MB in 2 of 140 x 140 x 768 of 0x8058; 67 MB in 1 of 4096 x 4096 of 0x81a6; 64 MB in 4 of 1882 x 1071 of 0x881a; 47 MB in 2 of 2268 x 1290 of 0x881a; 45 MB in 1 of 4096 x 2048 of 0x822f; 38 MB in 1 of 768 x 768 x 6 of 0x881a
-
-another luck: stalls is 6.0 and may be 5
-a deed: longest is 321 and may be 250
-a deed: slow is 107 and may be 100
-
-.-out/flow.json
+{"name":"Maren","worldMs":5705,"runMs":90,"outcome":{"kind":"alive","day":7300,"event":235},"structures":34}
+ps-000 {"ms":44,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":4082709,"calls":694,"textures":15}
+ps-001 {"ms":87,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":2013947,"calls":455,"textures":15}
+ps-002 {"ms":86,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865884,"calls":444,"textures":15}
+ps-003 {"ms":82,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865884,"calls":444,"textures":15}
+ps-004 {"ms":83,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865884,"calls":444,"textures":15}
+ps-005 {"ms":83,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865884,"calls":444,"textures":15}
+ps-006 {"ms":82,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865884,"calls":444,"textures":15}
+ps-007 {"ms":82,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865884,"calls":444,"textures":15}
+ps-008 {"ms":81,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865884,"calls":444,"textures":15}
+ps-009 {"ms":82,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865884,"calls":444,"textures":15}
+ps-010 {"ms":80,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865884,"calls":444,"textures":15}
+ps-011 {"ms":82,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865884,"calls":444,"textures":15}
+ps-012 {"ms":81,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865884,"calls":444,"textures":15}
+ps-013 {"ms":80,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865884,"calls":444,"textures":15}
+ps-014 {"ms":80,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865884,"calls":444,"textures":15}
+ps-015 {"ms":80,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865884,"calls":444,"textures":15}
+ps-016 {"ms":80,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865884,"calls":444,"textures":15}
+ps-017 {"ms":80,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865884,"calls":444,"textures":15}
+ps-018 {"ms":80,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865884,"calls":444,"textures":15}
+ps-019 {"ms":80,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865884,"calls":444,"textures":15}
+ps-020 {"ms":82,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865884,"calls":444,"textures":15}
+ps-021 {"ms":81,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865884,"calls":444,"textures":15}
+ps-022 {"ms":79,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865884,"calls":444,"textures":15}
+ps-023 {"ms":81,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865884,"calls":444,"textures":15}
+ps-024 {"ms":81,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865884,"calls":444,"textures":15}
+ps-025 {"ms":80,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865884,"calls":444,"textures":15}
+ps-026 {"ms":81,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865884,"calls":444,"textures":15}
+ps-027 {"ms":80,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865884,"calls":444,"textures":15}
+ps-028 {"ms":79,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865884,"calls":444,"textures":15}
+ps-029 {"ms":80,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865884,"calls":444,"textures":15}
+ps-030 {"ms":81,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865884,"calls":444,"textures":15}
+ps-031 {"ms":81,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865884,"calls":444,"textures":15}
+ps-032 {"ms":80,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865884,"calls":444,"textures":15}
+ps-033 {"ms":80,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865884,"calls":444,"textures":15}
+ps-034 {"ms":79,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865884,"calls":444,"textures":15}
+ps-035 {"ms":81,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865884,"calls":444,"textures":15}
+ps-036 {"ms":81,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865884,"calls":444,"textures":15}
+ps-037 {"ms":80,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865884,"calls":444,"textures":15}
+ps-038 {"ms":81,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865884,"calls":444,"textures":15}
+ps-039 {"ms":80,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865884,"calls":444,"textures":15}
+ps-040 {"ms":79,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865884,"calls":444,"textures":15}
+ps-041 {"ms":83,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865884,"calls":444,"textures":15}
+ps-042 {"ms":79,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865884,"calls":444,"textures":15}
+ps-043 {"ms":79,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865884,"calls":444,"textures":15}
+ps-044 {"ms":79,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865884,"calls":444,"textures":15}
+ps-045 {"ms":87,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865884,"calls":444,"textures":15}
+ps-046 {"ms":80,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865884,"calls":444,"textures":15}
+ps-047 {"ms":80,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865884,"calls":444,"textures":15}
+ps-048 {"ms":79,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865884,"calls":444,"textures":15}
+ps-049 {"ms":80,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865884,"calls":444,"textures":15}
+ps-050 {"ms":80,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865884,"calls":444,"textures":15}
+ps-051 {"ms":80,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865884,"calls":444,"textures":15}
+ps-052 {"ms":80,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865884,"calls":444,"textures":15}
+ps-053 {"ms":79,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865884,"calls":444,"textures":15}
+ps-054 {"ms":79,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865884,"calls":444,"textures":15}
+ps-055 {"ms":79,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865884,"calls":444,"textures":15}
+ps-056 {"ms":77,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865884,"calls":444,"textures":15}
+ps-057 {"ms":77,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865884,"calls":444,"textures":15}
+ps-058 {"ms":78,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865884,"calls":444,"textures":15}
+ps-059 {"ms":76,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865884,"calls":444,"textures":15}
+ps-060 {"ms":77,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865884,"calls":444,"textures":15}
+ps-061 {"ms":77,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865884,"calls":444,"textures":15}
+ps-062 {"ms":74,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865884,"calls":444,"textures":15}
+ps-063 {"ms":75,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865884,"calls":444,"textures":15}
+ps-064 {"ms":73,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865884,"calls":444,"textures":15}
+ps-065 {"ms":68,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865884,"calls":444,"textures":15}
+ps-066 {"ms":66,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865884,"calls":444,"textures":15}
+ps-067 {"ms":66,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865884,"calls":444,"textures":15}
+ps-068 {"ms":67,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865884,"calls":444,"textures":15}
+ps-069 {"ms":66,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865884,"calls":444,"textures":15}
+ps-070 {"ms":68,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865884,"calls":444,"textures":15}
+ps-071 {"ms":66,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865884,"calls":444,"textures":15}
+ps-072 {"ms":66,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865884,"calls":444,"textures":15}
+ps-073 {"ms":68,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865884,"calls":444,"textures":15}
+ps-074 {"ms":67,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865884,"calls":444,"textures":15}
+ps-075 {"ms":67,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865884,"calls":444,"textures":15}
+ps-076 {"ms":68,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865884,"calls":444,"textures":15}
+ps-077 {"ms":70,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865884,"calls":444,"textures":15}
+ps-078 {"ms":72,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-079 {"ms":69,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865884,"calls":444,"textures":15}
+ps-080 {"ms":71,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865884,"calls":444,"textures":15}
+ps-081 {"ms":70,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-082 {"ms":71,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865884,"calls":444,"textures":15}
+ps-083 {"ms":72,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865884,"calls":444,"textures":15}
+ps-084 {"ms":69,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-085 {"ms":71,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865884,"calls":444,"textures":15}
+ps-086 {"ms":71,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-087 {"ms":72,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865884,"calls":444,"textures":15}
+ps-088 {"ms":71,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-089 {"ms":72,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865884,"calls":444,"textures":15}
+ps-090 {"ms":71,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-091 {"ms":72,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865884,"calls":444,"textures":15}
+ps-092 {"ms":73,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-093 {"ms":72,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865884,"calls":444,"textures":15}
+ps-094 {"ms":73,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-095 {"ms":73,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865884,"calls":444,"textures":15}
+ps-096 {"ms":71,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-097 {"ms":72,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-098 {"ms":72,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-099 {"ms":72,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-100 {"ms":72,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-101 {"ms":73,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-102 {"ms":77,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-103 {"ms":74,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-104 {"ms":73,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-105 {"ms":72,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-106 {"ms":72,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-107 {"ms":72,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-108 {"ms":72,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-109 {"ms":72,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-110 {"ms":72,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-111 {"ms":73,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-112 {"ms":73,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-113 {"ms":73,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-114 {"ms":72,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-115 {"ms":74,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-116 {"ms":72,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-117 {"ms":72,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-118 {"ms":73,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-119 {"ms":73,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-120 {"ms":72,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-121 {"ms":72,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-122 {"ms":74,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-123 {"ms":73,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-124 {"ms":74,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-125 {"ms":72,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-126 {"ms":72,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-127 {"ms":73,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-128 {"ms":72,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-129 {"ms":73,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-130 {"ms":73,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-131 {"ms":75,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-132 {"ms":75,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-133 {"ms":73,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-134 {"ms":73,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-135 {"ms":74,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-136 {"ms":74,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-137 {"ms":73,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-138 {"ms":74,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-139 {"ms":73,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-140 {"ms":73,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-141 {"ms":74,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-142 {"ms":73,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-143 {"ms":73,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-144 {"ms":73,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-145 {"ms":73,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-146 {"ms":74,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-147 {"ms":74,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-148 {"ms":73,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-149 {"ms":74,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-150 {"ms":74,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-151 {"ms":74,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-152 {"ms":74,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-153 {"ms":75,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-154 {"ms":74,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-155 {"ms":74,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-156 {"ms":74,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-157 {"ms":75,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-158 {"ms":74,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-159 {"ms":77,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-160 {"ms":75,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-161 {"ms":75,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-162 {"ms":75,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-163 {"ms":76,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-164 {"ms":75,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-165 {"ms":74,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-166 {"ms":74,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-167 {"ms":74,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-168 {"ms":74,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-169 {"ms":75,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-170 {"ms":75,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-171 {"ms":74,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-172 {"ms":75,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-173 {"ms":75,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-174 {"ms":75,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-175 {"ms":75,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-176 {"ms":74,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-177 {"ms":74,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-178 {"ms":75,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-179 {"ms":75,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-180 {"ms":74,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-181 {"ms":75,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-182 {"ms":75,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-183 {"ms":75,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-184 {"ms":76,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-185 {"ms":74,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-186 {"ms":74,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-187 {"ms":77,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-188 {"ms":75,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-189 {"ms":75,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-190 {"ms":75,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-191 {"ms":75,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-192 {"ms":75,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-193 {"ms":75,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-194 {"ms":75,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-195 {"ms":75,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-196 {"ms":76,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-197 {"ms":76,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-198 {"ms":75,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-199 {"ms":76,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-200 {"ms":76,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-201 {"ms":75,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-202 {"ms":75,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-203 {"ms":76,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-204 {"ms":76,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-205 {"ms":76,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-206 {"ms":78,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-207 {"ms":76,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-208 {"ms":76,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-209 {"ms":76,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-210 {"ms":75,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-211 {"ms":75,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-212 {"ms":76,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-213 {"ms":75,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-214 {"ms":76,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-215 {"ms":77,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-216 {"ms":76,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-217 {"ms":76,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-218 {"ms":76,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-219 {"ms":77,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-220 {"ms":77,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-221 {"ms":76,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-222 {"ms":77,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-223 {"ms":77,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-224 {"ms":76,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-225 {"ms":77,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-226 {"ms":75,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-227 {"ms":75,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-228 {"ms":76,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-229 {"ms":77,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-230 {"ms":77,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-231 {"ms":76,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-232 {"ms":77,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-233 {"ms":76,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-234 {"ms":77,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-235 {"ms":77,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-236 {"ms":76,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-237 {"ms":76,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-238 {"ms":76,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
+ps-239 {"ms":78,"eye":[-84385,12220,1679],"star":0.75,"clock":0.4,"rain":0,"error":0,"triangles":1865908,"calls":468,"textures":15}
