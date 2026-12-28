@@ -35,7 +35,7 @@ Five moments come next. Four of them are ordinary hours: the evening, the gray d
 
 **The rule he gave: light comes from somewhere, shines, and arrives.** Dark is not better by itself. His measure for it is the night of GTA 6: black is really black, a lamp really dazzles, and what it hits is lit and mirrors it. We learn the principle and copy nothing.
 
-**Measured on one frame that he sent, against our sketches** (brightness 0 to 255): there, half of the picture lies below 15, and its lamps reach 246. In our Mars evening, half lies below 63 and the brightest reaches 182, so we have neither the black nor the shine. The dropped shadow kept the old light on the ground because the sketch had changed only the sky.
+**Measured on one frame that he sent, against our sketches** (brightness 0 to 255): there, half of the picture lies below 15, and its lamps reach 246. In our Mars evening, half lies below 63 and the brightest reaches 182, so we have neither the black nor the shine. In the dropped shadow, the star stood deeper at the same hour, so the red light on the houses was most likely gone for that reason (not checked).
 
 ## 1. What made the storm so good
 
