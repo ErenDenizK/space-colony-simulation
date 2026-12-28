@@ -21,7 +21,7 @@ import { isHeldIn } from './held-key.ts';
 import { inHand } from './in-hand.ts';
 import { remember, remembered } from './memory.ts';
 import { key, mark, say, show } from './parts.ts';
-import { BAR, EDGE, GAP, isNarrow, type Room } from './room.ts';
+import { BAR, GAP, type Room, edge, isStacked } from './room.ts';
 import { TOOL_SIGNS, trayOf, type TrayName } from './trays.ts';
 import { HOUR, WorldRow } from './worlds.ts';
 
@@ -44,7 +44,7 @@ export class Dock {
   private readonly undoKey: HTMLButtonElement;
   private readonly landing: HTMLElement;
   /** The chosen planet, whose days fly by while a century is worked out. */
-  private readonly turning = new Globe(18);
+  private readonly turning: Globe;
   private readonly passing: HTMLElement;
   private readonly passingWords = make('span');
   private hour = HOUR;
@@ -65,6 +65,7 @@ export class Dock {
   constructor(room: Room, visit: Visit, play: Play, onArrival: () => void) {
     this.visit = visit;
     this.play = play;
+    this.turning = new Globe(18, visit.view.work);
     this.worlds = new WorldRow(room, visit, onArrival);
     this.landKey = key({ class: 'main', words: 'Settle here', act: () => visit.act() });
     this.undoKey = key({
@@ -103,9 +104,9 @@ export class Dock {
     mark(this.pane.node, 'role', 'group');
     mark(this.pane.node, 'aria-label', 'What can be done here');
     this.tray = new Flyout(room, 'tray', (box) => ({
-      left: isNarrow() ? EDGE : Math.round(box.left + box.width / 2),
+      left: isStacked() ? edge.left : Math.round(box.left + box.width / 2),
       top: box.top - GAP - 1,
-      x: isNarrow() ? 0 : 0.5,
+      x: isStacked() ? 0 : 0.5,
       y: 1,
     }));
     this.tray.onClose = () => {
@@ -122,9 +123,9 @@ export class Dock {
   private get place(): Place {
     const { run } = this.visit;
     const middle = Math.round(innerWidth / 2);
-    const top = innerHeight - EDGE;
+    const top = innerHeight - edge.bottom;
     // A narrow window has no room beside the line of years.
-    if (isNarrow()) return { left: EDGE, top: run ? top - BAR - GAP : top, x: 0, y: 1 };
+    if (isStacked()) return { left: edge.left, top: run ? top - BAR - GAP : top, x: 0, y: 1 };
     if (!run) return { left: middle, top, x: 0.5, y: 1 };
     return { left: this.left, top, x: 0, y: 1 };
   }
