@@ -1,0 +1,28 @@
+{
+  "wind-home": {
+    "ms": 37,
+    "eye": [
+      32784,
+      40295,
+      6075
+    ],
+    "star": 0.09,
+    "error": 0,
+    "triangles": 3199511,
+    "calls": 541,
+    "textures": 15
+  },
+  "home-venus": {
+    "ms": 21,
+    "eye": [
+      8121,
+      33961,
+      28095
+    ],
+    "star": 0.5,
+    "error": 0,
+    "triangles": 2451639,
+    "calls": 195,
+    "textures": 15
+  }
+}
