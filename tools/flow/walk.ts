@@ -24,6 +24,7 @@ import {
   type VisitorKind,
 } from './numbers.ts';
 import { GAP_MS, hideProbe, probeFor, type FirstUse, type Flow, type Noted } from './probe.ts';
+import { tellPipes, tellTrace, told } from './trace.ts';
 import { hotIn, namerFor, type Profile } from './profile.ts';
 import { countAt, serveBuild, type Road, type Served } from './serve.ts';
 import { STEPS } from './steps.ts';
@@ -69,6 +70,7 @@ export interface Visited {
   uses?: (FirstUse & { step: string })[];
   /** What the page or the server complained about, and steps that did not come to their end. */
   troubles: string[];
+  trace?: string[];
 }
 
 type FlowWindow = Window & { flow: Flow };
@@ -232,7 +234,7 @@ class Visitor {
       await this.page.addInitScript(() =>
         Object.defineProperty(navigator, 'maxTouchPoints', { get: () => 5 }),
       );
-    await this.page.addInitScript(hideProbe, probeFor(wish.isBlind, wish.profiles, this.newness));
+    await this.page.addInitScript(hideProbe, probeFor(wish.isBlind || wish.query.includes('blind=1'), wish.profiles, this.newness));
     this.devtools = isChromium ? await this.context.newCDPSession(this.page) : null;
     if (wish.profiles && this.devtools) {
       await this.devtools.send('Profiler.enable');
@@ -262,6 +264,19 @@ class Visitor {
     const before = { ...this.served.sent };
     const isProfiled = wish.profiles && devtools !== null;
     if (isProfiled) await devtools.send('Profiler.start');
+    const asked = /trace=([\w-]+)/.exec(wish.query)?.[1]?.split('-') ?? [];
+    const pipes = wish.query.includes('pipes=');
+    const traces = pipes || asked.includes(name.split(' ').pop()!);
+    const browser = this.page.context().browser()!;
+    if (traces)
+      await browser.startTracing(this.page, {
+        path: '/tmp/flow-trace-stops.json',
+        categories: pipes ? ['blink.user_timing', '__metadata', 'gpu.dawn', 'disabled-by-default-gpu.dawn'] : [
+          ...['gpu', 'viz', 'cc', 'blink.user_timing', 'v8', 'devtools.timeline', 'blink', '__metadata', 'toplevel'],
+          ...['gpu.dawn', 'gpu.angle', 'skia', 'gpu.memory', 'gpu.capture'],
+          ...['v8.gc', 'gpu.dawn', 'gpu.angle', 'gpu.service', 'skia.gpu', 'skia.shaders', 'skia.gpu.cache', 'gpu.graphite.dawn'].map((one) => `disabled-by-default-${one}`),
+        ],
+      } as never);
     if (!opens)
       await this.page.evaluate(
         ([step, leaves]) => (window as never as FlowWindow).flow.begin(step, leaves),
@@ -276,6 +291,16 @@ class Visitor {
       this.complain(`${name}: ${String(error).split('\n')[0]!.slice(0, 200)}`);
     }
     const noted = await this.page.evaluate(() => (window as never as FlowWindow).flow.noted());
+    if (traces) {
+      await browser.stopTracing();
+      try {
+        if (pipes) tellPipes('/tmp/flow-trace-stops.json', name);
+        else tellTrace('/tmp/flow-trace-stops.json', name, 130);
+      } catch (error) {
+        told.push(`TRACE failed: ${String(error)}`);
+      }
+      this.result.trace = told;
+    }
     let profile: Profile | null = null;
     let synced = 0;
     if (isProfiled) {
@@ -462,7 +487,9 @@ class Visitor {
   }
 
   private wants(name: string): boolean {
-    const { until } = this.wish;
+    const { until, query } = this.wish;
+    const only = /only=([\w-]+)/.exec(query)?.[1]?.split('-');
+    if (only && !only.includes(name.split(' ').pop()!)) return false;
     return until === undefined || STEPS.indexOf(name) <= STEPS.indexOf(until);
   }
 
@@ -493,7 +520,7 @@ class Visitor {
     // One luck for all, so that two builds show the same colony.
     const address = new URL(wish.at ?? '', this.isOurs ? this.served.url : wish.address);
     address.search = `seed=7${wish.query && `&${wish.query}`}`;
-    if (wish.visitor === 'comes back') await this.comeBefore(address.href);
+    if (wish.visitor === 'comes back' && !/blind=1|fresh=1/.test(wish.query)) await this.comeBefore(address.href);
     await this.enter();
     const { page } = this;
     await this.step('open', () => page.goto(address.href), { opens: true });
