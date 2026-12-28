@@ -705,7 +705,6 @@ function* planOnGround(
         heightAt,
         key,
         room,
-        (x, z) => probe(x, z).flooded === true,
       );
     const stones = yield* field(heap.stones);
     // Nobody builds on the field, or in front of it, or right below the eyes of whoever looks at the
