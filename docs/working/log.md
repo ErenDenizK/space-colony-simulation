@@ -497,3 +497,8 @@ An entry is a few lines: what happened, why, and what it cost or saved. Name the
 - **The hour has to come with the star that was judged.** The search rated a view by the evening star, and the picture took the morning, behind a hill. Two halves of one answer belong into one result.
 - **Craters asked for one by one cost most of the time.** Remembering the last 4,096 cells gave the same places to the last digit, in about a third less time.
 - **A sentence praised the star of a planet that has none.** Every number in it was checked, on nine planets that all had a star. One drawn planet in ten has none. A sample for a test needs one of each kind, not only many.
+
+## 2026-12-28: Two outside judges of the proposed places
+
+- **Two models that knew nothing chose the proposed place over one by lot in 20 and 22 of 24 pairs.** Both preferred the place by lot in the same two pairs (r108, almost black, and 112), and both places scored nearly alike there.
+- **Both named the same faults of the ground without being asked.** Flat patches with hard edges look like unpainted pools. The near ground is smeared or stretched, worst on ice. Every world without air has the same grainy lumps. Craters can read as bumps, and few stones give a scale. Whoever stands at a chosen place sees these first, so they come before the choice is shown to visitors.
