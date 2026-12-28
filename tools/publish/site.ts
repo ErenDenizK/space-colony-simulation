@@ -40,8 +40,6 @@ export interface Builds {
 export interface Built extends Listed {
   /** Stands for everything that the build was made from. See `sourcesOf`. */
   sources: string;
-  /** The same for everything that its tests and shaders were checked with. See `checkedOf`. */
-  checked: string;
   /** Said until somebody has held it in their hands there. */
   tablet: string;
   gate: Gate;
@@ -180,22 +178,6 @@ export function layOut(
     before: old?.before ?? null,
     good: old?.good ?? null,
     builds: [...(old?.builds ?? []), { name, commit, at }],
-  });
-}
-
-/**
- * Takes builds out of the site that are not ready to go out. Whoever is led to one of them would find nothing,
- * so that is refused.
- */
-export function without(site: string, held: readonly string[]): void {
-  const builds = buildsIn(site)!;
-  const known = (name: string | null): string | null =>
-    name !== null && held.includes(name) ? null : name;
-  settle(site, {
-    current: builds.current,
-    before: known(builds.before),
-    good: known(builds.good),
-    builds: builds.builds.filter(({ name }) => !held.includes(name)),
   });
 }
 

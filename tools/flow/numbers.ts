@@ -1,7 +1,7 @@
 /** The arithmetic of `tools/flow.ts`: what a gap came from, what a step was like, and what is too much. */
 
 import type { Answered } from './answers.ts';
-import type { Gap, LongTask } from './probe.ts';
+import type { FirstUse, Gap, LongTask } from './probe.ts';
 
 export interface Cause {
   name: string;
@@ -17,6 +17,8 @@ export interface Freeze {
   causes: Cause[];
   /** Places in the code with the most time, if a profile was taken. */
   hot?: Cause[];
+  /** What the card did in it for the first time, where the picture could wait for that. */
+  uses?: FirstUse[];
 }
 
 /** What a step was like. Times in milliseconds unless the name says something else. */
@@ -122,6 +124,13 @@ export function causesOf(gap: Gap, tasks: readonly LongTask[]): Cause[] {
     .filter(({ ms }) => ms >= Math.max(1, gap.ms * WORTH))
     .sort((a, b) => b.ms - a.ms);
 }
+
+/** The card works behind the page, so what was asked for in the picture before can fill a gap as well. */
+const BEHIND = 120;
+
+/** What the card did for the first time in a gap, or shortly before it. */
+export const usesIn = ({ at, ms }: Gap, uses: readonly FirstUse[]): FirstUse[] =>
+  uses.filter((one) => one.at >= at - BEHIND && one.at < at + ms);
 
 /** The value below which a share of all values lies. */
 export function quantile(values: readonly number[], share: number): number {
@@ -254,7 +263,7 @@ export function freezesIn(freezes: readonly Freeze[], count: number): string {
   return [...freezes]
     .sort((a, b) => b.ms - a.ms)
     .slice(0, count)
-    .map(({ step, after, ms, causes, hot }) => {
+    .map(({ step, after, ms, causes, hot, uses = [] }) => {
       const list = (all: readonly Cause[], most: number): string =>
         all
           .slice(0, most)
@@ -262,7 +271,12 @@ export function freezesIn(freezes: readonly Freeze[], count: number): string {
           .join('; ');
       const code =
         hot && hot.length > 0 ? `\n         in the code: ${list(pointed(hot, ms), 9)}` : '';
-      return `${ms.toFixed(0).padStart(6)} ms  ${step}, after ${(after / 1000).toFixed(1)} s: ${list(causes, 4)}${code}`;
+      const names = uses.map(({ name, isAhead }) => (isAhead ? `${name}, ahead` : name));
+      const first =
+        names.length > 0
+          ? `\n         ${names.length} for the first time: ${names.slice(0, 5).join('; ')}`
+          : '';
+      return `${ms.toFixed(0).padStart(6)} ms  ${step}, after ${(after / 1000).toFixed(1)} s: ${list(causes, 4)}${code}${first}`;
     })
     .join('\n');
 }

@@ -72,14 +72,17 @@ describe('what an eye waits for', () => {
     };
     Object.assign(one, { made: { stores: () => sight }, isReady: (of: unknown) => of !== crate });
     const wished: unknown[] = [];
-    one.onWish = (materials) => wished.push(...materials);
+    one.onWish = (kind) => wished.push(kind);
+    expect(one.isWaiting).toBe(false);
     one.set('stores');
-    expect(wished).toContain(crate);
+    expect(wished).toEqual(['stores']);
+    expect([...one.foreseen()][0]!.extra.materials).toContain(crate);
+    expect(one.isWaiting).toBe(true);
     one.advance(OPENING_SECONDS / 2);
     expect(one.isOpen).toBe(false);
     one.isReady = () => true;
     one.advance(OPENING_SECONDS / 2);
-    expect(one.isOpen).toBe(true);
+    expect([one.isOpen, one.isWaiting]).toEqual([true, false]);
   });
 });
 

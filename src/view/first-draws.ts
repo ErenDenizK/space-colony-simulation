@@ -26,6 +26,8 @@ import {
   type WebGLRenderer,
   type WebGLRenderTarget,
 } from 'three';
+import { landCorners } from './land-corners.ts';
+import { layRest } from './objects/at-rest.ts';
 import { meshOf } from './objects/model.ts';
 
 /** How something is drawn: by itself, in many places at once, or as points. */
@@ -39,6 +41,11 @@ export interface Use {
   way: Way;
   /** An image of the kind that it is drawn into. */
   into: WebGLRenderTarget;
+  /**
+   * Whether the way down to a window can do without it, because something else stands in for it or because
+   * somebody has to ask for it first. Such a use waits until nothing else goes on.
+   */
+  isLater?: boolean;
 }
 
 type Rows = BufferAttribute | InterleavedBufferAttribute;
@@ -83,28 +90,51 @@ export function tinyLike(geometry: BufferGeometry): BufferGeometry {
   return tiny;
 }
 
-/** The corners of objects as `Copies` lays them out: of those that stay, and of those with joints. */
-export function tinyCopies(): BufferGeometry[] {
-  return [false, true].map((moves) => {
-    const { geometry } = meshOf({
-      position: new Float32Array(9),
-      normal: new Int8Array(12),
-      paint: new Uint8Array(12),
-      trait: new Uint8Array(12),
-      ...(moves && { joint: new Uint8Array(12) }),
-      index: new Uint16Array(3),
-      parts: [3, 0, 0],
-    });
-    geometry.clearGroups();
-    geometry.setAttribute('state', new InstancedBufferAttribute(new Float32Array(4), 4));
-    if (moves) {
-      const poses = new InstancedInterleavedBuffer(new Float32Array(8), 8);
-      geometry.setAttribute('pose', new InterleavedBufferAttribute(poses, 4, 0));
-      geometry.setAttribute('other', new InterleavedBufferAttribute(poses, 4, 4));
-    }
-    return geometry;
+/** Corners of the planet's mesh with room for a single triangle. The finer ground around the eye has others. */
+export function tinyLand(): BufferGeometry {
+  const { corners, index } = landCorners({
+    positions: new Float32Array(9),
+    normals: new Int16Array(9),
+    ground: new Uint8Array(12),
+    cover: new Uint8Array(12),
+    sea: new Float32Array(3),
+    holes: new Float32Array(3),
+    indices: new Uint32Array(3),
   });
+  const geometry = new BufferGeometry();
+  for (const [name, rows] of Object.entries(corners)) geometry.setAttribute(name, rows);
+  geometry.setIndex(index);
+  return geometry;
 }
+
+/** Squares that are drawn in many places at once, with so many numbers for each place under those names. */
+export function tinySquares(numbers: Readonly<Record<string, number>>): BufferGeometry {
+  const geometry = new InstancedBufferGeometry();
+  geometry.setAttribute('corner', new BufferAttribute(new Float32Array(6), 2));
+  for (const [name, size] of Object.entries(numbers))
+    geometry.setAttribute(name, new InstancedBufferAttribute(new Float32Array(size), size));
+  geometry.setIndex(new BufferAttribute(new Uint16Array(3), 1));
+  geometry.instanceCount = 1;
+  return geometry;
+}
+
+/** The corners of objects as `Copies` lays them out. All of them, still or not, lie in memory the same way. */
+export function tinyCopies(): BufferGeometry {
+  const { geometry } = meshOf({
+    position: new Float32Array(9),
+    normal: new Int8Array(12),
+    paint: new Uint8Array(12),
+    trait: new Uint8Array(12),
+    index: new Uint16Array(3),
+    parts: [3, 0, 0],
+  });
+  geometry.clearGroups();
+  geometry.setAttribute('state', new InstancedBufferAttribute(new Float32Array(4), 4));
+  layRest(geometry, 1);
+  return geometry;
+}
+
+const isUrgent = (use: Use): boolean => !use.isLater;
 
 export class FirstDraws {
   private readonly renderer: WebGLRenderer;
@@ -114,6 +144,8 @@ export class FirstDraws {
   private readonly programOf: (material: Material) => number | null;
   /** Uses that nothing has been drawn with yet, the first ones first. */
   private cold: Use[] = [];
+  /** The program of each use, once there is one. */
+  private readonly numbers = new WeakMap<Use, number>();
   /** What has been drawn already. Many materials share a program, and many worlds share all of it. */
   private done = new Set<string>();
 
@@ -130,7 +162,7 @@ export class FirstDraws {
 
   /** Takes what will be drawn with from now on, the most urgent first. */
   expect(uses: readonly Use[]): void {
-    this.cold = [...uses];
+    this.cold = [...uses.filter(isUrgent), ...uses.filter((one) => !isUrgent(one))];
   }
 
   /** The card has lost everything. */
@@ -138,13 +170,48 @@ export class FirstDraws {
     this.done.clear();
   }
 
-  /** Whether something is left that a picture would have to wait for. */
-  get isCold(): boolean {
-    return this.cold.length > 0;
+  /** Takes more of the same. */
+  add(uses: readonly Use[]): void {
+    this.expect([...this.cold, ...uses]);
   }
 
-  /** Draws with up to so many programs that the card has finished. Returns how many it were. */
-  draw(most: number): number {
+  /**
+   * Whether a picture with that material would still have to wait for its program. Other materials may share
+   * it. Asked `urgently`, only what the way down needs counts.
+   */
+  awaits(material: Material, urgently = false): boolean {
+    if (this.cold.length === 0) return false;
+    const program = this.programOf(material);
+    return this.cold.some(
+      (use) =>
+        (use.material === material || (program !== null && this.numberOf(use) === program)) &&
+        (!urgently || isUrgent(use)) &&
+        !this.done.has(this.keyOf(use)),
+    );
+  }
+
+  /** A picture asks for many materials, and each question costs a look into three.js. */
+  private numberOf(use: Use): number | null {
+    const known = this.numbers.get(use) ?? this.programOf(use.material);
+    if (known !== null) this.numbers.set(use, known);
+    return known;
+  }
+
+  /** Whether something is left that the way down to a window would have to wait for. */
+  get isCold(): boolean {
+    return this.cold.some(isUrgent);
+  }
+
+  /** Whether anything at all is left. */
+  get isEmpty(): boolean {
+    return this.cold.length === 0;
+  }
+
+  /**
+   * Draws with up to so many programs that the card has finished. Returns how many it were. What can wait has its
+   * turn after all else, and only with `all`.
+   */
+  draw(most: number, all = true): number {
     const { renderer, cold } = this;
     let drawn = 0;
     const left: Use[] = [];
@@ -153,7 +220,7 @@ export class FirstDraws {
         left.push(...cold.slice(i));
         break;
       }
-      if (!this.isReady(use.material)) {
+      if (!this.isReady(use.material) || (!all && !isUrgent(use))) {
         left.push(use);
         continue;
       }
