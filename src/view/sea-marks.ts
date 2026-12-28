@@ -33,6 +33,17 @@ const STRAND = 0.9;
 
 type Uniforms = Water['uniforms'];
 
+/**
+ * Where the last flake of foam lies, in lines of the last storm, or 0 without any. They thin out from
+ * 0.9 to 2.2 lines, and the shader draws none where they would cover less than 2 % of the ground.
+ */
+function flakesEnd(stormy: number): number {
+  const least = 0.02 / (0.62 * stormy);
+  if (!(least < 1)) return 0;
+  // `smoothstep`, solved for its place.
+  return lerp(2.2, 0.9, 0.5 - Math.sin(Math.asin(1 - 2 * least) / 3));
+}
+
 /** What the waves and the last storm reach, in meters. */
 function reachedBy({ uRun, uPlane, uRipple, uCaps }: Uniforms): number {
   const [rise, climb, turns, slope] = uRun as unknown as [number, number, number, number];
@@ -43,9 +54,9 @@ function reachedBy({ uRun, uPlane, uRipple, uCaps }: Uniforms): number {
   // Snow has melted there, and nothing is left that the wind has pressed into the ground.
   const washed = 1.5 * Math.max(line, LEAST_LINE);
   if (line < LEAST_LINE) return Math.max(damp, washed);
-  // The heaps of pebbles end at 1.22 lines, and the flakes of foam at 2.2. Few seas foam that much.
+  // The heaps of pebbles end at 1.22 lines. Flakes of foam go on, in a sea that foams enough.
   const stormy = smoothstep(0.012, 0.06, uCaps[1]!) * uCaps[2]!;
-  const strewn = line * ((0.62 * stormy >= 0.02 ? 2.2 : 1.22) + STRAYS);
+  const strewn = line * (Math.max(1.22, flakesEnd(stormy)) + STRAYS);
   // Arcs of dark grains, as wide as the largest pixel that shows them makes them.
   const arcs = rise + 1.42 * climb + 0.015 + 2 * (0.42 * slope + 0.001);
   return Math.max(damp, washed, strewn, arcs);

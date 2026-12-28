@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { generatePlanet } from '../../src/core/planet/generate.ts';
+import type { Planet } from '../../src/core/planet/parameters.ts';
 import { PRESETS } from '../../src/core/planet/presets.ts';
 import { ringsOf, triangleAt } from '../../src/view/drawn-ground.ts';
 import { LAND, SHORE, icesNear, kindsOf, type SeaWork } from '../../src/view/open-sea.ts';
@@ -18,14 +19,17 @@ import { Water, surfDepth } from '../../src/view/water.ts';
 import { buildWorld, type WorldData } from '../../src/view/world.ts';
 import { shaderFunctions } from './glsl.ts';
 
+const planetOf = (name: string): Planet =>
+  PRESETS.find(({ id }) => id === name) ?? generatePlanet(Number(name.slice(1)));
+
 /**
  * Two known worlds; one by lot with a quiet sea, whose whole town used to be drawn as shore; one with
- * cliffs at the beach; one with a frozen sea; and one with a frozen sea and no air.
+ * cliffs at the beach; one that foams only a little in its worst storm; one with a frozen sea; and
+ * one with a frozen sea and no air.
  */
-const WORLDS = ['maren', 'trappist-1e', 'r45', 'r43', 'r19', 'r4'].map((name) => {
-  const planet = PRESETS.find(({ id }) => id === name) ?? generatePlanet(Number(name.slice(1)));
-  return [name, buildWorld(planet, 160)] as const;
-});
+const WORLDS = ['maren', 'trappist-1e', 'r45', 'r43', 'r83', 'r19', 'r4'].map(
+  (name) => [name, buildWorld(planetOf(name), 160)] as const,
+);
 
 /** What `world.ts` asks of the sea of a world. */
 function workOf({ sea, lay, ice, look, frame }: WorldData): SeaWork {
@@ -249,6 +253,8 @@ describe('how high a sea leaves marks', () => {
     expect(markOf('maren')).toBeLessThan(2.6);
     // One that foams much more: gusts push flakes far up the beach.
     expect(markOf('trappist-1e')).toBeGreaterThan(3.7);
+    // One that hardly foams, and only in its worst storm: its last flakes lie close above its pebbles.
+    expect(markOf('r83')).toBeLessThan(2.6);
     // A quiet one leaves only its rings.
     expect(markOf('r45')).toBe(1.4);
     // Below a closed sheet no wave runs. It is frozen to the beach.
