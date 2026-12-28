@@ -5,6 +5,7 @@
 
 import {
   BufferAttribute,
+  type BufferGeometry,
   CustomBlending,
   DepthTexture,
   GLSL3,
@@ -232,6 +233,11 @@ export class Rainfall {
     one.images = null;
     one.drawn = null;
     if (this.held === one) this.held = null;
+  }
+
+  /** What falls: each kind of drop with its shape. */
+  get falling(): readonly { geometry: BufferGeometry; material: RawShaderMaterial }[] {
+    return [...this.boxes, this.splashes, this.drips];
   }
 
   /** All that a shower needs and a dry day does not, so that the page can have it made before. */

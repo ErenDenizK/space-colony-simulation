@@ -219,11 +219,15 @@ interface LampWindow {
 /** What has moved since the maps of shadows were last drawn. */
 type Changes = ReturnType<Copies['sortOut']>;
 
+/** What a map of shadows gets: all of it, or only what has changed. */
+type Renewal = 'all' | Changes;
+
 /**
- * What a map of shadows gets: all of it, only what has changed, or only what moves, because the rest
- * waits for its turn.
+ * What a map gets that still waits for its turn: what moves, and what has just come to rest. A house whose door
+ * has closed no longer counts as moving, and without it the light of its lamp would fall through its walls
+ * until the turn comes.
  */
-type Renewal = 'all' | 'moving' | Changes;
+export const whileWaiting = ({ hasRested }: Changes): Changes => ({ left: [], hasRested });
 
 /** How a map of the star was drawn when it was last drawn as a whole. */
 interface Drawn {
@@ -1406,7 +1410,7 @@ export class Town {
     const changes = this.hasStepped || isAllAnew ? this.copies.sortOut(isAllAnew) : null;
     this.hasStepped = false;
     const renewalOf = (map: number, isNow: boolean): Renewal | null =>
-      isNow ? 'all' : changes && (turns.has(map) ? 'moving' : changes);
+      isNow ? 'all' : changes && (turns.has(map) ? whileWaiting(changes) : changes);
     const waits: Waiting[] = [];
     for (const i of all) {
       // Only these are fine enough for what moves.
@@ -1550,8 +1554,7 @@ export class Town {
       const beam = beamOf(camera);
       beams.push(beam);
       const changes = typeof renewal === 'string' ? null : renewal;
-      const isKept =
-        renewal === 'moving' || changes?.left.every((ball) => !beam.intersectsSphere(ball));
+      const isKept = changes?.left.every((ball) => !beam.intersectsSphere(ball));
       return this.keep(
         this.lampMap,
         {

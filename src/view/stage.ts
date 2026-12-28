@@ -1616,6 +1616,11 @@ export class Stage {
         into: laid,
       })),
       { material: this.lensMaterial, corners: screen, way: 'one', into: composed },
+      ...(this.mayRain
+        ? this.rainfall.falling.map(({ geometry, material }): Use => ({
+            ...{ material, corners: geometry, way: 'one', into: composed },
+          }))
+        : []),
     ];
   }
 
