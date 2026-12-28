@@ -1565,6 +1565,7 @@ export class Stage {
     if (this.pages && world.pageMap && !this.pages.setUp()) this.keepLand(false);
     this.warmsBehind = false;
     this.isNewCard = false;
+    this.programs.isSeen = false;
     this.programs.prepare(this.allPrograms(world));
     this.firstDraws.expect(this.firstUses(world));
     const { first, now, later } = this.groundPrograms(world);
@@ -1599,6 +1600,7 @@ export class Stage {
    * they wait for.
    */
   warmUp(occasion: Occasion): void {
+    this.programs.isSeen = true;
     if (this.isWarming) return;
     if (this.rest > 0) this.rest -= 1;
     const isAwaited = occasion === 'awaited' || this.isMissing || this.eyes.isWaiting;
