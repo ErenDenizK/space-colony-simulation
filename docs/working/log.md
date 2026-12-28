@@ -4,6 +4,11 @@ Surprises worth remembering, newest first. The [guide](guide.md#learning-as-we-g
 
 An entry is a few lines: what happened, why, and what it cost or saved. Name the model and effort when they mattered.
 
+## 2026-12-28: The ground from pages, judged
+
+- **Two good reasons and two pictures that did not change.** Lines in smooth snow and a net on a crater had a clear cause on paper, twice: the pattern that hides eight bits, and then half floats. Neither repair changed the picture on the Mac. Drawing the crop once with all slopes at zero took a minute and showed that the crater lies in the relief of the floor. Switch a part off before repairing it.
+- **An edit of the same length can stay at home.** `treeWith` in `tools/workshop/post.ts` copies the index of git, and the copy is newer than a file that was changed in the same second. Git then takes a file of the same size for unchanged, so the Mac drew `0.14` where `0.08` stood. Until that is repaired, `touch` the file a moment later.
+
 ## 2026-12-28: The ground of a town
 
 - **The place of a dune depended on which file came first.** The page measured the foot of a house from the first mesh that arrived, so the same town had other dunes for another eye. After the outlines were measured ahead, 12 of 20 loved frames had moved by more than the noise. The old code with the exact mesh gave the new dunes in 18 of 20 frames. When a repair moves the picture, change only the suspect in the old code and draw again.
@@ -486,9 +491,10 @@ An entry is a few lines: what happened, why, and what it cost or saved. Name the
 - **The place where a page waits is not always the cause.** A profile put 413 ms into the small globe, because it asked the card for something. It draws without the card now and takes 6 ms, and the same stop came back at the same moment, 660 ms long. Walk again after a repair before calling it one.
 - **Join first, then look for what is left.** Two of the longest stops, the search for a window and a slow way to fill an array, belonged to none of the branches. They showed only once the larger ones were gone.
 
-## 2026-12-28: Rain that a viewer believes
+## 2026-12-28: What the script does in one piece
 
-- **A viewer who knew nothing found what thirteen still pictures had hidden.** In a film, the sky was exchanged instead of coming nearer. The cause was one number for all of the sky. Since the cloud of a shower has a place, front, light, curtain, and rear need no timing of their own.
-- **Switch things off before believing a cause.** The horizon jumped by 20 of 255 within four frames. Two likely causes were named, and one was repaired in vain. Then three small jobs for the Mac, each with one part switched off, and a list of all shared numbers for each frame cleared the suspects. It was mist that the star lit through gaps in the clouds above the shower. No still picture shows such a jump, but the mean brightness of each frame does.
-- **A limit on uniforms is a limit on design.** The program of the objects had not one of its 224 values to spare. What can be worked out from a texture size or an angle does not need one.
-- **Look for the reason before turning up the strength.** Splashes seemed too alike and too small. The field in which they are drawn began in front of one's feet and faded there, so the large ones were never shown.
+- **A size given to a canvas can wait for the card.** The small globe stood still for 309 ms, and the profile blamed the function that draws it. The ground in it took 5 ms. The rest was `canvas.width`, set anew for a coarse picture before each fine one. It keeps one size now, and the stop is gone from two walks.
+- **Garbage was not behind the long stops.** The collector took 1.2 s of 156 s of gaps, and never more than 48 ms at once. What the walk calls "the browser" for 300 ms and more is the card. Measure the suspect before repairing it.
+- **What stays is found by asking who holds it.** The heap grew from 217 to 610 MB, and the largest makers of memory did not explain it. The shortest way from the root to each large buffer in a heap snapshot did, in one look: a finished job held a whole world, and a geometry that nobody gave back held another. The walk ends with 443 MB now.
+- **One walk can blame a good change.** The landing on Maren had 59 stalls in one walk and 11 in the next, 16 before. Older walks of the same day had shown the same two faces, 12 to 18 and 43 to 51.
+- **An answer needs no speed, only an order.** A click on the line of years took 435 ms because the town moved before the year did. The year comes with the next picture, the town with the one after, and nothing had to become faster.

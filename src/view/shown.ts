@@ -32,13 +32,12 @@ import type { TownNow } from './heard.ts';
 import { heapAt, heightWithHeap, standOn, stonesOn, type Stand } from './lookout.ts';
 import { leftOfWreck, packAge, packNeglect, type Beds } from './neglect.ts';
 import { objectModel, type ObjectKind } from './objects/catalog.ts';
-import { outlineOf } from './objects/outline.ts';
 import { meshesArrived, meshesOnTheWay } from './objects/library.ts';
 import { isEarthen } from './objects/homes.ts';
 import { MAX_LAMPS } from './objects/model.ts';
 import { figureOf, RESIDENTS } from './objects/people.ts';
 import { PANELS_IN_STACK, withPieces } from './objects/plots.ts';
-import { Reading, type Grounds, type Place } from './reading.ts';
+import { Reading, slopeBelow, type Grounds, type Place } from './reading.ts';
 import { atOnce } from './work.ts';
 import { rotorOf, Spinning, turned, type Rotor } from './rotors.ts';
 import { isSite, rackStep, type Placement, type SettlementPlan } from './settlement.ts';
@@ -1170,19 +1169,12 @@ export class ShownColony {
     return isCovered(this.plan.placements[row]!.kind) ? siteAt(share).built : share;
   }
 
-  /** How steeply the open ground rises below a thing along x and z. */
+  /** See `slopeBelow`. What the plan holds was measured with it. */
   private slopeAt(p: Placement, name: string): readonly [number, number] {
     const { slopes } = this.reading.layout;
     let slope = slopes.get(name);
     if (!slope) {
-      const { world, terrain } = this.place;
-      const { width, depth } = objectModel(p.kind, p.variant);
-      const half = 0.25 * (width + depth) * p.scale;
-      const rise = (dx: number, dz: number): number =>
-        (groundAt(world, terrain, p.x + dx, p.z + dz) -
-          groundAt(world, terrain, p.x - dx, p.z - dz)) /
-        (2 * half);
-      slope = [rise(half, 0), rise(0, half)];
+      slope = slopeBelow(this.place, p);
       slopes.set(name, slope);
     }
     return slope;
@@ -1191,8 +1183,6 @@ export class ShownColony {
   /** Looks again at what stands here once more of its meshes have arrived. */
   refine(): void {
     const { settled } = this.reading.layout;
-    // One that did not load is asked for again, and `asking` sees to it that this is not too often.
-    for (const model of settled.vague) if (!isExact(model)) outlineOf(model)?.request();
     if (settled.guessedAt === null || settled.guessedAt === meshesArrived()) return;
     settled.guessedAt = meshesArrived();
     // The ground moves once, when the last outline is there. One that is lost holds up no other.

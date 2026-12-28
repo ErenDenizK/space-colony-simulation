@@ -219,15 +219,11 @@ interface LampWindow {
 /** What has moved since the maps of shadows were last drawn. */
 type Changes = ReturnType<Copies['sortOut']>;
 
-/** What a map of shadows gets: all of it, or only what has changed. */
-type Renewal = 'all' | Changes;
-
 /**
- * What a map gets that still waits for its turn: what moves, and what has just come to rest. A house whose door
- * has closed no longer counts as moving, and without it the light of its lamp would fall through its walls
- * until the turn comes.
+ * What a map of shadows gets: all of it, only what has changed, or only what moves, because the rest
+ * waits for its turn.
  */
-export const whileWaiting = ({ hasRested }: Changes): Changes => ({ left: [], hasRested });
+type Renewal = 'all' | 'moving' | Changes;
 
 /** How a map of the star was drawn when it was last drawn as a whole. */
 interface Drawn {
@@ -355,8 +351,6 @@ export class Town {
   /** What the lamp that throws shadows sees: out of the window, and back into the room. */
   private readonly lampMap: KeptDepths;
   readonly floor: Floor;
-  /** Another number whenever something has grown or gone. The rain looks at the roofs again then. */
-  shape = 0;
   private walksStale = true;
   private readonly areas = new ShadowAreas();
   private readonly star = new Vector3(0, 1, 0);
@@ -672,7 +666,6 @@ export class Town {
     this.worn = placements.map((_, row) => wear(row));
     this.marks = placements.map((_, row) => marks(row));
     this.aprons = placements.map((_, row) => apron(row));
-    this.shape = this.grown.reduce((sum, stands, row) => sum + stands * (row + 1), 0);
     this.reach = 0;
     this.town = 0;
     placements.forEach((p, row) => {
@@ -813,16 +806,6 @@ export class Town {
     return others
       .map((other) => other.depths.visible && other.chooseCasters(beam, least, texel))
       .reduce((any, one) => any || one, isAny);
-  }
-
-  /**
-   * Draws what stands in the way of the rain, as seen along its way, into the target that is set.
-   * People and rovers are left out. They pass, so the ground below them is as wet as the rest.
-   */
-  drawShelter(camera: Camera): void {
-    this.chooseCasters(beamOf(camera), 0, 0.02, 'all');
-    this.traffic.depths.visible = false;
-    this.tools.renderer.render(this.tools.shadows, camera);
   }
 
   /** Places what moves outside. Cheap enough for every frame, except for the shadows. */
@@ -1410,7 +1393,7 @@ export class Town {
     const changes = this.hasStepped || isAllAnew ? this.copies.sortOut(isAllAnew) : null;
     this.hasStepped = false;
     const renewalOf = (map: number, isNow: boolean): Renewal | null =>
-      isNow ? 'all' : changes && (turns.has(map) ? whileWaiting(changes) : changes);
+      isNow ? 'all' : changes && (turns.has(map) ? 'moving' : changes);
     const waits: Waiting[] = [];
     for (const i of all) {
       // Only these are fine enough for what moves.
@@ -1554,7 +1537,8 @@ export class Town {
       const beam = beamOf(camera);
       beams.push(beam);
       const changes = typeof renewal === 'string' ? null : renewal;
-      const isKept = changes?.left.every((ball) => !beam.intersectsSphere(ball));
+      const isKept =
+        renewal === 'moving' || changes?.left.every((ball) => !beam.intersectsSphere(ball));
       return this.keep(
         this.lampMap,
         {

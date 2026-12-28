@@ -30,11 +30,17 @@ export interface Sight {
   /** Looks at the world itself, before `tell`, and also where nobody lives. */
   look?(moment: Moment): void;
   /**
-   * Brings what it knows of a colony to a moment. It is called before every picture, so it has to
-   * see by itself whether anything has changed. Until the eye `isOpen` all the way, it may spread
-   * long work over some pictures.
+   * What takes long before it can tell about a colony, in pieces, or null once that is done. Where
+   * nobody does it ahead, `tell` does it in one go.
    */
-  tell(colony: ShownColony, moment: Moment, isOpen: boolean): void;
+  prepare?(colony: ShownColony, moment: Moment): Generator<void, unknown> | null;
+  /**
+   * Brings what it knows of a colony to a moment. It is called before every picture, so it has to
+   * see by itself whether anything has changed.
+   */
+  tell(colony: ShownColony, moment: Moment): void;
+  /** Whether it works something out that its next picture will show. */
+  readonly isUnfinished?: boolean;
   /** Lets go of all that belongs to a town, because nobody lives there or nobody looks. */
   forget(town: Town): void;
   /** Puts the numbers of a town into its uniforms. Returns false if it knows nothing of that town. */

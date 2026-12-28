@@ -123,7 +123,7 @@ export class Edges extends PlayFace {
     this.tip = new Tip(this.room);
     this.beside = new Beside(this.room, visit, play, marks);
     const reach: Reach = {
-      goTo: (day) => visit.jumpTo(day),
+      goTo: (day) => visit.pullTo(day),
       on: (name, day, future) => {
         const run = future === 1 ? visit.other : visit.run;
         if (!run) return null;
@@ -139,6 +139,7 @@ export class Edges extends PlayFace {
     this.world = new World(this.room, visit, () => this.touch());
     this.state = new State(
       this.room,
+      visit.view.work,
       this.readings,
       reach,
       (key) => this.openWorld(key),
