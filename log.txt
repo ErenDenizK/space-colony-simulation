@@ -1,98 +1,14 @@
-{"name":"Mars","worldMs":3840,"runMs":0}
-mars-globe-1 {"ms":943,"eye":[8032,25867,-19816],"star":0.62,"error":0,"triangles":4497371,"calls":328,"textures":10}
-{"name":"Mars","worldMs":3791,"runMs":0}
-mars-globe-2 {"ms":260,"eye":[388,25867,-21378],"star":0.7,"error":0,"triangles":4574591,"calls":331,"textures":10}
-{"name":"Mars","worldMs":3723,"runMs":0}
-mars-1-live-eye {"ms":1101,"eye":[4570,25867,20888],"star":0.14,"error":0,"triangles":4129468,"calls":287,"textures":10}
-mars-1-live-40m {"ms":180,"eye":[4570,25867,20888],"star":0.14,"error":0,"triangles":646208,"calls":68,"textures":10}
-{"name":"Mars","worldMs":3802,"runMs":0}
-mars-2-rich-eye {"ms":376,"eye":[6427,25867,-20393],"star":0.14,"error":0,"triangles":3959968,"calls":293,"textures":10}
-mars-2-rich-40m {"ms":133,"eye":[6427,25867,-20393],"star":0.14,"error":0,"triangles":596088,"calls":70,"textures":10}
-{"name":"Mars","worldMs":3723,"runMs":0}
-mars-3-daring-eye {"ms":357,"eye":[7561,25867,20001],"star":0.14,"error":0,"triangles":3934166,"calls":296,"textures":10}
-mars-3-daring-40m {"ms":164,"eye":[7561,25867,20001],"star":0.14,"error":0,"triangles":662350,"calls":75,"textures":10}
-{"name":"Mars","worldMs":3607,"runMs":0}
-mars-4-daring-eye {"ms":370,"eye":[-2669,25867,21215],"star":0.14,"error":0,"triangles":3922295,"calls":281,"textures":10}
-mars-4-daring-40m {"ms":178,"eye":[-2669,25867,21215],"star":0.14,"error":0,"triangles":709602,"calls":70,"textures":10}
-{"name":"Mars","worldMs":3664,"runMs":0}
-mars-5-beautiful-eye {"ms":376,"eye":[9338,25867,19235],"star":0.14,"error":0,"triangles":3916860,"calls":285,"textures":10}
-mars-5-beautiful-40m {"ms":141,"eye":[9338,25867,19235],"star":0.14,"error":0,"triangles":594452,"calls":66,"textures":10}
-{"name":"Danonyn","worldMs":3311,"runMs":0}
-r3-globe-1 {"ms":266,"eye":[1219,21535,17759],"star":0.76,"error":0,"triangles":4340822,"calls":325,"textures":10}
-{"name":"Danonyn","worldMs":3593,"runMs":0}
-r3-globe-2 {"ms":238,"eye":[323,21535,-17798],"star":0.7,"error":0,"triangles":4472538,"calls":330,"textures":10}
-{"name":"Danonyn","worldMs":3308,"runMs":0}
-r3-1-live-eye {"ms":372,"eye":[3875,21535,17374],"star":0.14,"error":0,"triangles":3967167,"calls":294,"textures":10}
-r3-1-live-40m {"ms":187,"eye":[3875,21535,17374],"star":0.14,"error":0,"triangles":701872,"calls":72,"textures":10}
-{"name":"Danonyn","worldMs":3476,"runMs":0}
-r3-2-rich-eye {"ms":444,"eye":[5027,21535,17076],"star":0.14,"error":0,"triangles":4096555,"calls":305,"textures":10}
-r3-2-rich-40m {"ms":202,"eye":[5027,21535,17076],"star":0.14,"error":0,"triangles":730502,"calls":81,"textures":10}
-{"name":"Danonyn","worldMs":3484,"runMs":0}
-r3-3-daring-eye {"ms":419,"eye":[3905,21535,17367],"star":0.14,"error":0,"triangles":3976869,"calls":297,"textures":10}
-r3-3-daring-40m {"ms":148,"eye":[3905,21535,17367],"star":0.14,"error":0,"triangles":584062,"calls":71,"textures":10}
-{"name":"Danonyn","worldMs":3318,"runMs":0}
-r3-4-daring-eye {"ms":379,"eye":[1837,9062,-62484],"star":0.14,"error":0,"triangles":3860039,"calls":287,"textures":10}
-r3-4-daring-40m {"ms":208,"eye":[1837,9062,-62484],"star":0.14,"error":0,"triangles":542027,"calls":64,"textures":10}
-{"name":"Danonyn","worldMs":3330,"runMs":0}
-r3-5-beautiful-eye {"ms":419,"eye":[-62385,9062,3977],"star":0.14,"error":0,"triangles":3962329,"calls":287,"textures":10}
-r3-5-beautiful-40m {"ms":235,"eye":[-62385,9062,3977],"star":0.14,"error":0,"triangles":576791,"calls":65,"textures":10}
-{"name":"Danonyn","worldMs":3319,"runMs":0}
-r3-6-beautiful-eye {"ms":440,"eye":[14152,42048,-13357],"star":0.14,"error":0,"triangles":4092243,"calls":304,"textures":10}
-r3-6-beautiful-40m {"ms":129,"eye":[14152,42048,-13357],"star":0.14,"error":0,"triangles":800852,"calls":81,"textures":10}
-{"name":"Sulira","worldMs":3377,"runMs":0}
-r12-globe-1 {"ms":270,"eye":[26324,32363,4768],"star":0.5,"error":0,"triangles":4478123,"calls":332,"textures":10}
-{"name":"Sulira","worldMs":3331,"runMs":0}
-r12-globe-2 {"ms":259,"eye":[26324,32363,4768],"star":0.17,"error":0,"triangles":4769573,"calls":342,"textures":10}
-{"name":"Sulira","worldMs":3418,"runMs":0}
-r12-1-daring-eye {"ms":345,"eye":[26324,32363,4768],"star":0.08,"error":0,"triangles":3990686,"calls":277,"textures":10}
-r12-1-daring-40m {"ms":72,"eye":[26324,32363,4768],"star":0.08,"error":0,"triangles":798556,"calls":78,"textures":10}
-{"name":"Sulira","worldMs":3475,"runMs":0}
-r12-2-daring-eye {"ms":308,"eye":[26324,32363,4768],"star":0.2,"error":0,"triangles":3772446,"calls":279,"textures":10}
-r12-2-daring-40m {"ms":85,"eye":[26324,32363,4768],"star":0.2,"error":0,"triangles":662720,"calls":71,"textures":10}
-{"name":"Sulira","worldMs":3345,"runMs":0}
-r12-3-beautiful-eye {"ms":340,"eye":[26324,32363,4768],"star":0.6,"error":0,"triangles":3531400,"calls":259,"textures":10}
-r12-3-beautiful-40m {"ms":129,"eye":[26324,32363,4768],"star":0.6,"error":0,"triangles":556076,"calls":66,"textures":10}
-{"name":"Daveshan","worldMs":4113,"runMs":0}
-r18-globe-1 {"ms":488,"eye":[-753,34126,28200],"star":0.62,"error":0,"triangles":4623168,"calls":445,"textures":15}
-{"name":"Daveshan","worldMs":4068,"runMs":0}
-r18-globe-2 {"ms":449,"eye":[1932,34126,28144],"star":0.76,"error":0,"triangles":4376778,"calls":438,"textures":15}
-{"name":"Daveshan","worldMs":4042,"runMs":0}
-r18-1-live-eye {"ms":518,"eye":[5518,34126,27665],"star":0.14,"error":0,"triangles":3635163,"calls":332,"textures":15}
-r18-1-live-40m {"ms":89,"eye":[5518,34126,27665],"star":0.14,"error":0,"triangles":736552,"calls":135,"textures":15}
-{"name":"Daveshan","worldMs":4070,"runMs":0}
-r18-2-rich-eye {"ms":548,"eye":[3921,34126,27936],"star":0.14,"error":0,"triangles":3778355,"calls":341,"textures":15}
-r18-2-rich-40m {"ms":85,"eye":[3921,34126,27936],"star":0.14,"error":0,"triangles":556942,"calls":131,"textures":15}
-{"name":"Daveshan","worldMs":4381,"runMs":0}
-r18-3-daring-eye {"ms":545,"eye":[-2180,34126,28125],"star":0.14,"error":0,"triangles":4355766,"calls":340,"textures":13}
-r18-3-daring-40m {"ms":76,"eye":[-2180,34126,28125],"star":0.14,"error":0,"triangles":735638,"calls":137,"textures":13}
-{"name":"Daveshan","worldMs":4385,"runMs":0}
-r18-4-daring-eye {"ms":576,"eye":[-1139,34126,28187],"star":0.14,"error":0,"triangles":3761477,"calls":339,"textures":13}
-r18-4-daring-40m {"ms":82,"eye":[-1139,34126,28187],"star":0.14,"error":0,"triangles":602365,"calls":135,"textures":13}
-{"name":"Daveshan","worldMs":4199,"runMs":0}
-r18-5-beautiful-eye {"ms":520,"eye":[3838,34126,-27947],"star":0.14,"error":0,"triangles":3675135,"calls":337,"textures":15}
-r18-5-beautiful-40m {"ms":90,"eye":[3838,34126,-27947],"star":0.14,"error":0,"triangles":592744,"calls":129,"textures":15}
-{"name":"Daveshan","worldMs":4291,"runMs":0}
-r18-6-beautiful-eye {"ms":607,"eye":[4062,34126,-27916],"star":0.14,"error":0,"triangles":3809112,"calls":316,"textures":15}
-r18-6-beautiful-40m {"ms":159,"eye":[4062,34126,-27916],"star":0.14,"error":0,"triangles":577655,"calls":104,"textures":15}
-{"name":"Arran","worldMs":3381,"runMs":0}
-r22-globe-1 {"ms":1942,"eye":[8140,29506,22992],"star":0.7,"error":0,"triangles":3578389,"calls":341,"textures":13}
-{"name":"Arran","worldMs":3594,"runMs":0}
-r22-globe-2 {"ms":386,"eye":[443,29506,24386],"star":0.7,"error":0,"triangles":3832637,"calls":359,"textures":13}
-{"name":"Arran","worldMs":3611,"runMs":0}
-r22-1-live-eye {"ms":2169,"eye":[5316,29506,23804],"star":0.14,"error":0,"triangles":3668138,"calls":331,"textures":13}
-r22-1-live-40m {"ms":83,"eye":[5316,29506,23804],"star":0.14,"error":0,"triangles":686776,"calls":125,"textures":13}
-{"name":"Arran","worldMs":4002,"runMs":0}
-r22-2-rich-eye {"ms":464,"eye":[9488,29506,-22469],"star":0.14,"error":0,"triangles":3700524,"calls":323,"textures":13}
-r22-2-rich-40m {"ms":74,"eye":[9488,29506,-22469],"star":0.14,"error":0,"triangles":619018,"calls":111,"textures":13}
-{"name":"Arran","worldMs":3888,"runMs":0}
-r22-3-daring-eye {"ms":474,"eye":[3476,29506,24142],"star":0.14,"error":0,"triangles":3513396,"calls":318,"textures":13}
-r22-3-daring-40m {"ms":106,"eye":[3476,29506,24142],"star":0.14,"error":0,"triangles":631573,"calls":116,"textures":13}
-{"name":"Arran","worldMs":3823,"runMs":0}
-r22-4-daring-eye {"ms":486,"eye":[-3045,29506,24200],"star":0.14,"error":0,"triangles":3668882,"calls":321,"textures":13}
-r22-4-daring-40m {"ms":87,"eye":[-3045,29506,24200],"star":0.14,"error":0,"triangles":664572,"calls":111,"textures":13}
-{"name":"Arran","worldMs":3808,"runMs":0}
-r22-5-beautiful-eye {"ms":473,"eye":[-2427,29506,-24269],"star":0.14,"error":0,"triangles":3667796,"calls":336,"textures":13}
-r22-5-beautiful-40m {"ms":104,"eye":[-2427,29506,-24269],"star":0.14,"error":0,"triangles":532224,"calls":118,"textures":13}
-{"name":"Arran","worldMs":3974,"runMs":0}
-r22-6-beautiful-eye {"ms":682,"eye":[8717,29506,22780],"star":0.14,"error":0,"triangles":3807870,"calls":314,"textures":13}
-r22-6-beautiful-40m {"ms":169,"eye":[8717,29506,22780],"star":0.14,"error":0,"triangles":581794,"calls":111,"textures":13}
+{"name":"Old star","worldMs":5334,"runMs":259,"outcome":{"kind":"alive","day":16430,"event":1039},"structures":94}
+winter-low-wide {"ms":220,"eye":[-3817,35006,-28801],"star":0.1,"error":0,"triangles":4762270,"calls":792,"textures":14}
+winter-low-sun {"ms":201,"eye":[-3817,35006,-28801],"star":0.1,"error":0,"triangles":4942151,"calls":811,"textures":14}
+winter-low-beach {"ms":166,"eye":[-3817,35006,-28801],"star":0.1,"error":0,"triangles":5750211,"calls":847,"textures":14}
+winter-low-rest {"ms":185,"eye":[234,12,45],"star":0.1,"error":0,"triangles":5463921,"calls":843,"textures":14}
+{"name":"Old star","worldMs":5336,"runMs":255,"outcome":{"kind":"alive","day":16430,"event":991},"structures":95}
+summer-low-wide {"ms":241,"eye":[-3899,35006,-28843],"star":0.1,"error":0,"triangles":4195945,"calls":825,"textures":15}
+summer-low-sun {"ms":335,"eye":[-3899,35006,-28843],"star":0.1,"error":0,"triangles":4398618,"calls":831,"textures":15}
+summer-low-beach {"ms":172,"eye":[-3899,35006,-28843],"star":0.1,"error":0,"triangles":5073640,"calls":858,"textures":15}
+summer-low-rest {"ms":202,"eye":[240,13,32],"star":0.1,"error":0,"triangles":4837270,"calls":859,"textures":15}
+summer-noon-wide {"ms":228,"eye":[12766,35006,-26124],"star":0.8,"error":0,"triangles":3824507,"calls":704,"textures":15}
+summer-noon-sun {"ms":211,"eye":[12766,35006,-26124],"star":0.8,"error":0,"triangles":3976785,"calls":678,"textures":15}
+summer-noon-beach {"ms":162,"eye":[12766,35006,-26124],"star":0.8,"error":0,"triangles":4348176,"calls":722,"textures":15}
+summer-noon-rest {"ms":219,"eye":[240,13,32],"star":0.8,"error":0,"triangles":1260940,"calls":387,"textures":15}
