@@ -1,0 +1,54 @@
+{
+  "hill-735": {
+    "ms": 123,
+    "eye": [
+      380,
+      15,
+      5
+    ],
+    "star": 0.07,
+    "error": 0,
+    "triangles": 4754552,
+    "calls": 891,
+    "textures": 15
+  },
+  "hill-756": {
+    "ms": 136,
+    "eye": [
+      380,
+      15,
+      5
+    ],
+    "star": -0.07,
+    "error": 0,
+    "triangles": 4366294,
+    "calls": 864,
+    "textures": 15
+  },
+  "town-735": {
+    "ms": 132,
+    "eye": [
+      5201,
+      25866,
+      20819
+    ],
+    "star": 0.07,
+    "error": 0,
+    "triangles": 5970498,
+    "calls": 940,
+    "textures": 15
+  },
+  "town-755": {
+    "ms": 100,
+    "eye": [
+      3506,
+      25866,
+      21161
+    ],
+    "star": -0.06,
+    "error": 0,
+    "triangles": 5737570,
+    "calls": 875,
+    "textures": 15
+  }
+}
