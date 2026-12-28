@@ -1,20 +1,10 @@
-node:internal/modules/esm/resolve:989
-    throw error;
-    ^
 
-Error [ERR_MODULE_NOT_FOUND]: Cannot find module './tools/publish/sources.ts' imported from ./tools/workshop/send.ts
-    at finalizeResolution (node:internal/modules/esm/resolve:241:11)
-    at moduleResolve (node:internal/modules/esm/resolve:846:10)
-    at defaultResolve (node:internal/modules/esm/resolve:973:11)
-    at #cachedDefaultResolve (node:internal/modules/esm/loader:756:20)
-    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:776:38)
-    at ModuleLoader.resolveSync (node:internal/modules/esm/loader:814:56)
-    at ModuleLoader.getOrCreateModuleJob (node:internal/modules/esm/loader:655:27)
-    at ModuleJobSync.syncLink (node:internal/modules/esm/module_job:328:33)
-    at ModuleJobSync.link (node:internal/modules/esm/module_job:626:17)
-    at new ModuleJobSync (node:internal/modules/esm/module_job:616:26) {
-  code: 'ERR_MODULE_NOT_FOUND',
-  url: 'file://./tools/publish/sources.ts'
-}
+ RUN  v5.1.2 .
 
-Node.js v26.15.0
+(node:14700) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+ Test Files  203 passed (203)
+      Tests  3340 passed | 140 skipped (3480)
+   Start at  22:15:26
+   Duration  271.33s (tests 77%, import 22%, transform 1%)
