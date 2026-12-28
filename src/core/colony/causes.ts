@@ -46,6 +46,9 @@ const HARDLY = 0.12;
 /** With so many pairs of lives, one more teaches next to nothing. */
 export const ENOUGH_PAIRS = 100;
 
+/** Lives behind every number that somebody may read. */
+const SURE = 20;
+
 /** How one life went on from a moment. */
 export interface Life {
   /** Whether the town outlasted its real end by `LONGER_DAYS`. */
@@ -162,6 +165,9 @@ export function judge(pairs: Pairs): Verdict {
   return 'open';
 }
 
+/** Whether the verdict stands, and enough lives are behind its numbers. */
+export const isSettled = (pairs: Pairs): boolean => judge(pairs) !== 'open' && pairs.of >= SURE;
+
 /** What took the last people of a town. */
 function endOf({ people, clock }: ColonyState): NonNullable<Life['end']> {
   const counts = new Map<NonNullable<Life['end']>, number>();
@@ -264,8 +270,6 @@ const FALL = 0.25;
 const CLOSE_DAYS = 120;
 /** Events that are tried without anybody asking for them, at most. */
 const TRIALS = 14;
-/** Lives behind every number that stands in an answer about a day. */
-const SURE = 20;
 
 /** What another landing could have brought, within what anybody can choose. */
 const LANDINGS: readonly [
@@ -465,7 +469,7 @@ export class Inquiry {
     const trial = this.trialOf(undoing);
     const { of } = this.hand;
     // One of several hands knows too little to judge. Whoever adds them up says when it is enough.
-    const isOpen = of > 1 || judge(pairsOf(trial)) === 'open';
+    const isOpen = of > 1 || !isSettled(pairsOf(trial));
     return isOpen && this.add(trial, Math.ceil(ENOUGH_PAIRS / of));
   }
 
@@ -547,7 +551,7 @@ export class Inquiry {
     if (tryBest(0.1)) return true;
     // Every number that somebody may read rests on enough lives.
     return [...this.trials.values()].some(
-      (trial) => judge(pairsOf(trial)) === 'open' && this.add(trial, ENOUGH_PAIRS),
+      (trial) => !isSettled(pairsOf(trial)) && this.add(trial, ENOUGH_PAIRS),
     );
   }
 

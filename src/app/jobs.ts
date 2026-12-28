@@ -1,6 +1,6 @@
 /** Sends work to the workers and hands back promises. */
 
-import { joinCauses, type Findings, type TriedCause } from '../core/colony/causes.ts';
+import { isSettled, joinCauses, type Findings, type TriedCause } from '../core/colony/causes.ts';
 import type { Trial } from '../core/colony/compare.ts';
 import type { Question } from '../core/colony/questions.ts';
 import type { Report } from '../core/colony/report.ts';
@@ -154,7 +154,7 @@ export class Jobs {
         if (data.kind !== 'why' || data.event !== event || !data.cause) return;
         parts[index] = data.cause;
         const cause = joinCauses(parts.filter((part) => part !== null))!;
-        if (cause.verdict !== 'open')
+        if (isSettled(cause.pairs))
           for (const one of seekers) one.postMessage({ kind: 'enough' } satisfies Request);
         tell(cause);
       };
