@@ -10,6 +10,7 @@ An entry is a few lines: what happened, why, and what it cost or saved. Name the
 - **A repair in a crowded yard moves the fault.** Carts off the way stood in the road of the gate, then in a rack, then where a wagon turns. It took four rounds. Try several places in the program and take the first that is free, and do not look for one good number.
 - **Another person went on with the work.** At a step of the calendar, errands are given out anew. The panel of one builder jumped 134 m to somebody else, once in a stretch of 25 minutes. Whoever is in the middle of something keeps it now.
 - **Half the cost of a picture was one question, asked again and again.** Every tool on a parked wagon asked for the height of the ground below it. A profile showed that at once, and nobody would have guessed it.
+- **The last pictures found two faults that no test had asked for.** Poles came out through the roof of the porch, and a finished house was built again from its first pole after a page had slept. Both were seen only because the picture for Eren was drawn from other places than before. Draw the pictures for him before the last run of the tests, and not after it.
 - **A mark in a probe is a claim, too.** "A scaffold leaps" and "a bundle vanishes" were faults of the probe. Look at one case before you repair it.
 
 ## 2026-12-27: One house, act by act
