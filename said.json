@@ -1,0 +1,182 @@
+{
+  "a1-space": {
+    "ms": 61,
+    "eye": [
+      -84313,
+      12219,
+      1767
+    ],
+    "star": 0.09,
+    "clock": 0.734,
+    "rain": 14.1,
+    "error": 0,
+    "triangles": 4588582,
+    "calls": 747,
+    "textures": 15
+  },
+  "a2-hill": {
+    "ms": 1740,
+    "eye": [
+      -84313,
+      12219,
+      1767
+    ],
+    "star": 0.09,
+    "clock": 0.734,
+    "rain": 14.1,
+    "error": 0,
+    "triangles": 4271645,
+    "calls": 729,
+    "textures": 15
+  },
+  "a3-street": {
+    "ms": 181,
+    "eye": [
+      -84313,
+      12219,
+      1767
+    ],
+    "star": 0.09,
+    "clock": 0.734,
+    "rain": 14.1,
+    "error": 0,
+    "triangles": 4469746,
+    "calls": 826,
+    "textures": 15
+  },
+  "a3-street-house": {
+    "ms": 252,
+    "eye": [
+      -84313,
+      12219,
+      1767
+    ],
+    "star": 0.09,
+    "clock": 0.734,
+    "rain": 14.1,
+    "error": 0,
+    "triangles": 4638890,
+    "calls": 775,
+    "textures": 15
+  },
+  "a4-high": {
+    "ms": 2569,
+    "eye": [
+      -84313,
+      12219,
+      1767
+    ],
+    "star": 0.09,
+    "clock": 0.734,
+    "rain": 14.1,
+    "error": 0,
+    "triangles": 1658136,
+    "calls": 392,
+    "textures": 15
+  },
+  "a4-high-land": {
+    "ms": 63,
+    "eye": [
+      -84313,
+      12219,
+      1767
+    ],
+    "star": 0.09,
+    "clock": 0.734,
+    "rain": 14.1,
+    "error": 0,
+    "triangles": 4687670,
+    "calls": 766,
+    "textures": 15
+  },
+  "b1-space": {
+    "ms": 54,
+    "eye": [
+      -84313,
+      12219,
+      1767
+    ],
+    "star": 0.53,
+    "clock": 0.346,
+    "rain": 0,
+    "error": 0,
+    "triangles": 4875284,
+    "calls": 806,
+    "textures": 15
+  },
+  "b2-hill": {
+    "ms": 221,
+    "eye": [
+      -84313,
+      12219,
+      1767
+    ],
+    "star": 0.53,
+    "clock": 0.346,
+    "rain": 0,
+    "error": 0,
+    "triangles": 4113703,
+    "calls": 703,
+    "textures": 15
+  },
+  "b3-street": {
+    "ms": 212,
+    "eye": [
+      -84313,
+      12219,
+      1767
+    ],
+    "star": 0.53,
+    "clock": 0.346,
+    "rain": 0,
+    "error": 0,
+    "triangles": 4225023,
+    "calls": 806,
+    "textures": 15
+  },
+  "b3-street-house": {
+    "ms": 156,
+    "eye": [
+      -84313,
+      12219,
+      1767
+    ],
+    "star": 0.53,
+    "clock": 0.346,
+    "rain": 0,
+    "error": 0,
+    "triangles": 4251477,
+    "calls": 751,
+    "textures": 15
+  },
+  "b4-high": {
+    "ms": 73,
+    "eye": [
+      -84313,
+      12219,
+      1767
+    ],
+    "star": 0.53,
+    "clock": 0.346,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1625989,
+    "calls": 382,
+    "textures": 15
+  },
+  "b4-high-land": {
+    "ms": 59,
+    "eye": [
+      -84313,
+      12219,
+      1767
+    ],
+    "star": 0.53,
+    "clock": 0.346,
+    "rain": 0,
+    "error": 0,
+    "triangles": 1683273,
+    "calls": 397,
+    "textures": 15
+  }
+}
