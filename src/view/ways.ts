@@ -15,8 +15,9 @@ import { objectModel, type ObjectKind } from './objects/catalog.ts';
 import { Plot } from './plot.ts';
 import { isSite, type Placement } from './settlement.ts';
 import { doorOf } from './settling.ts';
+import { atOnce } from './work.ts';
 import { isCovered } from './unfolding.ts';
-import { spotsOf, Yards } from './yards.ts';
+import { pairOf, spotsOf, Yards } from './yards.ts';
 
 /** A way between two doors, or from one door to the square. */
 export interface Way {
@@ -106,9 +107,16 @@ const placeOf = (cell: number): [number, number] => {
 const planned = new WeakMap<readonly WornPath[], Way[]>();
 
 /** All ways of a town. Rows are those of `placements`. Each town is worked out once. */
-export function waysOf(placements: readonly Placement[], paths: readonly WornPath[]): Way[] {
+export const waysOf = (placements: readonly Placement[], paths: readonly WornPath[]): Way[] =>
+  atOnce(waysInSteps(placements, paths));
+
+/** The same, with room for a picture after every few of them. */
+export function* waysInSteps(
+  placements: readonly Placement[],
+  paths: readonly WornPath[],
+): Generator<void, Way[]> {
   let ways = planned.get(paths);
-  if (!ways) planned.set(paths, (ways = planWays(placements, paths)));
+  if (!ways) planned.set(paths, (ways = yield* planWays(placements, paths)));
   return ways;
 }
 
@@ -117,7 +125,10 @@ export function keepWays(paths: readonly WornPath[], ways: Way[]): void {
   planned.set(paths, ways);
 }
 
-function planWays(placements: readonly Placement[], paths: readonly WornPath[]): Way[] {
+function* planWays(
+  placements: readonly Placement[],
+  paths: readonly WornPath[],
+): Generator<void, Way[]> {
   const cost = new Float32Array(SIZE * SIZE).fill(1);
   const cover = (p: Placement, halfWidth: number, halfDepth: number): void => {
     const [s, c] = [Math.sin(p.heading), Math.cos(p.heading)];
@@ -161,6 +172,7 @@ function planWays(placements: readonly Placement[], paths: readonly WornPath[]):
       gate: LOADS[kind] ? (door?.heading ?? null) : null,
     });
     tread(line);
+    yield;
   }
   // Nobody lives at a mast, but somebody climbs it now and then, and always goes there the same way.
   const corners = ways.flatMap(({ points }) => points);
@@ -226,6 +238,7 @@ function planWays(placements: readonly Placement[], paths: readonly WornPath[]):
       const cell = start(home);
       if (cell >= 0 && total[cell]! < Infinity) link(home, goals[source[cell]!]!, WORK.used, from);
     }
+    yield;
   }
 
   const known = new Set<string>();
@@ -246,6 +259,7 @@ function planWays(placements: readonly Placement[], paths: readonly WornPath[]):
       search(cost, [start(row)], [cell], (2.2 * NEIGHBOR_METERS) / CELL, field);
       if (cell >= 0 && total[cell]! < Infinity) link(home, row, 0.3, from);
     }
+    yield;
   }
   // Ways only join each other where they have passed the walls, so nobody turns before that.
   const straight = ways.map(({ ends, points }) => {
@@ -256,7 +270,7 @@ function planWays(placements: readonly Placement[], paths: readonly WornPath[]):
     const isDoor = first && Math.hypot(first[0] - x, first[1] - z) < 0.01;
     return { before: isDoor ? before : [], after: [] };
   });
-  const joined = join(
+  const joined = yield* join(
     ways.map((way, i) =>
       way.ends.length === 1
         ? { ...way, points: way.points.slice(straight[i]!.before.length) }
@@ -285,7 +299,7 @@ const PIECE = 3;
  * one next to it. The ways to the square come first. Doors stay where they are, and so do the wide
  * tracks, because rovers keep to them. All of them lead around the `yards`.
  */
-function join(ways: readonly Way[], yards: Yards): Way[] {
+function* join(ways: readonly Way[], yards: Yards): Generator<void, Way[]> {
   interface Knot {
     x: number;
     z: number;
@@ -310,7 +324,8 @@ function join(ways: readonly Way[], yards: Yards): Way[] {
     else cells.set(pairOf(i, k), [corner]);
     return corner;
   };
-  const lines = ways.map(({ points, used, half }) => {
+  const lines: Knot[][] = [];
+  for (const { points, used, half } of ways) {
     const isTrack = half >= TRACK;
     const line: Knot[] = [];
     resample(points, PIECE).forEach(([x, z], i, all) => {
@@ -326,8 +341,9 @@ function join(ways: readonly Way[], yards: Yards): Way[] {
       }
       line.push(corner);
     });
-    return line;
-  });
+    lines.push(line);
+    yield;
+  }
   // Where a way leaves another one, it bends. The more people go straight on, the less they do.
   const loose = [...cells.values()].flat().filter(({ fixed, next }) => !fixed && next.size > 0);
   for (let round = 0; round < 6; round += 1) {
@@ -346,13 +362,16 @@ function join(ways: readonly Way[], yards: Yards): Way[] {
     if (yards.holds([corner.x, corner.z]))
       [corner.x, corner.z] = yards.beside([corner.x, corner.z]);
   // Two ways that share both corners also share the way around whatever lies between these.
-  return ways.map((way, i) => ({
-    ...way,
-    points: lines[i]!.flatMap(({ x, z }, k, line) => {
+  const joined: Way[] = [];
+  for (const [i, way] of ways.entries()) {
+    const points = lines[i]!.flatMap(({ x, z }, k, line) => {
       const next = line[k + 1];
       return [[x, z] as const, ...(next ? yards.corners([x, z], [next.x, next.z]) : [])];
-    }),
-  }));
+    });
+    joined.push({ ...way, points });
+    yield;
+  }
+  return joined;
 }
 
 /** The same line with corners at nearly equal distances. */
@@ -446,9 +465,6 @@ function smooth(line: readonly (readonly [number, number])[]): [number, number][
   // Every second corner is enough for a line this smooth.
   return out.filter((_, i) => i % 2 === 0 || i === out.length - 1);
 }
-
-/** A small number for a cell of some lattice. Cells far outside of any town may share one. */
-const pairOf = (i: number, k: number): number => ((i + 0x2000) << 14) + k + 0x2000;
 
 /** Counts pairs of numbers: the same pair always gets the same number, and a new one the next. */
 function numberer(): (a: number, b: number) => number {

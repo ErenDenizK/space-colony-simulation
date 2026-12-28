@@ -67,6 +67,11 @@ export class MirroredSky {
     this.scene.add(screen);
   }
 
+  /** Draws every table again, after the graphics card has lost them. */
+  forget(): void {
+    for (const table of this.tables) table.key = '';
+  }
+
   /** Makes sure that the shaders read the table of the air that is in the uniforms now. */
   prepare(renderer: WebGLRenderer): void {
     const key = JSON.stringify(CAUSES.map((name) => this.shared[name]!.value as unknown));
