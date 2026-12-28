@@ -1,0 +1,109 @@
+open: longest gap 0 ms
+land on Maren: longest gap 0 ms
+another luck: longest gap 0 ms
+a deed: longest gap 0 ms
+another world: longest gap 0 ms
+land: longest gap 0 ms
+first days: longest gap 0 ms
+to a street: longest gap 0 ms
+walk: longest gap 0 ms
+turn: longest gap 0 ms
+ten years: longest gap 0 ms
+a hundred years: longest gap 0 ms
+up to space: longest gap 0 ms
+down to a window: longest gap 0 ms
+each eye: longest gap 0 ms
+panels: longest gap 0 ms
+turn the page: longest gap 0 ms
+away and back: longest gap 0 ms
+a third world: longest gap 0 ms
+back again: longest gap 0 ms
+second visit: longest gap 89 ms
+
+986c12e9 on ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Pro, Unspecified Version), Apple M1 Pro, 10 cores
+
+                   first s whole s   still  silent arrives  answer  behind longest    gaps  frozen  stalls    slow   per s  pixels      MB   files heap MB card MB
+open                     -       -       -       -       -       -    1896     0.0       0     0.0       0     0.0     0.0     0.0     1.6      16      96     623
+land on Maren            -       -       -       -       -      79     724     0.0       0     0.0       0     0.0     0.0     0.0     0.0       0     118     623
+another luck             -       -       -       -       -      53     751     0.0       0     0.0       0     0.0     0.0     0.0     0.0       0     120     623
+a deed                   -       -       -       -       -    1546      39     0.0       0     0.0       0     0.0     0.0     0.0     0.0       0     120     623
+another world            -       -       -       -       -       -      41     0.0       0     0.0       0     0.0     0.0     0.0     0.0       0     120     623
+land                     -       -       -       -       -       -      41     0.0       0     0.0       0     0.0     0.0     0.0     0.0       0     120     623
+first days               -       -       -       -       -       -     152     0.0       0     0.0       0     0.0     0.0     0.0     0.0       0     120     623
+to a street              -       -       -       -       -      53    1817     0.0       0     0.0       0     0.0     0.0     0.0     0.0       0     120     701
+walk                     -       -       -       -       -      17     121     0.0       0     0.0       0     0.0     0.0     0.0     0.0       0     121     701
+turn                     -       -       -       -       -      56     187     0.0       0     0.0       0     0.0     0.0     0.0     0.0       0     121     701
+ten years                -       -       -       -       -    6016     876     0.0       0     0.0       0     0.0     0.0     0.0     0.0       0     121     701
+a hundred years          -       -       -       -       -    5796      52     0.0       0     0.0       0     0.0     0.0     0.0     0.0       0     121     701
+up to space              -       -       -       -       -      63      46     0.0       0     0.0       0     0.0     0.0     0.0     0.0       0     121     701
+down to a window         -       -       -       -       -       -      48     0.0       0     0.0       0     0.0     0.0     0.0     0.0       0     121     701
+each eye                 -       -       -       -       -       -      49     0.0       0     0.0       0     0.0     0.0     0.0     0.0       0     122     701
+panels                   -       -       -       -       -      37      51     0.0       0     0.0       0     0.0     0.0     0.0     0.0       0     122     701
+turn the page            -       -       -       -       -       -    3806     0.0       0     0.0       0     0.0     0.0     0.0     0.0       0     122     666
+away and back            -       -       -       -       -       -      19     0.0       0     0.0       0     0.0     0.0     0.0     0.0       0     122     666
+a third world            -       -       -       -       -       -      67     0.0       0     0.0       0     0.0     0.0     0.0     0.0       0     122     666
+back again               -       -       -       -       -       -      51     0.0       0     0.0       0     0.0     0.0     0.0     0.0       0     122     666
+second visit            25      25      25    1589       -       -    1237      89       1      89       0      22      53     1.5     0.0      15     102     632
+Times without an s are in milliseconds. A stall stands out of the pace.
+
+  3806 ms  turn the page, after 0.2 s, behind the still picture: visit.frame > visit.resize > stage.resize 3796
+         in the code: resize (src/app/visit.ts:1726) 3796; render (src/view/stage.ts:3288) 5.3; render (src/view/view.ts:1353) 5.3; canTake (src/view/stage.ts:1887) 2.3; find (src/view/stage.ts:2049) 2.2; choose (src/view/stage.ts:2043) 2.2; readPages (src/view/stage.ts:2028) 2.2; each (src/view/stage.ts:3477) 2.2; each (src/view/stage.ts:3461) 2.2
+  1896 ms  open, after 8.9 s, behind the still picture: the browser: layout, memory, or a card that is behind 1890
+         in the code: render (src/view/stage.ts:3288) 3.5; render (src/view/view.ts:1353) 3.5; frame (src/app/visit.ts:1772) 3.5; requestAnimationFrame (src/app/visit.ts:1774) 3.5; numberOf (src/view/stage.ts:848) 2.0; awaits (src/view/first-draws.ts:241) 2.0; canTake (src/view/stage.ts:1887) 2.0; find (src/view/stage.ts:2049) 2.0; choose (src/view/stage.ts:2043) 2.0
+  1817 ms  to a street, after 1.4 s, behind the still picture: visit.frame > view.render > stage.render 1813
+         in the code: finish (src/view/town.ts:1524) 1791; renderShadow (src/view/town.ts:1544) 18; draw (src/view/kept-depths.ts:71) 17; find (src/view/stage.ts:2049) 2.3; choose (src/view/stage.ts:2043) 2.3; readPages (src/view/stage.ts:2028) 2.3; (no name) (src/view/first-draws.ts:246) 2.2; awaits (src/view/first-draws.ts:241) 2.2; canTake (src/view/stage.ts:1887) 2.2
+         1 for the first time: 177 letters into 0x8229 + 0x81a6
+  1237 ms  second visit, after 5.6 s, behind the still picture: the browser: layout, memory, or a card that is behind 1237
+         20 for the first time: 7631 letters into 0x822f; 12377 letters into 0x881a; 18525 letters into 0x881a; 290310 letters BLOCK VENTS WETTED into 0x881a with 4 samples + 0x8cac with 4 samples; 107288 letters into 0x881a with 4 samples + 0x8cac with 4 samples
+   876 ms  ten years, after 2.4 s, behind the still picture: visit.frame > view.render > stage.render 795; visit.frame > view.render > stage.render > stage.draw 41
+         in the code: each (src/view/stage.ts:3477) 826; draw (src/view/stage.ts:2716) 41; choose (src/view/stage.ts:2043) 3.8; readPages (src/view/stage.ts:2028) 3.8; find (src/view/stage.ts:2049) 3.0; each (src/view/stage.ts:3521) 2.3; canTake (src/view/stage.ts:1887) 2.3; self bindVertexArray 792; self scissor 37
+   751 ms  another luck, after 0.6 s, behind the still picture: visit.frame > view.render > stage.render 743
+         in the code: each (src/view/stage.ts:3477) 745; choose (src/view/stage.ts:2043) 2.3; readPages (src/view/stage.ts:2028) 2.3; self bindVertexArray 742; self (unknown) 3.0
+   724 ms  land on Maren, after 0.6 s, behind the still picture: the browser: layout, memory, or a card that is behind 710
+         in the code: frame (src/app/visit.ts:1772) 5.7; requestAnimationFrame (src/app/visit.ts:1774) 5.7; render (src/view/stage.ts:3288) 3.1; render (src/view/view.ts:1353) 3.1; e.onmessage (src/app/jobs.ts:33) 3.1; light (src/app/frost/globe-picture.ts:138) 2.6; light (src/app/frost/globe.ts:111) 2.6; show (src/app/frost/globe.ts:59) 2.6; showTurning (src/app/edges/dock.ts:163) 2.6
+   648 ms  to a street, after 3.9 s, behind the still picture: the browser: layout, memory, or a card that is behind 642
+         in the code: frame (src/app/visit.ts:1772) 3.7; requestAnimationFrame (src/app/visit.ts:1774) 3.7; render (src/view/view.ts:1353) 2.9; render (src/view/stage.ts:3288) 2.1
+   573 ms  to a street, after 4.9 s, behind the still picture: the browser: layout, memory, or a card that is behind 569
+         in the code: render (src/view/stage.ts:3288) 3.5; render (src/view/view.ts:1353) 3.5; frame (src/app/visit.ts:1772) 3.5; requestAnimationFrame (src/app/visit.ts:1774) 3.5
+   552 ms  open, after 7.8 s, behind the still picture: the browser: layout, memory, or a card that is behind 545
+         in the code: render (src/view/stage.ts:3288) 4.5; render (src/view/view.ts:1353) 4.5; frame (src/app/visit.ts:1772) 4.5; requestAnimationFrame (src/app/visit.ts:1774) 4.5; choose (src/view/stage.ts:2043) 2.3; readPages (src/view/stage.ts:2028) 2.3; self (unknown) 3.1
+   515 ms  open, after 7.3 s, behind the still picture: the browser: layout, memory, or a card that is behind 506
+         in the code: traverseVisible (src/view/stage.ts:1958) 15; leaveOut (src/view/stage.ts:1950) 15; each (src/view/stage.ts:3477) 15; each (src/view/stage.ts:3461) 15; render (src/view/stage.ts:3288) 15; render (src/view/view.ts:1353) 15; frame (src/app/visit.ts:1772) 15; requestAnimationFrame (src/app/visit.ts:1774) 15; self traverseVisible (src/view/stage.ts:1958) 15
+         15 for the first time: 290310 letters BLOCK VENTS WETTED into 0x881a with 4 samples + 0x8cac with 4 samples; 107288 letters into 0x881a with 4 samples + 0x8cac with 4 samples; 107303 letters DEEP into 0x881a with 4 samples + 0x8cac with 4 samples; 290342 letters DRY AFAR ALL_AFAR VENTS WETTED into 0x881a with 4 samples + 0x8cac with 4 samples; 290323 letters SEA AFAR VENTS WETTED into 0x881a with 4 samples + 0x8cac with 4 samples
+   481 ms  open, after 10.9 s, behind the still picture: the browser: layout, memory, or a card that is behind 477
+         in the code: render (src/view/stage.ts:3288) 4.2; render (src/view/view.ts:1353) 4.2; frame (src/app/visit.ts:1772) 4.2; requestAnimationFrame (src/app/visit.ts:1774) 4.2; choose (src/view/stage.ts:2043) 2.3; readPages (src/view/stage.ts:2028) 2.3
+
+The slowest answers:
+  6016 ms  ten years, click on "The planet and its settlement", and nothing that belongs to it had changed by then
+  6011 ms  ten years, click on "Once more from the landing", and nothing that belongs to it had changed by then
+  5796 ms  a hundred years, click on "The planet and its settlement", and nothing that belongs to it had changed by then
+  3546 ms  a hundred years, click on "The planet and its settlement", and nothing that belongs to it had changed by then
+  1546 ms  a deed, click on "The planet and its settlement", and nothing that belongs to it had changed by then
+    79 ms  land on Maren, click on "Settle here"
+    63 ms  up to space, click on "Planet"
+    56 ms  turn, drag on "The planet and its settlement"
+    53 ms  another luck, click on "This world"
+    53 ms  to a street, wheel on "The planet and its settlement"
+    37 ms  panels, click on "Needs"
+    31 ms  panels, click on "Life"
+
+The most on the card: 140 MB in 6 of 2268 x 1290 of 0x881a; 120 MB in 2 of 140 x 140 x 768 of 0x8058; 94 MB in 1 of 2268 x 1290 of 0x881a with 4 samples; 67 MB in 1 of 4096 x 4096 of 0x81a6; 47 MB in 1 of 2268 x 1290 of 0x8cac with 4 samples; 45 MB in 1 of 4096 x 2048 of 0x822f
+
+page error: Cannot read properties of undefined (reading 'toArray')
+open: TimeoutError: page.waitForFunction: Timeout 120000ms exceeded.
+land on Maren: TimeoutError: page.waitForFunction: Timeout 180000ms exceeded.
+another luck: TimeoutError: page.waitForFunction: Timeout 180000ms exceeded.
+a deed: Error: page.evaluate: TypeError: Cannot read properties of null (reading 'deeds')
+another world: TimeoutError: locator.evaluate: Timeout 10000ms exceeded.
+land: TimeoutError: locator.evaluate: Timeout 10000ms exceeded.
+first days: TimeoutError: page.waitForFunction: Timeout 90000ms exceeded.
+each eye: TimeoutError: locator.evaluate: Timeout 10000ms exceeded.
+panels: TimeoutError: locator.evaluate: Timeout 10000ms exceeded.
+a third world: TimeoutError: locator.evaluate: Timeout 10000ms exceeded.
+back again: TimeoutError: locator.evaluate: Timeout 10000ms exceeded.
+a deed: answer is 1546 and may be 200
+ten years: answer is 6016 and may be 200
+a hundred years: answer is 5796 and may be 200
+second visit: firstSeconds is 25 and may be 7
+
+.-out/flow.json
