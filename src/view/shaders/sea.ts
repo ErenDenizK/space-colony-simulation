@@ -498,6 +498,13 @@ vec3 waterAt(vec3 p, vec3 up, vec3 eye, float away, vec3 bed, float gust, Light 
   } else if (level.pale > 0.0) {
     light += level.beam * nightRoad(n, eye, variance + 4e-5, ahead);
   }
+  if (uFlashLight.g > 0.0) {
+    // Lightning draws a road as well. It is a channel as high as the cloud and not a point, so the road is
+    // wide, and rain has made the water rough.
+    vec3 way;
+    vec3 flash = flashAt(p, way);
+    light += 2.0 * flash * glitter(n, eye, way, variance + 0.006, ahead);
+  }
   light += lampsOnWater(p, n, eye, ahead, variance);
 
   // What comes back out of the water: a little blue from the deep, or the bed where it is shallow.
