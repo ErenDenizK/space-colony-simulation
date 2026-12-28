@@ -2,36 +2,36 @@
   "mars": {
     "name": "Mars",
     "rising": null,
-    "traits": "4fc04c09adfe"
+    "traits": "8795dd2e9584"
   },
   "venus": {
     "name": "Venus, 54 km up",
     "rising": null,
-    "traits": "08d2ba35908b"
+    "traits": "df9583983e3c"
   },
   "trappist-1e": {
     "name": "TRAPPIST-1e",
     "rising": null,
-    "traits": "228944174ea7"
+    "traits": "b090a265129f"
   },
   "titan": {
     "name": "Titan",
     "rising": 35.70458848779421,
-    "traits": "dd16b619586f"
+    "traits": "91ec702806e0"
   },
   "starless": {
     "name": "The starless planet",
     "rising": null,
-    "traits": "425a8dd5a633"
+    "traits": "642bc0d2127c"
   },
   "maren": {
     "name": "Maren",
     "rising": 40.9633257877664,
-    "traits": "785a9eb6540f"
+    "traits": "f01f40be6a9f"
   },
   "undine": {
     "name": "Undine",
     "rising": null,
-    "traits": "315600af913d"
+    "traits": "fc908da61cce"
   }
 }
