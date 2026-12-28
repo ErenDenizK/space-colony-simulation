@@ -1,8 +1,16 @@
-{"name":"Mars","worldMs":4721,"runMs":546,"outcome":{"kind":"alive","day":18250,"event":3200},"structures":394}
-mars-day {"ms":45,"eye":[308,19,-8],"star":0.62,"error":0,"triangles":5684187,"calls":749,"textures":15,"pages":{"kept":659,"drawn":899}}
-mars-heat {"ms":89,"eye":[308,19,-8],"star":-0.45,"error":0,"triangles":8352414,"calls":1075,"textures":15,"pages":{"kept":659,"drawn":1267}}
-mars-stores {"ms":51,"eye":[308,19,-8],"star":0.62,"error":0,"triangles":6935792,"calls":922,"textures":15,"pages":{"kept":659,"drawn":1635}}
-mars-street {"ms":33,"eye":[16966,25867,13288],"star":0.62,"error":0,"triangles":5251519,"calls":635,"textures":15,"pages":{"kept":1024,"drawn":2219}}
-{"name":"Maren","worldMs":5868,"runMs":126,"outcome":{"kind":"alive","day":10950,"event":404},"structures":44}
-maren-day {"ms":52,"eye":[-245,6,-108],"star":0.75,"error":0,"triangles":3530447,"calls":570,"textures":15,"pages":{"kept":760,"drawn":876}}
-maren-stores {"ms":124,"eye":[-245,6,-108],"star":0.75,"error":0,"triangles":1239011,"calls":385,"textures":15,"pages":{"kept":760,"drawn":876}}
+{"name":"TRAPPIST-1e","worldMs":4489,"runMs":128,"outcome":{"kind":"alive","day":14600,"event":426},"structures":32}
+shore-walk {"ms":96,"eye":[27703,33928,5091],"star":0.16,"error":0,"triangles":3264254,"calls":654,"textures":15,"pages":{"kept":667,"drawn":1021}}
+{"name":"Maren","worldMs":4921,"runMs":295,"outcome":{"kind":"alive","day":29200,"event":1508},"structures":70}
+home-maren {"ms":51,"eye":[-84408,12220,1650],"star":0.5,"error":0,"triangles":3705796,"calls":538,"textures":15,"pages":{"kept":684,"drawn":974}}
+maren-20m {"ms":65,"eye":[-84408,12220,1650],"star":0.39,"error":0,"triangles":3802695,"calls":649,"textures":15,"pages":{"kept":768,"drawn":1675}}
+maren-shore {"ms":43,"eye":[-84408,12220,1650],"star":0.39,"error":0,"triangles":3605262,"calls":557,"textures":15,"pages":{"kept":768,"drawn":2306}}
+maren-rest {"ms":69,"eye":[-225,9,-87],"star":0.5,"error":0,"triangles":3780645,"calls":688,"textures":15,"pages":{"kept":768,"drawn":2821}}
+maren-air {"ms":87,"eye":[-634,153,-160],"star":0.5,"error":0,"triangles":969963,"calls":278,"textures":15,"pages":{"kept":768,"drawn":3036}}
+{"name":"Mars","worldMs":3693,"runMs":1290,"outcome":{"kind":"alive","day":29200,"event":9466},"structures":772}
+home-mars {"ms":77,"eye":[13516,25866,16875],"star":0.5,"error":0,"triangles":7597285,"calls":821,"textures":15,"pages":{"kept":690,"drawn":1039}}
+mars-20m {"ms":66,"eye":[11307,25866,18445],"star":0.4,"error":0,"triangles":5995477,"calls":799,"textures":15,"pages":{"kept":768,"drawn":1687}}
+mars-far {"ms":49,"eye":[8294,25866,19994],"star":0.25,"error":0,"triangles":7242266,"calls":896,"textures":15,"pages":{"kept":768,"drawn":2279}}
+mars-300m {"ms":57,"eye":[13516,25866,16875],"star":0.5,"error":0,"triangles":1487927,"calls":261,"textures":15,"pages":{"kept":768,"drawn":2592}}
+{"name":"Mars","worldMs":3713,"runMs":952,"outcome":{"kind":"alive","day":21900,"event":6979},"structures":683}
+mars-space {"ms":58,"eye":[5731,25595,20593],"star":0.1,"error":0,"triangles":5665582,"calls":663,"textures":15,"pages":{"kept":323,"drawn":323}}
+mars-above {"ms":442,"eye":[1177,1845,2448],"star":0.1,"error":0,"triangles":6815752,"calls":2070,"textures":15,"pages":{"kept":768,"drawn":854}}
