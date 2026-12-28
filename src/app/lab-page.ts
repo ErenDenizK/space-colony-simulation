@@ -45,6 +45,7 @@ interface Driven {
   readonly clock: number;
   day: number;
   run: unknown;
+  readonly face: object;
   frame(now: number): void;
   stopYears(): void;
 }
@@ -115,6 +116,11 @@ export class FilmedPage {
       (visit as never as Driven).stopYears();
       this.liveOn();
     }
+    // The small window leaves out pictures to spare the battery. A film that asks for more of them would
+    // get some twice.
+    Object.defineProperty((visit as never as Driven).face, 'picturesPerSecond', {
+      value: undefined,
+    });
     // One picture is already asked for. It asks for the next one, and nobody answers.
     const callLater = page.requestAnimationFrame.bind(page);
     page.requestAnimationFrame = () => 0;
