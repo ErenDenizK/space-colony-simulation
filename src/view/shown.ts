@@ -37,7 +37,8 @@ import { isEarthen } from './objects/homes.ts';
 import { MAX_LAMPS } from './objects/model.ts';
 import { figureOf, RESIDENTS } from './objects/people.ts';
 import { PANELS_IN_STACK, withPieces } from './objects/plots.ts';
-import { atOnce, Reading, type Grounds, type Place } from './reading.ts';
+import { Reading, type Grounds, type Place } from './reading.ts';
+import { atOnce } from './work.ts';
 import { rotorOf, Spinning, turned, type Rotor } from './rotors.ts';
 import { isSite, rackStep, type Placement, type SettlementPlan } from './settlement.ts';
 import { CLOSED, shutBy, siteAt, type Cover, type Turn } from './sites.ts';
@@ -279,17 +280,36 @@ export class ShownColony {
   private day = 0;
   private clock = 0.8;
 
-  /** With `growing`, later states of this colony will follow, and nothing may move until then. */
-  constructor(place: Place, town: Town, state: ColonyState, growing = false) {
+  /**
+   * With `growing`, later states of this colony will follow, and nothing may move until then.
+   * Whoever has a picture to keep moving hands over a `reading`. See `begin`.
+   */
+  constructor(place: Place, town: Town, state: ColonyState, growing = false, reading?: Reading) {
     this.place = place;
     this.town = town;
-    this.reading = atOnce(Reading.of(place, state, growing, this.grounds));
+    this.reading = reading ?? atOnce(Reading.of(place, state, growing, this.grounds));
     this.stays = assignWindows(state.people, this.reading.lastDay);
     this.windward = place.world.surface.wind + Math.PI;
     this.walkers = new Walkers(state, place.facts, place.world.surface.wind);
     this.traffic = new Traffic(this.plan, this.reading.layout.places, this.floor, (person) =>
       this.walkers.speedOf(person),
     );
+  }
+
+  /** Reads a colony step by step that nobody has seen yet. What comes out puts it into a town. */
+  static *begin(
+    place: Place,
+    state: ColonyState,
+    growing: boolean,
+  ): Generator<void, (town: Town) => ShownColony> {
+    // Nobody asks for the ground of a town before it is there.
+    let colony: ShownColony | null = null;
+    const grounds: Grounds = {
+      lift: (x, z) => colony!.grounds.lift(x, z),
+      floor: (x, z) => colony!.grounds.floor(x, z),
+    };
+    const reading = yield* Reading.of(place, state, growing, grounds);
+    return (town) => (colony = new ShownColony(place, town, state, growing, reading));
   }
 
   /** The colony as far as it is known. */

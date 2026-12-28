@@ -37,7 +37,7 @@ import { Places, type HeightProbe } from './places.ts';
 import { FARTHEST_BLOCK } from './scree.ts';
 import {
   footprint,
-  planSettlement,
+  settlementInSteps,
   ROOM,
   type Placement,
   type SettlementPlan,
@@ -54,8 +54,8 @@ import type { Terrain } from './terrain.ts';
 import { TraceRecord } from './traces.ts';
 import { WarmthRecord } from './warmth.ts';
 import { lotsOf } from './shaders/cut.ts';
-import { nameOf, stretchesOf, waysOf, type Stretch, type Way } from './ways.ts';
-import { pathsAround, Yards } from './yards.ts';
+import { nameOf, stretchesOf, waysInSteps, waysOf, type Stretch, type Way } from './ways.ts';
+import { pathsInSteps, Yards } from './yards.ts';
 import { groundAt, shoreAt, type WorldData } from './world.ts';
 
 /** The planet that a colony stands on, as the picture knows it. */
@@ -117,13 +117,17 @@ interface Known {
   heap: (day: number) => number;
 }
 
+/** So many pieces of ways get their names before there is room for a picture. */
+const NAMES_AT_ONCE = 500;
+
 const streets = new WeakMap<SettlementPlan, readonly Way[]>();
 /** The ways of a town before anybody puts anything beside a house. Each plan is worked out once. */
-function streetsOf(planned: SettlementPlan): readonly Way[] {
+function* streetsOf(planned: SettlementPlan): Generator<void, readonly Way[]> {
   let ways = streets.get(planned);
   if (!ways) {
     const { placements } = planned;
-    ways = waysOf(placements, pathsAround(new Yards(placements), planned.paths));
+    const paths = yield* pathsInSteps(new Yards(placements), planned.paths);
+    ways = yield* waysInSteps(placements, paths);
     streets.set(planned, ways);
   }
   return ways;
@@ -232,7 +236,7 @@ function* layOut(
     );
   else if (!planned || before!.key !== key) {
     const evening = facts.star ? starDirection(planet.parameters, facts, EVENING) : null;
-    planned = planSettlement(
+    planned = yield* settlementInSteps(
       state.structures,
       probe,
       look.landless ? 'sea' : look.cloudWorld ? null : fitPattern(look.pattern, world.against),
@@ -258,23 +262,24 @@ function* layOut(
 
   // Rafts sway, and only what carries the number of a structure sways with them.
   const additions = planned.fleet ? [] : additionsTo(planned.placements, state, facts);
-  if (firm)
-    additions.push(
-      ...thingsBeside(planned.placements, state, (x, z) => probe(x, z).y, {
-        ways: [
-          ...streetsOf(planned),
-          ...(before ? waysOf(before.plan.placements, before.plan.paths) : []),
-        ],
-        things: before?.plan.placements ?? [],
-      }),
-    );
+  if (firm) {
+    const streets = yield* streetsOf(planned);
+    const old = before ? waysOf(before.plan.placements, before.plan.paths) : [];
+    const beside = yield* thingsBeside(planned.placements, state, (x, z) => probe(x, z).y, {
+      ways: [...streets, ...old],
+      things: before?.plan.placements ?? [],
+    });
+    additions.push(...beside);
+  }
   yield;
   const standing = [...planned.placements, ...additions];
   const traces = firm ? new TraceRecord(state, standing, surface.footing, planet.id) : null;
-  const blocks = (traces?.blocks ?? []).map((block): Placement => {
+  const blocks: Placement[] = [];
+  for (const block of traces?.blocks ?? []) {
     const { x, z } = block;
-    return { ...block, y: probe(x, z).y + (block.kind === 'boulder' ? lies(block) : 0) };
-  });
+    blocks.push({ ...block, y: probe(x, z).y + (block.kind === 'boulder' ? lies(block) : 0) });
+    yield;
+  }
   const added = JSON.stringify([additions, blocks, traces?.holes]);
   if (before && planned === before.planned && added === before.added)
     return { layout: before, traces };
@@ -288,7 +293,7 @@ function* layOut(
   // on its rafts.
   const yards = new Yards(placements);
   const plan = { ...planned, placements };
-  if (!planned.fleet) plan.paths = pathsAround(yards, planned.paths);
+  if (!planned.fleet) plan.paths = yield* pathsInSteps(yards, planned.paths);
   // Above the clouds, they hang on decks.
   if (before && drawn)
     plan.paths = keepStreets(
@@ -296,7 +301,8 @@ function* layOut(
       { placements, names, paths: plan.paths },
       yards,
     );
-  const ways = waysOf(placements, plan.paths);
+  yield;
+  const ways = yield* waysInSteps(placements, plan.paths);
   yield;
 
   const places = new Places(plan, stones, floor);
@@ -317,7 +323,13 @@ function* layOut(
       key: planet.id,
       outcrop: outcropAt(lotsOf(world.look.key), surface.middle.rock),
     });
-    for (const stretch of stretchesOf(ways, () => 1)) cleared.set(nameOf(stretch), stretch);
+    yield;
+    const stretches = stretchesOf(ways, () => 1);
+    for (const [i, stretch] of stretches.entries()) {
+      if (i % NAMES_AT_ONCE === 0) yield;
+      cleared.set(nameOf(stretch), stretch);
+    }
+    yield;
     const known = new Set(before?.names);
     const begun = placements.map(({ kind, structure, from }, row): Start => {
       // It rises before somebody's eyes, however long ago the work on it began. Until then, stones have
@@ -340,7 +352,9 @@ function* layOut(
         if (other === undefined || typeof other !== 'number') trodden.set(name, start);
         else if (typeof start === 'number') trodden.set(name, Math.min(start, other));
       });
+      yield;
     }
+    yield;
     const named = [...cleared.keys()];
     nearStones.avoid(placements, [...cleared.values()], traces?.holes, {
       placement: (row) => begun[row]!,
@@ -363,6 +377,7 @@ function* layOut(
     },
     shownKey: '',
   };
+  yield;
   return { layout, traces };
 }
 
@@ -479,11 +494,4 @@ export class Reading {
   get names(): readonly string[] {
     return this.layout.names;
   }
-}
-
-/** Does all steps of a piece of work at once. */
-export function atOnce<T>(work: Generator<void, T>): T {
-  let step = work.next();
-  while (!step.done) step = work.next();
-  return step.value;
 }
