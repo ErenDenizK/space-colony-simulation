@@ -17,6 +17,15 @@ describe('the opening', () => {
     expect(new Opening().begin({ ...first, calm: true })).toBe(false);
   });
 
+  it('chooses a day by its sky only for a first visit that asks for none', () => {
+    const opening = new Opening();
+    expect(opening.choosesDay(first)).toBe(true);
+    expect(opening.choosesDay({ ...first, asked: true })).toBe(false);
+    opening.begin({ ...first, calm: true });
+    expect(opening.choosesDay(first)).toBe(false);
+    expect(opening.choosesDay({ ...first, world: 'mars' })).toBe(true);
+  });
+
   it('leaves the window once, after a few seconds', () => {
     const opening = new Opening();
     opening.begin(first);
