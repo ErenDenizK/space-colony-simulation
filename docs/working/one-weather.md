@@ -1,6 +1,6 @@
 # One weather, from space down to the street
 
-The design of [C28](board.md#work-for-the-mac), begun on 27 December 2026. **Nothing here is built.** Step 1 begins when the water of C25 is one. It belongs to [weather by its causes](worlds-and-weather.md) and to the water of C25.
+The design of [C28](board.md#work-for-the-mac), begun on 27 December 2026. **Step 1 is built on the branch `work/front`, and Eren has not seen it.** Nothing else here is built. It belongs to [weather by its causes](worlds-and-weather.md) and to the water of C25.
 
 Eren: whoever looks at the planet has to be able to read the weather there, because it belongs to clouds that move over the whole planet. A simulation has to be one whole, from near and from afar.
 
@@ -61,11 +61,28 @@ A doubter took the first version apart on 27 December, with scripts and pictures
 
 **Until step 4, nobody sees a storm come days ahead.** The rules draw it on the day on which it begins, and a living colony is computed only up to today. So until then, a system is born upwind on that day and reaches the town within the four days in which a storm rises today. It never reads its end before that day has passed. Ordinary whirls pass beside the town, because the record knows nothing of them.
 
+## What step 1 does
+
+Built on 28 December 2026. `src/core/planet/weather-systems.ts` holds the whirls and the front of a storm.
+
+- **One shape for all distances.** The arm of cloud that rains on the town winds around a low beside the way of the wind. `passedOver` says how much of the arm has passed over any place. The map of the clouds, the cloud of the shower from below, its rain, and its light all ask the same function, and over the town it gives exactly the part that `showers.ts` counts. It exists twice, in TypeScript and as `armPart` in `shaders/air.ts`.
+- **Its size follows from the planet:** from how far cold air flows before rotation turns it aside. On Maren the low lies 0.38 radii from the town and the arm is 11 km wide. Undine turns faster, so its low is smaller. A world that hardly turns gets a straight wall.
+- **The map holds both skies,** the calm one and the one with the storm. The calm one is copied as it is. The strength of the storm blends them.
+- **A star that stands lower than the edge of the cloud shines in beneath it.** This was not in the design. It lights houses and wet ground while the sky above is closed.
+
+Left open for the next steps:
+
+- Between two showers, the arm rests just behind the town, and with the next shower it begins again before it. From space that is a jump. Step 2 has to give it a way for all days.
+- Where nothing liquid falls, the arm stands upwind of the town for the whole storm (TRAPPIST-1e). Step 3 decides about it.
+- With two futures on one stage, both read the arm of the first.
+- The old whirls wind against the way in which the planet turns, and the new low winds with it. They stay as they are until step 2, so that calm days do not change.
+- What is invented: the arm is 0.8 of its reach wide, and the reach is 0.6 of the radius of deformation.
+
 ## What speaks against it
 
 - **A calm town in a gap was chosen for its beauty.** With real weather, the first view of a world may be gray. The page can open on the day that the list gives, and yet rest a moment on a clear one when nobody has asked for a day. The loved frames need days that are clear in the list.
 - **Storms of 10 to 160 days** are right for dust and wrong for rain. Step 4 makes wet storms short and frequent, which moves the balance of every wet world.
 - **Eren's first wish is beauty.** Clouds that move are worth nothing if they look worse than the still ones. The still map took days to get right, so its look is the bar.
-- **The four loved frames of the volcano** stand in a storm of the record, so step 1 changes them. They move to a calm day first, or Eren sees both.
+- **The four loved frames of the volcano** stand in a storm of the record, so step 1 has changed them: the white fog is gone, and hills and giant are clear. `shore-walk` has changed a little. Eren has to see both. The other frames are the same as before.
 - Not measured yet: what one strip costs on a real card.
 - Clouds from above ([C16](board.md)) take the side of a small cloud from `fairHeap`, which `cloudBorder` in `air.ts` notes by the way. Whoever changes `cloudBorder` keeps that line.
