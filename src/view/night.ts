@@ -225,11 +225,8 @@ export interface NightLamp {
 
 /** What the lamp has to come through. */
 export interface NightAir {
-  /**
-   * Share of the light of a lamp that arrives from there and is not scattered. The air takes it at a
-   * height, given as a sine, and clouds take it on the way toward the lamp.
-   */
-  straight: (sine: number, to: Vector3) => number;
+  /** Share of the light from a height, given as a sine, that arrives from there and is not scattered. */
+  straight: (sine: number) => number;
   /** How far the air glows by itself, from 0 to 1. */
   glows: number;
 }
@@ -373,7 +370,7 @@ export function nightLamp(
   // Before a low lamp, much of the land lies in the shadow of the rest.
   const level = (height * height) / (height + ROUGH);
   // Haze turns half of what it scatters aside by so little that it still comes from a wide lamp.
-  const through = Math.pow(air.straight(from, to), 1 - 0.5 * Math.min(wide / KEPT_IN_HAZE, 1));
+  const through = Math.pow(air.straight(from), 1 - 0.5 * Math.min(wide / KEPT_IN_HAZE, 1));
   const lead = Math.pow(ONE_SIDE, 1 - dazzled) * light;
   const beam = lead * through;
   const dome = Math.max(
