@@ -23,25 +23,6 @@ export function rankOf(normal: number): number {
   );
 }
 
-/**
- * The rank of what lies between two ranks. Halfway, means of two that have nothing to do with each other
- * crowd around 0.5, and taken as ranks they would thin out the clouds of any planet that has few. So
- * that is the share of all such means below this one. `apart` says in eighths how much of this the two
- * need, and it is 0 where one hardly differs from the other. Matches `cloudRead` in `shaders/air.ts`.
- */
-export function meltedRank(from: number, to: number, share: number, apart: number): number {
-  const mean = lerp(from, to, share);
-  return apart > 0 ? lerp(mean, spreadEvenly(mean, share), apart / 8) : mean;
-}
-
-function spreadEvenly(mean: number, share: number): number {
-  const less = Math.min(share, 1 - share);
-  const more = 1 - less;
-  if (mean < less) return (mean * mean) / (2 * less * more);
-  if (mean > more) return 1 - (1 - mean) ** 2 / (2 * less * more);
-  return (mean - 0.5 * less) / more;
-}
-
 /** How much of a closed deck a sky is, from 0 to 1, whose clouds begin at a normal value. */
 export function deckOf(edge: number): number {
   const { from, to } = MAPPED.deck.edge;

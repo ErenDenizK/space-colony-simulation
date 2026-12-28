@@ -22,7 +22,9 @@ import { MIRRORED, MIRRORED_SKY_FRAGMENT } from './shaders/mirrored-sky.ts';
 /** All that the table depends on. */
 const CAUSES = [
   'uRadius',
-  'uAirShape',
+  'uAirTop',
+  'uGasHeight',
+  'uHazeHeight',
   'uGas',
   'uHaze',
   'uHazeAlbedo',
