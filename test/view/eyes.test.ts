@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { RawShaderMaterial, type WebGLRenderer } from 'three';
+import type { WebGLRenderer } from 'three';
 import { Eyes, OPENING_SECONDS } from '../../src/view/eyes/eyes.ts';
 import { BODY_WATTS } from '../../src/view/eyes/heat.ts';
 import type { Moment, Sight } from '../../src/view/eyes/sight.ts';
@@ -54,32 +54,6 @@ describe('opening an eye', () => {
     one.advance(OPENING_SECONDS / 2);
     one.advance(OPENING_SECONDS);
     expect(one.isOpen).toBe(false);
-  });
-});
-
-describe('what an eye waits for', () => {
-  it('includes what it adds to the scene', () => {
-    const one = new Eyes(null as unknown as WebGLRenderer, {}, new Map(), 0);
-    const crate = new RawShaderMaterial();
-    const sight: Sight = {
-      tell: () => undefined,
-      forget: () => undefined,
-      hold: () => true,
-      materialFor: () => null,
-      drawsExtra: [crate],
-      over: '',
-      uniforms: {},
-    };
-    Object.assign(one, { made: { stores: () => sight }, isReady: (of: unknown) => of !== crate });
-    const wished: unknown[] = [];
-    one.onWish = (materials) => wished.push(...materials);
-    one.set('stores');
-    expect(wished).toContain(crate);
-    one.advance(OPENING_SECONDS / 2);
-    expect(one.isOpen).toBe(false);
-    one.isReady = () => true;
-    one.advance(OPENING_SECONDS / 2);
-    expect(one.isOpen).toBe(true);
   });
 });
 

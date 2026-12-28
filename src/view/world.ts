@@ -83,16 +83,7 @@ export interface WorldData {
   soil: [number, number, number];
 }
 
-/** What is being worked out about a world, in this order. A sea of clouds has no land. */
-export type WorldStep = 'place' | 'air' | 'site' | 'land' | 'surf' | 'clouds';
-
-/** Works out a world. `tell` hears of each step as it begins. */
-export function buildWorld(
-  planet: Planet,
-  segments: number,
-  tell: (step: WorldStep) => void = () => {},
-): WorldData {
-  tell('place');
+export function buildWorld(planet: Planet, segments: number): WorldData {
   const facts = derivePlanet(planet.parameters);
   const look = createLook(planet, facts);
   const terrain = new Terrain(look);
@@ -107,7 +98,6 @@ export function buildWorld(
       : site.front;
   const frame = prepareSite(terrain, up);
   terrain.bringVolcano(frame, volcanoBearing(front, against, giant));
-  tell('air');
   const air = buildAirTables(look);
   const surface = surfaceOf(planet, facts, { front, against });
   const sea = seaCauses(
@@ -116,20 +106,14 @@ export function buildWorld(
     surface.wind,
     (openWater(terrain, frame, front) * facts.radiusKilometers * 1000) / look.radius,
   );
-  if (!look.cloudWorld) tell('site');
   const lay = look.landless
     ? openLay(frame.distance, sea)
     : look.cloudWorld
       ? null
       : layAround(terrain, frame, sea);
-  if (!look.cloudWorld) tell('land');
   // The picture draws clouds without a mesh. See `shaders/cloud-deck.ts`.
   const rings = buildTerrainMesh(terrain, frame, look.cloudWorld ? LEAST_SEGMENTS : segments);
-  const breaks = sea !== null && lay !== null && segments >= FINE_SEGMENTS;
-  if (breaks) tell('surf');
-  const mesh = breaks ? refineSurf(rings, lay) : rings;
-  tell('clouds');
-  const clouds = buildCloudMap(look, planet.parameters, frame);
+  const mesh = sea && lay && segments >= FINE_SEGMENTS ? refineSurf(rings, lay) : rings;
   return {
     look,
     air,
@@ -143,7 +127,7 @@ export function buildWorld(
       : mesh,
     vents: terrain.vents,
     crater: craterOf(terrain, frame),
-    clouds,
+    clouds: buildCloudMap(look, planet.parameters, frame),
     surface,
     tones: tonesOf(look, rings, frame),
     sea,
@@ -348,6 +332,12 @@ export function shoreAt(
   const { aboveSea } = terrain.sample(directionFromSite(world.frame, x, 0, z), 2);
   return { wet: aboveSea < 0, aboveSea };
 }
+
+/** The block that every shader reads. Whoever needs the same places on the processor asks here too. */
+export function noiseBlock(): Uint8Array<ArrayBuffer> {
+  return (block ??= buildNoiseBlock(64));
+}
+let block: Uint8Array<ArrayBuffer> | null = null;
 
 /** Four kinds of smooth noise in one repeating block, from 0 to 1 with an even spread. */
 export function buildNoiseBlock(size: number): Uint8Array<ArrayBuffer> {
