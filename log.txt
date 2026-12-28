@@ -1,0 +1,4 @@
+{"name":"Ulveve","worldMs":5531,"runMs":99,"outcome":{"kind":"died-out","day":5170,"event":335},"structures":62}
+icy-street-pages {"ms":675,"eye":[4779,28678,23298],"star":0.25,"error":0,"triangles":31607516,"calls":5542,"textures":15,"pages":{"kept":729,"drawn":2187}}
+{"name":"Vemuta","worldMs":3554,"runMs":206,"outcome":{"kind":"alive","day":14600,"event":838},"structures":86}
+crater-above-pages {"ms":1030,"eye":[2948,20042,-16279],"star":0.25,"error":0,"triangles":27089356,"calls":7714,"textures":15,"pages":{"kept":728,"drawn":2184}}
