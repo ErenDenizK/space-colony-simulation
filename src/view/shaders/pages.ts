@@ -113,6 +113,25 @@ const float OPEN = 1.1;
 vec4 packedShape(vec2 n, float open, float climb) { return vec4(packedSlope(n), open / OPEN, (climb + 0.5) / (climb + 1.5)); }
 `;
 
+/**
+ * The shader of the ground, for a page. It writes the shape as it works with it, and here that is packed
+ * into eight bits.
+ */
+export const packedPage = (ground: string): string => /* glsl */ `
+#define main drawSkin
+${ground}
+#undef main
+void main() {
+  drawSkin();
+  vec4 shape = outShape;
+  // Eight bits show steps in a smooth plain, unless chance decides where one ends. It is another pattern of
+  // chance than that of the color, or both images would err at the same places.
+  float chance = fract(52.9829189 * fract(dot(gl_FragCoord.yx + 47.0, vec2(0.06711056, 0.00583715)))) - 0.5;
+  vec2 n = -shape.xy / sqrt(1.0 + dot(shape.xy, shape.xy));
+  outShape = packedShape(n, shape.z, shape.w) + vec4(chance, -chance, chance, -chance) / 255.0;
+}
+`;
+
 /** Stands in for `ON_FLOOR` while a page is drawn: the relief of just this page. */
 export const ON_SKETCH = /* glsl */ `
 ${LEVELED}

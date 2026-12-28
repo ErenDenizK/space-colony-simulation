@@ -54,6 +54,7 @@ import {
   SKETCHES,
   SKETCH_SIDE,
   TABLE_SIDE,
+  packedPage,
 } from './shaders/pages.ts';
 import { TERRAIN_FRAGMENT } from './shaders/terrain.ts';
 import { GROUND_PATCHES, type TerrainMeshData } from './terrain-mesh.ts';
@@ -181,7 +182,7 @@ export class GroundPages {
       new RawShaderMaterial({
         glslVersion: GLSL3,
         vertexShader: PAGE_VERTEX,
-        fragmentShader: TERRAIN_FRAGMENT,
+        fragmentShader: packedPage(TERRAIN_FRAGMENT),
         uniforms: { ...shared, ...this.own },
         defines: { PAGE: 1, ...defines },
         side: DoubleSide,

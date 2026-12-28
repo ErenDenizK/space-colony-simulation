@@ -8,6 +8,7 @@ import { AIR, LIGHT } from './air.ts';
 import { CRATERS } from './craters.ts';
 import { FIND_KEY } from './night-light.ts';
 import { LEVELED, ON_MAP, PAGES } from './pages.ts';
+import { SETTLED } from './settled.ts';
 import { GROUND, MOLTEN } from './terrain.ts';
 
 /** Goes with `TERRAIN_VERTEX`. */
@@ -23,6 +24,7 @@ ${ON_MAP}
 ${PAGES}
 uniform float uPixelsPerRadian;
 ${LAND_AFAR}
+${SETTLED}
 uniform vec4 uShadeFrom; // the lamp that the pages are shaded from in place of the star, and whether there is one
 in vec3 vPosition;
 in vec3 vNormal;
@@ -82,7 +84,13 @@ void main() {
   skin.film = page.film;
   skin.snow = page.snow;
   skin.foot = sqrt(max(min(dot(dx, dx), dot(dy, dy)), 1e-8));
-  skin.day = smoothstep(-0.02, 0.14, dot(broad, key.to));
+  vec3 even = broad;
+  if (page.snow > 0.0) {
+    // Snow glows only where the star reaches it, and that is not the far side of a drift.
+    vec2 drift = settledSlope(vPosition.xz, away / uPixelsPerRadian / sqrt(max(dot(eye, broad), 0.03)));
+    even = normalize(broad - vec3(drift.x, 0.0, drift.y));
+  }
+  skin.day = smoothstep(-0.02, 0.14, dot(even, key.to));
   // Dust does not stay on walls.
   skin.powder = (1.0 - uFeel.z) * (1.0 - page.snow) * mix(0.45, 1.0, 1.0 - smoothstep(6e-5, 2e-4, uWindFeel.z)) * (1.0 - 0.6 * uFeel.y)
     * smoothstep(0.66, 0.9, dot(n, up));

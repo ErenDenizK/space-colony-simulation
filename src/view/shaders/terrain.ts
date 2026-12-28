@@ -1106,9 +1106,7 @@ void main() {
   // Eight bits show steps in a smooth plain, unless chance decides where one ends.
   float chance = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5;
   outColor = vec4(sqrt(clamp(color, 0.0, 1.0)), 0.5 + 0.5 * (skin.snow * (1.0 - skin.film) - skin.film)) + chance / 255.0;
-  // The other pattern of chance, or both images would err at the same places.
-  float other = fract(52.9829189 * fract(dot(gl_FragCoord.yx + 47.0, vec2(0.06711056, 0.00583715)))) - 0.5;
-  outShape = packedShape(flat_.xz, open, horizon) + vec4(chance, other, other, chance) / 255.0;
+  outShape = vec4(-flat_.xz / max(flat_.y, 0.05), open, horizon);
 #else
 #ifdef VENTS
   vec2 fresh = molten(planet, away);
