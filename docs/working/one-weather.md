@@ -118,7 +118,7 @@ The large weather exists twice, on the card and in TypeScript, because the page 
 
 Left open:
 
-- **The card holds too much.** In a walk through the built page on 28 December, after this was joined with the smooth pages, it held up to 866 MB where 850 are allowed, and 805 before. The large map and its two moments are the cause.
+- **The card holds too much.** In a walk through the built page on 28 December, after this was joined with the smooth pages, it held up to 866 MB where 850 are allowed. The last walk of the smooth pages alone, on a somewhat older state, held 805. Most of the difference fits the large map with its two moments and the small one before it, about 60 MB, but no walk of the main line right before the merge was made.
 - **Two futures side by side share one sky,** that of the first of them, whichever of them grows faster. Nobody has looked at two that differ in a storm.
 - **The small globe of the interface** draws clouds of its own. They are of the same kind, and they stand still.
 - Storms still last 10 to 160 days, and still begin by lot (step 4).
