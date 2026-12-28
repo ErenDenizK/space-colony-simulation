@@ -22,7 +22,7 @@ Most of these stops have one form: a small cause makes everything new, in one go
 
 **What will be needed is prepared while nothing else happens,** and the page never shows an empty screen: first a still picture of the same world with one true line, then the live one from the same eye.
 
-**Quality gives way before the frame does.** First work that can wait, then how often things are renewed, then the size of the picture. The pace that follows the card came with the first build after all, because the cause of its dots was found ([decision 0036](0036-small-pictures-that-add-up.md)). It also chooses the size with which a town begins.
+**Quality gives way before the frame does.** First work that can wait, then how often things are renewed, then the size of the picture. The first build only chooses one size for each town, and the pace that follows the card comes later.
 
 **A build has a name, a record of its numbers, and a way back.** Finished builds lie side by side on GitHub Pages, each in its own folder, and the start page leads to the current one. A new build is tried at its real address before the start page leads there. There is at most one a day, and none while Eren is inside.
 

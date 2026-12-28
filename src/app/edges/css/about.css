@@ -323,11 +323,20 @@
 }
 
 /* A finger needs more room than a mouse. The signs stay as small as they are. */
-.fingers .about .back {
-  position: relative;
-}
+@media (pointer: coarse) {
+  .about .key.small::after {
+    content: '';
+    position: absolute;
+    inset: -9px;
+  }
 
-.fingers :is(.name, .kin) {
-  height: 38px;
-  line-height: 38px;
+  .about .back {
+    position: relative;
+  }
+
+  .name,
+  .kin {
+    height: 32px;
+    line-height: 32px;
+  }
 }

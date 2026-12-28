@@ -21,7 +21,7 @@ import {
 import { changesUnder, readChanges, writeChanges, type Choices } from '../core/changes.ts';
 import { RULES_VERSION } from '../core/colony/engine.ts';
 import { createExperiment, defaultColony } from '../core/experiment.ts';
-import { clamp, lerp, smoothstep } from '../core/math.ts';
+import { clamp, smoothstep } from '../core/math.ts';
 import { checkPlanet, type PlanetIssue } from '../core/planet/check.ts';
 import { generatePlanet } from '../core/planet/generate.ts';
 import type { Planet, PlanetParameters } from '../core/planet/parameters.ts';
@@ -30,36 +30,20 @@ import { FIRST_WORLD, PRESETS, findPreset } from '../core/planet/presets.ts';
 import type { Asked, Pointer } from '../view/asking.ts';
 import { Pace, SCALES } from '../view/pace.ts';
 import { arrivalClock, eclipseClock, eveningClock, starDirection } from '../view/sky.ts';
-import type { Occasion, Quality } from '../view/stage.ts';
+import { QUALITIES, type Quality } from '../view/stage.ts';
 import type { Survey } from '../view/survey/survey.ts';
-import { FILM_FROM } from '../view/camera/camera.ts';
 import { ColonyView } from '../view/view.ts';
 import type { WorldData } from '../view/world.ts';
 import { answerTo, type Reply } from './answers.ts';
 import { answerOfSky, deedsFor, type Deed, type Sky } from './deeds.ts';
 import { Telling, chooseBeats, tellBoth } from './beats.ts';
-import { chooseQuality, wantsWhole } from './device.ts';
 import { make } from './dom.ts';
 import type { Face } from './face.ts';
 import { nextShip } from './far.ts';
-import { isHeld } from './fingers.ts';
 import { foundingLine } from './founding.ts';
 import { Jobs } from './jobs.ts';
 import { hostOn, known, knownLine } from './known.ts';
-import { noteVisit } from './leaving.ts';
-import { remember, remembered } from './memory.ts';
-import { MOMENT, type Place } from './place.ts';
 import { lifeOf, type Life } from './lives.ts';
-import type { Arrival } from './arrival/arrival.ts';
-import {
-  LANDS_BY_ITSELF,
-  ONLY_ONCE,
-  standsSince,
-  wordsForCard,
-  wordsForFirstDraws,
-  wordsForStep,
-} from './arrival/words.ts';
-import { takePatterns } from '../view/patterns.ts';
 import { Opening } from './opening.ts';
 import { farewell, portrait, type Portrait } from './people.ts';
 import { lightOver } from './recap.ts';
@@ -71,15 +55,6 @@ import { Answer, LUCKS } from './whatif.ts';
 export const YEARS = 100;
 /** On the way down, the eye waits here until all that lies below can be drawn. See `descent.ts`. */
 const WAITS_AT = 0.5;
-/** From here on down, the town decides how long a picture takes. */
-const IN_TOWN = 0.5;
-/** Milliseconds after the last change of the window until the picture takes on its size. */
-const SETTLES = 200;
-/** From here to there it slows down to this share of its pace, until the room at the end is ready. */
-const LINGERS = { from: 0.6, to: 0.8, pace: 0.15 };
-/** From this place down, it turns its look by no more than this, in radians per second. */
-const TURNS_FROM = 0.5;
-const MOST_TURNING = 0.6;
 /** Seconds for the way down, or back up. */
 const DESCENT_SECONDS = 19;
 /** The same way after a landing, while the years wait for the eye. */
@@ -90,6 +65,8 @@ const FIRST_LOOK_SECONDS = 3;
 const NEARLY_THERE = 0.02;
 /** Seconds in which one window for ships passes, or one year where nobody comes, seen from outside. */
 const WINDOW_SECONDS = 10;
+/** Height of the star, as a sine, when a planet appears: enough light to see what the place is. */
+const ARRIVAL_SINE = 0.34;
 /** Height of the star once people live there: dusk, so that their windows can be seen. */
 const SETTLED_SINE = -0.1;
 /** Seconds in which the first evening falls, for an eye on its way down, and for one in place. */
@@ -107,26 +84,8 @@ const BORDER_MILLISECONDS = 1600;
 /** Height above the horizon, as a sine, from which on nobody means the land any more. */
 const SKY_SINE = 0.12;
 
-/** Milliseconds that the still picture waits at most for a slow card to finish the first live one. */
-const MOST_FOR_CARD = 60_000;
-/**
- * Milliseconds for which a still picture may stay longer, so that nothing has to be made ready after it: on a card
- * that has been here before, and on one that has not. There, all of it takes an M1 Pro about 20 s, once. See
- * decision 0082.
- */
-const WARMING_MILLISECONDS = { least: 3000, most: 30_000 };
-/** Nobody has touched anything for so many milliseconds, so a short stop of a still picture stops nobody. */
-const LEFT_ALONE = 3000;
-/** Under this name, the page remembers what it has learned about this device. */
-const MACHINE = 'machine';
-/** A face may say more than the usual two sides. */
-const NOTHING_COVERED = { left: 0, right: 0, top: 0, bottom: 0 };
-
 /** What a planet says to somebody new, as long as there is nothing else to say. */
 export const INVITATION = `Settle this planet and watch ${YEARS} years pass. Every person has a name, and nobody knows how it ends.`;
-const ENDED =
-  'Last time, this page ended by itself, perhaps for want of memory. So the pictures are coarser today.';
-const LOST = 'The graphics card has dropped the picture. It is being drawn anew.';
 const OLD_LINK =
   'This link was made with older rules, so its story, or even its planet, may have changed.';
 
@@ -184,6 +143,13 @@ export interface Offer {
   readonly disabled?: boolean;
 }
 
+function chooseQuality(options: URLSearchParams): Quality {
+  const wish = options.get('quality');
+  if (wish === 'low' || wish === 'medium' || wish === 'high') return QUALITIES[wish];
+  const small = Math.min(screen.width, screen.height) < 600;
+  return QUALITIES[small ? 'low' : 'medium'];
+}
+
 function isImpossible(issue: PlanetIssue): boolean {
   return issue.severity === 'impossible';
 }
@@ -193,22 +159,7 @@ export class Visit {
   readonly options: URLSearchParams;
   readonly view: ColonyView;
   readonly quality: Quality;
-  /** Whether the last visit ended by itself, so that this one takes less. */
-  private readonly hasEnded: boolean;
-  /** Whether the graphics card has to draw everything anew after it had dropped it. */
-  private isReturning = false;
   private readonly jobs = new Jobs();
-  /** What covers for the picture until the first one is there, on pages that have it. */
-  private readonly curtain: Arrival | null;
-  /** The noise and the waves that all worlds share. They are only made once. */
-  private readonly patterns = this.jobs.patterns().then(takePatterns, (error: unknown) => {
-    // They are made on the page then, which takes longer.
-    console.error(error);
-  });
-  /** Resolves when the world that is on its way is in the picture, or has failed. */
-  private landRaised: Promise<void> = Promise.resolve();
-  /** Resolves before that, when a town can be laid out on it. */
-  private landPlaced: Promise<void> = Promise.resolve();
   /** The colony that lives by the real calendar, if the address asks for it. */
   readonly shared: ReturnType<typeof openShared>;
   private readonly face: Face;
@@ -285,10 +236,8 @@ export class Visit {
   /** Whether the eye passes through orbit without stopping there. */
   private passing = false;
   /** The way of the star to another hour: the first evening after the landing, or an eclipse. */
-  private evening: { from: number; to: number; passed: number; seconds: number } | null = null;
+  private evening: { from: number; to: number; start: number; seconds: number } | null = null;
   private dirty = true;
-  /** How far a day that a hand has pulled to has come. The town still has to follow. */
-  private pulled: 'said' | 'shown' | null = null;
   private movingUntil = 0;
   /** Counts the runs, so that a stopped one cannot speak for the next. */
   private runTicket = 0;
@@ -297,8 +246,6 @@ export class Visit {
   private town: { state: ColonyState; landed: number } | null = null;
 
   private worldShown = false;
-  /** Whether the next planet follows another one, and does not open the page. */
-  private slidesIn = false;
   private gone: Promise<void> = Promise.resolve();
   private slideFrom = 0;
   private slideEnd = 0;
@@ -309,18 +256,15 @@ export class Visit {
     attributes: { 'aria-hidden': 'true' },
   });
   /**
-   * How fine the pictures are while things move. See `wantsWhole` for who always gets whole ones.
+   * How fine the pictures are while things move. It works only for those who ask for `pace` in the
+   * address, because small pictures still leave rows of dots while the eye moves. `scale` there
+   * holds one size, to look at it.
    */
   private readonly pace: Pace | null;
   /** Whether the last step of the clock drew a picture in which something moved. */
   private hasMoved = false;
   /** Where the eye was when the pace began to learn what the card can do there. */
   private pacedAt = 0;
-  /** The size of the pictures that the card has held in the town, if it had to be a smaller one. */
-  private townScale = 1;
-  /** The size of the window as the picture has it, and when it takes on that of today. */
-  private shape = { width: innerWidth, height: innerHeight };
-  private reshapeAt = Infinity;
   private last = performance.now();
   private lastMoment = 0;
   private lastAttended = -Infinity;
@@ -331,35 +275,27 @@ export class Visit {
     canvas: HTMLCanvasElement,
     options: URLSearchParams,
     makeFace: (visit: Visit) => Face,
-    curtain: Arrival | null = null,
   ) {
     this.canvas = canvas;
-    this.curtain = curtain;
     this.options = options;
-    // Only what is held in a hand ends a page for want of memory.
-    this.hasEnded = noteVisit() && isHeld();
-    this.quality = chooseQuality(options, this.hasEnded);
+    this.quality = chooseQuality(options);
     this.shared = openShared(options, async (source, today) => {
       const lived = await this.jobs.shared(source, today);
       // The picture goes on while the next state is read.
       if (lived) await this.view.prepare(lived.state);
       return lived;
     });
+    this.pace = options.has('pace') ? new Pace() : null;
     this.sharedQuestion = options.get('if');
     this.sharedDeeds = options.get('did')?.split('*') ?? [];
     this.sharedLife = options.has('life') ? Number(options.get('life')) : null;
     // An object has arrived in more detail.
     this.view = new ColonyView(canvas, this.quality, () => this.redraw());
-    this.view.stage.keepLand(options.get('land') !== 'pixels');
-    this.view.stage.isSlowCard = remembered(MACHINE).has('slow-card');
+    this.view.stage.keepLand(options.get('land') === 'pages');
     this.view.stage.foresee(this.view.work);
     this.view.calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
     canvas.after(this.still);
     this.face = makeFace(this);
-    // The small window draws fewer pictures than a screen shows, so their times say nothing.
-    const isEven = wantsWhole(options) || this.face.picturesPerSecond !== undefined;
-    this.pace = isEven ? null : new Pace();
-    canvas.addEventListener('webglcontextlost', () => this.face.fail(LOST));
     this.view.stage.onRefusal = (reason) => {
       console.error('The graphics card refuses a program.', reason);
       this.face.fail('Your graphics card cannot draw a part of this picture.');
@@ -369,17 +305,13 @@ export class Visit {
   /** Opens what the address asks for, and begins to draw. */
   open(): void {
     const { options, shared } = this;
-    // While somebody pulls at the window or turns the tablet, the last picture fills it, cut to its
-    // shape. A new size makes all images of the card anew, which is worth doing once.
-    addEventListener('resize', () => (this.reshapeAt = performance.now() + SETTLES));
+    addEventListener('resize', () => this.resize());
     // What may only be needed later waits for a moment in which no hand does anything.
     for (const kind of ['pointerdown', 'pointermove', 'wheel', 'keydown'] as const)
       addEventListener(kind, () => this.view.work.touch(), { capture: true, passive: true });
     this.resize();
-    this.canvas.addEventListener('webglcontextrestored', () => {
-      this.isReturning = true;
-      this.redraw();
-    });
+    this.setScale();
+    this.canvas.addEventListener('webglcontextrestored', () => this.redraw());
     this.seed = options.has('seed')
       ? clamp(Math.round(Number(options.get('seed'))) || 1, 1, 1000)
       : 1 + Math.floor(Math.random() * 1000);
@@ -394,11 +326,12 @@ export class Visit {
       void this.showPlanet(
         planet,
         changesUnder(rules, planet.id, options.get('change') ?? ''),
-        oldLink ? OLD_LINK : this.hasEnded ? ENDED : INVITATION,
-      );
-      // A landing would hide the words that an old link may tell another story now.
-      const isWarned = oldLink && this.face.canStepIn;
-      if (options.has('settle') && !isWarned) void this.settle();
+        oldLink ? OLD_LINK : INVITATION,
+      ).then(() => {
+        // A landing would hide the words that an old link may tell another story now.
+        const isWarned = oldLink && this.face.canStepIn;
+        if (options.has('settle') && !isWarned) void this.settle();
+      });
     }
     requestAnimationFrame((now) => this.frame(now));
   }
@@ -501,11 +434,7 @@ export class Visit {
 
   /** The one main action, in words. */
   get mainWords(): string {
-    if (this.running && this.run) return 'Living it once more';
-    if (this.running)
-      return this.stillYear === null
-        ? `Living through ${YEARS} years`
-        : `On the way to year ${Math.floor(this.stillYear)}`;
+    if (this.running) return this.run ? 'Living it once more' : `Living through ${YEARS} years`;
     if (!this.run) {
       if (this.isHopeless) return 'Nobody can settle here';
       return this.earlier ? 'Settle again with this change' : 'Settle here';
@@ -517,8 +446,7 @@ export class Visit {
   }
 
   get isMainReady(): boolean {
-    // Whoever settles before the land is there does not have to click again.
-    return !this.running && (this.worldReady || !this.run) && !this.isHopeless;
+    return !this.running && this.worldReady && !this.isHopeless;
   }
 
   /** What else can be done now, in the order in which it is offered. */
@@ -688,15 +616,11 @@ export class Visit {
     return this.run?.state.people[person]?.name.split(' ')[0] ?? '';
   }
 
-  /**
-   * The one whom the visitor got to know, while they live here and only one future is shown. While
-   * people work on their home, the eye goes to another window.
-   */
+  /** The one whom the visitor got to know, while they live here and only one future is shown. */
   private hostToday(): number | null {
     const { run, other, followed } = this;
     if (!run || other || followed) return null;
-    const host = hostOn(run.state, this.shared?.person ?? null, this.day);
-    return host !== null && this.view.isHidden(host) ? null : host;
+    return hostOn(run.state, this.shared?.person ?? null, this.day);
   }
 
   /** Who lives behind the window that the way down ends at, or lived there last. */
@@ -731,7 +655,6 @@ export class Visit {
       this.passing = this.view.position < 0;
       this.view.furnished = true;
       this.chooseWindow();
-      this.view.giveBack();
       this.heading = 1;
     }
     this.face.showActions();
@@ -765,19 +688,6 @@ export class Visit {
     this.moveTo(day);
   }
 
-  /**
-   * Goes to a day under a hand that may go on. The next picture shows the day, and the town follows
-   * with the one after it, because that takes longer. Of several days in between, it gets the last.
-   */
-  pullTo(day: number): void {
-    if (!this.run) return;
-    this.stopYears();
-    this.day = clamp(day, 0, this.lastDay);
-    this.pulled ??= 'said';
-    this.face.move(this.day);
-    this.redraw();
-  }
-
   /** Chooses the hour of the day, as a share of it, or the day in the sky where no star moves. */
   chooseHour(share: number): void {
     this.say(null);
@@ -790,32 +700,6 @@ export class Visit {
     }
     this.face.showHour();
     this.redraw();
-  }
-
-  /** Lets the star go on to a later hour while the eye is on its way, or chooses that hour at once. */
-  passTo(share: number): void {
-    const { clock } = this;
-    if (this.view.skyLength > 0 || share < clock || share > clock + 0.2) this.chooseHour(share);
-    else this.evening = { from: clock, to: share, passed: 0, seconds: EVENING_ON_THE_WAY };
-  }
-
-  /** Where somebody is now, for a page that is loaded anew, or null without a colony of one's own. */
-  get place(): Place | null {
-    const { view, clock } = this;
-    if (this.shared || !this.run || this.running) return null;
-    const isLow = view.camera.isFree ? view.camera.at.size < 3000 : view.position > 0.3;
-    const at = this.isDown ? 'window' : isLow || this.heading === 'rest' ? 'town' : 'space';
-    return { day: this.day, clock: this.evening?.to ?? clock, at };
-  }
-
-  /** The year at which the address wants its town to be shown, or null. */
-  private get stillYear(): number | null {
-    return this.options.has('still') ? Number(this.options.get('still')) || 0 : null;
-  }
-
-  /** The moment in the address belongs to its first landing. Later ones begin at their beginning. */
-  private forgetMoment(): void {
-    for (const name of MOMENT) this.options.delete(name);
   }
 
   /** Whether an hour can be chosen: somewhere outside, no hour of the day can be seen. */
@@ -846,7 +730,7 @@ export class Visit {
     // Forward through the night: the star rises, and the giant takes it away.
     const to = goal > clock ? goal : goal + 1;
     const seconds = this.view.calm ? 0.01 : ECLIPSE_SECONDS;
-    this.evening = { from: clock, to, passed: 0, seconds };
+    this.evening = { from: clock, to, start: performance.now(), seconds };
     // The heap is the place from which people see it.
     if (this.awaited) this.stopYears();
     if (this.run && !this.followed) this.heading = 'rest';
@@ -863,7 +747,6 @@ export class Visit {
       this.stopYears();
       view.furnished = true;
       this.chooseWindow();
-      view.giveBack();
       this.heading = 1;
     } else this.heading = place === 'town' ? 'rest' : place === 'planet' ? 0 : -1;
     this.face.showActions();
@@ -954,9 +837,9 @@ export class Visit {
     if (this.host === null) this.view.retarget();
   }
 
-  /** Gives the window at the end of the way down back to whoever lives there. See `View.follow`. */
-  private leaveHost(isMoving = false): void {
-    if (this.host !== null) this.view.follow(null, isMoving);
+  /** Gives the window at the end of the way down back to whoever lives there. */
+  private leaveHost(): void {
+    if (this.host !== null) this.view.follow(null);
     this.host = null;
     this.keepsUp = false;
   }
@@ -979,7 +862,6 @@ export class Visit {
   private stopRunning(): void {
     this.runTicket += 1;
     this.running = false;
-    this.curtain?.promise(null);
     this.jobs.stopRun();
   }
 
@@ -1232,36 +1114,19 @@ export class Visit {
     this.face.showActions();
   }
 
-  private loadWorld(chosen: boolean): Promise<void> {
-    let placed!: () => void;
-    this.landPlaced = new Promise((done) => (placed = done));
-    this.landRaised = this.raiseLand(chosen, placed).finally(placed);
-    return this.landRaised;
-  }
-
-  private async raiseLand(chosen: boolean, placed: () => void): Promise<void> {
-    const { view, shared, curtain } = this;
+  private async loadWorld(chosen: boolean): Promise<void> {
+    const { view, shared } = this;
     // An edit of a planet that is still on its way has to bring it into the picture as well.
     const arriving = chosen || this.slideEnd === 1;
     this.worldReady = false;
     this.face.showActions();
     const wanted = this.planet;
-    // Nobody may see one world under the name of another.
-    if (curtain?.isUp && !this.hasStill) curtain.cover(null);
     let world: WorldData | null;
     let survey: Survey | null;
     try {
       survey = (await shared?.survey()) ?? null;
-      const { name } = wanted;
-      const raised = this.jobs.world(wanted, this.quality.terrainSegments, (step) => {
-        if (wanted === this.planet) curtain?.say(wordsForStep(step, name));
-      });
-      // It is only waited for below, and may fail before that.
-      raised.catch(() => {});
+      world = await this.jobs.world(wanted, this.quality.terrainSegments);
       if (arriving) await this.gone;
-      if (arriving && wanted === this.planet && this.slidesIn) this.coverFor(true);
-      world = await raised;
-      await this.patterns;
     } catch (error) {
       this.fail('This planet could not be built. Change a value or choose another one.', error);
       return;
@@ -1271,37 +1136,18 @@ export class Visit {
     if (!arriving) this.keepLastFrame();
     view.setWorld(wanted, world, survey);
     this.town = null;
-    if (arriving) this.clock = shared?.clock ?? arrivalClock(wanted.parameters, this.facts);
+    if (arriving)
+      this.clock = shared?.clock ?? arrivalClock(wanted.parameters, this.facts, ARRIVAL_SINE);
     view.setMoment(0, this.clock);
-    placed();
     // The graphics card first has to learn how to draw it. Meanwhile, the page goes on.
-    const tell = (): void => curtain?.say(wordsForCard(view.stage.readiness));
-    tell();
-    const telling = setInterval(tell, 400);
     await view.stage.ready();
-    clearInterval(telling);
     if (wanted !== this.planet) return;
     this.worldReady = true;
-    if (curtain?.isUp) {
-      // The first picture needs many of these programs, and would stop the page for seconds without a sign.
-      await view.stage.warmUpBehind(WARMING_MILLISECONDS, (progress) =>
-        curtain.count(wordsForFirstDraws(progress), progress, ONLY_ONCE),
-      );
-      if (view.stage.isSlowCard) remember(MACHINE, new Set(['slow-card']));
-      if (wanted !== this.planet) return;
-      view.slide = 0;
-      this.slideEnd = 0;
-      this.redraw();
-      await this.nextPicture();
-      await view.stage.drawn(MOST_FOR_CARD);
-      if (wanted !== this.planet) return;
-      await curtain.leave();
-      if (wanted !== this.planet) return;
-    } else if (arriving) this.slideTo(-1, 0);
     // Nobody has to wait for bad weather.
     void this.jobs.stormAir(world.look).then((storms) => {
       if (storms && view.setStormAir(wanted, storms)) this.redraw();
     }, console.error);
+    if (arriving) this.slideTo(-1, 0);
     this.face.showHour();
     this.face.showActions();
     this.redraw();
@@ -1328,8 +1174,6 @@ export class Visit {
     this.drift = 0;
     this.rememberInAddress();
     this.face.showPlanet(words);
-    if (this.worldShown) this.forgetMoment();
-    this.slidesIn = this.worldShown;
     this.gone = this.worldShown ? this.leave() : Promise.resolve();
     this.worldShown = true;
     this.face.showActions();
@@ -1361,7 +1205,6 @@ export class Visit {
     set('did', this.run && this.run.deeds.map(writeQuestion).join('*'));
     set('if', this.other && writeQuestion(this.other.question));
     set('life', this.followed && String(this.followed.life.person));
-    for (const name of MOMENT) if (!this.options.has(name)) set(name, null);
     const { parameters } = this.planet;
     set('change', writeChanges(this.untouched, { parameters, colony: this.colony }));
     window.history.replaceState(null, '', address);
@@ -1373,12 +1216,11 @@ export class Visit {
     if (!this.facts.star || parameters.tidallyLocked) return;
     const goal = eveningClock(parameters, this.facts, SETTLED_SINE);
     const seconds = this.awaited ? EVENING_ON_THE_WAY : EVENING_SECONDS;
-    this.evening = { from: this.clock, to: goal, passed: 0, seconds };
+    this.evening = { from: this.clock, to: goal, start: performance.now(), seconds };
   }
 
   private fail(words: string, error: unknown): void {
     console.error(error);
-    this.curtain?.give();
     this.face.fail(words);
     this.face.openPage('planet');
     this.face.showActions();
@@ -1392,10 +1234,6 @@ export class Visit {
     this.running = true;
     this.stopYears();
     this.face.showActions();
-    if (this.landed > 0) this.forgetMoment();
-    const { stillYear } = this;
-    if (!this.worldReady)
-      this.curtain?.promise(stillYear === null ? LANDS_BY_ITSELF : standsSince(stillYear));
     const experiment = createExperiment(planet, seed, colony, YEARS);
     this.runTicket += 1;
     const ticket = this.runTicket;
@@ -1407,20 +1245,14 @@ export class Visit {
         this.fail('This run broke off. Try other luck or another value.', error);
     }
     if (ticket !== this.runTicket) return;
-    if (result) {
-      // Whoever has settled early waits for the land. The town is laid out while it still appears.
-      await this.landPlaced;
-      if (ticket !== this.runTicket) return;
-      await this.view.begin(result.state, this.face.canStepIn);
-      await this.landRaised;
-    }
-    if (ticket !== this.runTicket) return;
-    this.curtain?.promise(null);
-    this.running = false;
-    if (!result || !this.worldReady) {
+    if (!result) {
+      this.running = false;
       this.face.showActions();
       return;
     }
+    await this.view.begin(result.state, this.face.canStepIn);
+    if (ticket !== this.runTicket) return;
+    this.running = false;
     // Somebody may have been followed meanwhile, whose life belongs to what was shown before.
     this.dropOther();
     const { state } = result;
@@ -1439,7 +1271,7 @@ export class Visit {
     this.sharedLife = null;
     const asked = options.has('still') || Boolean(question) || person !== undefined;
     this.opening.begin({ world: this.base.id, asked, calm: this.view.calm });
-    this.moveTo((this.stillYear ?? 0) * DAYS_PER_YEAR);
+    this.moveTo((Number(options.get('still')) || 0) * DAYS_PER_YEAR);
     if (this.opening.isOn) this.chooseWindow();
     this.playFrom(this.opening.isOn ? 1 : 'rest');
     if (!options.has('hour')) this.startEvening();
@@ -1517,13 +1349,12 @@ export class Visit {
   }
 
   moveTo(target: number): void {
-    this.pulled = null;
     if (!this.run) return;
     const last = this.lastDay;
     this.say(null);
     this.day = clamp(target, 0, last);
     // Whoever is gone leaves the room to others.
-    if (this.host !== null && this.host !== this.hostToday()) this.leaveHost(true);
+    if (this.host !== null && this.host !== this.hostToday()) this.leaveHost();
     this.view.setMoment(this.dayInView, this.clock);
     this.face.move(this.day);
     this.face.showSummary();
@@ -1609,26 +1440,6 @@ export class Visit {
     this.view.slide = from;
   }
 
-  /** Whether there is a still picture of this planet as it is now. */
-  private get hasStill(): boolean {
-    const { curtain, planet, base } = this;
-    const isAsItWas = JSON.stringify(planet.parameters) === JSON.stringify(base.parameters);
-    return isAsItWas && !this.shared && curtain?.hasStill(base.id) === true;
-  }
-
-  /**
-   * Covers for the next world while it is on its way, with a still picture if there is one. Without a cover, the
-   * card would try out all that is new to it while somebody watches.
-   */
-  private coverFor(slides: boolean): void {
-    this.curtain?.cover(this.hasStill ? this.base.id : null, slides);
-  }
-
-  /** Resolves when the next picture has been drawn. */
-  private nextPicture(): Promise<void> {
-    return new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())));
-  }
-
   private leave(): Promise<void> {
     // Whoever chooses twice in a row finds the picture leaving or already gone.
     if (this.slideDone) return this.gone;
@@ -1652,8 +1463,7 @@ export class Visit {
 
   /** A hand has taken the eye, or has given it back. Whoever moves the eye by hand ends the film. */
   changeHands(): void {
-    const { camera } = this.view;
-    if (camera.isFree && !camera.isReturning) {
+    if (this.view.camera.isFree) {
       // This may end the opening, which would send the eye to the hill, so it comes first.
       if (this.awaited || this.opening.isOn) this.stopYears();
       this.heading = null;
@@ -1718,19 +1528,12 @@ export class Visit {
     this.redraw();
   }
 
-  /** Width of the picture for its height. For a moment, the window may have another one. */
-  private get aspect(): number {
-    return this.shape.width / this.shape.height;
-  }
-
   private resize(): void {
-    const { stage } = this.view;
-    this.reshapeAt = Infinity;
-    this.shape = { width: innerWidth, height: innerHeight };
-    stage.resize(innerWidth, innerHeight, Math.min(devicePixelRatio, this.quality.pixelRatio));
-    // A picture that moves keeps at least one pixel for each point, but a coarse screen shows each.
-    if (this.pace) this.pace.least = Math.min(0.83, 1 / stage.sharpness);
-    this.setScale();
+    this.view.stage.resize(
+      innerWidth,
+      innerHeight,
+      Math.min(devicePixelRatio, this.quality.pixelRatio),
+    );
     this.redraw();
   }
 
@@ -1747,26 +1550,12 @@ export class Visit {
     const { pace } = this;
     if (!pace) return;
     const { position } = this.view;
-    const isInTown = position > IN_TOWN;
-    let isOther = false;
     if (Math.abs(position - this.pacedAt) > 0.15) {
-      // Whoever comes down again begins with what was found out the first time.
-      const comes = isInTown && this.pacedAt <= IN_TOWN;
       this.pacedAt = position;
-      if (comes) isOther = pace.comeTo(this.townScale);
-      else pace.forget();
+      pace.forget();
     }
     if (!this.hasMoved) pace.pause();
-    else if (pace.take(elapsed)) isOther = true;
-    if (isInTown) this.townScale = pace.scale;
-    if (isOther) this.setScale();
-  }
-
-  /** Lets the pictures become finer while the eye rests. Those that add up hide the change. */
-  private refine(): void {
-    if (!this.pace || this.view.stage.eyeMoves || !this.pace.refine()) return;
-    if (this.view.position > IN_TOWN) this.townScale = this.pace.scale;
-    this.setScale();
+    else if (pace.take(elapsed)) this.setScale();
   }
 
   private frame(now: number): void {
@@ -1777,20 +1566,12 @@ export class Visit {
     if (elapsed < 1000 / (this.face.picturesPerSecond ?? Infinity) - 8) return;
     const seconds = Math.min(0.1, elapsed / 1000);
     this.last = now;
-    // Here and not when it is said, because a canvas of a new size is empty until something is drawn.
-    if (now >= this.reshapeAt) this.resize();
     this.attend(now);
-    if (this.pulled === 'shown') {
-      // Both together would be one long stop, so the next picture draws the town.
-      this.moveTo(this.day);
-      return;
-    }
-    if (this.pulled) this.pulled = 'shown';
     // Each of them says whether something moves in the picture. All have to run.
     const moves = [
       now < this.movingUntil,
       this.passYears(now, seconds),
-      this.passEvening(seconds),
+      this.passEvening(now),
       this.passWay(seconds),
       this.passRooms(seconds),
       this.passSlide(now),
@@ -1800,11 +1581,7 @@ export class Visit {
     const moving = moves.includes(true);
     if (moving && this.view.camera.isFree) this.noticePlace();
     this.face.follow(now);
-    if (this.curtain?.isUp) this.curtain.fit({ ...NOTHING_COVERED, ...this.face.covered() });
-    this.dirty ||= moving;
-    const { stage } = this.view;
-    // Nobody sees a picture behind the still one, and each of them would hold up the card.
-    if (this.dirty && !stage.warmsBehind) {
+    if (moving || this.dirty) {
       Object.assign(this.view.covered, this.face.covered());
       if (this.other) {
         const { left } = this.view.covered;
@@ -1812,32 +1589,14 @@ export class Visit {
       }
       // A picture that is not complete asks for the next one.
       this.dirty = false;
-      this.view.render(this.aspect);
+      this.view.render(innerWidth / innerHeight);
       this.face.drawOver();
-      if (this.isReturning && this.view.stage.isComplete) {
-        this.isReturning = false;
-        this.face.fail(this.run ? '' : INVITATION);
-      }
       if (moving) this.keepPace(elapsed);
-      this.refine();
-    } else if (stage.isUnfinished && !stage.warmsBehind) {
-      this.view.render(this.aspect, undefined, true);
-      this.refine();
-    }
+    } else if (this.view.stage.isUnfinished)
+      this.view.render(innerWidth / innerHeight, undefined, true);
     this.hasMoved = moving;
     this.face.placeOver(now);
-    this.view.work.isCovered = this.curtain?.isUp ?? false;
     this.view.work.spend(elapsed);
-    if (this.worldReady && !this.curtain?.isUp) stage.warmUp(this.occasion);
-  }
-
-  /** What a first draw would come into the middle of now. */
-  private get occasion(): Occasion {
-    const { view, heading, slideEnd } = this;
-    if (this.wayIsFree() < 1) return 'awaited';
-    const stands = !this.playing && !this.recap && view.slide === slideEnd && heading === null;
-    if (stands && !view.stage.eyeMoves && view.work.isUntouched(LEFT_ALONE)) return 'quiet';
-    return view.work.isCalm() ? 'calm' : 'busy';
   }
 
   /** Lets the last days of the colony pass once more, and comes back to now. */
@@ -1905,14 +1664,15 @@ export class Visit {
     return isOut;
   }
 
-  private passEvening(seconds: number): boolean {
+  private passEvening(now: number): boolean {
     const { evening } = this;
     if (!evening) return false;
     // Nobody sees an evening from outside, so it waits until the eye is back.
-    if (this.view.position < 0) return false;
-    // In pictures and not by the clock, or the first picture after a stop would show another hour.
-    evening.passed += seconds;
-    const passed = Math.min(1, evening.passed / evening.seconds);
+    if (this.view.position < 0) {
+      evening.start = now;
+      return false;
+    }
+    const passed = Math.min(1, (now - evening.start) / 1000 / evening.seconds);
     this.clock = (evening.from + (evening.to - evening.from) * smoothstep(0, 1, passed)) % 1;
     if (passed >= 1) this.evening = null;
     this.face.showHour();
@@ -1925,14 +1685,8 @@ export class Visit {
    * ground, it waits high in the air.
    */
   private wayIsFree(): number {
-    const { position, stage, camera, isRoomReady, isTurningAway } = this.view;
-    // Low between the houses, it first turns to the right one.
-    if (isTurningAway && position > LINGERS.from) return 0;
-    // The film waits for an eye that still flies back to it, and sets off as that arrives.
-    if (camera.isReturning) return smoothstep(FILM_FROM, 1, camera.returned);
-    if (this.heading === 1 && position > LINGERS.from && !isRoomReady)
-      return lerp(1, LINGERS.pace, smoothstep(LINGERS.from, LINGERS.to, position));
-    if (position > WAITS_AT || (stage.isComplete && stage.isWarm)) return 1;
+    const { position, stage } = this.view;
+    if (position > WAITS_AT || stage.isComplete) return 1;
     return clamp((WAITS_AT - position) / 0.12, 0, 1);
   }
 
@@ -1956,10 +1710,7 @@ export class Visit {
       // Both ways are slow where they meet, in orbit. Whoever only passes there does not wait.
       const hurry = this.passing ? 1 + 2 * Math.max(0, 1 - Math.abs(view.position) / 0.14) : 1;
       // The way itself is slow at both ends. Anywhere else, the eye slows down before it stops.
-      const isDescending = way > 0 && view.position > TURNS_FROM;
-      const turning = isDescending ? view.turningAt(view.position, innerWidth / innerHeight) : 0;
-      const calmly = Math.min(1, (MOST_TURNING * wholeWay) / Math.max(turning, 1e-6));
-      const free = way > 0 ? this.wayIsFree() * calmly : 1;
+      const free = way > 0 ? this.wayIsFree() : 1;
       const wanted =
         (free * (this.heading === 'rest' ? Math.min(hurry, Math.abs(way) * 9 + 0.03) : hurry)) /
         wholeWay;
@@ -1969,7 +1720,7 @@ export class Visit {
         way === 0 || (this.drift * way > 0 && Math.abs(next - view.position) >= Math.abs(way));
       view.position = there ? goal : next;
       // A hand that has let go may still be on its way to the film.
-      if (there && !view.camera.isReturning) {
+      if (there && !isReturning) {
         view.resting = this.heading === 'rest';
         this.heading = null;
         this.passing = false;

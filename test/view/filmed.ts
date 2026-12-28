@@ -12,7 +12,7 @@ import type { ColonyState } from '../../src/core/colony/types.ts';
 import { DAYS_PER_YEAR } from '../../src/core/colony/types.ts';
 import { derivePlanet } from '../../src/core/planet/physics.ts';
 import type { Planet } from '../../src/core/planet/parameters.ts';
-import { fieldOfViewFor } from '../../src/view/orbit-view.ts';
+import { fieldOfViewFor } from '../../src/view/descent.ts';
 import { FIRST_FIGURE } from '../../src/view/bench-visit.ts';
 
 import type { Flotilla } from '../../src/view/flotilla.ts';
