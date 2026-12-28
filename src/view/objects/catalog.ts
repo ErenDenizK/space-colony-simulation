@@ -33,6 +33,10 @@ import {
   forkPart,
   rake,
   ROLL_STEPS,
+  BUNDLE_VARIANTS,
+  bundle,
+  dolly,
+  rammer,
 } from './haulage.ts';
 import { MOST_ACTS } from './raising.ts';
 import { porch } from './porch.ts';
@@ -99,6 +103,9 @@ export type SceneryKind =
   | 'gear-rolls'
   | 'cloth-roll'
   | 'rake'
+  | 'rammer'
+  | 'dolly'
+  | 'bundle'
   | 'fork-part';
 export type ObjectKind = StructureKind | SceneryKind;
 
@@ -243,6 +250,9 @@ export const CATALOG: Record<ObjectKind, CatalogEntry> = {
   'gear-rolls': { variants: MOST_ROLLS + 1, create: gearRolls },
   'cloth-roll': { variants: ROLL_STEPS, create: clothRoll },
   rake: { variants: 1, create: rake },
+  rammer: { variants: 1, create: rammer },
+  dolly: { variants: 1, create: dolly },
+  bundle: { variants: BUNDLE_VARIANTS, create: bundle },
   'fork-part': { variants: FORK_PARTS, create: forkPart },
   'loose-piece': { variants: LOAD_VARIANTS, create: loosePiece },
   // Its version is what lies there, and how many pieces of it. See `loadVariant`.

@@ -24,7 +24,7 @@ export interface Load {
   variant: number;
   /** In meters. */
   long: number;
-  style: 'pole' | 'roll' | 'rake' | 'fork' | 'lamp';
+  style: 'pole' | 'roll' | 'rake' | 'rammer' | 'fork' | 'lamp' | 'dolly';
   rod: Rod;
   /** Its own place on the wagon, if there are several like it. */
   slot?: number;
@@ -41,6 +41,9 @@ const CARRIED = {
   pole: { ahead: 0.42, up: 0.6, right: 0.285, steep: 1.12, hand: 0.42 },
   roll: { ahead: 0.8, up: 1.44, right: 0.27, steep: 0.12, hand: 0.42 },
   rake: { ahead: 0.32, up: 0.75, right: 0.3, steep: 1.2, hand: 0.3 },
+  rammer: { ahead: 0.42, up: 0.62, right: 0.29, steep: 1.12, hand: 0.42 },
+  // Its deck lies level, as a case in a hand does.
+  dolly: { ahead: 0.5, up: 0.66, right: 0.4, steep: 0, hand: 0.5 },
   fork: { ahead: 0.36, up: 0.6, right: 0.36, steep: 1.12, hand: 0.42 },
   lamp: { ahead: 0.36, up: 0.1, right: -0.02, steep: Math.PI / 2, hand: 1.05 },
 } as const;
@@ -118,6 +121,16 @@ export function swungAround(from: Rod, to: Rod, share: number): Rod {
   return {
     at: between(from.at, to.at, t),
     way: [flat * Math.sin(heading), Math.sin(steep), flat * Math.cos(heading)],
+  };
+}
+
+/** A stick on its way from the ground below a cart: it comes out from there before it goes up. */
+export function drawnOut(from: Rod, to: Rod, share: number): Rod {
+  const [flat, up] = [smoothstep(0, 0.6, share), smoothstep(0.45, 1, share)];
+  const { at } = to;
+  return {
+    at: [lerp(from.at[0], at[0], flat), lerp(from.at[1], at[1], up), lerp(from.at[2], at[2], flat)],
+    way: unit(between(from.way, to.way, flat)),
   };
 }
 

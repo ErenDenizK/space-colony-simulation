@@ -1,6 +1,6 @@
 /**
- * The cart on which people pull wall panels from the yard to a site. It is made on the page, as the
- * racks of the yard are, so it costs nothing to bake.
+ * What people move things with: carts, wagons, and tools. All of it is made on the page, as the racks of
+ * the yard are, so it costs nothing to bake.
  */
 
 import { RandomStream } from '../../core/random.ts';
@@ -227,4 +227,60 @@ export function rake(): ObjectModel {
   for (let i = 0; i < 9; i += 1)
     shape.bar([RAKE_LONG, -0.02, (i - 4) * 0.07], [RAKE_LONG + 0.05, -0.1, (i - 4) * 0.07], 0.007, 4);
   return modelOf({ mesh: shape.build(), width: 2 * RAKE_LONG, depth: 0.7, height: 0.2, windows: [] });
+}
+
+/**
+ * A low carriage with four small wheels. The foot of a panel stands between its two lips, so one person
+ * can roll away what nobody could lift. It lies along x from its beginning, as sticks do, and hangs
+ * below a cart or a wagon while nobody needs it. In meters.
+ */
+export const DOLLY = { long: 1, width: 0.3, up: 0.15, below: 0.05 } as const;
+export function dolly(): ObjectModel {
+  const shape = new Shape();
+  const { long, width, up } = DOLLY;
+  const half = width / 2;
+  shape.use({ color: WOOD, gloss: 0.1 }).box([long / 2, up - 0.035, 0], [long, 0.035, width - 0.04], 0.006);
+  shape.use({ color: IRON, gloss: 0.3 });
+  for (const side of [-1, 1])
+    shape.box([long / 2, up - 0.01, side * (half - 0.03)], [long, 0.07, 0.02], 0.004);
+  for (const side of [-1, 1])
+    for (const along of [0.13, long - 0.13]) {
+      shape.use({ color: RUBBER, gloss: 0.12 });
+      shape.bar([along, 0.055, side * (half - 0.06)], [along, 0.055, side * half], 0.055, 10, 0.055);
+    }
+  shape.use({ color: SIGNAL, gloss: 0.2 });
+  for (const along of [0.02, long - 0.02])
+    shape.bar([along, up - 0.01, -half + 0.03], [along, up - 0.01, half - 0.03], 0.018, 6);
+  return modelOf({ mesh: shape.build(), width: 2 * long, depth: width, height: 0.2, windows: [] });
+}
+
+/** A rammer to make the soil firm around a pole. Its iron foot begins at the origin. In meters. */
+export const RAMMER_LONG = 1.4;
+export function rammer(): ObjectModel {
+  const shape = new Shape();
+  shape.use({ color: WOOD, gloss: 0.12 }).bar([0.1, 0, 0], [RAMMER_LONG, 0, 0], 0.021, 7);
+  shape.use({ color: IRON, gloss: 0.25 }).bar([0, 0, 0], [0.16, 0, 0], 0.07, 9, 0.062);
+  return modelOf({ mesh: shape.build(), width: 2 * RAMMER_LONG, depth: 0.15, height: 0.15, windows: [] });
+}
+
+/** What people carry before their chest who move into a house, from its middle, in meters. */
+export const BUNDLE = { width: 0.46, height: 0.32, depth: 0.3 } as const;
+const BUNDLES: readonly Rgb[] = [
+  [0.42, 0.36, 0.26],
+  [0.17, 0.24, 0.21],
+  [0.36, 0.17, 0.09],
+  [0.55, 0.53, 0.47],
+];
+export const BUNDLE_VARIANTS = BUNDLES.length;
+export function bundle(variant: number): ObjectModel {
+  const shape = new Shape();
+  const { width, height, depth } = BUNDLE;
+  const isBox = variant % 2 === 1;
+  shape
+    .use({ color: BUNDLES[variant]!, gloss: isBox ? 0.25 : 0.05 })
+    .box([0, -height / 2, 0], [width, height, depth], isBox ? 0.015 : 0.08);
+  shape.use({ color: isBox ? IRON : PALE, gloss: 0.15 });
+  for (const right of [-0.13, 0.13])
+    shape.box([right, -height / 2 - 0.004, 0], [0.03, height + 0.008, depth + 0.008], 0.004);
+  return modelOf({ mesh: shape.build(), width, depth, height, windows: [] });
 }
