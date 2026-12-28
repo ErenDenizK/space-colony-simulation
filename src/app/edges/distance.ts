@@ -18,11 +18,11 @@ import type { OfferName, Visit } from '../visit.ts';
 import { Drawer } from './drawer.ts';
 import { FirstSteps } from './first-steps.ts';
 import { key, mark, originOf, show } from './parts.ts';
-import { BAR, KEY, type Room, edge, inset, isStacked, aboveTime } from './room.ts';
+import { BAR, EDGE, GAP, INSET, isNarrow, type Room } from './room.ts';
 
 /** From far away to close by, as from above to below. */
 const ORDER = [...SCALES].reverse();
-const STEP = KEY;
+const STEP = 28;
 /** The side that goes ahead, and the one that is drawn after it. So the light stretches. */
 const AHEAD = { seconds: 0.3, damping: 0.95 };
 const BEHIND = { seconds: 0.46, damping: 0.95 };
@@ -146,7 +146,7 @@ export class Distance {
   }
 
   settle(): void {
-    this.pane.stand({ left: innerWidth - edge.right, top: innerHeight - aboveTime(), x: 1, y: 1 });
+    this.pane.stand({ left: innerWidth - EDGE, top: innerHeight - EDGE, x: 1, y: 1 });
     if (this.tag.isOpen) this.tag.follow(this.beside(this.tagOf));
     this.firstSteps.settle();
   }
@@ -154,10 +154,10 @@ export class Distance {
   /** Beside a key of the column. The column stands still, so nothing has to be measured. */
   private beside(scale: Scale): Place {
     // In a narrow window, the line of years takes the lowest row.
-    const lowest = isStacked() ? inset.bottom() + BAR / 2 : 0;
-    const fromBelow = Math.max(lowest, edge.bottom + 1 + STEP * (SCALES.indexOf(scale) + 0.5));
+    const lowest = isNarrow() ? INSET + BAR / 2 : 0;
+    const fromBelow = Math.max(lowest, EDGE + 1 + STEP * (SCALES.indexOf(scale) + 0.5));
     return {
-      left: innerWidth - inset.right(),
+      left: innerWidth - EDGE - BAR - GAP,
       top: innerHeight - fromBelow,
       x: 1,
       y: 0.5,
