@@ -83,6 +83,9 @@ export interface Proposal {
 
 /** Radius of the ground that a town needs level, in meters. */
 export const TOWN = 170;
+/** How far from its middle a town changes the ground, and what it can level there, in meters. */
+export const ROOM = 430;
+export const ROOM_FALL = 45;
 /** How near a wall has to be to keep off wind, in meters, and how high it has to rise. */
 export const SHELTER = 900;
 const SHELTER_RISE = 30;
@@ -454,7 +457,7 @@ function homes(scout: Scout): Found[] {
       aboveSea < 0 && !isCoast
         ? 0
         : easeAt(up) - least + (wet && isCoast ? 0.8 : 0) + 0.4 * smoothstep(0, 60, drop),
-    12,
+    18,
     10,
   );
   const rate = (up: Vector): Best<Reason> | null => {
@@ -462,6 +465,7 @@ function homes(scout: Scout): Found[] {
     if (here.aboveSea < 2 || here.rock > 0.5) return null;
     const uneven = scout.uneven(up);
     if (uneven > 3 * LEVEL_ENOUGH) return null;
+
     const sea = scout.toSea(up, WATER_NEAR);
     const water = waterNear(planet, look, up, sea);
     if (!water) return null;
@@ -475,7 +479,8 @@ function homes(scout: Scout): Found[] {
       (water.from === 'coast' ? 0.9 : 0) +
       0.5 * smoothstep(SHELTER_RISE, 120, shelter) -
       0.09 * Math.max(0, uneven - 6) -
-      0.25 * Math.max(0, safe - here.aboveSea);
+      0.25 * Math.max(0, safe - here.aboveSea) -
+      0.35 * inTheWay(scout, up);
     return {
       up,
       score,
@@ -497,11 +502,21 @@ function homes(scout: Scout): Found[] {
   return starts.flatMap(({ up }) => {
     const best = scout.climb(up, wet ? [900, 450, 200, 90] : [500, 200, 90], rate);
     if (best?.of.what !== 'home' || best.of.uneven > LEVEL_ENOUGH) return [];
+    if (inTheWay(scout, best.up) > 0) return [];
     if (wet && terrain.sample(best.up, 12).aboveSea < safeHeight(look, best.up[1])) return [];
     return [
       { kind: 'live', up: best.up, because: best.of, score: best.score, heading: null, mark: '' },
     ];
   });
+}
+
+/** In how many directions a wall or a drop stands where a town would level its place. */
+function inTheWay({ terrain, look }: Scout, up: Vector): number {
+  const { height } = terrain.sample(up, 12);
+  return [...ring(8, 300), ...ring(12, ROOM)].filter(([heading, meters]) => {
+    const there = terrain.sample(walkFrom(up, look.radius, heading, meters), 12);
+    return there.rock > 0.5 || Math.abs(there.height - height) > ROOM_FALL;
+  }).length;
 }
 
 /** How far the highest ground nearby rises over a place, in meters. */

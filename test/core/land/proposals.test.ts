@@ -9,6 +9,7 @@ import {
   LEVEL_ENOUGH,
   LIP_LEAST,
   proposePlaces,
+  ROOM,
   search,
   starAt,
   TOWN,
@@ -94,6 +95,9 @@ const TRUE: { [W in Reason['what']]: Check<W> } = {
     const town = witness.around(up, TOWN).map(({ height }) => height);
     // Every place of a town is looked at here, and not only a few, so there are some more bumps.
     expect(Math.max(...town) - Math.min(...town)).toBeLessThan(1.6 * LEVEL_ENOUGH);
+    const steep = witness.around(up, ROOM, 86).filter(({ rock }) => rock > 0.5);
+    // Few rays are looked at by the search, so a spur of a wall may reach in.
+    expect(steep.length).toBeLessThan(8);
     if (look.sea.kind !== 'none') expect(own.aboveSea).toBeGreaterThan(safeHeight(look, up[1]) - 2);
     if (water.from === 'coast') {
       expect(water.meters).toBeLessThanOrEqual(WATER_NEAR);
