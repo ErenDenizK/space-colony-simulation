@@ -1,85 +1,18 @@
-open: longest gap 71 ms
-land on Maren: longest gap 144 ms
-another luck: longest gap 102 ms
-a deed: longest gap 168 ms
-another world: longest gap 185 ms
-land: longest gap 153 ms
-first days: longest gap 258 ms
-to a street: longest gap 94 ms
-walk: longest gap 82 ms
-turn: longest gap 81 ms
-ten years: longest gap 132 ms
-a hundred years: longest gap 263 ms
-up to space: longest gap 83 ms
-down to a window: longest gap 135 ms
-each eye: longest gap 121 ms
-panels: longest gap 66 ms
-turn the page: longest gap 119 ms
-away and back: longest gap 66 ms
-a third world: longest gap 119 ms
-back again: longest gap 266 ms
-second visit: longest gap 59 ms
-
-89a11469 on ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Pro, Unspecified Version), Apple M1 Pro, 10 cores
-
-                   first s whole s   still  silent arrives  answer  behind longest    gaps  frozen  stalls    slow   per s  pixels      MB   files heap MB card MB
-open                   6.5     6.5      22    1499       -       -     101      71       1      71       0      20      56     1.5     0.0       0      88     562
-land on Maren            -       -       -       -    2701      22     0.0     144      88    6068       4      72      31     1.5      11     130     214     687
-another luck             -       -       -       -    1056      47     0.0     102     103    7829       2      91      19     1.1     1.2      14     228     719
-a deed                   -       -       -       -       -      51     0.0     168     168   12832       0     108      13     1.0     1.5      11     250     692
-another world          5.8     5.8    5798    1160       -      98      40     185      48    3552       2      79      22     1.0     0.2       6     244     683
-land                     -       -       -       -    6715      20     0.0     153       3     283       1      32      51     1.0     1.3      20     304     649
-first days               -       -       -       -       -       -     0.0     258     289   17946       5      68      23     1.0     3.4      32     397     734
-to a street              -       -       -       -       -     119     0.0      94      39    2493       0      77      20     1.0     5.4      28     469     769
-walk                     -       -       -       -       -      15     0.0      82      91    5442       0      68      19     1.0     0.0       0     467     772
-turn                     -       -       -       -       -      50     0.0      81      84    5042       0      72      18     1.0     0.5       3     472     774
-ten years                -       -       -       -       -      63     0.0     132      70    4500       4      70      23     1.0     0.0       0     457     756
-a hundred years          -       -       -       -       -      69     0.0     263      81    5498       3      81      16     1.0     1.9       7     459     748
-up to space              -       -       -       -       -      45     0.0      83      24    1628       0      82      16     1.0     0.0       0     459     751
-down to a window         -       -       -       -       -     107     0.0     135     168   12184       8      92      21     1.0     2.2      30     496     753
-each eye                 -       -       -       -       -      99     0.0     121     271   18117       0      76      15     1.0     0.0       0     505     771
-panels                   -       -       -       -       -      55     0.0      66     127    7606       0      62      17     1.0     0.0       0     506     771
-turn the page            -       -       -       -       -       -     0.0     119      20    1275       1      61      26     1.0     0.0       0     506     771
-away and back            -       -       -       -       -       -     0.0      66      49    2939       0      62      18     1.0     0.0       0     505     771
-a third world          8.1     8.1    8065     966       -      70     224     119      30    1953       2      62      34     1.0     0.0       0     422     761
-back again             3.4     3.4    3377    1148       -      17      33     266       2     491       2      42      39     1.0     0.0       0     428     780
-second visit            11      11      22    1533       -       -      82      59       1      59       0      20      56     1.5     0.0       0      90     562
-Times without an s are in milliseconds. A stall stands out of the pace.
-
-   266 ms  back again, after 3.1 s: the browser: layout, memory, or a card that is behind 262
-   263 ms  a hundred years, after 0.2 s: the browser: layout, memory, or a card that is behind 158; visit.frame > visit.moveTo > view.setMoment > view.refresh 105
-   258 ms  first days, after 33.0 s: the browser: layout, memory, or a card that is behind 177; visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh 58; visit.frame > view.render > stage.render 17
-   233 ms  first days, after 26.6 s: the browser: layout, memory, or a card that is behind 221
-   228 ms  a hundred years, after 0.5 s: the browser: layout, memory, or a card that is behind 135; visit.frame > view.render > stage.render 81
-   224 ms  back again, after 3.7 s: the browser: layout, memory, or a card that is behind 220
-   224 ms  a third world, after 4.7 s, behind the still picture: the browser: layout, memory, or a card that is behind 224
-   222 ms  a hundred years, after 2.3 s: visit.frame > visit.moveTo > view.setMoment > view.refresh 221
-   185 ms  another world, after 5.6 s: the browser: layout, memory, or a card that is behind 181
-   168 ms  a deed, after 8.5 s: the browser: layout, memory, or a card that is behind 98; visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh 54; visit.frame > view.render > stage.render 8.3
-   153 ms  land, after 7.1 s: visit.moveTo > view.setMoment > view.refresh 53; script without a mark: FrameRequestCallback 30; visit.show 27; visit.frame 19
-   146 ms  another world, after 1.9 s: the browser: layout, memory, or a card that is behind 139
-
-The slowest answers:
-   119 ms  to a street, wheel on "The planet and its settlement"
-   107 ms  down to a window, click on "Window"
-    99 ms  each eye, click on "StoresWhat is left of food, spare parts,"
-    98 ms  another world, click on "Maren"
-    70 ms  a third world, click on "Mars"
-    69 ms  a hundred years, click on "Year 99 Nobody knows"
-    68 ms  each eye, click on "See"
-    64 ms  each eye, click on "See"
-    63 ms  a third world, click on "Another world"
-    63 ms  ten years, click on "Let the years pass"
-    60 ms  to a street, click on "Stop the years"
-    55 ms  panels, click on "Needs"
-
-The most on the card: 120 MB in 2 of 140 x 140 x 768 of 0x8058; 67 MB in 1 of 4096 x 4096 of 0x81a6; 58 MB in 3 of 2064 x 1174 of 0x881a; 47 MB in 2 of 2268 x 1290 of 0x881a; 45 MB in 1 of 4096 x 2048 of 0x822f; 39 MB in 1 of 2064 x 1174 of 0x881a with 2 samples
-
-a deed: slow is 108 and may be 100
-first days: longest is 258 and may be 250
-a hundred years: longest is 263 and may be 250
-down to a window: stalls is 8.0 and may be 5
-back again: longest is 266 and may be 250
-second visit: firstSeconds is 11 and may be 9
-
-.-out/flow.json
+{"name":"Ebve","worldMs":2823,"runMs":99,"outcome":{"kind":"alive","day":2920,"event":156},"structures":135}
+a-000 {"ms":40,"eye":[11250,33178,25052],"star":0.23,"clock":0.697,"rain":0,"error":0,"triangles":2123121,"calls":106,"textures":10}
+a-015 {"ms":90,"eye":[10473,33178,25388],"star":0.2,"clock":0.703,"rain":0,"error":0,"triangles":2074653,"calls":127,"textures":10}
+a-030 {"ms":85,"eye":[9695,33178,25697],"star":0.17,"clock":0.71,"rain":0,"error":0,"triangles":2059484,"calls":124,"textures":10}
+a-045 {"ms":83,"eye":[8915,33178,25979],"star":0.15,"clock":0.716,"rain":3.3,"error":0,"triangles":2186761,"calls":128,"textures":10}
+a-060 {"ms":83,"eye":[8134,33178,26235],"star":0.12,"clock":0.723,"rain":39.7,"error":0,"triangles":2508504,"calls":130,"textures":10}
+a-075 {"ms":96,"eye":[7352,33178,26466],"star":0.09,"clock":0.729,"rain":48.9,"error":0,"triangles":1860655,"calls":117,"textures":10}
+a-090 {"ms":98,"eye":[6566,33178,26673],"star":0.06,"clock":0.736,"rain":29.4,"error":0,"triangles":2490717,"calls":133,"textures":10}
+a-105 {"ms":86,"eye":[5778,33178,26856],"star":0.03,"clock":0.742,"rain":23.7,"error":0,"triangles":2444352,"calls":132,"textures":10}
+{"name":"Vemuta","worldMs":3814,"runMs":60,"outcome":{"kind":"alive","day":3290,"event":132},"structures":38}
+b-000 {"ms":2516,"eye":[8590,39836,31790],"star":0.72,"clock":0.622,"rain":14.6,"error":0,"triangles":3488992,"calls":274,"textures":15}
+b-015 {"ms":163,"eye":[8064,39836,31927],"star":0.64,"clock":0.64,"rain":20.1,"error":0,"triangles":3771059,"calls":288,"textures":15}
+b-030 {"ms":179,"eye":[7622,39836,32036],"star":0.55,"clock":0.657,"rain":33,"error":0,"triangles":4016698,"calls":300,"textures":15}
+b-045 {"ms":177,"eye":[7238,39836,32125],"star":0.46,"clock":0.674,"rain":21.5,"error":0,"triangles":3941404,"calls":299,"textures":15}
+b-060 {"ms":227,"eye":[6894,39836,32200],"star":0.36,"clock":0.691,"rain":10,"error":0,"triangles":3729876,"calls":297,"textures":15}
+b-075 {"ms":261,"eye":[6577,39836,32267],"star":0.26,"clock":0.709,"rain":4,"error":0,"triangles":3635855,"calls":301,"textures":15}
+b-090 {"ms":211,"eye":[6277,39836,32326],"star":0.15,"clock":0.726,"rain":0,"error":0,"triangles":3265426,"calls":270,"textures":15}
+b-105 {"ms":216,"eye":[5986,39836,32381],"star":0.04,"clock":0.743,"rain":0,"error":0,"triangles":3145822,"calls":262,"textures":15}
