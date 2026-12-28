@@ -129,6 +129,7 @@ export function refineSurf(
   });
   return {
     segments: mesh.segments,
+    rings: mesh.rings,
     positions: Float32Array.from(positions),
     normals: Int16Array.from(normals),
     ground: Uint8Array.from(ground),
