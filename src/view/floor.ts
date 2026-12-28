@@ -375,7 +375,7 @@ export class Floor {
       const z = eye.z + (ahead.z / level) * far;
       const isLeft = tile.z !== half || Math.hypot(tile.x - x, tile.y - z) >= half * FOLLOWS;
       if (isLeft) tile.set(Math.round(x / texel) * texel, Math.round(z / texel) * texel, half);
-      const hasPrints = layer < PRINTED && texel < PRINT_TEXEL && this.findPrints(layer, tile);
+      const hasPrints = layer < PRINTED && texel < ((globalThis as any).tv === 'P' ? 0.17 : PRINT_TEXEL) && this.findPrints(layer, tile);
       if (this.stale || isLeft || hasPrints) due.push({ layer, texel });
     });
     due.forEach(({ layer, texel }, i) => this.draw(renderer, layer, texel, i === due.length - 1));
@@ -387,7 +387,7 @@ export class Floor {
     (this.own.uTile!.value as Vector3).copy(tile);
     this.own.uTexel!.value = texel;
     const hasPrints =
-      layer < PRINTED && texel < PRINT_TEXEL && this.layPrints(this.printed[layer]!.squares);
+      layer < PRINTED && texel < ((globalThis as any).tv === 'P' ? 0.17 : PRINT_TEXEL) && this.layPrints(this.printed[layer]!.squares);
     const steps = [this.scene];
     if (layer < PRINTED && this.contacts.visible) steps.push(this.contactScene);
     if (hasPrints) steps.push(this.printScene);
