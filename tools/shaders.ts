@@ -137,7 +137,7 @@ async function serve(): Promise<void> {
     const { textures, faults, milliseconds } = await page.evaluate(compile, link);
     most = Math.max(most, textures);
     busy += milliseconds;
-    if (true)
+    if (words.length > 0)
       console.log(`${link.name}: ${textures} textures, ${Math.round(milliseconds)} ms`);
     if (faults.length === 0 && textures <= MOST_TEXTURES) continue;
     failed += 1;
