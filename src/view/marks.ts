@@ -66,6 +66,10 @@ export function withBuilt(packed: number, built: number, apron = 1): number {
   return packed + MARK_PLACES.unbuilt * (missing || (around && LAST_UNWALLED + around));
 }
 
+/** What a copy without marks tells the shader: its tone, and how much of it stands, from 0 to 1. */
+export const toneBuilt = (tone: number, built: number): number =>
+  tone + TONE_ROOM * withBuilt(0, built);
+
 /** Whether packed marks tell of a building that people took apart. */
 export function isTakenApart(packed: number): boolean {
   return Math.floor(packed / MARK_PLACES.takenApart) % 2 === 1;
