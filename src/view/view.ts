@@ -35,7 +35,7 @@ import type { ErrandKind } from './errands.ts';
 import { outwardPose, outwardSeconds, type OutwardPath } from './outward.ts';
 import type { Placement, SettlementPlan } from './settlement.ts';
 import type { Place, Reading } from './reading.ts';
-import { RoomAhead } from './room-ahead.ts';
+import { LINGERS, RoomAhead } from './room-ahead.ts';
 import { atOnce, Work, type Job, type Rank } from './work.ts';
 import { ShownColony, type Staged } from './shown.ts';
 import { starDirection, trueDirection } from './sky.ts';
@@ -300,6 +300,11 @@ export class ColonyView {
   /** Whether the room at the end of the way is there, so that the eye may come close. */
   get isRoomReady(): boolean {
     return this.room.isReady;
+  }
+
+  /** Whether the eye is so close before the window that it waits for a room that is not there. */
+  private get isComing(): boolean {
+    return this.way > LINGERS.from && !this.camera.isFree && !this.isTurningAway;
   }
 
   /** Asks for whatever the window will show, once the eye may come to it. */
@@ -853,7 +858,7 @@ export class ColonyView {
     const steered = this.camera.advance(seconds);
     if (this.camera.isFree) this.findPlace();
     const elsewhere = this.lookAround(seconds);
-    this.room.look(seconds, (model) => this.stage.canShow(model));
+    this.room.look(seconds, (model) => this.stage.canShow(model), this.isComing);
     const isFlying = this.flying.advance(this.clock, seconds);
     if (isFlying) this.stage.setShadeBlurred(this.flying.blurred);
     const changing =
@@ -894,7 +899,7 @@ export class ColonyView {
     if (heaving) this.seaSeconds += Math.min(seconds, 0.1);
     if (this.turned >= 1) return walking || changing || heaving || raining || unfolding;
     // It comes to a window as slowly as the way down does while the room there is not ready.
-    const pace = this.isTurningAway || this.room.isReady ? 1 : 0.2;
+    const pace = this.isComing && !this.room.isReady ? LINGERS.pace : 1;
     this.turned = Math.min(1, this.turned + (pace * seconds) / TURN_SECONDS);
     if (!this.isTurningAway)
       for (const colony of this.colonies) if (colony.isLeaving) colony.passMiddle();

@@ -33,6 +33,7 @@ import { arrivalClock, eclipseClock, eveningClock, starDirection } from '../view
 import { QUALITIES, type Quality } from '../view/stage.ts';
 import type { Survey } from '../view/survey/survey.ts';
 import { FILM_FROM } from '../view/camera/camera.ts';
+import { LINGERS } from '../view/room-ahead.ts';
 import { ColonyView } from '../view/view.ts';
 import type { WorldData } from '../view/world.ts';
 import { answerTo, type Reply } from './answers.ts';
@@ -56,8 +57,6 @@ import { Answer, LUCKS } from './whatif.ts';
 export const YEARS = 100;
 /** On the way down, the eye waits here until all that lies below can be drawn. See `descent.ts`. */
 const WAITS_AT = 0.5;
-/** From here to there it slows down to this share of its pace, until the room at the end is ready. */
-const LINGERS = { from: 0.6, to: 0.8, pace: 0.15 };
 /** From this place down, it turns its look by no more than this, in radians per second. */
 const TURNS_FROM = 0.5;
 const MOST_TURNING = 0.6;
