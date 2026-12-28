@@ -188,15 +188,7 @@ float farShadow(vec3 p) {
   vec2 border = abs(at.xy - 0.5) * 2.0;
   float inside = 1.0 - smoothstep(0.8, 0.98, max(border.x, border.y));
   if (inside <= 0.0 || at.z >= 1.0 || at.z <= 0.0) return 1.0;
-  // A star has a width, so the shade of a far rim has no sharp end in the haze. One look at the map would show
-  // its points as stairs there.
-  float wide = 4.0 / float(textureSize(uShadow, 0).x);
-  float lit = 0.0;
-  for (int i = 0; i < 4; i++) {
-    vec2 way = vec2(float(i & 1) * 2.0 - 1.0, float(i >> 1) * 2.0 - 1.0);
-    lit += starTap(3, at.xy + (way + 0.5 * vec2(way.y, -way.x)) * wide, at.z);
-  }
-  return mix(1.0, 0.25 * lit, inside);
+  return mix(1.0, starTap(3, at.xy, at.z), inside);
 }
 
 /** From this share of the height of the air on, haze thins out to nothing for an eye outside of it. */
