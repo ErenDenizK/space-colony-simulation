@@ -1070,7 +1070,12 @@ void main() {
 #endif
 #if defined(SEA) || defined(DRY)
   // The triangles would show in the light on the last steps down to the water as well.
+#ifdef PAGE
+  // From afar less of it is taken away. A page cannot know from where it will be seen, see land.ts.
+  float levels = evenedBySea(still, 0.0);
+#else
   float levels = evenedBySea(still, away);
+#endif
 #if defined(SEA) && defined(WETTED)
   levels *= 1.0 - tide.share;
 #endif

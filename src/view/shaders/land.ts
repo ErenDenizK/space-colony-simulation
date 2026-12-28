@@ -71,7 +71,13 @@ void main() {
   Page page = landOf(at, dx, dy);
   vec3 held = broad; // the same with what the sea takes from it
 #ifdef DRY
-  held = normalize(mix(broad, up, evenedBySea(aboveSea(vPosition, vSea), away)));
+  // A page has the slopes beside the sea evened out as for an eye close by. From farther away the shore
+  // evens them less, so they rise again here. The triangles tell by how much.
+  float still = aboveSea(vPosition, vSea);
+  held = normalize(mix(broad, up, evenedBySea(still, away)));
+  vec3 seen = leveled(held, up);
+  vec3 kept = leveled(mix(broad, up, evenedBySea(still, 0.0)), up);
+  page.rises += kept.xz / max(kept.y, 0.05) - seen.xz / max(seen.y, 0.05);
 #endif
   // Halfway down, hills are too gentle to read. Drawn steeper, as on a map, they give the land its shape.
   float region = smoothstep(700.0, 2400.0, away) * (1.0 - smoothstep(9000.0, 24000.0, away));

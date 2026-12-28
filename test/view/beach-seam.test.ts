@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { generatePlanet } from '../../src/core/planet/generate.ts';
 import { PRESETS } from '../../src/core/planet/presets.ts';
 import { LAND_FRAGMENT } from '../../src/view/shaders/land.ts';
+import { PAGE_RADIAN } from '../../src/view/shaders/pages.ts';
 import { TERRAIN_FRAGMENT, TERRAIN_VERTEX } from '../../src/view/shaders/terrain.ts';
 import { climbAt, coastAt, type Surf } from '../../src/view/shore.ts';
 import { Stage } from '../../src/view/stage.ts';
@@ -125,7 +126,10 @@ describe.each(WORLDS)('the beach of %s', (_, world) => {
 
   it('looks alike on both sides of a border, wherever that lies', () => {
     expect(beach.length).toBeGreaterThan(300);
-    const [shore, ...others] = RULES;
+    // A page does not know from where it will be seen. What reads it does the rest, see below.
+    const [shore, ...others] = RULES.filter(({ name }) => !name.includes('page'));
+    const pages = RULES.filter(({ name }) => name.includes('page'));
+    expect(pages).toHaveLength(2);
     let [bare, even] = [0, 0];
     for (const { coast, away } of beach) {
       const grain = shore!.grain(coast.sea, coast.sea, away);
@@ -133,6 +137,13 @@ describe.each(WORLDS)('the beach of %s', (_, world) => {
       for (const other of others) {
         expect(other.grain(coast.sea, coast.sea, away), other.name).toBe(grain);
         expect(other.levels(coast.sea, coast.sea, away), other.name).toBe(levels);
+      }
+      for (const page of pages) {
+        expect(page.grain(coast.sea, coast.sea, away), page.name).toBe(grain);
+        for (const texelAway of [20, 2560, 10_000])
+          expect(page.levels(coast.sea, coast.sea, texelAway), page.name).toBe(
+            shore!.levels(coast.sea, coast.sea, 0),
+          );
       }
       if (grain < 0.5) bare += 1;
       if (levels > 0.4) even += 1;
@@ -188,18 +199,25 @@ describe('dry land', () => {
 
 describe('a paged slope beside the sea', () => {
   const text = preprocessed(LAND_FRAGMENT, { DRY: '1' });
-  const [lines] = /vec3 held = broad;[^]*?held = .*;/.exec(text)!;
+  const [lines] = /vec3 held = broad;[^]*?page\.rises \+= .*;/.exec(text)!;
   const given = 'vec3 vPosition, float vSea, float away, vec3 broad, vec3 up';
-  const paged = onCoast(`${text}\nvec3 held_(${given}) { ${lines} return held; }`, [
-    'evenedBySea',
-    'aboveSea',
-    'held_',
-  ]);
+  const start = 'Page page = Page(vec3(0.0), 0.0, 0.0, kept_, 1.0, 0.0);';
+  const paged = onCoast(
+    `${text}
+vec2 rises_(${given}, vec2 kept_) { ${start} ${lines} return page.rises; }
+vec3 held_(${given}) { vec2 kept_ = vec2(0.0); ${start} ${lines} return held; }`,
+    ['evenedBySea', 'aboveSea', 'leveled', 'rises_', 'held_'],
+  );
   const shore = RULES[0]!;
+  const page = RULES.find(({ name }) => name === 'a page of dry land')!;
   const unit = (v: number[]): number[] => v.map((part) => part / Math.hypot(...v));
   /** A normal with a share of it turned up, as the shader of the ground does it. */
   const evened = (n: number[], up: number[], share: number): number[] =>
     unit(n.map((part, i) => part + (up[i]! - part) * share));
+  const risesOf = (n: number[], up: number[]): number[] => {
+    const [x, y, z] = paged.leveled!(n, up) as [number, number, number];
+    return [-x / y, -z / y];
+  };
   const slope = unit([0.08, 1, 0.03]);
 
   /** Height on the map and on the mesh, how far away the eye is, and the width of the texel that it reads. */
@@ -212,6 +230,21 @@ describe('a paged slope beside the sea', () => {
     [0.5, 0.5, 6000, 5.12],
     [100, 100, 900, 1.28],
   ] as const;
+
+  it.each(SIGHTS)(
+    'rises as in the shore: %s m on the map, %s m on the mesh, %s m away, texels of %s m',
+    (still, mesh, away, texel) => {
+      for (const up of [
+        [0, 1, 0],
+        [0.0004, Math.sqrt(1 - 0.0004 ** 2), 0],
+      ]) {
+        const kept = risesOf(evened(slope, up, page.levels(still, still, texel * PAGE_RADIAN)), up);
+        const inShore = risesOf(evened(slope, up, shore.levels(still, still, away)), up);
+        const rises = paged.rises_!([still, 0, 30], mesh, away, slope, up, kept) as number[];
+        rises.forEach((rise, i) => expect(rise).toBeCloseTo(inShore[i]!, 9));
+      }
+    },
+  );
 
   it.each(SIGHTS)(
     'turns snow toward a low star by the same share as the shore: %s m on the map, %s m on the mesh, %s m away',
