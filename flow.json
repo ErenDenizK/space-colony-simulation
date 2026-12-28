@@ -1,0 +1,3202 @@
+{
+ "commit": "ed9ed290",
+ "sources": "6ea2fc561611",
+ "at": "2026-12-28T08:47:02.850Z",
+ "machine": "Apple M1 Pro, 10 cores",
+ "wish": {
+  "engine": "chromium",
+  "device": "laptop",
+  "query": "ui=edges&screencast=1",
+  "isBlind": false,
+  "visitor": "new card",
+  "profiles": true,
+  "until": "open"
+ },
+ "card": "ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Pro, Unspecified Version)",
+ "browser": "159.0.8154.113",
+ "steps": [
+  {
+   "name": "open",
+   "firstSeconds": 23.909900000095366,
+   "completeSeconds": 23.909900000095366,
+   "still": 436.59999990463257,
+   "silent": 6315.100000143051,
+   "arrives": null,
+   "answer": null,
+   "behind": 1866.8999998569489,
+   "longest": 63.10000014305115,
+   "gaps": 1,
+   "frozen": 63.10000014305115,
+   "stalls": 0,
+   "rate": 48.66443171134503,
+   "slow": 27.300000190734863,
+   "seconds": 1.8493999998569488,
+   "sharpness": 1.5,
+   "coarsest": 1.5,
+   "megabytes": 1.596915,
+   "requests": 16,
+   "heapMegabytes": 100.938568,
+   "cardMegabytes": 631.860272
+  }
+ ],
+ "freezes": [
+  {
+   "step": "open",
+   "after": 22.09999990463257,
+   "ms": 361.10000014305115,
+   "isBehind": true,
+   "causes": [
+    {
+     "name": "script without a mark: import.then",
+     "ms": 220.5
+    },
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 139.60000014305115
+    }
+   ],
+   "uses": [],
+   "hot": [
+    {
+     "name": "start (src/app/main.ts:47)",
+     "ms": 183.35999989509583
+    },
+    {
+     "name": "constructor (src/app/visit.ts:323)",
+     "ms": 129.8259997367859
+    },
+    {
+     "name": "constructor (src/view/view.ts:258)",
+     "ms": 90.20499992370605
+    },
+    {
+     "name": "constructor (src/view/stage.ts:822)",
+     "ms": 89.45299983024597
+    },
+    {
+     "name": "open (src/app/visit.ts:362)",
+     "ms": 50.61800003051758
+    },
+    {
+     "name": "resize (src/app/visit.ts:1712)",
+     "ms": 47.741000175476074
+    },
+    {
+     "name": "resize (src/view/stage.ts:2517)",
+     "ms": 47.21000003814697
+    },
+    {
+     "name": "constructor (src/app/edges/face.ts:116)",
+     "ms": 33.71199989318848
+    },
+    {
+     "name": "(no name) (src/app/main.ts:17)",
+     "ms": 33.71199989318848
+    },
+    {
+     "name": "makeFace (src/app/main.ts:63)",
+     "ms": 33.71199989318848
+    },
+    {
+     "name": "measure (src/app/frost/words.ts:105)",
+     "ms": 13.529999494552612
+    },
+    {
+     "name": "fill (src/app/frost/pane.ts:74)",
+     "ms": 12.753000020980835
+    },
+    {
+     "name": "constructor (src/app/edges/leaf.ts:46)",
+     "ms": 8.308000087738037
+    },
+    {
+     "name": "constructor (src/app/edges/about.ts:26)",
+     "ms": 8.308000087738037
+    },
+    {
+     "name": "constructor (src/app/edges/years.ts:89)",
+     "ms": 7.550999879837036
+    },
+    {
+     "name": "settle (src/app/edges/face.ts:166)",
+     "ms": 6.036999940872192
+    },
+    {
+     "name": "derivePlanet (src/core/planet/physics.ts:371)",
+     "ms": 5.735000133514404
+    },
+    {
+     "name": "versionsOf (src/view/objects/library.ts:197)",
+     "ms": 5.020999908447266
+    },
+    {
+     "name": "designedOr (src/view/objects/catalog.ts:149)",
+     "ms": 5.020999908447266
+    },
+    {
+     "name": "constructor (src/app/lights/light-field.ts:128)",
+     "ms": 4.531999826431274
+    },
+    {
+     "name": "constructor (src/app/lights/lamps.ts:258)",
+     "ms": 4.531999826431274
+    },
+    {
+     "name": "constructor (src/app/edges/strip.ts:103)",
+     "ms": 4.531999826431274
+    },
+    {
+     "name": "sort (src/view/objects/library.ts:199)",
+     "ms": 4.255999803543091
+    },
+    {
+     "name": "from (src/app/lights/light-field.ts:132)",
+     "ms": 3.7739999294281006
+    },
+    {
+     "name": "map (src/app/lights/light-field.ts:131)",
+     "ms": 3.7739999294281006
+    },
+    {
+     "name": "constructor (src/view/town.ts:403)",
+     "ms": 3.759999990463257
+    },
+    {
+     "name": "addTown (src/view/stage.ts:1197)",
+     "ms": 3.759999990463257
+    },
+    {
+     "name": "(no name) (src/app/visit.ts:185)",
+     "ms": 3.690000057220459
+    },
+    {
+     "name": "pointsOf (src/view/deck-tower.ts:95)",
+     "ms": 3.3370001316070557
+    },
+    {
+     "name": "map (src/view/deck-tower.ts:114)",
+     "ms": 3.3370001316070557
+    },
+    {
+     "name": "self getContext (three/build/three.module.js:16640)",
+     "ms": 70.69099998474121
+    },
+    {
+     "name": "self setSize (three/build/three.module.js:16939)",
+     "ms": 47.21000003814697
+    },
+    {
+     "name": "self (program)",
+     "ms": 24.639000177383423
+    },
+    {
+     "name": "self measure (src/app/frost/words.ts:105)",
+     "ms": 13.529999494552612
+    },
+    {
+     "name": "self place",
+     "ms": 8.861999988555908
+    },
+    {
+     "name": "self (no name)",
+     "ms": 7.729999542236328
+    }
+   ]
+  },
+  {
+   "step": "open",
+   "after": 383.2000000476837,
+   "ms": 57.299999952316284,
+   "isBehind": true,
+   "causes": [
+    {
+     "name": "visit.frame",
+     "ms": 24.100000143051147
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 13.599999904632568
+    },
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 11.599999904632568
+    },
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 4.5
+    },
+    {
+     "name": "visit.frame > face.update",
+     "ms": 2.299999952316284
+    }
+   ],
+   "uses": [],
+   "hot": [
+    {
+     "name": "frame (src/app/visit.ts:1758)",
+     "ms": 27.945000410079956
+    },
+    {
+     "name": "requestAnimationFrame (src/app/visit.ts:395)",
+     "ms": 27.945000410079956
+    },
+    {
+     "name": "pictureOf (src/app/frost/globe.ts:131)",
+     "ms": 22.431000232696533
+    },
+    {
+     "name": "step (src/view/work.ts:103)",
+     "ms": 22.431000232696533
+    },
+    {
+     "name": "piece (src/view/work.ts:163)",
+     "ms": 22.431000232696533
+    },
+    {
+     "name": "spend (src/view/work.ts:134)",
+     "ms": 22.431000232696533
+    },
+    {
+     "name": "making (src/app/frost/globe-picture.ts:122)",
+     "ms": 20.91200041770935
+    },
+    {
+     "name": "lookingAtGround (src/app/frost/globe-ground.ts:364)",
+     "ms": 13.845999956130981
+    },
+    {
+     "name": "light (src/app/frost/globe.ts:111)",
+     "ms": 10.618999719619751
+    },
+    {
+     "name": "take (src/app/frost/globe.ts:100)",
+     "ms": 10.618999719619751
+    },
+    {
+     "name": "then (src/app/frost/globe.ts:87)",
+     "ms": 10.618999719619751
+    },
+    {
+     "name": "castNet (src/app/frost/globe-ground.ts:206)",
+     "ms": 8.997999906539917
+    },
+    {
+     "name": "landHeight (src/view/terrain.ts:366)",
+     "ms": 5.257999897003174
+    },
+    {
+     "name": "gradedHeight (src/view/terrain.ts:847)",
+     "ms": 5.257999897003174
+    },
+    {
+     "name": "sample (src/view/terrain.ts:1094)",
+     "ms": 5.257999897003174
+    },
+    {
+     "name": "light (src/app/frost/globe-picture.ts:138)",
+     "ms": 3.7749998569488525
+    },
+    {
+     "name": "(no name) (src/view/clouds.ts:265)",
+     "ms": 2.9819998741149902
+    },
+    {
+     "name": "constructor (src/app/frost/globe-air.ts:95)",
+     "ms": 2.628000259399414
+    },
+    {
+     "name": "cratersUnder (src/app/frost/globe-craters.ts:31)",
+     "ms": 2.2639999389648438
+    },
+    {
+     "name": "update (src/app/edges/face.ts:209)",
+     "ms": 2.2339999675750732
+    },
+    {
+     "name": "follow (src/app/play/play-face.ts:91)",
+     "ms": 2.2339999675750732
+    },
+    {
+     "name": "swirls (src/view/clouds.ts:247)",
+     "ms": 2.200000047683716
+    },
+    {
+     "name": "constructor (src/app/frost/globe-picture.ts:89)",
+     "ms": 2.1630003452301025
+    },
+    {
+     "name": "lightByDay (src/app/frost/globe-picture.ts:144)",
+     "ms": 2.1549997329711914
+    },
+    {
+     "name": "self (program)",
+     "ms": 11.812999963760376
+    },
+    {
+     "name": "self light (src/app/frost/globe.ts:111)",
+     "ms": 6.843999862670898
+    },
+    {
+     "name": "self isLarge",
+     "ms": 3.0329999923706055
+    },
+    {
+     "name": "self landHeight (src/view/terrain.ts:366)",
+     "ms": 3.0139999389648438
+    },
+    {
+     "name": "self making (src/app/frost/globe-picture.ts:122)",
+     "ms": 2.2749998569488525
+    },
+    {
+     "name": "self (garbage collector)",
+     "ms": 2.19599986076355
+    }
+   ]
+  },
+  {
+   "step": "open",
+   "after": 484.59999990463257,
+   "ms": 189.60000014305115,
+   "isBehind": true,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 132.20000004768372
+    },
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 33.200000047683716
+    },
+    {
+     "name": "visit.frame",
+     "ms": 24.200000047683716
+    }
+   ],
+   "uses": [],
+   "hot": [
+    {
+     "name": "frame (src/app/visit.ts:1758)",
+     "ms": 23.950999975204468
+    },
+    {
+     "name": "requestAnimationFrame (src/app/visit.ts:1760)",
+     "ms": 23.950999975204468
+    },
+    {
+     "name": "pictureOf (src/app/frost/globe.ts:131)",
+     "ms": 23.649999856948853
+    },
+    {
+     "name": "step (src/view/work.ts:103)",
+     "ms": 23.649999856948853
+    },
+    {
+     "name": "piece (src/view/work.ts:163)",
+     "ms": 23.649999856948853
+    },
+    {
+     "name": "spend (src/view/work.ts:134)",
+     "ms": 23.649999856948853
+    },
+    {
+     "name": "making (src/app/frost/globe-picture.ts:122)",
+     "ms": 21.77900004386902
+    },
+    {
+     "name": "lookingAtGround (src/app/frost/globe-ground.ts:364)",
+     "ms": 16.08399987220764
+    },
+    {
+     "name": "castNet (src/app/frost/globe-ground.ts:206)",
+     "ms": 7.764999866485596
+    },
+    {
+     "name": "light (src/app/frost/globe.ts:111)",
+     "ms": 7.271000146865845
+    },
+    {
+     "name": "take (src/app/frost/globe.ts:100)",
+     "ms": 7.271000146865845
+    },
+    {
+     "name": "then (src/app/frost/globe.ts:87)",
+     "ms": 7.271000146865845
+    },
+    {
+     "name": "landHeight (src/view/terrain.ts:366)",
+     "ms": 6.277999639511108
+    },
+    {
+     "name": "light (src/app/frost/globe-picture.ts:138)",
+     "ms": 6.050000190734863
+    },
+    {
+     "name": "findSeaLevel (src/view/terrain.ts:298)",
+     "ms": 4.596999883651733
+    },
+    {
+     "name": "constructor (src/view/terrain.ts:237)",
+     "ms": 4.596999883651733
+    },
+    {
+     "name": "constructor (src/app/frost/globe-picture.ts:89)",
+     "ms": 2.812000036239624
+    },
+    {
+     "name": "gradedHeight (src/view/terrain.ts:847)",
+     "ms": 2.5299997329711914
+    },
+    {
+     "name": "sample (src/view/terrain.ts:1094)",
+     "ms": 2.5299997329711914
+    },
+    {
+     "name": "layersOf (src/app/frost/globe-picture.ts:307)",
+     "ms": 2.4089999198913574
+    },
+    {
+     "name": "self (program)",
+     "ms": 3.8529999256134033
+    },
+    {
+     "name": "self light (src/app/frost/globe-picture.ts:138)",
+     "ms": 3.128000259399414
+    },
+    {
+     "name": "self layersOf (src/app/frost/globe-picture.ts:307)",
+     "ms": 2.4089999198913574
+    },
+    {
+     "name": "self lookingAtGround (src/app/frost/globe-ground.ts:364)",
+     "ms": 2.369000196456909
+    }
+   ]
+  },
+  {
+   "step": "open",
+   "after": 703.2000000476837,
+   "ms": 128.59999990463257,
+   "isBehind": true,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 127.5
+    }
+   ],
+   "uses": [],
+   "hot": []
+  },
+  {
+   "step": "open",
+   "after": 5352.400000095367,
+   "ms": 75.79999995231628,
+   "isBehind": true,
+   "causes": [
+    {
+     "name": "view.setWorld",
+     "ms": 46.200000047683716
+    },
+    {
+     "name": "view.setWorld > stage.setWorld",
+     "ms": 7.299999475479126
+    },
+    {
+     "name": "unpack a message",
+     "ms": 6
+    },
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 4.5
+    },
+    {
+     "name": "script without a mark: Worker.onmessage",
+     "ms": 4.40000057220459
+    },
+    {
+     "name": "view.setWorld > stage.setWorld > stage.buildSpray",
+     "ms": 3.5
+    }
+   ],
+   "uses": [],
+   "hot": [
+    {
+     "name": "raiseLand (src/app/visit.ts:1234)",
+     "ms": 54.95699977874756
+    },
+    {
+     "name": "setWorld (src/view/view.ts:320)",
+     "ms": 54.36099982261658
+    },
+    {
+     "name": "prepare (src/view/terrain.ts:962)",
+     "ms": 33.263999938964844
+    },
+    {
+     "name": "coastAround (src/view/terrain.ts:1006)",
+     "ms": 24.33799982070923
+    },
+    {
+     "name": "setWorld (src/view/stage.ts:1335)",
+     "ms": 13.391999959945679
+    },
+    {
+     "name": "inland (src/view/terrain.ts:1039)",
+     "ms": 10.569999933242798
+    },
+    {
+     "name": "gradedHeight (src/view/terrain.ts:847)",
+     "ms": 9.94700002670288
+    },
+    {
+     "name": "gradeAround (src/view/terrain.ts:773)",
+     "ms": 7.028000116348267
+    },
+    {
+     "name": "landHeight (src/view/terrain.ts:366)",
+     "ms": 7.00600004196167
+    },
+    {
+     "name": "e.onmessage (src/app/jobs.ts:33)",
+     "ms": 4.8500001430511475
+    },
+    {
+     "name": "plainAt (src/view/terrain.ts:784)",
+     "ms": 4.5269999504089355
+    },
+    {
+     "name": "clearRun (src/view/view.ts:343)",
+     "ms": 3.760999917984009
+    },
+    {
+     "name": "setWorld (src/view/weather-map.ts:80)",
+     "ms": 3.751999855041504
+    },
+    {
+     "name": "constructor (src/view/terrain.ts:237)",
+     "ms": 3.180999994277954
+    },
+    {
+     "name": "findSeaLevel (src/view/terrain.ts:298)",
+     "ms": 3.114000082015991
+    },
+    {
+     "name": "sprayPlaces (src/view/spray.ts:19)",
+     "ms": 3.0899999141693115
+    },
+    {
+     "name": "buildSpray (src/view/stage.ts:2057)",
+     "ms": 3.0899999141693115
+    },
+    {
+     "name": "gradeAt (src/view/terrain.ts:856)",
+     "ms": 3.055999994277954
+    },
+    {
+     "name": "sourceTexture (src/view/weather-map.ts:140)",
+     "ms": 3.005999803543091
+    },
+    {
+     "name": "butteHeight (src/view/terrain.ts:917)",
+     "ms": 2.865999937057495
+    },
+    {
+     "name": "getReadyFor (src/view/stage.ts:1538)",
+     "ms": 2.813000202178955
+    },
+    {
+     "name": "sample (src/view/terrain.ts:1094)",
+     "ms": 2.4050002098083496
+    },
+    {
+     "name": "rangeHeight (src/view/terrain.ts:540)",
+     "ms": 2.2919998168945312
+    },
+    {
+     "name": "fillTables (src/view/stage.ts:488)",
+     "ms": 2.258999824523926
+    },
+    {
+     "name": "tablesTexture (src/view/stage.ts:478)",
+     "ms": 2.258999824523926
+    },
+    {
+     "name": "airOver (src/view/stage.ts:2409)",
+     "ms": 2.258999824523926
+    },
+    {
+     "name": "setStorm (src/view/stage.ts:2441)",
+     "ms": 2.258999824523926
+    },
+    {
+     "name": "value (src/view/noise.ts:48)",
+     "ms": 2.246999979019165
+    },
+    {
+     "name": "self (garbage collector)",
+     "ms": 10.881000280380249
+    },
+    {
+     "name": "self inland (src/view/terrain.ts:1039)",
+     "ms": 10.569999933242798
+    },
+    {
+     "name": "self (unknown)",
+     "ms": 7.666000604629517
+    },
+    {
+     "name": "self sourceTexture (src/view/weather-map.ts:140)",
+     "ms": 3.005999803543091
+    },
+    {
+     "name": "self gradedHeight (src/view/terrain.ts:847)",
+     "ms": 2.492000102996826
+    },
+    {
+     "name": "self gradeAt (src/view/terrain.ts:856)",
+     "ms": 2.305999994277954
+    }
+   ]
+  },
+  {
+   "step": "open",
+   "after": 7685.799999952316,
+   "ms": 70.60000014305115,
+   "isBehind": true,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 70.10000014305115
+    }
+   ],
+   "uses": [
+    {
+     "at": 7665.700000047684,
+     "name": "7631 letters into 0x822f",
+     "how": "4; true,true,true,true; 0: on|0|3,5126,false,12,0",
+     "isAhead": false
+    }
+   ],
+   "hot": [
+    {
+     "name": "self tick",
+     "ms": 2.6010000705718994
+    }
+   ]
+  },
+  {
+   "step": "open",
+   "after": 7756.400000095367,
+   "ms": 102.19999980926514,
+   "isBehind": true,
+   "causes": [
+    {
+     "name": "visit.frame > view.render > stage.render > card.bufferData",
+     "ms": 77.30000019073486
+    },
+    {
+     "name": "visit.frame > view.render > stage.render",
+     "ms": 14.90000033378601
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 7.299999237060547
+    }
+   ],
+   "uses": [
+    {
+     "at": 7665.700000047684,
+     "name": "7631 letters into 0x822f",
+     "how": "4; true,true,true,true; 0: on|0|3,5126,false,12,0",
+     "isAhead": false
+    },
+    {
+     "at": 7765.900000095367,
+     "name": "12377 letters into 0x881a",
+     "how": "4; true,true,true,true; 0: on|0|3,5126,false,12,0",
+     "isAhead": false
+    },
+    {
+     "at": 7766.799999952316,
+     "name": "18525 letters into 0x881a",
+     "how": "4; true,true,true,true; 0: on|0|3,5126,false,12,0",
+     "isAhead": false
+    },
+    {
+     "at": 7849.400000095367,
+     "name": "290310 letters BLOCK VENTS WETTED into 0x881a with 4 samples + 0x8cac with 4 samples",
+     "how": "4; true,true,true,true; 0: on|0|3,5126,false,12,0; 1: on|0|3,5122,true,6,0; 2: on|0|4,5121,true,4,0; 3: on|0|4,5121,true,4,0; 4: on|0|1,5126,false,4,0; 5: on|0|1,5126,false,4,0",
+     "isAhead": false
+    },
+    {
+     "at": 7850.400000095367,
+     "name": "107288 letters into 0x881a with 4 samples + 0x8cac with 4 samples",
+     "how": "4; true,true,true,true; 0: on|0|3,5126,false,12,0; 1: on|0|4,5121,true,4,0; 2: on|0|1,5126,false,4,0",
+     "isAhead": false
+    },
+    {
+     "at": 7851.400000095367,
+     "name": "107303 letters DEEP into 0x881a with 4 samples + 0x8cac with 4 samples",
+     "how": "4; true,true,true,true; 0: on|0|3,5126,false,12,0; 1: on|0|4,5121,true,4,0; 2: on|0|1,5126,false,4,0",
+     "isAhead": false
+    },
+    {
+     "at": 7852.5,
+     "name": "290342 letters DRY AFAR ALL_AFAR VENTS WETTED into 0x881a with 4 samples + 0x8cac with 4 samples",
+     "how": "4; true,true,true,true; 0: on|0|3,5126,false,12,0; 1: on|0|3,5122,true,6,0; 2: on|0|4,5121,true,4,0; 3: on|0|4,5121,true,4,0; 4: on|0|1,5126,false,4,0; 5: on|0|1,5126,false,4,0",
+     "isAhead": false
+    },
+    {
+     "at": 7854.400000095367,
+     "name": "290342 letters SEA AFAR ALL_AFAR VENTS WETTED into 0x881a with 4 samples + 0x8cac with 4 samples",
+     "how": "4; true,true,true,true; 0: on|0|3,5126,false,12,0; 1: on|0|3,5122,true,6,0; 2: on|0|4,5121,true,4,0; 3: on|0|4,5121,true,4,0; 4: on|0|1,5126,false,4,0; 5: on|0|1,5126,false,4,0",
+     "isAhead": false
+    },
+    {
+     "at": 7855.400000095367,
+     "name": "2276 letters into 0x881a with 4 samples + 0x8cac with 4 samples",
+     "how": "4; true,true,true,true mixed 32774,32774 773,1,0,1; 0: on|0|3,5126,false,12,0",
+     "isAhead": false
+    },
+    {
+     "at": 7855.599999904633,
+     "name": "294 letters into 0x881a with 4 samples + 0x8cac with 4 samples",
+     "how": "0; true,true,true,true mixed 32774,32774 1,1,1,1; 0: on|0|3,5126,false,12,0; 1: on|0|4,5126,false,16,0",
+     "isAhead": false
+    },
+    {
+     "at": 7855.799999952316,
+     "name": "5794 letters into 0x881a with 4 samples + 0x8cac with 4 samples",
+     "how": "4; true,true,true,true mixed 32774,32774 770,771,0,1; 0: on|0|2,5126,false,8,0; 1: on|1|4,5126,false,16,0; 2: on|1|4,5126,false,16,0; 3: on|1|4,5126,false,16,0; 4: on|1|4,5126,false,16,0; 5: on|1|4,5126,false,16,0; 6: on|1|4,5126,false,16,0",
+     "isAhead": false
+    },
+    {
+     "at": 7856.5,
+     "name": "94573 letters into 0x881a + 0x881a",
+     "how": "4; true,true,true,true; 0: on|0|3,5126,false,12,0",
+     "isAhead": false
+    },
+    {
+     "at": 7856.900000095367,
+     "name": "25790 letters into 0x881a + 0x81a6",
+     "how": "4; true,true,true,true; 0: on|0|3,5126,false,12,0",
+     "isAhead": false
+    },
+    {
+     "at": 7857.200000047684,
+     "name": "1285 letters into 0x881a",
+     "how": "4; true,true,true,true; 0: on|0|3,5126,false,12,0",
+     "isAhead": false
+    },
+    {
+     "at": 7857.400000095367,
+     "name": "653 letters into 0x881a",
+     "how": "4; true,true,true,true; 0: on|0|3,5126,false,12,0",
+     "isAhead": false
+    },
+    {
+     "at": 7857.700000047684,
+     "name": "2248 letters into 0x881a",
+     "how": "4; true,true,true,true; 0: on|0|3,5126,false,12,0",
+     "isAhead": false
+    },
+    {
+     "at": 7858,
+     "name": "10292 letters into 0x881a",
+     "how": "4; true,true,true,true; 0: on|0|3,5126,false,12,0",
+     "isAhead": false
+    },
+    {
+     "at": 7858,
+     "name": "1499 letters into the page",
+     "how": "4; true,true,true,true; 0: on|0|3,5126,false,12,0",
+     "isAhead": false
+    }
+   ],
+   "hot": [
+    {
+     "name": "render (src/view/stage.ts:3225)",
+     "ms": 101.81299996376038
+    },
+    {
+     "name": "render (src/view/view.ts:1348)",
+     "ms": 101.81299996376038
+    },
+    {
+     "name": "frame (src/app/visit.ts:1758)",
+     "ms": 101.81299996376038
+    },
+    {
+     "name": "requestAnimationFrame (src/app/visit.ts:1760)",
+     "ms": 101.81299996376038
+    },
+    {
+     "name": "each (src/view/stage.ts:3414)",
+     "ms": 89.24899983406067
+    },
+    {
+     "name": "each (src/view/stage.ts:3398)",
+     "ms": 89.24899983406067
+    },
+    {
+     "name": "readPages (src/view/stage.ts:1965)",
+     "ms": 8.145999908447266
+    },
+    {
+     "name": "isReady (src/view/programs.ts:102)",
+     "ms": 7.374000072479248
+    },
+    {
+     "name": "canDraw (src/view/stage.ts:1814)",
+     "ms": 7.374000072479248
+    },
+    {
+     "name": "canTake (src/view/stage.ts:1824)",
+     "ms": 7.374000072479248
+    },
+    {
+     "name": "find (src/view/stage.ts:1986)",
+     "ms": 7.374000072479248
+    },
+    {
+     "name": "choose (src/view/stage.ts:1980)",
+     "ms": 7.374000072479248
+    },
+    {
+     "name": "self (unknown)",
+     "ms": 80.27699971199036
+    },
+    {
+     "name": "self isReady (src/view/programs.ts:102)",
+     "ms": 7.374000072479248
+    },
+    {
+     "name": "self setProgram (three/build/three.module.js:18670)",
+     "ms": 4.663000106811523
+    },
+    {
+     "name": "self enableAttributeAndDivisor (three/build/three.module.js:2638)",
+     "ms": 3.1429998874664307
+    }
+   ]
+  },
+  {
+   "step": "open",
+   "after": 7869.299999952316,
+   "ms": 597.4000000953674,
+   "isBehind": true,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 589.8000001907349
+    }
+   ],
+   "uses": [
+    {
+     "at": 7765.900000095367,
+     "name": "12377 letters into 0x881a",
+     "how": "4; true,true,true,true; 0: on|0|3,5126,false,12,0",
+     "isAhead": false
+    },
+    {
+     "at": 7766.799999952316,
+     "name": "18525 letters into 0x881a",
+     "how": "4; true,true,true,true; 0: on|0|3,5126,false,12,0",
+     "isAhead": false
+    },
+    {
+     "at": 7849.400000095367,
+     "name": "290310 letters BLOCK VENTS WETTED into 0x881a with 4 samples + 0x8cac with 4 samples",
+     "how": "4; true,true,true,true; 0: on|0|3,5126,false,12,0; 1: on|0|3,5122,true,6,0; 2: on|0|4,5121,true,4,0; 3: on|0|4,5121,true,4,0; 4: on|0|1,5126,false,4,0; 5: on|0|1,5126,false,4,0",
+     "isAhead": false
+    },
+    {
+     "at": 7850.400000095367,
+     "name": "107288 letters into 0x881a with 4 samples + 0x8cac with 4 samples",
+     "how": "4; true,true,true,true; 0: on|0|3,5126,false,12,0; 1: on|0|4,5121,true,4,0; 2: on|0|1,5126,false,4,0",
+     "isAhead": false
+    },
+    {
+     "at": 7851.400000095367,
+     "name": "107303 letters DEEP into 0x881a with 4 samples + 0x8cac with 4 samples",
+     "how": "4; true,true,true,true; 0: on|0|3,5126,false,12,0; 1: on|0|4,5121,true,4,0; 2: on|0|1,5126,false,4,0",
+     "isAhead": false
+    },
+    {
+     "at": 7852.5,
+     "name": "290342 letters DRY AFAR ALL_AFAR VENTS WETTED into 0x881a with 4 samples + 0x8cac with 4 samples",
+     "how": "4; true,true,true,true; 0: on|0|3,5126,false,12,0; 1: on|0|3,5122,true,6,0; 2: on|0|4,5121,true,4,0; 3: on|0|4,5121,true,4,0; 4: on|0|1,5126,false,4,0; 5: on|0|1,5126,false,4,0",
+     "isAhead": false
+    },
+    {
+     "at": 7854.400000095367,
+     "name": "290342 letters SEA AFAR ALL_AFAR VENTS WETTED into 0x881a with 4 samples + 0x8cac with 4 samples",
+     "how": "4; true,true,true,true; 0: on|0|3,5126,false,12,0; 1: on|0|3,5122,true,6,0; 2: on|0|4,5121,true,4,0; 3: on|0|4,5121,true,4,0; 4: on|0|1,5126,false,4,0; 5: on|0|1,5126,false,4,0",
+     "isAhead": false
+    },
+    {
+     "at": 7855.400000095367,
+     "name": "2276 letters into 0x881a with 4 samples + 0x8cac with 4 samples",
+     "how": "4; true,true,true,true mixed 32774,32774 773,1,0,1; 0: on|0|3,5126,false,12,0",
+     "isAhead": false
+    },
+    {
+     "at": 7855.599999904633,
+     "name": "294 letters into 0x881a with 4 samples + 0x8cac with 4 samples",
+     "how": "0; true,true,true,true mixed 32774,32774 1,1,1,1; 0: on|0|3,5126,false,12,0; 1: on|0|4,5126,false,16,0",
+     "isAhead": false
+    },
+    {
+     "at": 7855.799999952316,
+     "name": "5794 letters into 0x881a with 4 samples + 0x8cac with 4 samples",
+     "how": "4; true,true,true,true mixed 32774,32774 770,771,0,1; 0: on|0|2,5126,false,8,0; 1: on|1|4,5126,false,16,0; 2: on|1|4,5126,false,16,0; 3: on|1|4,5126,false,16,0; 4: on|1|4,5126,false,16,0; 5: on|1|4,5126,false,16,0; 6: on|1|4,5126,false,16,0",
+     "isAhead": false
+    },
+    {
+     "at": 7856.5,
+     "name": "94573 letters into 0x881a + 0x881a",
+     "how": "4; true,true,true,true; 0: on|0|3,5126,false,12,0",
+     "isAhead": false
+    },
+    {
+     "at": 7856.900000095367,
+     "name": "25790 letters into 0x881a + 0x81a6",
+     "how": "4; true,true,true,true; 0: on|0|3,5126,false,12,0",
+     "isAhead": false
+    },
+    {
+     "at": 7857.200000047684,
+     "name": "1285 letters into 0x881a",
+     "how": "4; true,true,true,true; 0: on|0|3,5126,false,12,0",
+     "isAhead": false
+    },
+    {
+     "at": 7857.400000095367,
+     "name": "653 letters into 0x881a",
+     "how": "4; true,true,true,true; 0: on|0|3,5126,false,12,0",
+     "isAhead": false
+    },
+    {
+     "at": 7857.700000047684,
+     "name": "2248 letters into 0x881a",
+     "how": "4; true,true,true,true; 0: on|0|3,5126,false,12,0",
+     "isAhead": false
+    },
+    {
+     "at": 7858,
+     "name": "10292 letters into 0x881a",
+     "how": "4; true,true,true,true; 0: on|0|3,5126,false,12,0",
+     "isAhead": false
+    },
+    {
+     "at": 7858,
+     "name": "1499 letters into the page",
+     "how": "4; true,true,true,true; 0: on|0|3,5126,false,12,0",
+     "isAhead": false
+    }
+   ],
+   "hot": [
+    {
+     "name": "draw (src/view/stage.ts:2653)",
+     "ms": 23.35199999809265
+    },
+    {
+     "name": "render (src/view/stage.ts:3225)",
+     "ms": 23.35199999809265
+    },
+    {
+     "name": "render (src/view/view.ts:1348)",
+     "ms": 23.35199999809265
+    },
+    {
+     "name": "frame (src/app/visit.ts:1758)",
+     "ms": 23.35199999809265
+    },
+    {
+     "name": "requestAnimationFrame (src/app/visit.ts:1760)",
+     "ms": 23.35199999809265
+    },
+    {
+     "name": "self render (three/build/three.module.js:2117)",
+     "ms": 23.35199999809265
+    }
+   ]
+  },
+  {
+   "step": "open",
+   "after": 8519.5,
+   "ms": 491.5,
+   "isBehind": true,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 484.39999985694885
+    }
+   ],
+   "uses": [
+    {
+     "at": 8490.299999952316,
+     "name": "385 letters into 0x881a with 4 samples + 0x8cac with 4 samples",
+     "how": "0; true,true,true,true mixed 32774,32774 1,1,0,1; 0: on|0|3,5126,false,12,0; 1: on|0|4,5126,false,16,0; 2: on|0|3,5126,false,12,0",
+     "isAhead": false
+    }
+   ],
+   "hot": [
+    {
+     "name": "frame (src/app/visit.ts:1758)",
+     "ms": 5.552000045776367
+    },
+    {
+     "name": "requestAnimationFrame (src/app/visit.ts:1760)",
+     "ms": 5.552000045776367
+    },
+    {
+     "name": "render (src/view/stage.ts:3225)",
+     "ms": 5.358000040054321
+    },
+    {
+     "name": "render (src/view/view.ts:1348)",
+     "ms": 5.358000040054321
+    },
+    {
+     "name": "canTake (src/view/stage.ts:1824)",
+     "ms": 2.2929999828338623
+    },
+    {
+     "name": "find (src/view/stage.ts:1986)",
+     "ms": 2.2929999828338623
+    },
+    {
+     "name": "choose (src/view/stage.ts:1980)",
+     "ms": 2.2929999828338623
+    },
+    {
+     "name": "readPages (src/view/stage.ts:1965)",
+     "ms": 2.2929999828338623
+    }
+   ]
+  },
+  {
+   "step": "open",
+   "after": 9035.900000095367,
+   "ms": 187.69999980926514,
+   "isBehind": true,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 182.29999947547913
+    }
+   ],
+   "uses": [],
+   "hot": [
+    {
+     "name": "render (src/view/stage.ts:3225)",
+     "ms": 4.354999780654907
+    },
+    {
+     "name": "render (src/view/view.ts:1348)",
+     "ms": 4.354999780654907
+    },
+    {
+     "name": "frame (src/app/visit.ts:1758)",
+     "ms": 4.354999780654907
+    },
+    {
+     "name": "requestAnimationFrame (src/app/visit.ts:1760)",
+     "ms": 4.354999780654907
+    },
+    {
+     "name": "self (unknown)",
+     "ms": 2.252000093460083
+    }
+   ]
+  },
+  {
+   "step": "open",
+   "after": 9251.200000047684,
+   "ms": 275.09999990463257,
+   "isBehind": true,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 270.2000000476837
+    }
+   ],
+   "uses": [],
+   "hot": [
+    {
+     "name": "render (src/view/stage.ts:3225)",
+     "ms": 3.7730000019073486
+    },
+    {
+     "name": "render (src/view/view.ts:1348)",
+     "ms": 3.7730000019073486
+    },
+    {
+     "name": "frame (src/app/visit.ts:1758)",
+     "ms": 3.7730000019073486
+    },
+    {
+     "name": "requestAnimationFrame (src/app/visit.ts:1760)",
+     "ms": 3.7730000019073486
+    },
+    {
+     "name": "find (src/view/stage.ts:1986)",
+     "ms": 2.259999990463257
+    },
+    {
+     "name": "choose (src/view/stage.ts:1980)",
+     "ms": 2.259999990463257
+    },
+    {
+     "name": "readPages (src/view/stage.ts:1965)",
+     "ms": 2.259999990463257
+    },
+    {
+     "name": "self (unknown)",
+     "ms": 3.003999948501587
+    }
+   ]
+  },
+  {
+   "step": "open",
+   "after": 9552.200000047684,
+   "ms": 1336,
+   "isBehind": true,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 1332
+    }
+   ],
+   "uses": [],
+   "hot": [
+    {
+     "name": "requestAnimationFrame (src/app/visit.ts:1760)",
+     "ms": 4.079999923706055
+    },
+    {
+     "name": "render (src/view/stage.ts:3225)",
+     "ms": 3.81499981880188
+    },
+    {
+     "name": "render (src/view/view.ts:1348)",
+     "ms": 3.81499981880188
+    },
+    {
+     "name": "frame (src/app/visit.ts:1758)",
+     "ms": 3.81499981880188
+    },
+    {
+     "name": "find (src/view/stage.ts:1986)",
+     "ms": 2.2649998664855957
+    },
+    {
+     "name": "choose (src/view/stage.ts:1980)",
+     "ms": 2.2649998664855957
+    },
+    {
+     "name": "readPages (src/view/stage.ts:1965)",
+     "ms": 2.2649998664855957
+    }
+   ]
+  },
+  {
+   "step": "open",
+   "after": 10984.799999952316,
+   "ms": 500.2999999523163,
+   "isBehind": true,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 496.5
+    }
+   ],
+   "uses": [],
+   "hot": [
+    {
+     "name": "render (src/view/view.ts:1348)",
+     "ms": 3.190999984741211
+    },
+    {
+     "name": "frame (src/app/visit.ts:1758)",
+     "ms": 3.190999984741211
+    },
+    {
+     "name": "requestAnimationFrame (src/app/visit.ts:1760)",
+     "ms": 3.190999984741211
+    },
+    {
+     "name": "render (src/view/stage.ts:3225)",
+     "ms": 3.004000186920166
+    },
+    {
+     "name": "readPages (src/view/stage.ts:1965)",
+     "ms": 2.25600004196167
+    }
+   ]
+  },
+  {
+   "step": "open",
+   "after": 11519,
+   "ms": 124.70000004768372,
+   "isBehind": true,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 119.80000042915344
+    }
+   ],
+   "uses": [],
+   "hot": [
+    {
+     "name": "render (src/view/stage.ts:3225)",
+     "ms": 3.636000156402588
+    },
+    {
+     "name": "render (src/view/view.ts:1348)",
+     "ms": 3.636000156402588
+    },
+    {
+     "name": "frame (src/app/visit.ts:1758)",
+     "ms": 3.636000156402588
+    },
+    {
+     "name": "requestAnimationFrame (src/app/visit.ts:1760)",
+     "ms": 3.636000156402588
+    },
+    {
+     "name": "self (unknown)",
+     "ms": 3.6100001335144043
+    }
+   ]
+  },
+  {
+   "step": "open",
+   "after": 11851.700000047684,
+   "ms": 1866.8999998569489,
+   "isBehind": true,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 1866.5999999046326
+    }
+   ],
+   "uses": [
+    {
+     "at": 11823.5,
+     "name": "290323 letters SEA AFAR VENTS WETTED into 0x881a with 4 samples + 0x8cac with 4 samples",
+     "how": "4; true,true,true,true; 0: on|0|3,5126,false,12,0; 1: on|0|3,5122,true,6,0; 2: on|0|4,5121,true,4,0; 3: on|0|4,5121,true,4,0; 4: on|0|1,5126,false,4,0; 5: on|0|1,5126,false,4,0",
+     "isAhead": true
+    }
+   ],
+   "hot": []
+  },
+  {
+   "step": "open",
+   "after": 13852.400000095367,
+   "ms": 183.19999980926514,
+   "isBehind": true,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 183
+    }
+   ],
+   "uses": [
+    {
+     "at": 13826.299999952316,
+     "name": "290852 letters PAGE DRY VENTS main=drawSkin into 0x8058 + 0x8058",
+     "how": "4; true,true,true,true; 0: on|0|3,5126,false,12,0; 1: on|0|3,5122,true,6,0; 2: on|0|4,5121,true,4,0; 3: on|0|4,5121,true,4,0; 4: on|0|1,5126,false,4,0; 5: on|0|1,5126,false,4,0",
+     "isAhead": true
+    }
+   ],
+   "hot": []
+  },
+  {
+   "step": "open",
+   "after": 14102.400000095367,
+   "ms": 259.5,
+   "isBehind": true,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 259.40000009536743
+    }
+   ],
+   "uses": [
+    {
+     "at": 14058.400000095367,
+     "name": "53931 letters into 0x881a",
+     "how": "4; true,true,true,true; 0: on|0|3,5126,false,12,0",
+     "isAhead": true
+    }
+   ],
+   "hot": []
+  },
+  {
+   "step": "open",
+   "after": 14418,
+   "ms": 106.09999990463257,
+   "isBehind": true,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 106
+    }
+   ],
+   "uses": [
+    {
+     "at": 14395.5,
+     "name": "27917 letters into 0x881a",
+     "how": "4; true,true,true,true; 0: on|0|3,5126,false,12,0",
+     "isAhead": true
+    }
+   ],
+   "hot": []
+  },
+  {
+   "step": "open",
+   "after": 14735.900000095367,
+   "ms": 372.5,
+   "isBehind": true,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 372.2000000476837
+    }
+   ],
+   "uses": [
+    {
+     "at": 14709.599999904633,
+     "name": "146381 letters AFAR VENTS WETTED into 0x881a with 4 samples + 0x8cac with 4 samples",
+     "how": "4; true,true,true,true; 0: on|0|3,5126,false,12,0; 1: on|0|3,5122,true,6,0; 2: on|0|4,5121,true,4,0; 3: on|0|4,5121,true,4,0; 4: on|0|1,5126,false,4,0; 5: on|0|1,5126,false,4,0",
+     "isAhead": true
+    }
+   ],
+   "hot": []
+  },
+  {
+   "step": "open",
+   "after": 15169.099999904633,
+   "ms": 277.5,
+   "isBehind": true,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 277.39999985694885
+    }
+   ],
+   "uses": [
+    {
+     "at": 15142.799999952316,
+     "name": "146366 letters VENTS WETTED into 0x881a with 4 samples + 0x8cac with 4 samples",
+     "how": "4; true,true,true,true; 0: on|0|3,5126,false,12,0; 1: on|0|3,5122,true,6,0; 2: on|0|4,5121,true,4,0; 3: on|0|4,5121,true,4,0; 4: on|0|1,5126,false,4,0; 5: on|0|1,5126,false,4,0",
+     "isAhead": true
+    }
+   ],
+   "hot": []
+  },
+  {
+   "step": "open",
+   "after": 15651.099999904633,
+   "ms": 101.30000019073486,
+   "isBehind": true,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 100.90000009536743
+    }
+   ],
+   "uses": [
+    {
+     "at": 15563.200000047684,
+     "name": "146381 letters FINE VENTS WETTED into 0x881a with 4 samples + 0x8cac with 4 samples",
+     "how": "4; true,true,true,true; 0: on|0|3,5126,false,12,0; 1: on|0|3,5122,true,6,0; 2: on|0|4,5123,true,8,0; 3: on|0|4,5123,true,8,0; 4: on|0|1,5126,false,4,0; 5: on|0|1,5126,false,4,0",
+     "isAhead": true
+    },
+    {
+     "at": 15626.299999952316,
+     "name": "290338 letters SEA FINE AFAR VENTS WETTED into 0x881a with 4 samples + 0x8cac with 4 samples",
+     "how": "4; true,true,true,true; 0: on|0|3,5126,false,12,0; 1: on|0|3,5122,true,6,0; 2: on|0|4,5123,true,8,0; 3: on|0|4,5123,true,8,0; 4: on|0|1,5126,false,4,0; 5: on|0|1,5126,false,4,0",
+     "isAhead": true
+    }
+   ],
+   "hot": []
+  },
+  {
+   "step": "open",
+   "after": 15819,
+   "ms": 110.79999995231628,
+   "isBehind": true,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 110.59999990463257
+    }
+   ],
+   "uses": [
+    {
+     "at": 15784.799999952316,
+     "name": "107303 letters FINE into 0x881a with 4 samples + 0x8cac with 4 samples",
+     "how": "4; true,true,true,true; 0: on|0|3,5126,false,12,0; 1: on|0|4,5123,true,8,0; 2: on|0|1,5126,false,4,0",
+     "isAhead": true
+    }
+   ],
+   "hot": []
+  },
+  {
+   "step": "open",
+   "after": 16118,
+   "ms": 689.5999999046326,
+   "isBehind": true,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 689.2999999523163
+    }
+   ],
+   "uses": [
+    {
+     "at": 16006.599999904633,
+     "name": "177 letters into 0x8229 + 0x81a6",
+     "how": "4; true,true,true,true; 0: on|0|3,5126,false,12,0; 1: on|0|4,5121,true,4,0; 2: on|1|4,5126,false,16,0; 3: on|1|4,5126,false,64,0; 4: on|1|4,5126,false,64,16; 5: on|1|4,5126,false,64,32; 6: on|1|4,5126,false,64,48; 7: on|0|4,5120,true,4,0; 8: on|0|4,5126,false,16,0; 9: on|0|4,5121,false,4,0; 10: on|1|4,5126,false,32,0; 11: on|1|4,5126,false,32,16",
+     "isAhead": true
+    },
+    {
+     "at": 16090.900000095367,
+     "name": "155939 letters WETTED= into 0x881a with 4 samples + 0x8cac with 4 samples",
+     "how": "4; true,true,true,true; 0: on|0|3,5126,false,12,0; 1: on|0|4,5120,true,4,0; 2: on|0|4,5121,true,4,0; 3: on|0|4,5121,true,4,0; 4: on|1|4,5126,false,64,0; 5: on|1|4,5126,false,64,16; 6: on|1|4,5126,false,64,32; 7: on|1|4,5126,false,64,48; 8: on|1|4,5126,false,16,0; 9: on|0|4,5126,false,16,0; 10: on|0|4,5121,false,4,0; 11: on|1|4,5126,false,32,0; 12: on|1|4,5126,false,32,16",
+     "isAhead": true
+    }
+   ],
+   "hot": []
+  },
+  {
+   "step": "open",
+   "after": 16869.099999904633,
+   "ms": 214.70000004768372,
+   "isBehind": true,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 214.5
+    }
+   ],
+   "uses": [
+    {
+     "at": 16842.299999952316,
+     "name": "155969 letters FILM TORN WETTED= into 0x881a with 4 samples + 0x8cac with 4 samples",
+     "how": "4; true,true,true,true mixed 32774,32774 1,771,1,771; 0: on|0|3,5126,false,12,0; 1: on|0|4,5120,true,4,0; 2: on|0|4,5121,true,4,0; 3: on|0|4,5121,true,4,0; 4: on|1|4,5126,false,64,0; 5: on|1|4,5126,false,64,16; 6: on|1|4,5126,false,64,32; 7: on|1|4,5126,false,64,48; 8: on|1|4,5126,false,16,0; 9: on|0|4,5126,false,16,0; 10: on|0|4,5121,false,4,0; 11: on|1|4,5126,false,32,0; 12: on|1|4,5126,false,32,16",
+     "isAhead": true
+    }
+   ],
+   "hot": []
+  },
+  {
+   "step": "open",
+   "after": 17151.099999904633,
+   "ms": 480.30000019073486,
+   "isBehind": true,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 480.10000014305115
+    }
+   ],
+   "uses": [
+    {
+     "at": 17116.599999904633,
+     "name": "155971 letters BAR=NEAR TORN WETTED= into 0x881a with 4 samples + 0x8cac with 4 samples",
+     "how": "4; true,true,true,true; 0: on|0|3,5126,false,12,0; 1: on|0|4,5120,true,4,0; 2: on|0|4,5121,true,4,0; 3: on|0|4,5121,true,4,0; 4: on|1|4,5126,false,64,0; 5: on|1|4,5126,false,64,16; 6: on|1|4,5126,false,64,32; 7: on|1|4,5126,false,64,48; 8: on|1|4,5126,false,16,0; 9: on|0|4,5126,false,16,0; 10: on|0|4,5121,false,4,0; 11: on|1|4,5126,false,32,0; 12: on|1|4,5126,false,32,16",
+     "isAhead": true
+    }
+   ],
+   "hot": []
+  },
+  {
+   "step": "open",
+   "after": 17684.799999952316,
+   "ms": 522.9000000953674,
+   "isBehind": true,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 522.7000000476837
+    }
+   ],
+   "uses": [
+    {
+     "at": 17666.299999952316,
+     "name": "155970 letters BAR=FAR TORN WETTED= into 0x881a + 0x81a6",
+     "how": "4; true,true,true,true mixed 32774,32774 1,771,1,771; 0: on|0|3,5126,false,12,0; 1: on|0|4,5120,true,4,0; 2: on|0|4,5121,true,4,0; 3: on|0|4,5121,true,4,0; 4: on|1|4,5126,false,64,0; 5: on|1|4,5126,false,64,16; 6: on|1|4,5126,false,64,32; 7: on|1|4,5126,false,64,48; 8: on|1|4,5126,false,16,0; 9: on|0|4,5126,false,16,0; 10: on|0|4,5121,false,4,0; 11: on|1|4,5126,false,32,0; 12: on|1|4,5126,false,32,16",
+     "isAhead": true
+    }
+   ],
+   "hot": []
+  },
+  {
+   "step": "open",
+   "after": 18268.099999904633,
+   "ms": 616.7000000476837,
+   "isBehind": true,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 616.5
+    }
+   ],
+   "uses": [
+    {
+     "at": 18238.099999904633,
+     "name": "155956 letters HOSTED WETTED= into 0x881a with 4 samples + 0x8cac with 4 samples",
+     "how": "4; true,true,true,true; 0: on|0|3,5126,false,12,0; 1: on|0|4,5120,true,4,0; 2: on|0|4,5121,true,4,0; 3: on|0|4,5121,true,4,0; 4: on|1|4,5126,false,64,0; 5: on|1|4,5126,false,64,16; 6: on|1|4,5126,false,64,32; 7: on|1|4,5126,false,64,48; 8: on|1|4,5126,false,16,0; 10: on|0|4,5121,false,4,0; 11: on|1|4,5126,false,32,0; 12: on|1|4,5126,false,32,16",
+     "isAhead": true
+    }
+   ],
+   "hot": []
+  },
+  {
+   "step": "open",
+   "after": 18952.299999952316,
+   "ms": 452,
+   "isBehind": true,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 451.7999999523163
+    }
+   ],
+   "uses": [
+    {
+     "at": 18915.200000047684,
+     "name": "155988 letters BAR=NEAR TORN HOSTED WETTED= into 0x881a with 4 samples + 0x8cac with 4 samples",
+     "how": "4; true,true,true,true; 0: on|0|3,5126,false,12,0; 1: on|0|4,5120,true,4,0; 2: on|0|4,5121,true,4,0; 3: on|0|4,5121,true,4,0; 4: on|1|4,5126,false,64,0; 5: on|1|4,5126,false,64,16; 6: on|1|4,5126,false,64,32; 7: on|1|4,5126,false,64,48; 8: on|1|4,5126,false,16,0; 10: on|0|4,5121,false,4,0; 11: on|1|4,5126,false,32,0; 12: on|1|4,5126,false,32,16",
+     "isAhead": true
+    }
+   ],
+   "hot": []
+  },
+  {
+   "step": "open",
+   "after": 19452.400000095367,
+   "ms": 495.5,
+   "isBehind": true,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 495.40000009536743
+    }
+   ],
+   "uses": [
+    {
+     "at": 19433.900000095367,
+     "name": "155987 letters BAR=FAR TORN HOSTED WETTED= into 0x881a + 0x81a6",
+     "how": "4; true,true,true,true mixed 32774,32774 1,771,1,771; 0: on|0|3,5126,false,12,0; 1: on|0|4,5120,true,4,0; 2: on|0|4,5121,true,4,0; 3: on|0|4,5121,true,4,0; 4: on|1|4,5126,false,64,0; 5: on|1|4,5126,false,64,16; 6: on|1|4,5126,false,64,32; 7: on|1|4,5126,false,64,48; 8: on|1|4,5126,false,16,0; 10: on|0|4,5121,false,4,0; 11: on|1|4,5126,false,32,0; 12: on|1|4,5126,false,32,16",
+     "isAhead": true
+    }
+   ],
+   "hot": []
+  },
+  {
+   "step": "open",
+   "after": 21018.900000095367,
+   "ms": 104.79999995231628,
+   "isBehind": true,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 104.60000014305115
+    }
+   ],
+   "uses": [
+    {
+     "at": 20930.700000047684,
+     "name": "1558 letters into 0x881a",
+     "how": "4; true,true,true,true mixed 32774,32774 1,1,1,1; 0: on|0|2,5126,false,8,0; 1: on|1|4,5126,false,16,0; 2: on|1|4,5126,false,16,0",
+     "isAhead": true
+    },
+    {
+     "at": 20972.400000095367,
+     "name": "764 letters into 0x881a with 4 samples + 0x8cac with 4 samples",
+     "how": "4; true,true,true,true mixed 32774,32774 1,771,1,771; 0: on|0|2,5126,false,8,0; 1: on|1|4,5126,false,16,0; 2: on|1|4,5126,false,16,0",
+     "isAhead": true
+    }
+   ],
+   "hot": []
+  },
+  {
+   "step": "open",
+   "after": 21183.599999904633,
+   "ms": 105,
+   "isBehind": true,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 104.79999995231628
+    }
+   ],
+   "uses": [
+    {
+     "at": 21152.299999952316,
+     "name": "764 letters into 0x881a with 4 samples + 0x8cac with 4 samples",
+     "how": "4; true,true,true,true mixed 32774,32774 1,771,1,771; 0: on|0|2,5126,false,8,0; 1: on|1|4,5126,false,16,0; 2: on|1|4,5126,false,16,0",
+     "isAhead": true
+    }
+   ],
+   "hot": []
+  },
+  {
+   "step": "open",
+   "after": 21401.5,
+   "ms": 584,
+   "isBehind": true,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 583.9000000953674
+    }
+   ],
+   "uses": [
+    {
+     "at": 21320.700000047684,
+     "name": "2742 letters into 0x881a + 0x81a6",
+     "how": "4; true,true,true,true; 0: on|0|3,5126,false,12,0",
+     "isAhead": true
+    },
+    {
+     "at": 21373.099999904633,
+     "name": "155954 letters TORN WETTED= into 0x881a with 4 samples + 0x8cac with 4 samples",
+     "how": "4; true,true,true,true; 0: on|0|3,5126,false,12,0; 1: on|0|4,5120,true,4,0; 2: on|0|4,5121,true,4,0; 3: on|0|4,5121,true,4,0; 4: on|1|4,5126,false,64,0; 5: on|1|4,5126,false,64,16; 6: on|1|4,5126,false,64,32; 7: on|1|4,5126,false,64,48; 8: on|1|4,5126,false,16,0; 9: on|0|4,5126,false,16,0; 10: on|0|4,5121,false,4,0; 11: on|1|4,5126,false,32,0; 12: on|1|4,5126,false,32,16",
+     "isAhead": true
+    }
+   ],
+   "hot": []
+  },
+  {
+   "step": "open",
+   "after": 22035.599999904633,
+   "ms": 560.6000001430511,
+   "isBehind": true,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 560.2999999523163
+    }
+   ],
+   "uses": [
+    {
+     "at": 22018.200000047684,
+     "name": "290308 letters DRY VENTS WETTED into 0x881a with 4 samples + 0x8cac with 4 samples",
+     "how": "4; true,true,true,true; 0: on|0|3,5126,false,12,0; 1: on|0|3,5122,true,6,0; 2: on|0|4,5121,true,4,0; 3: on|0|4,5121,true,4,0; 4: on|0|1,5126,false,4,0; 5: on|0|1,5126,false,4,0",
+     "isAhead": true
+    }
+   ],
+   "hot": []
+  },
+  {
+   "step": "open",
+   "after": 22651.400000095367,
+   "ms": 631.0999999046326,
+   "isBehind": true,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 630.9000000953674
+    }
+   ],
+   "uses": [
+    {
+     "at": 22632,
+     "name": "290323 letters DRY AFAR VENTS WETTED into 0x881a with 4 samples + 0x8cac with 4 samples",
+     "how": "4; true,true,true,true; 0: on|0|3,5126,false,12,0; 1: on|0|3,5122,true,6,0; 2: on|0|4,5121,true,4,0; 3: on|0|4,5121,true,4,0; 4: on|0|1,5126,false,4,0; 5: on|0|1,5126,false,4,0",
+     "isAhead": true
+    }
+   ],
+   "hot": []
+  },
+  {
+   "step": "open",
+   "after": 23535.5,
+   "ms": 52.200000047683716,
+   "isBehind": true,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 51.90000009536743
+    }
+   ],
+   "uses": [
+    {
+     "at": 23516.900000095367,
+     "name": "2413 letters into 0x881a + 0x81a6",
+     "how": "4; true,true,true,true mixed 32774,32774 1,771,1,771; 0: on|0|3,5126,false,12,0",
+     "isAhead": true
+    }
+   ],
+   "hot": []
+  },
+  {
+   "step": "open",
+   "after": 25434.299999952316,
+   "ms": 63.10000014305115,
+   "isBehind": false,
+   "causes": [
+    {
+     "name": "visit.frame > stage.warmUp > stage.askForEyes",
+     "ms": 57.700000047683716
+    },
+    {
+     "name": "programs.work > programs.send",
+     "ms": 4.300000190734863
+    }
+   ],
+   "uses": [],
+   "hot": [
+    {
+     "name": "warmUp (src/view/stage.ts:1560)",
+     "ms": 55.75
+    },
+    {
+     "name": "frame (src/app/visit.ts:1758)",
+     "ms": 55.75
+    },
+    {
+     "name": "requestAnimationFrame (src/app/visit.ts:1760)",
+     "ms": 55.75
+    },
+    {
+     "name": "askForEyes (src/view/stage.ts:1600)",
+     "ms": 54.943000078201294
+    },
+    {
+     "name": "wornBy (src/view/eyes/eyes.ts:289)",
+     "ms": 53.87700009346008
+    },
+    {
+     "name": "foreseen (src/view/eyes/eyes.ts:285)",
+     "ms": 53.87700009346008
+    },
+    {
+     "name": "drawer (src/view/eyes/eyes.ts:322)",
+     "ms": 46.3270001411438
+    },
+    {
+     "name": "pruned (src/view/eyes/prune.ts:62)",
+     "ms": 39.305999994277954
+    },
+    {
+     "name": "HeatSight (src/view/eyes/eyes.ts:116)",
+     "ms": 28.973000049591064
+    },
+    {
+     "name": "piecesOf (src/view/eyes/prune.ts:28)",
+     "ms": 27.545999765396118
+    },
+    {
+     "name": "withMain (src/view/eyes/shaders.ts:32)",
+     "ms": 23.430000066757202
+    },
+    {
+     "name": "(no name) (src/view/eyes/heat-sight.ts:196)",
+     "ms": 23.430000066757202
+    },
+    {
+     "name": "constructor (src/view/eyes/heat-sight.ts:245)",
+     "ms": 23.430000066757202
+    },
+    {
+     "name": "(no name) (src/view/eyes/ground-sight.ts:50)",
+     "ms": 11.348000049591064
+    },
+    {
+     "name": "hz (src/view/eyes/ground-sight.ts:49)",
+     "ms": 11.348000049591064
+    },
+    {
+     "name": "GroundSight (src/view/eyes/eyes.ts:118)",
+     "ms": 11.348000049591064
+    },
+    {
+     "name": "wordsIn (src/view/eyes/prune.ts:10)",
+     "ms": 10.579000234603882
+    },
+    {
+     "name": "end (src/view/eyes/prune.ts:32)",
+     "ms": 10.579000234603882
+    },
+    {
+     "name": "groundFragment (src/view/eyes/ground-shaders.ts:440)",
+     "ms": 7.557000160217285
+    },
+    {
+     "name": "wornFor (src/view/eyes/eyes.ts:306)",
+     "ms": 7.549999952316284
+    },
+    {
+     "name": "inside (src/view/eyes/eyes.ts:291)",
+     "ms": 7.549999952316284
+    },
+    {
+     "name": "raft (src/view/objects/rafts.ts:431)",
+     "ms": 5.301999807357788
+    },
+    {
+     "name": "objectModel (src/view/objects/catalog.ts:282)",
+     "ms": 5.301999807357788
+    },
+    {
+     "name": "from (src/view/eyes/stores-sight.ts:415)",
+     "ms": 5.301999807357788
+    },
+    {
+     "name": "draws (src/view/eyes/stores-sight.ts:414)",
+     "ms": 5.301999807357788
+    },
+    {
+     "name": "deckOf (src/view/eyes/stores-sight.ts:407)",
+     "ms": 5.301999807357788
+    },
+    {
+     "name": "materialFor (src/view/eyes/stores-sight.ts:390)",
+     "ms": 5.301999807357788
+    },
+    {
+     "name": "(no name) (src/view/eyes/stores-sight.ts:198)",
+     "ms": 5.2829999923706055
+    },
+    {
+     "name": "constructor (src/view/eyes/stores-sight.ts:219)",
+     "ms": 5.2829999923706055
+    },
+    {
+     "name": "StoresSight (src/view/eyes/eyes.ts:117)",
+     "ms": 5.2829999923706055
+    },
+    {
+     "name": "self piecesOf (src/view/eyes/prune.ts:28)",
+     "ms": 14.364999532699585
+    },
+    {
+     "name": "self pruned (src/view/eyes/prune.ts:62)",
+     "ms": 11.760000228881836
+    },
+    {
+     "name": "self wordsIn (src/view/eyes/prune.ts:10)",
+     "ms": 8.319000244140625
+    },
+    {
+     "name": "self HeatSight (src/view/eyes/eyes.ts:116)",
+     "ms": 5.542999982833862
+    },
+    {
+     "name": "self RegExp: [A-Za-z_]\\w*",
+     "ms": 2.259999990463257
+    }
+   ]
+  }
+ ],
+ "answers": [],
+ "largest": [
+  {
+   "name": "140 x 140 x 768 of 0x8058",
+   "count": 2,
+   "bytes": 120422400
+  },
+  {
+   "name": "2268 x 1290 of 0x881a",
+   "count": 5,
+   "bytes": 117028800
+  },
+  {
+   "name": "2268 x 1290 of 0x881a with 4 samples",
+   "count": 1,
+   "bytes": 93623040
+  },
+  {
+   "name": "4096 x 4096 of 0x81a6",
+   "count": 1,
+   "bytes": 67108864
+  },
+  {
+   "name": "2268 x 1290 of 0x8cac with 4 samples",
+   "count": 1,
+   "bytes": 46811520
+  },
+  {
+   "name": "4096 x 2048 of 0x822f",
+   "count": 1,
+   "bytes": 44739242.666666664
+  },
+  {
+   "name": "1134 x 645 of 0x881a",
+   "count": 4,
+   "bytes": 23405760
+  },
+  {
+   "name": "4096 x 4096 of 0x8229",
+   "count": 1,
+   "bytes": 16777216
+  },
+  {
+   "name": "1024 x 1024 of 0x881a",
+   "count": 2,
+   "bytes": 16777216
+  },
+  {
+   "name": "2268 x 1290 of 0x8cac",
+   "count": 1,
+   "bytes": 11702880
+  },
+  {
+   "name": "2268 x 1290 of 0x81a6",
+   "count": 1,
+   "bytes": 11702880
+  },
+  {
+   "name": "2048 x 1024 of 0x81a6",
+   "count": 1,
+   "bytes": 8388608
+  }
+ ],
+ "troubles": [],
+ "uses": [
+  {
+   "at": 7665.700000047684,
+   "name": "7631 letters into 0x822f",
+   "how": "4; true,true,true,true; 0: on|0|3,5126,false,12,0",
+   "isAhead": false,
+   "step": "open"
+  },
+  {
+   "at": 7765.900000095367,
+   "name": "12377 letters into 0x881a",
+   "how": "4; true,true,true,true; 0: on|0|3,5126,false,12,0",
+   "isAhead": false,
+   "step": "open"
+  },
+  {
+   "at": 7766.799999952316,
+   "name": "18525 letters into 0x881a",
+   "how": "4; true,true,true,true; 0: on|0|3,5126,false,12,0",
+   "isAhead": false,
+   "step": "open"
+  },
+  {
+   "at": 7849.400000095367,
+   "name": "290310 letters BLOCK VENTS WETTED into 0x881a with 4 samples + 0x8cac with 4 samples",
+   "how": "4; true,true,true,true; 0: on|0|3,5126,false,12,0; 1: on|0|3,5122,true,6,0; 2: on|0|4,5121,true,4,0; 3: on|0|4,5121,true,4,0; 4: on|0|1,5126,false,4,0; 5: on|0|1,5126,false,4,0",
+   "isAhead": false,
+   "step": "open"
+  },
+  {
+   "at": 7850.400000095367,
+   "name": "107288 letters into 0x881a with 4 samples + 0x8cac with 4 samples",
+   "how": "4; true,true,true,true; 0: on|0|3,5126,false,12,0; 1: on|0|4,5121,true,4,0; 2: on|0|1,5126,false,4,0",
+   "isAhead": false,
+   "step": "open"
+  },
+  {
+   "at": 7851.400000095367,
+   "name": "107303 letters DEEP into 0x881a with 4 samples + 0x8cac with 4 samples",
+   "how": "4; true,true,true,true; 0: on|0|3,5126,false,12,0; 1: on|0|4,5121,true,4,0; 2: on|0|1,5126,false,4,0",
+   "isAhead": false,
+   "step": "open"
+  },
+  {
+   "at": 7852.5,
+   "name": "290342 letters DRY AFAR ALL_AFAR VENTS WETTED into 0x881a with 4 samples + 0x8cac with 4 samples",
+   "how": "4; true,true,true,true; 0: on|0|3,5126,false,12,0; 1: on|0|3,5122,true,6,0; 2: on|0|4,5121,true,4,0; 3: on|0|4,5121,true,4,0; 4: on|0|1,5126,false,4,0; 5: on|0|1,5126,false,4,0",
+   "isAhead": false,
+   "step": "open"
+  },
+  {
+   "at": 7854.400000095367,
+   "name": "290342 letters SEA AFAR ALL_AFAR VENTS WETTED into 0x881a with 4 samples + 0x8cac with 4 samples",
+   "how": "4; true,true,true,true; 0: on|0|3,5126,false,12,0; 1: on|0|3,5122,true,6,0; 2: on|0|4,5121,true,4,0; 3: on|0|4,5121,true,4,0; 4: on|0|1,5126,false,4,0; 5: on|0|1,5126,false,4,0",
+   "isAhead": false,
+   "step": "open"
+  },
+  {
+   "at": 7855.400000095367,
+   "name": "2276 letters into 0x881a with 4 samples + 0x8cac with 4 samples",
+   "how": "4; true,true,true,true mixed 32774,32774 773,1,0,1; 0: on|0|3,5126,false,12,0",
+   "isAhead": false,
+   "step": "open"
+  },
+  {
+   "at": 7855.599999904633,
+   "name": "294 letters into 0x881a with 4 samples + 0x8cac with 4 samples",
+   "how": "0; true,true,true,true mixed 32774,32774 1,1,1,1; 0: on|0|3,5126,false,12,0; 1: on|0|4,5126,false,16,0",
+   "isAhead": false,
+   "step": "open"
+  },
+  {
+   "at": 7855.799999952316,
+   "name": "5794 letters into 0x881a with 4 samples + 0x8cac with 4 samples",
+   "how": "4; true,true,true,true mixed 32774,32774 770,771,0,1; 0: on|0|2,5126,false,8,0; 1: on|1|4,5126,false,16,0; 2: on|1|4,5126,false,16,0; 3: on|1|4,5126,false,16,0; 4: on|1|4,5126,false,16,0; 5: on|1|4,5126,false,16,0; 6: on|1|4,5126,false,16,0",
+   "isAhead": false,
+   "step": "open"
+  },
+  {
+   "at": 7856.5,
+   "name": "94573 letters into 0x881a + 0x881a",
+   "how": "4; true,true,true,true; 0: on|0|3,5126,false,12,0",
+   "isAhead": false,
+   "step": "open"
+  },
+  {
+   "at": 7856.900000095367,
+   "name": "25790 letters into 0x881a + 0x81a6",
+   "how": "4; true,true,true,true; 0: on|0|3,5126,false,12,0",
+   "isAhead": false,
+   "step": "open"
+  },
+  {
+   "at": 7857.200000047684,
+   "name": "1285 letters into 0x881a",
+   "how": "4; true,true,true,true; 0: on|0|3,5126,false,12,0",
+   "isAhead": false,
+   "step": "open"
+  },
+  {
+   "at": 7857.400000095367,
+   "name": "653 letters into 0x881a",
+   "how": "4; true,true,true,true; 0: on|0|3,5126,false,12,0",
+   "isAhead": false,
+   "step": "open"
+  },
+  {
+   "at": 7857.700000047684,
+   "name": "2248 letters into 0x881a",
+   "how": "4; true,true,true,true; 0: on|0|3,5126,false,12,0",
+   "isAhead": false,
+   "step": "open"
+  },
+  {
+   "at": 7858,
+   "name": "10292 letters into 0x881a",
+   "how": "4; true,true,true,true; 0: on|0|3,5126,false,12,0",
+   "isAhead": false,
+   "step": "open"
+  },
+  {
+   "at": 7858,
+   "name": "1499 letters into the page",
+   "how": "4; true,true,true,true; 0: on|0|3,5126,false,12,0",
+   "isAhead": false,
+   "step": "open"
+  },
+  {
+   "at": 8490.299999952316,
+   "name": "385 letters into 0x881a with 4 samples + 0x8cac with 4 samples",
+   "how": "0; true,true,true,true mixed 32774,32774 1,1,0,1; 0: on|0|3,5126,false,12,0; 1: on|0|4,5126,false,16,0; 2: on|0|3,5126,false,12,0",
+   "isAhead": false,
+   "step": "open"
+  },
+  {
+   "at": 11823.5,
+   "name": "290323 letters SEA AFAR VENTS WETTED into 0x881a with 4 samples + 0x8cac with 4 samples",
+   "how": "4; true,true,true,true; 0: on|0|3,5126,false,12,0; 1: on|0|3,5122,true,6,0; 2: on|0|4,5121,true,4,0; 3: on|0|4,5121,true,4,0; 4: on|0|1,5126,false,4,0; 5: on|0|1,5126,false,4,0",
+   "isAhead": true,
+   "step": "open"
+  },
+  {
+   "at": 13826.299999952316,
+   "name": "290852 letters PAGE DRY VENTS main=drawSkin into 0x8058 + 0x8058",
+   "how": "4; true,true,true,true; 0: on|0|3,5126,false,12,0; 1: on|0|3,5122,true,6,0; 2: on|0|4,5121,true,4,0; 3: on|0|4,5121,true,4,0; 4: on|0|1,5126,false,4,0; 5: on|0|1,5126,false,4,0",
+   "isAhead": true,
+   "step": "open"
+  },
+  {
+   "at": 14058.400000095367,
+   "name": "53931 letters into 0x881a",
+   "how": "4; true,true,true,true; 0: on|0|3,5126,false,12,0",
+   "isAhead": true,
+   "step": "open"
+  },
+  {
+   "at": 14395.5,
+   "name": "27917 letters into 0x881a",
+   "how": "4; true,true,true,true; 0: on|0|3,5126,false,12,0",
+   "isAhead": true,
+   "step": "open"
+  },
+  {
+   "at": 14553.400000095367,
+   "name": "3818 letters into 0x881a",
+   "how": "4; true,true,true,true mixed 32774,32775 0,1,0,1; 0: on|0|2,5126,false,8,0; 1: on|1|3,5126,false,12,0",
+   "isAhead": true,
+   "step": "open"
+  },
+  {
+   "at": 14595,
+   "name": "4756 letters into 0x881a",
+   "how": "4; true,true,true,true mixed 32774,32774 1,771,0,771; 0: on|0|2,5126,false,8,0; 1: on|1|4,5126,false,16,0; 2: on|1|4,5126,false,16,0",
+   "isAhead": true,
+   "step": "open"
+  },
+  {
+   "at": 14709.599999904633,
+   "name": "146381 letters AFAR VENTS WETTED into 0x881a with 4 samples + 0x8cac with 4 samples",
+   "how": "4; true,true,true,true; 0: on|0|3,5126,false,12,0; 1: on|0|3,5122,true,6,0; 2: on|0|4,5121,true,4,0; 3: on|0|4,5121,true,4,0; 4: on|0|1,5126,false,4,0; 5: on|0|1,5126,false,4,0",
+   "isAhead": true,
+   "step": "open"
+  },
+  {
+   "at": 15142.799999952316,
+   "name": "146366 letters VENTS WETTED into 0x881a with 4 samples + 0x8cac with 4 samples",
+   "how": "4; true,true,true,true; 0: on|0|3,5126,false,12,0; 1: on|0|3,5122,true,6,0; 2: on|0|4,5121,true,4,0; 3: on|0|4,5121,true,4,0; 4: on|0|1,5126,false,4,0; 5: on|0|1,5126,false,4,0",
+   "isAhead": true,
+   "step": "open"
+  },
+  {
+   "at": 15563.200000047684,
+   "name": "146381 letters FINE VENTS WETTED into 0x881a with 4 samples + 0x8cac with 4 samples",
+   "how": "4; true,true,true,true; 0: on|0|3,5126,false,12,0; 1: on|0|3,5122,true,6,0; 2: on|0|4,5123,true,8,0; 3: on|0|4,5123,true,8,0; 4: on|0|1,5126,false,4,0; 5: on|0|1,5126,false,4,0",
+   "isAhead": true,
+   "step": "open"
+  },
+  {
+   "at": 15626.299999952316,
+   "name": "290338 letters SEA FINE AFAR VENTS WETTED into 0x881a with 4 samples + 0x8cac with 4 samples",
+   "how": "4; true,true,true,true; 0: on|0|3,5126,false,12,0; 1: on|0|3,5122,true,6,0; 2: on|0|4,5123,true,8,0; 3: on|0|4,5123,true,8,0; 4: on|0|1,5126,false,4,0; 5: on|0|1,5126,false,4,0",
+   "isAhead": true,
+   "step": "open"
+  },
+  {
+   "at": 15784.799999952316,
+   "name": "107303 letters FINE into 0x881a with 4 samples + 0x8cac with 4 samples",
+   "how": "4; true,true,true,true; 0: on|0|3,5126,false,12,0; 1: on|0|4,5123,true,8,0; 2: on|0|1,5126,false,4,0",
+   "isAhead": true,
+   "step": "open"
+  },
+  {
+   "at": 15954,
+   "name": "177 letters into 0x8229 + 0x81a6",
+   "how": "4; true,true,true,true; 0: on|0|3,5126,false,12,0; 1: on|0|4,5121,true,4,0; 2: on|0|1,5126,false,4,0",
+   "isAhead": true,
+   "step": "open"
+  },
+  {
+   "at": 16006.599999904633,
+   "name": "177 letters into 0x8229 + 0x81a6",
+   "how": "4; true,true,true,true; 0: on|0|3,5126,false,12,0; 1: on|0|4,5121,true,4,0; 2: on|1|4,5126,false,16,0; 3: on|1|4,5126,false,64,0; 4: on|1|4,5126,false,64,16; 5: on|1|4,5126,false,64,32; 6: on|1|4,5126,false,64,48; 7: on|0|4,5120,true,4,0; 8: on|0|4,5126,false,16,0; 9: on|0|4,5121,false,4,0; 10: on|1|4,5126,false,32,0; 11: on|1|4,5126,false,32,16",
+   "isAhead": true,
+   "step": "open"
+  },
+  {
+   "at": 16090.900000095367,
+   "name": "155939 letters WETTED= into 0x881a with 4 samples + 0x8cac with 4 samples",
+   "how": "4; true,true,true,true; 0: on|0|3,5126,false,12,0; 1: on|0|4,5120,true,4,0; 2: on|0|4,5121,true,4,0; 3: on|0|4,5121,true,4,0; 4: on|1|4,5126,false,64,0; 5: on|1|4,5126,false,64,16; 6: on|1|4,5126,false,64,32; 7: on|1|4,5126,false,64,48; 8: on|1|4,5126,false,16,0; 9: on|0|4,5126,false,16,0; 10: on|0|4,5121,false,4,0; 11: on|1|4,5126,false,32,0; 12: on|1|4,5126,false,32,16",
+   "isAhead": true,
+   "step": "open"
+  },
+  {
+   "at": 16842.299999952316,
+   "name": "155969 letters FILM TORN WETTED= into 0x881a with 4 samples + 0x8cac with 4 samples",
+   "how": "4; true,true,true,true mixed 32774,32774 1,771,1,771; 0: on|0|3,5126,false,12,0; 1: on|0|4,5120,true,4,0; 2: on|0|4,5121,true,4,0; 3: on|0|4,5121,true,4,0; 4: on|1|4,5126,false,64,0; 5: on|1|4,5126,false,64,16; 6: on|1|4,5126,false,64,32; 7: on|1|4,5126,false,64,48; 8: on|1|4,5126,false,16,0; 9: on|0|4,5126,false,16,0; 10: on|0|4,5121,false,4,0; 11: on|1|4,5126,false,32,0; 12: on|1|4,5126,false,32,16",
+   "isAhead": true,
+   "step": "open"
+  },
+  {
+   "at": 17116.599999904633,
+   "name": "155971 letters BAR=NEAR TORN WETTED= into 0x881a with 4 samples + 0x8cac with 4 samples",
+   "how": "4; true,true,true,true; 0: on|0|3,5126,false,12,0; 1: on|0|4,5120,true,4,0; 2: on|0|4,5121,true,4,0; 3: on|0|4,5121,true,4,0; 4: on|1|4,5126,false,64,0; 5: on|1|4,5126,false,64,16; 6: on|1|4,5126,false,64,32; 7: on|1|4,5126,false,64,48; 8: on|1|4,5126,false,16,0; 9: on|0|4,5126,false,16,0; 10: on|0|4,5121,false,4,0; 11: on|1|4,5126,false,32,0; 12: on|1|4,5126,false,32,16",
+   "isAhead": true,
+   "step": "open"
+  },
+  {
+   "at": 17666.299999952316,
+   "name": "155970 letters BAR=FAR TORN WETTED= into 0x881a + 0x81a6",
+   "how": "4; true,true,true,true mixed 32774,32774 1,771,1,771; 0: on|0|3,5126,false,12,0; 1: on|0|4,5120,true,4,0; 2: on|0|4,5121,true,4,0; 3: on|0|4,5121,true,4,0; 4: on|1|4,5126,false,64,0; 5: on|1|4,5126,false,64,16; 6: on|1|4,5126,false,64,32; 7: on|1|4,5126,false,64,48; 8: on|1|4,5126,false,16,0; 9: on|0|4,5126,false,16,0; 10: on|0|4,5121,false,4,0; 11: on|1|4,5126,false,32,0; 12: on|1|4,5126,false,32,16",
+   "isAhead": true,
+   "step": "open"
+  },
+  {
+   "at": 18238.099999904633,
+   "name": "155956 letters HOSTED WETTED= into 0x881a with 4 samples + 0x8cac with 4 samples",
+   "how": "4; true,true,true,true; 0: on|0|3,5126,false,12,0; 1: on|0|4,5120,true,4,0; 2: on|0|4,5121,true,4,0; 3: on|0|4,5121,true,4,0; 4: on|1|4,5126,false,64,0; 5: on|1|4,5126,false,64,16; 6: on|1|4,5126,false,64,32; 7: on|1|4,5126,false,64,48; 8: on|1|4,5126,false,16,0; 10: on|0|4,5121,false,4,0; 11: on|1|4,5126,false,32,0; 12: on|1|4,5126,false,32,16",
+   "isAhead": true,
+   "step": "open"
+  },
+  {
+   "at": 18915.200000047684,
+   "name": "155988 letters BAR=NEAR TORN HOSTED WETTED= into 0x881a with 4 samples + 0x8cac with 4 samples",
+   "how": "4; true,true,true,true; 0: on|0|3,5126,false,12,0; 1: on|0|4,5120,true,4,0; 2: on|0|4,5121,true,4,0; 3: on|0|4,5121,true,4,0; 4: on|1|4,5126,false,64,0; 5: on|1|4,5126,false,64,16; 6: on|1|4,5126,false,64,32; 7: on|1|4,5126,false,64,48; 8: on|1|4,5126,false,16,0; 10: on|0|4,5121,false,4,0; 11: on|1|4,5126,false,32,0; 12: on|1|4,5126,false,32,16",
+   "isAhead": true,
+   "step": "open"
+  },
+  {
+   "at": 19433.900000095367,
+   "name": "155987 letters BAR=FAR TORN HOSTED WETTED= into 0x881a + 0x81a6",
+   "how": "4; true,true,true,true mixed 32774,32774 1,771,1,771; 0: on|0|3,5126,false,12,0; 1: on|0|4,5120,true,4,0; 2: on|0|4,5121,true,4,0; 3: on|0|4,5121,true,4,0; 4: on|1|4,5126,false,64,0; 5: on|1|4,5126,false,64,16; 6: on|1|4,5126,false,64,32; 7: on|1|4,5126,false,64,48; 8: on|1|4,5126,false,16,0; 10: on|0|4,5121,false,4,0; 11: on|1|4,5126,false,32,0; 12: on|1|4,5126,false,32,16",
+   "isAhead": true,
+   "step": "open"
+  },
+  {
+   "at": 19973.400000095367,
+   "name": "26869 letters HEAPED TILE=1024 into 0x881a",
+   "how": "4; true,true,true,true mixed 32774,32774 1,1,1,1; 0: on|0|2,5126,false,8,0; 1: on|1|4,5126,false,16,0; 2: on|1|4,5126,false,16,0; 3: on|1|4,5126,false,16,0",
+   "isAhead": true,
+   "step": "open"
+  },
+  {
+   "at": 20036.299999952316,
+   "name": "26900 letters SWEPT EVER TILE=1024 CLEARS into 0x881a",
+   "how": "4; true,true,true,true mixed 32774,32774 0,768,0,1; 0: on|0|2,5126,false,8,0; 1: on|1|4,5126,false,16,0; 2: on|1|4,5126,false,16,0; 3: on|1|4,5126,false,16,0",
+   "isAhead": true,
+   "step": "open"
+  },
+  {
+   "at": 20078.299999952316,
+   "name": "26852 letters TILE=1024 into 0x881a",
+   "how": "4; true,true,true,true mixed 32774,32774 1,1,1,1; 0: on|0|2,5126,false,8,0; 1: on|1|4,5126,false,16,0; 2: on|1|4,5126,false,16,0; 3: on|1|4,5126,false,16,0",
+   "isAhead": true,
+   "step": "open"
+  },
+  {
+   "at": 20203.5,
+   "name": "26869 letters THAWED TILE=1024 into 0x881a",
+   "how": "4; true,true,true,true mixed 32774,32774 1,1,1,1; 0: on|0|2,5126,false,8,0; 1: on|1|4,5126,false,16,0; 2: on|1|4,5126,false,16,0; 3: on|1|4,5126,false,16,0",
+   "isAhead": true,
+   "step": "open"
+  },
+  {
+   "at": 20234.599999904633,
+   "name": "26885 letters SWEPT TILE=1024 CLEARS into 0x881a",
+   "how": "4; true,true,true,true mixed 32774,32774 0,768,0,1; 0: on|0|2,5126,false,8,0; 1: on|1|4,5126,false,16,0; 2: on|1|4,5126,false,16,0; 3: on|1|4,5126,false,16,0",
+   "isAhead": true,
+   "step": "open"
+  },
+  {
+   "at": 20276.200000047684,
+   "name": "26868 letters SWEPT TILE=1024 into 0x881a",
+   "how": "4; true,true,true,true mixed 32776,32776 1,1,1,1; 0: on|0|2,5126,false,8,0; 1: on|1|4,5126,false,16,0; 2: on|1|4,5126,false,16,0; 3: on|1|4,5126,false,16,0",
+   "isAhead": true,
+   "step": "open"
+  },
+  {
+   "at": 20317.599999904633,
+   "name": "26884 letters WAYS TILE=1024 CLEARS into 0x881a",
+   "how": "4; true,true,true,true mixed 32774,32774 0,768,0,1; 0: on|0|2,5126,false,8,0; 1: on|1|4,5126,false,16,0; 2: on|1|4,5126,false,16,0; 3: on|1|4,5126,false,16,0",
+   "isAhead": true,
+   "step": "open"
+  },
+  {
+   "at": 20369.400000095367,
+   "name": "26867 letters WAYS TILE=1024 into 0x881a",
+   "how": "4; true,true,true,true mixed 32776,32776 1,1,1,1; 0: on|0|2,5126,false,8,0; 1: on|1|4,5126,false,16,0; 2: on|1|4,5126,false,16,0; 3: on|1|4,5126,false,16,0",
+   "isAhead": true,
+   "step": "open"
+  },
+  {
+   "at": 20422.200000047684,
+   "name": "26866 letters PAD TILE=1024 into 0x881a",
+   "how": "4; true,true,true,true mixed 32774,32774 1,1,1,1; 0: on|0|2,5126,false,8,0; 1: on|1|4,5126,false,16,0; 2: on|1|4,5126,false,16,0; 3: on|1|4,5126,false,16,0",
+   "isAhead": true,
+   "step": "open"
+  },
+  {
+   "at": 20463.799999952316,
+   "name": "26870 letters CONTACT TILE=1024 into 0x881a",
+   "how": "4; true,true,true,true mixed 32774,32774 1,1,1,1; 0: on|0|2,5126,false,8,0; 1: on|1|4,5126,false,16,0; 2: on|1|4,5126,false,16,0; 3: on|1|4,5126,false,16,0",
+   "isAhead": true,
+   "step": "open"
+  },
+  {
+   "at": 20515.900000095367,
+   "name": "26886 letters CONTACT CLOSE TILE=1024 into 0x881a",
+   "how": "4; true,true,true,true mixed 32774,32774 1,1,1,1; 0: on|0|2,5126,false,8,0; 1: on|1|4,5126,false,16,0; 2: on|1|4,5126,false,16,0; 3: on|1|4,5126,false,16,0",
+   "isAhead": true,
+   "step": "open"
+  },
+  {
+   "at": 20557.599999904633,
+   "name": "26888 letters CONTACT PRESSED TILE=1024 into 0x881a",
+   "how": "4; true,true,true,true mixed 32774,32774 1,1,1,1; 0: on|0|2,5126,false,8,0; 1: on|1|4,5126,false,16,0; 2: on|1|4,5126,false,16,0; 3: on|1|4,5126,false,16,0",
+   "isAhead": true,
+   "step": "open"
+  },
+  {
+   "at": 20598.700000047684,
+   "name": "26888 letters CONTACT VISITED TILE=1024 into 0x881a",
+   "how": "4; true,true,true,true mixed 32776,32776 1,1,1,1; 0: on|0|2,5126,false,8,0; 1: on|1|4,5126,false,16,0; 2: on|1|4,5126,false,16,0; 3: on|1|4,5126,false,16,0",
+   "isAhead": true,
+   "step": "open"
+  },
+  {
+   "at": 20640.299999952316,
+   "name": "26903 letters CONTACT CLOSE TILE=1024 CLEARS into 0x881a",
+   "how": "4; true,true,true,true mixed 32774,32774 0,768,0,1; 0: on|0|2,5126,false,8,0; 1: on|1|4,5126,false,16,0; 2: on|1|4,5126,false,16,0; 3: on|1|4,5126,false,16,0",
+   "isAhead": true,
+   "step": "open"
+  },
+  {
+   "at": 20681.700000047684,
+   "name": "26884 letters BOWL TILE=1024 CLEARS into 0x881a",
+   "how": "4; true,true,true,true mixed 32774,32774 0,768,0,1; 0: on|0|2,5126,false,8,0; 1: on|1|4,5126,false,16,0; 2: on|1|4,5126,false,16,0; 3: on|1|4,5126,false,16,0",
+   "isAhead": true,
+   "step": "open"
+  },
+  {
+   "at": 20733.099999904633,
+   "name": "26867 letters BOWL TILE=1024 into 0x881a",
+   "how": "4; true,true,true,true mixed 32774,32774 1,1,1,1; 0: on|0|2,5126,false,8,0; 1: on|1|4,5126,false,16,0; 2: on|1|4,5126,false,16,0; 3: on|1|4,5126,false,16,0",
+   "isAhead": true,
+   "step": "open"
+  },
+  {
+   "at": 20775,
+   "name": "26882 letters BOWL WORN TILE=1024 into 0x881a",
+   "how": "4; true,true,true,true mixed 32776,32776 1,1,1,1; 0: on|0|2,5126,false,8,0; 1: on|1|4,5126,false,16,0; 2: on|1|4,5126,false,16,0; 3: on|1|4,5126,false,16,0",
+   "isAhead": true,
+   "step": "open"
+  },
+  {
+   "at": 20816.599999904633,
+   "name": "26867 letters SILL TILE=1024 into 0x881a",
+   "how": "4; true,true,true,true mixed 32774,32774 1,1,1,1; 0: on|0|2,5126,false,8,0; 1: on|1|4,5126,false,16,0; 2: on|1|4,5126,false,16,0; 3: on|1|4,5126,false,16,0",
+   "isAhead": true,
+   "step": "open"
+  },
+  {
+   "at": 20858,
+   "name": "26884 letters SILL TILE=1024 LIMITS into 0x881a",
+   "how": "4; true,true,true,true mixed 32775,32775 1,1,1,1; 0: on|0|2,5126,false,8,0; 1: on|1|4,5126,false,16,0; 2: on|1|4,5126,false,16,0; 3: on|1|4,5126,false,16,0",
+   "isAhead": true,
+   "step": "open"
+  },
+  {
+   "at": 20889.099999904633,
+   "name": "26905 letters CONTACT INDOORS TILE=1024 LIMITS into 0x881a",
+   "how": "4; true,true,true,true mixed 32775,32775 1,1,1,1; 0: on|0|2,5126,false,8,0; 1: on|1|4,5126,false,16,0; 2: on|1|4,5126,false,16,0; 3: on|1|4,5126,false,16,0",
+   "isAhead": true,
+   "step": "open"
+  },
+  {
+   "at": 20930.700000047684,
+   "name": "1558 letters into 0x881a",
+   "how": "4; true,true,true,true mixed 32774,32774 1,1,1,1; 0: on|0|2,5126,false,8,0; 1: on|1|4,5126,false,16,0; 2: on|1|4,5126,false,16,0",
+   "isAhead": true,
+   "step": "open"
+  },
+  {
+   "at": 20972.400000095367,
+   "name": "764 letters into 0x881a with 4 samples + 0x8cac with 4 samples",
+   "how": "4; true,true,true,true mixed 32774,32774 1,771,1,771; 0: on|0|2,5126,false,8,0; 1: on|1|4,5126,false,16,0; 2: on|1|4,5126,false,16,0",
+   "isAhead": true,
+   "step": "open"
+  },
+  {
+   "at": 21152.299999952316,
+   "name": "764 letters into 0x881a with 4 samples + 0x8cac with 4 samples",
+   "how": "4; true,true,true,true mixed 32774,32774 1,771,1,771; 0: on|0|2,5126,false,8,0; 1: on|1|4,5126,false,16,0; 2: on|1|4,5126,false,16,0",
+   "isAhead": true,
+   "step": "open"
+  },
+  {
+   "at": 21320.700000047684,
+   "name": "2742 letters into 0x881a + 0x81a6",
+   "how": "4; true,true,true,true; 0: on|0|3,5126,false,12,0",
+   "isAhead": true,
+   "step": "open"
+  },
+  {
+   "at": 21373.099999904633,
+   "name": "155954 letters TORN WETTED= into 0x881a with 4 samples + 0x8cac with 4 samples",
+   "how": "4; true,true,true,true; 0: on|0|3,5126,false,12,0; 1: on|0|4,5120,true,4,0; 2: on|0|4,5121,true,4,0; 3: on|0|4,5121,true,4,0; 4: on|1|4,5126,false,64,0; 5: on|1|4,5126,false,64,16; 6: on|1|4,5126,false,64,32; 7: on|1|4,5126,false,64,48; 8: on|1|4,5126,false,16,0; 9: on|0|4,5126,false,16,0; 10: on|0|4,5121,false,4,0; 11: on|1|4,5126,false,32,0; 12: on|1|4,5126,false,32,16",
+   "isAhead": true,
+   "step": "open"
+  },
+  {
+   "at": 22018.200000047684,
+   "name": "290308 letters DRY VENTS WETTED into 0x881a with 4 samples + 0x8cac with 4 samples",
+   "how": "4; true,true,true,true; 0: on|0|3,5126,false,12,0; 1: on|0|3,5122,true,6,0; 2: on|0|4,5121,true,4,0; 3: on|0|4,5121,true,4,0; 4: on|0|1,5126,false,4,0; 5: on|0|1,5126,false,4,0",
+   "isAhead": true,
+   "step": "open"
+  },
+  {
+   "at": 22632,
+   "name": "290323 letters DRY AFAR VENTS WETTED into 0x881a with 4 samples + 0x8cac with 4 samples",
+   "how": "4; true,true,true,true; 0: on|0|3,5126,false,12,0; 1: on|0|3,5122,true,6,0; 2: on|0|4,5121,true,4,0; 3: on|0|4,5121,true,4,0; 4: on|0|1,5126,false,4,0; 5: on|0|1,5126,false,4,0",
+   "isAhead": true,
+   "step": "open"
+  },
+  {
+   "at": 23319.700000047684,
+   "name": "290323 letters DRY FINE VENTS WETTED into 0x881a with 4 samples + 0x8cac with 4 samples",
+   "how": "4; true,true,true,true; 0: on|0|3,5126,false,12,0; 1: on|0|3,5122,true,6,0; 2: on|0|4,5123,true,8,0; 3: on|0|4,5123,true,8,0; 4: on|0|1,5126,false,4,0; 5: on|0|1,5126,false,4,0",
+   "isAhead": true,
+   "step": "open"
+  },
+  {
+   "at": 23372,
+   "name": "1591 letters into 0x881a + 0x81a6",
+   "how": "4; true,true,true,true mixed 32774,32774 1,771,1,771; 0: on|0|3,5126,false,12,0",
+   "isAhead": true,
+   "step": "open"
+  },
+  {
+   "at": 23516.900000095367,
+   "name": "2413 letters into 0x881a + 0x81a6",
+   "how": "4; true,true,true,true mixed 32774,32774 1,771,1,771; 0: on|0|3,5126,false,12,0",
+   "isAhead": true,
+   "step": "open"
+  },
+  {
+   "at": 23611.400000095367,
+   "name": "1591 letters into 0x881a + 0x81a6",
+   "how": "4; true,true,true,true mixed 32774,32774 1,771,1,771; 0: on|0|3,5126,false,12,0",
+   "isAhead": true,
+   "step": "open"
+  },
+  {
+   "at": 23695.599999904633,
+   "name": "6487 letters into 0x881a",
+   "how": "4; true,true,true,true; 0: on|0|3,5126,false,12,0",
+   "isAhead": true,
+   "step": "open"
+  }
+ ],
+ "shown": [
+  1798447595229.684,
+  1798447595663.0051,
+  1798447595679.6702,
+  1798447595896.328,
+  1798447595912.995,
+  1798447595929.6602,
+  1798447596046.323,
+  1798447596062.988,
+  1798447596079.655,
+  1798447596096.321,
+  1798447596112.987,
+  1798447596129.6538,
+  1798447596146.32,
+  1798447596162.986,
+  1798447596179.6511,
+  1798447596196.3179,
+  1798447596212.9841,
+  1798447596229.65,
+  1798447596246.317,
+  1798447596262.981,
+  1798447596279.648,
+  1798447596296.315,
+  1798447596312.981,
+  1798447596329.646,
+  1798447596346.313,
+  1798447596362.979,
+  1798447596379.646,
+  1798447596396.312,
+  1798447596412.977,
+  1798447596429.6428,
+  1798447596446.309,
+  1798447596462.976,
+  1798447596479.6418,
+  1798447596496.307,
+  1798447596512.974,
+  1798447596529.64,
+  1798447596546.305,
+  1798447596562.9731,
+  1798447596579.638,
+  1798447596596.304,
+  1798447596612.9702,
+  1798447596629.637,
+  1798447596646.303,
+  1798447596662.969,
+  1798447596679.635,
+  1798447596696.301,
+  1798447596712.9668,
+  1798447596729.634,
+  1798447596746.299,
+  1798447596779.632,
+  1798447596762.9658,
+  1798447596796.297,
+  1798447596812.9639,
+  1798447596829.63,
+  1798447596846.2961,
+  1798447596862.962,
+  1798447596879.628,
+  1798447596896.2942,
+  1798447596912.96,
+  1798447596929.626,
+  1798447596946.2932,
+  1798447596962.959,
+  1798447596979.625,
+  1798447596996.291,
+  1798447597012.957,
+  1798447597029.624,
+  1798447597046.289,
+  1798447597062.956,
+  1798447597079.622,
+  1798447597096.288,
+  1798447597112.9539,
+  1798447597129.62,
+  1798447597146.2861,
+  1798447597162.952,
+  1798447597179.618,
+  1798447597196.2832,
+  1798447597212.951,
+  1798447597229.6172,
+  1798447597246.282,
+  1798447597262.949,
+  1798447597279.615,
+  1798447597296.279,
+  1798447597312.947,
+  1798447597329.613,
+  1798447597346.28,
+  1798447597362.945,
+  1798447597379.611,
+  1798447597412.944,
+  1798447597396.2769,
+  1798447597429.61,
+  1798447597446.276,
+  1798447597462.942,
+  1798447597479.6082,
+  1798447597496.273,
+  1798447597512.941,
+  1798447597529.6062,
+  1798447597546.273,
+  1798447597562.939,
+  1798447597579.605,
+  1798447597596.271,
+  1798447597612.936,
+  1798447597629.603,
+  1798447597646.269,
+  1798447597662.935,
+  1798447597679.6018,
+  1798447597696.2668,
+  1798447597712.934,
+  1798447597729.599,
+  1798447597746.2659,
+  1798447597762.9312,
+  1798447597779.598,
+  1798447597796.264,
+  1798447597812.9302,
+  1798447597829.596,
+  1798447597846.262,
+  1798447597862.928,
+  1798447597879.594,
+  1798447597896.261,
+  1798447597912.926,
+  1798447597929.593,
+  1798447597946.258,
+  1798447597962.925,
+  1798447597979.5908,
+  1798447597996.257,
+  1798447598012.924,
+  1798447598029.5889,
+  1798447598046.2551,
+  1798447598062.922,
+  1798447598079.588,
+  1798447598096.2542,
+  1798447598112.9192,
+  1798447598129.585,
+  1798447598146.252,
+  1798447598162.918,
+  1798447598179.584,
+  1798447598196.25,
+  1798447598212.917,
+  1798447598229.582,
+  1798447598246.249,
+  1798447598262.9148,
+  1798447598279.581,
+  1798447598296.247,
+  1798447598312.9128,
+  1798447598329.579,
+  1798447598346.246,
+  1798447598362.9119,
+  1798447598379.5781,
+  1798447598396.2441,
+  1798447598412.91,
+  1798447598429.575,
+  1798447598446.2422,
+  1798447598462.908,
+  1798447598479.574,
+  1798447598496.2412,
+  1798447598512.906,
+  1798447598529.573,
+  1798447598546.238,
+  1798447598562.905,
+  1798447598579.57,
+  1798447598596.237,
+  1798447598612.903,
+  1798447598629.569,
+  1798447598646.235,
+  1798447598662.902,
+  1798447598679.5671,
+  1798447598696.2332,
+  1798447598712.899,
+  1798447598729.5662,
+  1798447598746.232,
+  1798447598762.897,
+  1798447598779.563,
+  1798447598796.23,
+  1798447598812.897,
+  1798447598829.562,
+  1798447598846.2278,
+  1798447598862.895,
+  1798447598879.561,
+  1798447598896.2268,
+  1798447598912.893,
+  1798447598929.559,
+  1798447598946.2249,
+  1798447598962.891,
+  1798447598979.5571,
+  1798447598996.2239,
+  1798447599012.889,
+  1798447599029.5552,
+  1798447599046.221,
+  1798447599062.886,
+  1798447599079.553,
+  1798447599096.22,
+  1798447599112.886,
+  1798447599129.551,
+  1798447599146.219,
+  1798447599162.884,
+  1798447599179.55,
+  1798447599196.216,
+  1798447599212.882,
+  1798447599229.5488,
+  1798447599246.2139,
+  1798447599262.8801,
+  1798447599279.5469,
+  1798447599296.212,
+  1798447599312.8792,
+  1798447599329.544,
+  1798447599346.211,
+  1798447599362.8782,
+  1798447599379.543,
+  1798447599396.21,
+  1798447599412.876,
+  1798447599429.542,
+  1798447599446.208,
+  1798447599462.874,
+  1798447599479.54,
+  1798447599496.207,
+  1798447599512.873,
+  1798447599529.5378,
+  1798447599546.205,
+  1798447599562.87,
+  1798447599579.536,
+  1798447599596.2031,
+  1798447599612.8691,
+  1798447599629.535,
+  1798447599646.2021,
+  1798447599662.8672,
+  1798447599679.533,
+  1798447599696.199,
+  1798447599712.866,
+  1798447599729.532,
+  1798447599746.198,
+  1798447599762.865,
+  1798447599779.53,
+  1798447599796.196,
+  1798447599812.8618,
+  1798447599829.529,
+  1798447599846.195,
+  1798447599862.8599,
+  1798447599879.527,
+  1798447599896.193,
+  1798447599912.859,
+  1798447599929.525,
+  1798447599946.1921,
+  1798447599962.857,
+  1798447599979.523,
+  1798447599996.1902,
+  1798447600012.856,
+  1798447600029.521,
+  1798447600046.187,
+  1798447600062.853,
+  1798447600079.519,
+  1798447600096.186,
+  1798447600112.853,
+  1798447600129.518,
+  1798447600146.184,
+  1798447600162.851,
+  1798447600179.517,
+  1798447600196.1829,
+  1798447600212.848,
+  1798447600229.5151,
+  1798447600246.181,
+  1798447600262.847,
+  1798447600279.513,
+  1798447600296.18,
+  1798447600312.845,
+  1798447600329.511,
+  1798447600346.178,
+  1798447600362.844,
+  1798447600379.51,
+  1798447600396.176,
+  1798447600412.842,
+  1798447600429.508,
+  1798447600446.175,
+  1798447600462.84,
+  1798447600479.506,
+  1798447600496.1729,
+  1798447600512.839,
+  1798447600529.5051,
+  1798447600546.171,
+  1798447600562.837,
+  1798447600579.5032,
+  1798447600596.169,
+  1798447600612.834,
+  1798447600629.5012,
+  1798447600646.168,
+  1798447600662.832,
+  1798447600679.5,
+  1798447600696.166,
+  1798447600712.832,
+  1798447600729.4978,
+  1798447600746.164,
+  1798447600762.83,
+  1798447600779.4958,
+  1798447600796.1619,
+  1798447600812.829,
+  1798447600829.494,
+  1798447600846.16,
+  1798447600862.8271,
+  1798447600879.493,
+  1798447600896.159,
+  1798447600912.8252,
+  1798447600929.491,
+  1798447600946.157,
+  1798447600962.8242,
+  1798447600979.489,
+  1798447600996.155,
+  1798447601012.822,
+  1798447601029.488,
+  1798447601046.154,
+  1798447601062.819,
+  1798447601079.4858,
+  1798447601096.152,
+  1798447601112.8188,
+  1798447601129.4849,
+  1798447601146.1501,
+  1798447601162.817,
+  1798447601179.483,
+  1798447601196.1492,
+  1798447601212.8142,
+  1798447601229.481,
+  1798447601246.1482,
+  1798447601262.813,
+  1798447601279.479,
+  1798447601296.145,
+  1798447601312.812,
+  1798447601329.477,
+  1798447601346.144,
+  1798447601362.8098,
+  1798447601379.476,
+  1798447601396.143,
+  1798447601412.8088,
+  1798447601429.474,
+  1798447601446.1401,
+  1798447601462.807,
+  1798447601479.4731,
+  1798447601496.1392,
+  1798447601512.804,
+  1798447601529.471,
+  1798447601546.1372,
+  1798447601562.803,
+  1798447601579.469,
+  1798447601596.135,
+  1798447601612.802,
+  1798447601629.467,
+  1798447601646.1338,
+  1798447601662.8,
+  1798447601679.466,
+  1798447601696.1318,
+  1798447601729.464,
+  1798447601712.798,
+  1798447601746.1292,
+  1798447601779.4631,
+  1798447601796.129,
+  1798447601812.794,
+  1798447601829.46,
+  1798447601846.126,
+  1798447601862.793,
+  1798447601896.126,
+  1798447601912.791,
+  1798447601929.458,
+  1798447601946.1228,
+  1798447601962.79,
+  1798447601979.455,
+  1798447601996.1218,
+  1798447602012.788,
+  1798447602029.454,
+  1798447602046.1199,
+  1798447602062.7861,
+  1798447602079.453,
+  1798447602096.118,
+  1798447602112.784,
+  1798447602129.451,
+  1798447602146.117,
+  1798447602162.783,
+  1798447602179.45,
+  1798447602196.115,
+  1798447602212.78,
+  1798447602229.448,
+  1798447602246.114,
+  1798447602262.779,
+  1798447602279.4458,
+  1798447602296.112,
+  1798447602312.778,
+  1798447602329.4438,
+  1798447602346.11,
+  1798447602362.7751,
+  1798447602379.4429,
+  1798447602396.1091,
+  1798447602412.7742,
+  1798447602429.44,
+  1798447602446.106,
+  1798447602462.772,
+  1798447602479.439,
+  1798447602496.104,
+  1798447602512.771,
+  1798447602529.437,
+  1798447602546.104,
+  1798447602562.769,
+  1798447602579.436,
+  1798447602596.101,
+  1798447602612.7678,
+  1798447602629.434,
+  1798447602646.1,
+  1798447602662.7659,
+  1798447602679.432,
+  1798447602696.0981,
+  1798447602712.764,
+  1798447602729.43,
+  1798447602746.096,
+  1798447602762.762,
+  1798447602779.428,
+  1798447602796.094,
+  1798447602812.76,
+  1798447602829.427,
+  1798447602846.093,
+  1798447602862.759,
+  1798447602879.426,
+  1798447602896.092,
+  1798447602912.758,
+  1798447602979.422,
+  1798447602996.0889,
+  1798447603012.755,
+  1798447603029.42,
+  1798447603062.756,
+  1798447603079.4229,
+  1798447603096.088,
+  1798447603679.399,
+  1798447603696.068,
+  1798447603712.734,
+  1798447603729.399,
+  1798447603746.0671,
+  1798447604229.381,
+  1798447604246.047,
+  1798447604262.713,
+  1798447604446.039,
+  1798447604462.707,
+  1798447604479.373,
+  1798447604746.0288,
+  1798447604762.703,
+  1798447604779.37,
+  1798447606112.649,
+  1798447606129.3162,
+  1798447606145.981,
+  1798447606162.648,
+  1798447606179.317,
+  1798447606195.983,
+  1798447606212.6501,
+  1798447606712.6292,
+  1798447606729.296,
+  1798447606745.962,
+  1798447606862.624,
+  1798447606879.29,
+  1798447606895.957,
+  1798447606912.622,
+  1798447606929.2878,
+  1798447606945.955,
+  1798447606979.286,
+  1798447606995.9531,
+  1798447607012.6191,
+  1798447607029.285,
+  1798447607045.9631,
+  1798447607062.629,
+  1798447607079.295,
+  1798447608945.8872,
+  1798447608962.553,
+  1798447608979.219,
+  1798447608995.886,
+  1798447609012.551,
+  1798447609029.217,
+  1798447609045.8838,
+  1798447609062.55,
+  1798447609079.217,
+  1798447609245.876,
+  1798447609262.542,
+  1798447609279.209,
+  1798447609295.876,
+  1798447609312.543,
+  1798447609579.199,
+  1798447609595.863,
+  1798447609612.53,
+  1798447609629.198,
+  1798447609645.864,
+  1798447609745.86,
+  1798447609762.5251,
+  1798447609779.192,
+  1798447609795.858,
+  1798447609812.523,
+  1798447609829.189,
+  1798447609845.856,
+  1798447609862.522,
+  1798447609879.188,
+  1798447609895.855,
+  1798447609912.52,
+  1798447609929.187,
+  1798447609945.855,
+  1798447610329.174,
+  1798447609962.521,
+  1798447610345.8381,
+  1798447610362.505,
+  1798447610379.174,
+  1798447610395.8398,
+  1798447610662.4949,
+  1798447610679.1611,
+  1798447610695.828,
+  1798447610712.493,
+  1798447610729.1602,
+  1798447610745.826,
+  1798447610762.492,
+  1798447610779.1582,
+  1798447610795.824,
+  1798447610812.491,
+  1798447610829.156,
+  1798447610845.823,
+  1798447610862.489,
+  1798447610879.156,
+  1798447610962.486,
+  1798447610979.1511,
+  1798447610995.817,
+  1798447611012.4841,
+  1798447611029.15,
+  1798447611145.813,
+  1798447611162.478,
+  1798447611179.1438,
+  1798447611195.8088,
+  1798447611212.476,
+  1798447611229.1428,
+  1798447611245.809,
+  1798447611262.475,
+  1798447611279.1409,
+  1798447611295.807,
+  1798447611312.474,
+  1798447611329.144,
+  1798447611345.81,
+  1798447612029.115,
+  1798447612045.781,
+  1798447612062.448,
+  1798447612079.115,
+  1798447612095.782,
+  1798447612295.773,
+  1798447612312.439,
+  1798447612329.1062,
+  1798447612345.775,
+  1798447612362.4412,
+  1798447612845.7551,
+  1798447612862.4211,
+  1798447612879.087,
+  1798447612895.756,
+  1798447612912.4219,
+  1798447613429.069,
+  1798447613445.7349,
+  1798447613462.401,
+  1798447613479.0708,
+  1798447613495.7358,
+  1798447614095.712,
+  1798447614112.3792,
+  1798447614129.044,
+  1798447614145.714,
+  1798447614162.38,
+  1798447614629.028,
+  1798447614645.694,
+  1798447614662.362,
+  1798447614679.028,
+  1798447615162.343,
+  1798447615179.009,
+  1798447615195.6738,
+  1798447615212.342,
+  1798447615229.008,
+  1798447615245.6738,
+  1798447615262.34,
+  1798447615279.006,
+  1798447615295.6719,
+  1798447615312.339,
+  1798447615329.0042,
+  1798447615362.336,
+  1798447615379.0022,
+  1798447615395.669,
+  1798447615412.334,
+  1798447615429.001,
+  1798447615445.667,
+  1798447615462.333,
+  1798447615478.9988,
+  1798447615495.665,
+  1798447615512.332,
+  1798447615528.9968,
+  1798447615545.664,
+  1798447615562.33,
+  1798447615578.9958,
+  1798447615595.662,
+  1798447615612.3281,
+  1798447615628.994,
+  1798447615645.66,
+  1798447615662.3271,
+  1798447615678.992,
+  1798447615695.659,
+  1798447615712.3252,
+  1798447615728.991,
+  1798447615745.656,
+  1798447615762.323,
+  1798447615778.989,
+  1798447615795.655,
+  1798447615812.321,
+  1798447615828.9868,
+  1798447615845.653,
+  1798447615862.3198,
+  1798447615878.9849,
+  1798447615895.6511,
+  1798447615912.3179,
+  1798447615928.984,
+  1798447615945.649,
+  1798447615962.316,
+  1798447615978.982,
+  1798447615995.648,
+  1798447616012.314,
+  1798447616028.981,
+  1798447616045.647,
+  1798447616062.313,
+  1798447616078.979,
+  1798447616095.645,
+  1798447616112.3108,
+  1798447616128.977,
+  1798447616145.643,
+  1798447616162.3088,
+  1798447616178.975,
+  1798447616195.642,
+  1798447616212.3088,
+  1798447616228.974,
+  1798447616345.637,
+  1798447616362.303,
+  1798447616378.97,
+  1798447616395.635,
+  1798447616412.301,
+  1798447616512.2969,
+  1798447616528.964,
+  1798447616545.63,
+  1798447616562.296,
+  1798447616578.9622,
+  1798447616595.628,
+  1798447616612.298,
+  1798447617212.2742,
+  1798447616628.9639,
+  1798447617228.94,
+  1798447617245.61,
+  1798447617262.275,
+  1798447617812.254,
+  1798447617828.92,
+  1798447617845.5862,
+  1798447617862.256,
+  1798447617878.9219,
+  1798447618495.564,
+  1798447618512.229,
+  1798447618528.896,
+  1798447618545.563,
+  1798447618562.228,
+  1798447618578.8938,
+  1798447618595.561,
+  1798447618612.227,
+  1798447618628.8928,
+  1798447618645.559,
+  1798447618662.225,
+  1798447618678.8909,
+  1798447618695.5571,
+  1798447618712.2231,
+  1798447618728.889,
+  1798447618745.555,
+  1798447618762.2222,
+  1798447618812.2202,
+  1798447618828.886,
+  1798447618845.552,
+  1798447618862.218,
+  1798447618878.885,
+  1798447618895.551,
+  1798447618912.2168,
+  1798447618928.8818,
+  1798447618945.548,
+  1798447618962.2148,
+  1798447618995.547,
+  1798447619012.213,
+  1798447619028.88,
+  1798447619045.5452,
+  1798447619062.212,
+  1798447619095.5442,
+  1798447619128.877,
+  1798447619162.209,
+  1798447619178.874,
+  1798447619212.2058,
+  1798447619228.873,
+  1798447619262.2048,
+  1798447619278.871,
+  1798447619295.5378,
+  1798447619328.87,
+  1798447619345.5352,
+  1798447619362.202,
+  1798447619395.534,
+  1798447619412.2,
+  1798447619445.531,
+  1798447619462.197,
+  1798447619478.864,
+  1798447619495.5298,
+  1798447619528.863,
+  1798447619545.5288,
+  1798447619562.195,
+  1798447619578.86,
+  1798447619612.193,
+  1798447619628.8591,
+  1798447619645.525,
+  1798447619678.8572,
+  1798447619695.523,
+  1798447619712.189,
+  1798447619728.8562,
+  1798447619762.187,
+  1798447619778.854,
+  1798447619795.52,
+  1798447619812.186,
+  1798447619845.518,
+  1798447619862.184,
+  1798447619878.8508,
+  1798447619895.5159,
+  1798447619928.8489,
+  1798447619945.515,
+  1798447619962.1812,
+  1798447619978.847,
+  1798447620012.178,
+  1798447620028.846,
+  1798447620045.511,
+  1798447620078.844,
+  1798447620095.51,
+  1798447620112.176,
+  1798447620128.842,
+  1798447620162.174,
+  1798447620178.841,
+  1798447620195.507,
+  1798447620212.173,
+  1798447620245.504,
+  1798447620262.1711,
+  1798447620278.837,
+  1798447620295.503,
+  1798447620328.835,
+  1798447620345.501,
+  1798447620362.168
+ ],
+ "origin": 1798447595212.1
+}
