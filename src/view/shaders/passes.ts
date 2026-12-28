@@ -582,9 +582,10 @@ Cloud marchCloud(vec3 from, vec3 ray, float t0, float t1, float cosine) {
   // Light that bounced around for long makes up most of what a thick cloud sends back to space.
   float bounced = mix(0.9, 1.9, high);
   // Whoever comes down looks for the town. Clouds make way between it and an eye above them.
+  // A storm stays shut, for a hole in it would tell of the eye and not of the weather.
   vec3 home = -uCenter - from;
   float above = smoothstep(uCloud.z, uCloud.w, length(from) - uRadius) * (1.0 - high);
-  float gap = above * step(0.0, dot(home, ray));
+  float gap = above * (1.0 - uShadeLeft.w) * step(0.0, dot(home, ray));
   vec3 p = from + ray * t0;
   if (gap > 0.0) {
     // The rim of that hole is as torn as any other.
