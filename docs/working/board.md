@@ -250,6 +250,20 @@ What a review of the flight over the roofs left open on 28 December. Turns betwe
 - **Whoever is let go before the eye keeps the front window after the eye went to town or to orbit** (`follow` and `leave` in `shown.ts`). No harm was seen.
 - **The eye passes below the eaves of the home that it comes to**, on Titan and Maren up to 2.8 m below the ridge, and on Venus below the edge of the deck. It has to come below them somewhere. A film shows whether they fill the picture.
 
+### Seen while the eight features were drawn
+
+First pictures of [the eight features](worlds-worth-choosing.md) on 28 December showed these. Their causes were not looked for, except where a file is named.
+
+- **A volcano casts no red light** on land, houses, or stones, although it fills a large part of the picture (`r428`, `r768`).
+- **Gravestones turn flat dark blue** away from the star, and in weak light they carry patches like camouflage. This comes first, because ruins need clean stones.
+- **The cloud above a volcano billows as in thick air** on worlds with almost none (`r161`, `r768`). Shortly before sunrise its top turns white with a hard edge. `plumeOf` in `src/view/shaders/passes.ts` lights each of nine puffs by its own height, which may be the reason.
+- **Neighbor planets never showed in the sky,** even where the numbers say 1 to 1.5 degrees (`r266`, `r211`, `r71`, TRAPPIST-1e).
+- **From space, a moon has corners at its edge,** and a thin ring breaks into dashes.
+- **The foot of a far spire fades below the horizon,** like a reflection.
+- **Surf runs in stiff parallel rolls,** floes are too square, and a violet band lies on the horizon of a warm sea.
+- **With a free eye about 900 m from the town,** rocks float above the ground.
+- **From space, winter and summer look almost alike.**
+
 ## How sessions work together
 
 - **Start from the lead's branch, not from `main`.** `main` is almost empty until Eren approves the first pull request. Merge the lead's branch at the start of each job and again before you hand over. Merge, never rebase or force-push.

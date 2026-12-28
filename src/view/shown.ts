@@ -953,7 +953,11 @@ export class ShownColony {
           const row = homes.get(house);
           return row !== undefined && this.isInSight(row) ? lights[row * MAX_LAMPS]! : null;
         },
-        { atOnce: this.isNewPicture || !closeUp, playing: watch.playing },
+        {
+          atOnce: this.isNewPicture || !closeUp,
+          playing: watch.playing,
+          isLeft: (house) => this.isLeftBehind(homes.get(house)!),
+        },
       )
       .map((one) => ({ ...one, row: homes.get(one.house)! }));
     const flying = this.shipHeight();
@@ -1231,6 +1235,15 @@ export class ShownColony {
   /** Whether people are drawn in the rooms of a house. */
   private isInSight(row: number): boolean {
     return this.awayFrom(row) < SIGHT;
+  }
+
+  /** Whether a house stands around the window that the eye leaves, and not around the next one. */
+  private isLeftBehind(row: number): boolean {
+    const { leaving, middleOfInterest: next } = this;
+    if (!leaving) return false;
+    const { placements } = this.plan;
+    const [{ x, z }, old] = [placements[row]!, placements[leaving.placement]!];
+    return Math.hypot(x - old.x, z - old.z) < Math.hypot(x - next.x, z - next.z);
   }
 
   /** How far a house is from what is looked at, or from what the eye has just looked at. */
@@ -1947,8 +1960,8 @@ export class ShownColony {
     }
     const sample = state.history.findLast((line) => line.day <= this.day);
     const found: Inside[] = [];
-    // Nobody is in a room and outside at once.
-    const outside = new Set(this.traffic.people);
+    // Nobody is in a room and outside at once. A plan that is out of date tells nothing about that.
+    const outside = new Set(this.isOutdated ? [] : this.traffic.people);
     for (const { person } of this.sittersNow) outside.add(person);
     for (const { row, away, stays } of homes.values()) {
       const lit = (stay: Stay): boolean => due[row * MAX_LAMPS + stay.slot]! > 0;
@@ -2047,7 +2060,8 @@ export class ShownColony {
     const star = facts.star
       ? starDirection(planet.parameters, facts, this.clock)
       : new Vector3(0, -1, 0);
-    // Every home asks everything else, so what they all have to know is found out once.
+    // Every home asks everything else, so what they all have to know is found out once. Whoever has
+    // pressed a key waits for the answer.
     const others = plan.placements.flatMap((other, row) => {
       const { kind, variant, scale, x, z } = other;
       if (!stands(row) || kind === 'lifting-envelope' || kind === 'mast' || kind === 'stone')
@@ -2063,17 +2077,18 @@ export class ShownColony {
       const cos = Math.cos(p.heading);
       let blocked = 0;
       for (const { other, kind, x, z, scale, reach } of others) {
-        if (other === p) continue;
         const dx = x - p.x;
         const dz = z - p.z;
         const ahead = dx * sin + dz * cos;
+        // Nothing behind the house is in the way, and nothing beyond the widest gap between decks.
+        if (ahead <= 4 || ahead >= 420 || other === p) continue;
         const aside = Math.abs(dx * cos - dz * sin);
         if (kind === 'platform') {
           // Between decks, the eye needs a wide way in below their envelopes.
           if (ahead > 40 && ahead < 420 && aside < 42 + ahead * 0.22) blocked += 0.8;
         } else if (kind === 'boulder') {
-          if (ahead > 4 && ahead < 45 && aside < reach + 2.5) blocked += scale * 0.5;
-        } else if (ahead > 4 && ahead < 130 && aside < reach + 5 + ahead * 0.1) blocked += 1;
+          if (ahead < 45 && aside < reach + 2.5) blocked += scale * 0.5;
+        } else if (ahead < 130 && aside < reach + 5 + ahead * 0.1) blocked += 1;
       }
       const facing = Math.cos(p.heading - plan.front);
       // A lit window shows best in a wall that the star does not reach.

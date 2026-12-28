@@ -53,7 +53,8 @@ export class Rooms {
   /**
    * Returns who is drawn, out of `wanted`, who should be. `passed` counts the seconds of the
    * visitor, and `lightOf` tells how bright a house is just now, or null where the eye is too far
-   * away for people to be drawn. With `atOnce`, everybody is there.
+   * away for people to be drawn. With `atOnce`, everybody is there. A room that `isLeft` stays as it
+   * is, lamp and all, because the visitor still has it before their eyes.
    *
    * When the years stop, whoever is drawn stays, although the hold may have kept them some years too
    * long. Somebody who stops to look at a person would otherwise see the lamp go out over them.
@@ -62,7 +63,11 @@ export class Rooms {
     wanted: readonly Inside[],
     passed: number,
     lightOf: (house: number) => number | null,
-    { atOnce, playing }: { atOnce: boolean; playing: boolean },
+    {
+      atOnce,
+      playing,
+      isLeft = () => false,
+    }: { atOnce: boolean; playing: boolean; isLeft?: (house: number) => boolean },
   ): Inside[] {
     this.waiting.clear();
     if (atOnce) this.rooms.clear();
@@ -89,7 +94,7 @@ export class Rooms {
       }
       if (playing) room.late = null;
       else if (isStopping) room.late = key;
-      if (room.late === key) continue;
+      if (room.late === key || isLeft(house)) continue;
       if (!playing || passed - room.since >= HOLD_SECONDS) this.waiting.add(house);
     }
     return [...this.rooms.values()].flatMap(({ people }) => people);

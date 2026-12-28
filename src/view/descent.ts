@@ -196,6 +196,17 @@ export function ease(s: number): number {
   return half / (2 * area(0.5));
 }
 
+/** The share of the way at which `ease` gives a value. */
+export function uneased(value: number): number {
+  let [low, high] = [0, 1];
+  for (let i = 0; i < 40; i += 1) {
+    const middle = (low + high) / 2;
+    if (ease(middle) < value) low = middle;
+    else high = middle;
+  }
+  return low;
+}
+
 /**
  * Finds how steeply the eye has to look down on the window to pass over every roof on the way.
  * The angle never grows toward the window, so the eye comes in over the roofs and then sinks.
@@ -413,14 +424,7 @@ function placeAt(path: DescentPath, e: number, aspect: number) {
 /** Where on the way, from 0 to 1, the eye comes to the place to stand. Null without one. */
 export function restOn(path: DescentPath, aspect: number): number | null {
   const stand = standAt(path, aspect);
-  if (!stand) return null;
-  let [low, high] = [0, 1];
-  for (let i = 0; i < 40; i += 1) {
-    const middle = (low + high) / 2;
-    if (ease(middle) < stand.e) low = middle;
-    else high = middle;
-  }
-  return low;
+  return stand && uneased(stand.e);
 }
 
 /** The eye at one point of the way, from 0 in orbit to 1 at the glass. */
@@ -498,5 +502,9 @@ export function descentPose(path: DescentPath, s: number, aspect: number): EyePo
     // Close to a window, the lens is focused on the people behind it.
     focus: distance + 1.2 * (1 - smoothstep(4, 30, distance)),
     height,
+    ridesWith: [
+      { at: path.window, share: 1 - near },
+      ...(path.stand ? [{ at: path.stand.eye, share: near }] : []),
+    ],
   };
 }
