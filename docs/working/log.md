@@ -4,6 +4,12 @@ Surprises worth remembering, newest first. The [guide](guide.md#learning-as-we-g
 
 An entry is a few lines: what happened, why, and what it cost or saved. Name the model and effort when they mattered.
 
+## 2026-12-28: Two repairs of one turn, and what neither side had asked
+
+- **"While the eye leaves" had a beginning and no end.** The rule that keeps a room as it is asked whether the last window was still remembered, and the page remembers it after the turn as well. So rooms there never changed again, and one person stood behind a window and in the street. All tests were about the turn, and none about the half minute after it.
+- **A page that stands still is a case of its own.** A lamp that went out so that people could change stayed dark for as long as the hour stood still, because only the next moment would have lit it. While a colony lives on, a moment always comes, so nobody had seen it.
+- **Break each repair alone.** Two of them covered for each other, so the test for the room passed with either one gone. One more, the slow approach to a room that is not there yet, had no test at all.
+
 ## 2026-12-28: Three faults of a turn, and a score that lost
 
 - **The fault was seen at the press and made half a minute earlier.** People in a room on Mars changed right after "Another window", so the press looked guilty. The room had been filled on the way down with a plan of people outside that was still from orbit, and one resident was missing from it. The press only made the page look again. Ask since when a thing is wrong, and not when it shows.
