@@ -1,1 +1,1 @@
-{"kind":"test","files":[],"id":"test-my6qwan1-ku0"}
+{"kind":"draw","shots":[{"load":{"planet":"mars","seed":3,"years":40,"width":1440,"height":900,"quality":"medium","land":"pages"},"shots":[{"name":"mars-100m-pages","year":40,"sine":0.35,"eye":{"from":[150,100,190],"to":[20,0,20],"fov":45}},{"name":"mars-wild-pages","year":40,"sine":0.25,"eye":{"from":[520,30,-420],"to":[640,0,-560],"fov":50}}]}],"pictures":"jpg","id":"draw-my6qwnq0-l7p"}

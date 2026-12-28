@@ -13,7 +13,6 @@ import { FINISH, type ObjectMesh } from './objects/model.ts';
 import { BOULDER_VARIANTS } from './objects/rock-form.ts';
 import { Shape } from './objects/shape.ts';
 import type { StandIn } from './objects/stand-in.ts';
-import { atOnce } from './work.ts';
 
 /** Height of the shape below, in meters. Every heap is a larger or smaller copy of it. */
 const HEIGHT = 16;
@@ -200,11 +199,7 @@ function seaInView(
  * the front windows of the homes, with the last light of the day beside the town. Where there is a
  * sea, whoever sits there wants to watch it as well.
  */
-export const chooseLookout = (...town: Parameters<typeof lookoutInSteps>): Lookout | null =>
-  atOnce(lookoutInSteps(...town));
-
-/** The same, with room for a picture after every direction that is tried. */
-export function* lookoutInSteps(
+export function chooseLookout(
   town: readonly Neighbor[],
   front: number,
   /** Direction of the evening light as an angle around y, or null without a star. */
@@ -214,7 +209,7 @@ export function* lookoutInSteps(
   giant: number | null = null,
   /** Size of the heap in the end, if there is a sea to watch from it. */
   bySea: number | null = null,
-): Generator<void, Lookout | null> {
+): Lookout | null {
   const homes = town.filter(({ home }) => home);
   if (homes.length === 0) return null;
   const middle = { x: 0, y: 0, z: 0 };
@@ -236,7 +231,6 @@ export function* lookoutInSteps(
         reach = Math.max(reach, (x - middle.x) * sx + (z - middle.z) * sz + radius);
     }
     for (const extra of [0, 45, 90, 150]) {
-      yield;
       const distance = Math.max(165, reach + 62) + extra;
       const x = middle.x + sx * distance;
       const z = middle.z + sz * distance;
