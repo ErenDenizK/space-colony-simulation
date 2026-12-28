@@ -1,0 +1,158 @@
+{
+  "winter-sw": {
+    "ms": 338,
+    "eye": [
+      -28629,
+      35006,
+      -5110
+    ],
+    "star": 0.1,
+    "error": 0,
+    "triangles": 4574008,
+    "calls": 671,
+    "textures": 14
+  },
+  "winter-s": {
+    "ms": 368,
+    "eye": [
+      -28629,
+      35006,
+      -5110
+    ],
+    "star": 0.1,
+    "error": 0,
+    "triangles": 4286274,
+    "calls": 612,
+    "textures": 14
+  },
+  "winter-air": {
+    "ms": 345,
+    "eye": [
+      -28629,
+      35006,
+      -5110
+    ],
+    "star": 0.1,
+    "error": 0,
+    "triangles": 4499054,
+    "calls": 665,
+    "textures": 14
+  },
+  "winter-beach": {
+    "ms": 611,
+    "eye": [
+      -28629,
+      35006,
+      -5110
+    ],
+    "star": 0.1,
+    "error": 0,
+    "triangles": 4803664,
+    "calls": 712,
+    "textures": 14
+  },
+  "winter-rest2": {
+    "ms": 271,
+    "eye": [
+      149,
+      12,
+      127
+    ],
+    "star": 0.1,
+    "error": 0,
+    "triangles": 5047923,
+    "calls": 736,
+    "textures": 14
+  },
+  "winter-orbit": {
+    "ms": 245,
+    "eye": [
+      -28629,
+      35006,
+      -5110
+    ],
+    "star": 0.1,
+    "error": 0,
+    "triangles": 5683545,
+    "calls": 777,
+    "textures": 14
+  },
+  "summer-sw": {
+    "ms": 211,
+    "eye": [
+      28410,
+      35007,
+      -5305
+    ],
+    "star": 0.91,
+    "error": 0,
+    "triangles": 3407270,
+    "calls": 595,
+    "textures": 15
+  },
+  "summer-s": {
+    "ms": 316,
+    "eye": [
+      28410,
+      35007,
+      -5305
+    ],
+    "star": 0.91,
+    "error": 0,
+    "triangles": 3276392,
+    "calls": 528,
+    "textures": 15
+  },
+  "summer-air": {
+    "ms": 271,
+    "eye": [
+      28410,
+      35007,
+      -5305
+    ],
+    "star": 0.91,
+    "error": 0,
+    "triangles": 3422025,
+    "calls": 643,
+    "textures": 15
+  },
+  "summer-beach": {
+    "ms": 596,
+    "eye": [
+      28410,
+      35007,
+      -5305
+    ],
+    "star": 0.91,
+    "error": 0,
+    "triangles": 3828942,
+    "calls": 645,
+    "textures": 15
+  },
+  "summer-rest2": {
+    "ms": 256,
+    "eye": [
+      240,
+      13,
+      32
+    ],
+    "star": 0.74,
+    "error": 0,
+    "triangles": 3894702,
+    "calls": 794,
+    "textures": 15
+  },
+  "summer-orbit": {
+    "ms": 129,
+    "eye": [
+      28410,
+      35007,
+      -5305
+    ],
+    "star": 0.91,
+    "error": 0,
+    "triangles": 4464545,
+    "calls": 823,
+    "textures": 15
+  }
+}
