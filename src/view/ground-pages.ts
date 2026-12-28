@@ -504,11 +504,11 @@ export function cornersOnMap(
   distance: number,
 ): Float32Array {
   const corners = new Float32Array((positions.length / 3) * 2);
-  for (let i = 0; i < positions.length / 3; i += 1)
-    corners.set(
-      onMap(positions[i * 3]!, positions[i * 3 + 1]!, positions[i * 3 + 2]!, distance),
-      i * 2,
-    );
+  for (let i = 0; i < positions.length / 3; i += 1) {
+    const spot = onMap(positions[i * 3]!, positions[i * 3 + 1]!, positions[i * 3 + 2]!, distance);
+    corners[i * 2] = spot[0];
+    corners[i * 2 + 1] = spot[1];
+  }
   return corners;
 }
 
@@ -536,22 +536,28 @@ export function piecesOf(
   const pieces: Piece[] = [];
   for (const { start, count } of patches.slice(0, GROUND_PATCHES)) {
     let piece: Piece | null = null;
+    // A world has a million triangles, and this runs while the page opens. So it makes no lists.
     for (let i = start; i < start + count; i += 3) {
-      const [a, b, c] = [indices[i]! * 2, indices[i + 1]! * 2, indices[i + 2]! * 2];
-      const [ax, bx, cx] = [corners[a]!, corners[b]!, corners[c]!];
-      const [az, bz, cz] = [corners[a + 1]!, corners[b + 1]!, corners[c + 1]!];
-      const low: Corner = [Math.min(ax, bx, cx), Math.min(az, bz, cz)];
-      const high: Corner = [Math.max(ax, bx, cx), Math.max(az, bz, cz)];
-      if (Math.max(high[0] - low[0], high[1] - low[1]) > radius) {
+      const a = indices[i]! * 2;
+      const b = indices[i + 1]! * 2;
+      const c = indices[i + 2]! * 2;
+      const lowX = Math.min(corners[a]!, corners[b]!, corners[c]!);
+      const highX = Math.max(corners[a]!, corners[b]!, corners[c]!);
+      const lowZ = Math.min(corners[a + 1]!, corners[b + 1]!, corners[c + 1]!);
+      const highZ = Math.max(corners[a + 1]!, corners[b + 1]!, corners[c + 1]!);
+      if (Math.max(highX - lowX, highZ - lowZ) > radius) {
         piece = null;
         continue;
       }
-      if (!piece || piece.count >= PIECE) pieces.push((piece = { start: i, count: 0, low, high }));
-      piece.count += 3;
-      for (const axis of [0, 1] as const) {
-        piece.low[axis] = Math.min(piece.low[axis], low[axis]);
-        piece.high[axis] = Math.max(piece.high[axis], high[axis]);
+      if (!piece || piece.count >= PIECE) {
+        piece = { start: i, count: 0, low: [lowX, lowZ], high: [highX, highZ] };
+        pieces.push(piece);
       }
+      piece.count += 3;
+      piece.low[0] = Math.min(piece.low[0], lowX);
+      piece.low[1] = Math.min(piece.low[1], lowZ);
+      piece.high[0] = Math.max(piece.high[0], highX);
+      piece.high[1] = Math.max(piece.high[1], highZ);
     }
   }
   return pieces;
@@ -565,37 +571,55 @@ function dryPlaces(
   const squares = landSquares();
   for (const { start, count, kinds } of patches.slice(0, GROUND_PATCHES))
     for (let i = start; i < start + (kinds?.[0] ?? count); i += 3) {
-      const [a, b, c] = [indices[i]! * 2, indices[i + 1]! * 2, indices[i + 2]! * 2];
-      const [ax, bx, cx] = [corners[a]!, corners[b]!, corners[c]!];
-      const [az, bz, cz] = [corners[a + 1]!, corners[b + 1]!, corners[c + 1]!];
+      const a = indices[i]! * 2;
+      const b = indices[i + 1]! * 2;
+      const c = indices[i + 2]! * 2;
       squares.add(
-        [Math.min(ax, bx, cx), Math.min(az, bz, cz)],
-        [Math.max(ax, bx, cx), Math.max(az, bz, cz)],
+        Math.min(corners[a]!, corners[b]!, corners[c]!),
+        Math.min(corners[a + 1]!, corners[b + 1]!, corners[c + 1]!),
+        Math.max(corners[a]!, corners[b]!, corners[c]!),
+        Math.max(corners[a + 1]!, corners[b + 1]!, corners[c + 1]!),
       );
     }
   return squares.has;
 }
 
 /**
- * Finds the squares that hold land, from triangles. `add` takes the corners of one on the map, and
+ * Finds the squares that hold land, from triangles. `add` takes the box around one on the map, and
  * `has` says whether a square holds any of them.
  */
 export function landSquares(): {
-  add: (low: Readonly<Corner>, high: Readonly<Corner>) => void;
+  add: (lowX: number, lowZ: number, highX: number, highZ: number) => void;
   has: (square: Square) => boolean;
 } {
   /** Squares that a triangle of their own size reaches, and squares with smaller ones in them. */
   const reached = new Set<number>();
   const holding = new Set<number>();
   const widest = PAGE_LEVELS - 1;
+  const widths = Array.from({ length: PAGE_LEVELS }, (_, level) => widthOf(level));
+  /** What the triangle before has reached. The next one mostly lies in the same squares. */
+  const last = { level: -1, west: 0, north: 0, east: 0, south: 0 };
   return {
-    add: (low, high) => {
-      const wide = Math.max(high[0] - low[0], high[1] - low[1]);
+    add: (lowX, lowZ, highX, highZ) => {
+      const wide = Math.max(highX - lowX, highZ - lowZ);
       let level = 0;
-      while (widthOf(level) < wide && level < widest) level += 1;
-      const width = widthOf(level);
-      for (let x = Math.floor(low[0] / width); x <= Math.floor(high[0] / width); x += 1)
-        for (let z = Math.floor(low[1] / width); z <= Math.floor(high[1] / width); z += 1) {
+      while (widths[level]! < wide && level < widest) level += 1;
+      const width = widths[level]!;
+      const west = Math.floor(lowX / width);
+      const east = Math.floor(highX / width);
+      const north = Math.floor(lowZ / width);
+      const south = Math.floor(highZ / width);
+      if (
+        level === last.level &&
+        west >= last.west &&
+        east <= last.east &&
+        north >= last.north &&
+        south <= last.south
+      )
+        return;
+      Object.assign(last, { level, west, north, east, south });
+      for (let x = west; x <= east; x += 1)
+        for (let z = north; z <= south; z += 1) {
           let square = squareAt(level, x, z);
           if (reached.has(square.key)) continue;
           reached.add(square.key);
