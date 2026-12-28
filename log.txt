@@ -1,0 +1,30 @@
+{"name":"Maren","worldMs":5939,"runMs":132,"outcome":{"kind":"alive","day":12780,"event":474},"structures":45}
+maren-way0-s0 {"ms":36,"eye":[-84385,12220,1679],"star":0.75,"error":0,"triangles":3827971,"calls":580,"textures":15,"pages":{"kept":129,"drawn":129}}
+maren-way1-s0.15 {"ms":75,"eye":[-36276,7029,718],"star":0.75,"error":0,"triangles":5844492,"calls":1209,"textures":15,"pages":{"kept":235,"drawn":235}}
+maren-way2-s0.3 {"ms":2711,"eye":[-5345,3134,432],"star":0.75,"error":0,"triangles":7303943,"calls":2062,"textures":15,"pages":{"kept":570,"drawn":570}}
+maren-way3-s0.45 {"ms":1520,"eye":[-1022,321,-261],"star":0.75,"error":0,"triangles":3607859,"calls":610,"textures":15,"pages":{"kept":1024,"drawn":1063}}
+maren-way4-s0.6 {"ms":89,"eye":[-231,4,-93],"star":0.75,"error":0,"triangles":3894506,"calls":655,"textures":15,"pages":{"kept":1024,"drawn":1490}}
+maren-way5-s0.72 {"ms":63,"eye":[-122,5,15],"star":0.75,"error":0,"triangles":3953115,"calls":556,"textures":15,"pages":{"kept":1024,"drawn":2048}}
+maren-way6-s0.84 {"ms":46,"eye":[-94,1,3],"star":0.75,"error":0,"triangles":1504890,"calls":277,"textures":15,"pages":{"kept":1024,"drawn":2474}}
+maren-way7-s0.95 {"ms":122,"eye":[-90,1,-1],"star":0.75,"error":0,"triangles":1873120,"calls":831,"textures":15,"pages":{"kept":1024,"drawn":2569}}
+maren-street {"ms":64,"eye":[-84385,12220,1679],"star":0.68,"error":0,"triangles":4585029,"calls":628,"textures":15,"pages":{"kept":1024,"drawn":3253}}
+maren-street2 {"ms":48,"eye":[-84385,12220,1679],"star":0.54,"error":0,"triangles":4909257,"calls":644,"textures":15,"pages":{"kept":1024,"drawn":3894}}
+maren-window-day {"ms":478,"eye":[-89,1,-1],"star":0.93,"error":0,"triangles":11521249,"calls":4828,"textures":15,"pages":{"kept":1024,"drawn":4651}}
+maren-window-night {"ms":44,"eye":[-89,1,-1],"star":-0.99,"error":0,"triangles":4602570,"calls":584,"textures":15,"pages":{"kept":1024,"drawn":5217}}
+maren-evening-hill {"ms":73,"eye":[-246,6,-108],"star":0.07,"error":0,"triangles":4921277,"calls":732,"textures":15,"pages":{"kept":1024,"drawn":6096}}
+maren-dusk-hill {"ms":74,"eye":[-246,6,-108],"star":-0.25,"error":0,"triangles":4758985,"calls":725,"textures":15,"pages":{"kept":1024,"drawn":6565}}
+{"name":"Mars","worldMs":4551,"runMs":262,"outcome":{"kind":"alive","day":10950,"event":1498},"structures":260}
+mars-way0-s0 {"ms":58,"eye":[-16818,25866,13361],"star":0.62,"error":0,"triangles":5086669,"calls":568,"textures":14,"pages":{"kept":338,"drawn":338}}
+mars-way1-s0.15 {"ms":928,"eye":[-8368,11557,6704],"star":0.62,"error":0,"triangles":5414188,"calls":731,"textures":14,"pages":{"kept":538,"drawn":538}}
+mars-way2-s0.3 {"ms":1114,"eye":[-1228,1758,2360],"star":0.62,"error":0,"triangles":8408419,"calls":1886,"textures":14,"pages":{"kept":1024,"drawn":1024}}
+mars-way3-s0.45 {"ms":63,"eye":[572,119,127],"star":0.62,"error":0,"triangles":4968572,"calls":635,"textures":14,"pages":{"kept":1024,"drawn":1793}}
+mars-way4-s0.6 {"ms":158,"eye":[84,12,182],"star":0.62,"error":0,"triangles":6318122,"calls":806,"textures":15,"pages":{"kept":1024,"drawn":2426}}
+mars-way5-s0.72 {"ms":62,"eye":[-26,5,161],"star":0.62,"error":0,"triangles":6974730,"calls":840,"textures":15,"pages":{"kept":1024,"drawn":2951}}
+mars-way6-s0.84 {"ms":53,"eye":[-22,2,138],"star":0.62,"error":0,"triangles":2693796,"calls":378,"textures":15,"pages":{"kept":1024,"drawn":3308}}
+mars-way7-s0.95 {"ms":59,"eye":[-22,1,133],"star":0.62,"error":0,"triangles":6687032,"calls":794,"textures":15,"pages":{"kept":1024,"drawn":3460}}
+mars-street {"ms":48,"eye":[15007,25866,15338],"star":0.56,"error":0,"triangles":1613422,"calls":341,"textures":15,"pages":{"kept":1024,"drawn":4117}}
+mars-street2 {"ms":68,"eye":[-12378,25866,17579],"star":0.45,"error":0,"triangles":6410279,"calls":790,"textures":15,"pages":{"kept":1024,"drawn":4808}}
+mars-window-day {"ms":69,"eye":[-22,1,132],"star":0.77,"error":0,"triangles":6900838,"calls":804,"textures":15,"pages":{"kept":1024,"drawn":5679}}
+mars-window-night {"ms":54,"eye":[-22,1,132],"star":-0.95,"error":0,"triangles":7244295,"calls":803,"textures":15,"pages":{"kept":1024,"drawn":6256}}
+mars-evening-hill {"ms":59,"eye":[214,17,-13],"star":0.08,"error":0,"triangles":7049611,"calls":847,"textures":15,"pages":{"kept":1024,"drawn":7131}}
+mars-dusk-hill {"ms":745,"eye":[214,17,-13],"star":-0.23,"error":0,"triangles":16989048,"calls":5781,"textures":15,"pages":{"kept":1024,"drawn":7721}}
