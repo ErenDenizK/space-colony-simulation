@@ -78,6 +78,8 @@ export function lightShip(
   state: ColonyState,
   day: number,
   clock: number | null,
+  /** Those who have a house, and have not come out of the ship yet. */
+  still: readonly number[] = [],
 ): void {
   const { ship } = state;
   if (!ship) return;
@@ -85,7 +87,7 @@ export function lightShip(
   const isOver = day >= ship.until;
   const size = shipFor(ship.beds);
   const beds = size === 12 ? BEDS[12] : BEDS.usual;
-  const aboard = sleepersOn(state, day);
+  const aboard = [...sleepersOn(state, day), ...still].sort((a, b) => a - b);
   const isHome = aboard.length > 0;
   const isLoaded = unloadedBy(ship, day) < 1;
   const cabin = (number: number): number => {
