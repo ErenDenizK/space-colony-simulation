@@ -8,7 +8,17 @@
 
 import { lerp } from '../core/math.ts';
 import { FINISH, type ObjectMesh, type ObjectModel } from './objects/model.ts';
-import { outlineOf, type Foot, type Place } from './objects/outline.ts';
+
+/** A box around the walls of a thing, in its own space, in meters. */
+export interface Foot {
+  /** From its left to its right end, and from its back to its front. */
+  across: readonly [number, number];
+  along: readonly [number, number];
+  /** Radius of its corners, as a share of half its shorter side: 0 is a box, and 1 a round tower. */
+  round: number;
+  /** How high it holds against the wind. Less than it stands, where wind passes through or below. */
+  height: number;
+}
 
 const CELL = 0.3;
 const KNEES = 0.55;
@@ -27,11 +37,10 @@ const known = new WeakMap<ObjectModel, Foot | null>();
  * as long as no mesh has arrived.
  */
 export function footOf(model: ObjectModel): Foot | null | undefined {
-  const made = outlineOf(model);
-  if (made) return made.foot;
   if (known.has(model)) return known.get(model);
-  // The coarsest one arrives first and is exact enough.
-  const mesh = model.levels.findLast((level) => level.mesh)?.mesh;
+  const level = model.levels.findLast(({ error }) => error <= 0.06) ?? model.levels[0];
+  if (level && !level.mesh) level.request();
+  const mesh = level?.mesh;
   if (!mesh) return undefined;
   const foot = measure(model, mesh);
   known.set(model, foot);
@@ -48,6 +57,8 @@ export const guessedFoot = ({ width, depth, height }: ObjectModel): Foot => ({
 
 /** A wall that ends no farther out than this has no low end of its own, in meters. */
 const RUNS_OUT = 0.5;
+/** Place of a point to the right of a thing and ahead of it, in its own space, in meters. */
+type Place = readonly [right: number, ahead: number];
 const knownEnds = new WeakMap<ObjectModel, readonly Place[]>();
 
 /**
@@ -55,10 +66,10 @@ const knownEnds = new WeakMap<ObjectModel, readonly Place[]>();
  * low to belong to the foot, and without anything around it, it would lie on the ground like a blade.
  */
 export function wallEndsOf(model: ObjectModel): readonly Place[] {
-  const before = outlineOf(model)?.ends ?? knownEnds.get(model);
+  const before = knownEnds.get(model);
   if (before) return before;
   const foot = footOf(model);
-  const mesh = model.levels.findLast((level) => level.mesh)?.mesh;
+  const mesh = (model.levels.findLast(({ error }) => error <= 0.06) ?? model.levels[0])?.mesh;
   if (!foot || !mesh) return [];
   const { across, along } = foot;
   const at = mesh.geometry.getAttribute('position').array;
