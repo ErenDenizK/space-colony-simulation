@@ -19,8 +19,8 @@
 
 .welcome {
   position: fixed;
-  left: calc(var(--edge-left, 14px) + 6px);
-  top: calc(var(--edge-top, 14px) + var(--bar) + 9px);
+  left: 20px;
+  top: 53px;
   width: 246px;
   opacity: 0;
   pointer-events: none;

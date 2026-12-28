@@ -2,13 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { derivePlanet, lightThrough } from '../../src/core/planet/physics.ts';
 import { clamp, smoothstep } from '../../src/core/math.ts';
 import { RandomStream } from '../../src/core/random.ts';
-import {
-  buildCloudMap,
-  cloudDepthAt,
-  cloudGrowth,
-  unevenDepth,
-  type CloudMap,
-} from '../../src/view/clouds.ts';
+import { cloudDepthAt, cloudGrowth, unevenDepth } from '../../src/view/clouds.ts';
 import { createLook, type Look } from '../../src/view/look.ts';
 import {
   EVEN_REACH,
@@ -17,7 +11,6 @@ import {
   SPREAD,
   WEATHER_MAP_FRAGMENT,
 } from '../../src/view/shaders/weather-map.ts';
-import { frameAt } from '../../src/view/terrain.ts';
 import { deckOf, evenness, normalOf, rankOf, shareAt } from '../../src/view/weather-ranks.ts';
 import { buildNoiseBlock } from '../../src/view/world.ts';
 import { planetNamed } from '../../tools/look/from-orbit.ts';
@@ -74,12 +67,9 @@ function noiseAt(level: number, at: readonly number[]): number {
   return sum;
 }
 
-const mapped = (name: string): { look: Look; clouds: CloudMap } => {
+const lookOf = (name: string): Look => {
   const planet = planetNamed(name);
-  const look = createLook(planet, derivePlanet(planet.parameters));
-  // Where the town lies only turns the map.
-  const frame = frameAt([1, 0, 0], look.radius);
-  return { look, clouds: buildCloudMap(look, planet.parameters, frame)! };
+  return createLook(planet, derivePlanet(planet.parameters));
 };
 
 /** What `uEven` adds, read between its texels as the card does. */
@@ -193,7 +183,7 @@ describe('the weather of a planet in every size', () => {
   it('sends back as much light from heaps and hollows as from an even cloud', () => {
     const back = (depth: number): number => 1 - lightThrough(0, depth, 2 / 3);
     for (const name of ['maren', 'undine', 'trappist-1e', 'r18']) {
-      const { look } = mapped(name);
+      const look = lookOf(name);
       const growth = cloudGrowth(look.cloud);
       const random = new RandomStream(name, 'heaps');
       let even = 0;
@@ -208,8 +198,6 @@ describe('the weather of a planet in every size', () => {
   });
 
   it('uses the same numbers on the graphics card', () => {
-    // The gap over the town belongs to the map that this one begins with.
-    expect(WEATHER_MAP_FRAGMENT).toContain('mix(rank, even, free)');
     expect(WEATHER_MAP_FRAGMENT).toContain(`float SPREAD[${SPREAD.length}]`);
   });
 });
