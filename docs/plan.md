@@ -47,7 +47,7 @@ Finish these before anything new begins, in this order.
 |---|---|---|---|
 | **The first build that Eren can enter** ([how](working/builds.md)) | Joined on `work/smooth-pages`. It still misses a few of its own limits | Pass the gate, and send the finished files to the branch `pages` | He walks from orbit to a window on his Mac and on his iPad, and nothing freezes |
 | **Join what is finished:** smooth pages, one weather with the light of a storm (`work/front`), the cause that is tried (`trial/cause`), proposed places (`work/places`) | Built on four branches ([the list, with a trap](working/board.md#finished-and-not-joined)) | One at a time. The storms that Eren loves become loved frames before `work/front` goes in | All four are in the main line, every program compiles, and no loved frame has become worse |
-| **People as the second leg** ([what was agreed](working/agreed.md#scenes-and-what-comes-later)) | The design is joined, and a laboratory is being built outside the program | Run the laboratory, and add customs, taboos, and stories that come from the land | Same planet and luck, other people: the towns differ in a way that a stranger can tell, and by more than luck alone does |
+| **People as the second leg** ([what was agreed](working/agreed.md#scenes-and-what-comes-later)) | [The design](working/society.md) is joined, and a laboratory is being built outside the program | Run the laboratory, and add customs, taboos, and stories that come from the land | Same planet and luck, other people: the towns differ in a way that a stranger can tell, and by more than luck alone does |
 
 ### Next
 
