@@ -6,6 +6,7 @@ import { CATALOG, objectModel, type ObjectKind } from '../../src/view/objects/ca
 import { HOUSES } from '../../src/view/objects/homes.ts';
 import { MAX_LAMPS } from '../../src/view/objects/model.ts';
 import { RESIDENTS } from '../../src/view/objects/people.ts';
+import { isTorn } from '../../src/view/objects/torn.ts';
 
 /** Halls that people go into. */
 const HALLS = [
@@ -41,6 +42,22 @@ describe('every designed object', () => {
     // A bridge between two rafts lies on their decks, above the water.
     const isBridge = id.startsWith('raft-link');
     expect(entry.low[1]).toBeLessThanOrEqual(isBridge ? 0.6 : hangs ? 0.3 : 0.01);
+  });
+});
+
+describe('the plainest meshes', () => {
+  it('lie in one small file, so that nothing is ever missing', () => {
+    const last = Object.keys(manifest).map((id) =>
+      manifest[id]!.levels.findLast((level) => !isTorn(id, level))!,
+    );
+    expect(new Set(last.map(({ file }) => file)).size).toBe(1);
+    // One after the other, without a gap.
+    let next = 0;
+    for (const { start, length } of last) {
+      expect(start).toBe(next);
+      next += length;
+    }
+    expect(next).toBeLessThan(600_000);
   });
 });
 

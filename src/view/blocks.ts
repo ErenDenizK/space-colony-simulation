@@ -8,6 +8,7 @@
 import { RandomStream } from '../core/random.ts';
 import { BOULDER_VARIANTS, restOn, type Rise } from './objects/rock-form.ts';
 import type { GroundProbe, Placement } from './settlement.ts';
+import { atOnce } from './work.ts';
 
 /** Nobody has left a block closer to the middle of the town than this, in meters. */
 const NEAREST = 40;
@@ -24,12 +25,16 @@ const SMALLEST = 0.09;
 const CRUMBS_WITHIN = 380;
 
 /** Adds loose rock to a town. `free` says whether nothing else needs a place. */
-export function scatterBlocks(
+export const scatterBlocks = (...land: Parameters<typeof blocksInSteps>): void =>
+  atOnce(blocksInSteps(...land));
+
+/** The same, with room for a picture after every few of them. */
+export function* blocksInSteps(
   placements: Placement[],
   probe: GroundProbe,
   free: (x: number, z: number, r: number) => boolean,
   key: string,
-): void {
+): Generator<void, void> {
   const random = new RandomStream(key, 'boulders');
   const riseAt = (x: number, z: number, size: number): Rise => {
     const e = Math.max(0.5 * size, 0.4);
@@ -80,6 +85,7 @@ export function scatterBlocks(
   };
 
   for (let i = 0; i < TRIES; i += 1) {
+    if (i % 16 === 0) yield;
     const r = NEAREST + (FARTHEST - NEAREST) * Math.pow(random.uniform(), 0.8);
     const angle = random.between(0, Math.PI * 2);
     const [x, z] = [Math.sin(angle) * r, Math.cos(angle) * r];
@@ -96,6 +102,7 @@ export function scatterBlocks(
   if ((probe(0, 0).aboveSea ?? Infinity) > 500) return;
   // Waves carry the sand from between the stones and leave the stones.
   for (let i = 0; i < SHORE_TRIES; i += 1) {
+    if (i % 16 === 0) yield;
     const r = NEAREST + (FARTHEST - NEAREST) * random.uniform();
     const angle = random.between(0, Math.PI * 2);
     const [x, z] = [Math.sin(angle) * r, Math.cos(angle) * r];
