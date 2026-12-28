@@ -19,6 +19,8 @@ export interface Gap {
   ms: number;
   /** Time in our own steps, each without the steps inside it. The name is the way to it. */
   parts: Record<string, number>;
+  /** Whether something covered for the live picture meanwhile. */
+  isBehind?: boolean;
 }
 
 /** A long task as the browser saw it, with the scripts in it, if it names them. */
@@ -49,8 +51,12 @@ export interface Noted {
   gaps: Gap[];
   tasks: LongTask[];
   answers: Answered[];
-  /** Every time between two pictures of the step. */
+  /** Every time between two pictures of the step, while the live picture could be seen. */
   frames: number[];
+  /** The same while something covered for it: a still picture, or words in the dark. */
+  behind: number[];
+  /** Pixels of the live picture for each point of the page, in each picture. */
+  sharpness: number[];
   /** When the step began, when its world was first seen, and when nothing of it was left out any more. */
   began: number;
   first: number | null;
@@ -94,10 +100,13 @@ export function hideProbe({
   gapMs,
   isBlind,
   notesUses,
+  newness,
   watched,
   handsFrom,
 }: {
   gapMs: number;
+  /** Makes all programs new to the card, unless they were made with the same number before. Null leaves them. */
+  newness: number | null;
   /** Notes what is drawn in a new way. It takes a little time in each draw. */
   notesUses: boolean;
   /** Draws nothing. Without a card, the processor would do its work and hide what the page does. */
@@ -323,22 +332,6 @@ export function hideProbe({
       if (!numbers.has(thing)) numbers.set(thing, (last += 1));
       return numbers.get(thing)!;
     };
-    // Metal keeps finished programs between two walks, on the whole machine, so that only the first walk
-    // after a change would be that of a new visitor. A number that nothing depends on makes them new. It
-    // stands behind all else: a program whose whole work lies in a condition would be slower.
-    const run = 1e5 + Math.floor(Math.random() * 9e5);
-    const renew = proto.shaderSource!;
-    proto.shaderSource = function (shader, text) {
-      const own = String(text);
-      const isCorner = /gl_Position\s*=/.test(own);
-      const first = isCorner ? 'gl_Position' : /^[^/\n]*\bout \w+ (\w+);/m.exec(own)?.[1];
-      const start = own.lastIndexOf('void main(');
-      if (!first || start < 0) return renew.call(this, shader, own);
-      const never = isCorner ? `gl_VertexID < -${run}` : `gl_FragCoord.x < -${run}.0`;
-      const all = own.slice(0, start) + own.slice(start).replace('void main(', 'void mainOfAll(');
-      const last = `\nvoid main() { mainOfAll(); if (${never}) ${first} *= 0.5; }\n`;
-      return renew.call(this, shader, all + last);
-    };
     const texts = new WeakMap<object, string>();
     const names = new WeakMap<object, string>();
     on('shaderSource', ([shader, text]: [object, string]) => texts.set(shader, text));
@@ -427,6 +420,23 @@ export function hideProbe({
         });
       });
   };
+  // Metal keeps finished programs between two walks, on the whole machine, so that only the first walk
+  // after a change would be that of a new visitor. A number that nothing depends on makes them new. It
+  // stands behind all else: a program whose whole work lies in a condition would be slower.
+  if (newness !== null) {
+    const renew = proto.shaderSource!;
+    proto.shaderSource = function (shader, text) {
+      const own = String(text);
+      const isCorner = /gl_Position\s*=/.test(own);
+      const first = isCorner ? 'gl_Position' : /^[^/\n]*\bout \w+ (\w+);/m.exec(own)?.[1];
+      const start = own.lastIndexOf('void main(');
+      if (!first || start < 0) return renew.call(this, shader, own);
+      const never = isCorner ? `gl_VertexID < -${newness}` : `gl_FragCoord.x < -${newness}.0`;
+      const all = own.slice(0, start) + own.slice(start).replace('void main(', 'void mainOfAll(');
+      const last = `\nvoid main() { mainOfAll(); if (${never}) ${first} *= 0.5; }\n`;
+      return renew.call(this, shader, all + last);
+    };
+  }
   if (notesUses) followUses();
   for (const name of ['clear', 'blitFramebuffer', 'drawRangeElements'])
     proto[name] = isBlind ? () => {} : measured(`card.${name}`, proto[name]!);
@@ -501,7 +511,13 @@ export function hideProbe({
 
   // ---- The clock
   let step = 'open';
-  let noted = { gaps: [] as Gap[], frames: [] as number[] };
+  const nothing = () => ({
+    gaps: [] as Gap[],
+    frames: [] as number[],
+    behind: [] as number[],
+    sharpness: [] as number[],
+  });
+  let noted = nothing();
   let tasks: LongTask[] = [];
   let began = 0;
   let isLeaving = false;
@@ -551,7 +567,13 @@ export function hideProbe({
         orbit: { size: number; lean: number; round: number; over: number };
         at: { heading: number; focus: { x: number; y: number; z: number } | null };
       };
-      stage: { isComplete: boolean; solids: { visible: boolean } };
+      /** `scale` is the width of a picture as a share of that of the canvas. */
+      stage: {
+        isComplete: boolean;
+        solids: { visible: boolean };
+        scale?: number;
+        sharpness?: number;
+      };
     };
   }
   /** Where the eye is. A tenth of the way, a tenth of the size, and a tenth of a turn count alike. */
@@ -616,6 +638,9 @@ export function hideProbe({
   const after = new MessageChannel();
   after.port1.onmessage = lookAfter;
 
+  /** Whether something covers for the live picture. The page says so in the style of its root. */
+  const isCurtainUp = (): boolean => document.documentElement?.classList.contains('arriving');
+  let isBehind = true;
   /** The time in which nobody can see the page is no gap. */
   document.addEventListener('visibilitychange', () => (last = performance.now()));
   const tick = (): void => {
@@ -624,12 +649,15 @@ export function hideProbe({
     after.port2.postMessage(0);
     const now = performance.now();
     const ms = now - last;
-    noted.frames.push(ms);
+    (isBehind ? noted.behind : noted.frames).push(ms);
     if (ms > gapMs) {
       const parts: Record<string, number> = {};
       for (const { name, self } of touched) if (self >= 1) parts[name] = self;
-      noted.gaps.push({ step, at: last, ms, parts });
+      noted.gaps.push({ step, at: last, ms, parts, isBehind });
     }
+    const { scale = 1, sharpness = 0 } = (page as unknown as Shown | undefined)?.view.stage ?? {};
+    if (!isBehind) noted.sharpness.push(scale * sharpness);
+    isBehind = isCurtainUp();
     last = now;
     picture += 1;
     touched = [];
@@ -676,7 +704,7 @@ export function hideProbe({
   const flow: Flow = {
     begin(name, leaves = false) {
       step = name;
-      noted = { gaps: [], frames: [] };
+      noted = nothing();
       tasks = [];
       uses = [];
       // What the tool itself did between two steps belongs to none of them.
@@ -710,10 +738,12 @@ export function hideProbe({
 export const probeFor = (
   isBlind: boolean,
   notesUses: boolean,
+  newness: number | null,
 ): Parameters<typeof hideProbe>[0] => ({
   gapMs: GAP_MS,
   isBlind,
   notesUses,
+  newness,
   watched: WATCHED,
   handsFrom: watchHands.toString(),
 });

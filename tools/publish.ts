@@ -5,7 +5,7 @@
  *   npm run publish:pages -- make             builds the commit that lies here, and gives the build a name
  *   npm run publish:pages -- gate [part]      runs what the newest build has not passed yet, or one part
  *   npm run publish:pages -- passed <part> <folder>
- *                                             takes a result of the workshop for `tests`, `shaders`, or `walk`
+ *                                             takes a result of the workshop for `tests`, `shaders`, or a walk
  *   npm run publish:pages -- seen "<words>"   notes who has looked at which pictures
  *   npm run publish:pages -- serve [port]     shows the site here, below the same path as on GitHub
  *   npm run publish:pages -- push             sends everything but builds that have not passed all of it
@@ -20,8 +20,8 @@
  *
  * - `--site <folder>`, `--remote <address>`: another folder, another repository. For trials.
  *
- * The parts of the gate are `words` (types, rules, format), `tests`, `shaders`, `walk`, and `seen`. A new build
- * can be entered at its own address once it is pushed. The address of the site goes on leading to the one before
+ * The parts of the gate are `words` (types, rules, format), `tests`, `shaders`, `walk` (somebody who comes
+ * back), `first-walk` (on a card that is new to all programs), and `seen`. A new build can be entered at its own address once it is pushed. The address of the site goes on leading to the one before
  * until `lead`, so that somebody can walk through the new one there first. Section 4 of
  * `docs/working/builds.md` says why.
  */
@@ -29,18 +29,21 @@
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import type { Limits } from './flow/numbers.ts';
+import type { AllLimits } from './flow/numbers.ts';
 import { serveBuild } from './flow/serve.ts';
 import type { Written } from './flow/written.ts';
 import { Branch } from './publish/branch.ts';
 import {
   faultOf,
   faultsOf,
+  isWalk,
   missingIn,
   PARTS,
+  WALKS,
   type Part,
   type Passed,
   type Result,
+  type WalkPart,
 } from './publish/gate.ts';
 import {
   builtIn,
@@ -133,13 +136,13 @@ function pass(part: Part, passed: Passed): void {
 }
 
 /** Reads the walk that lies in a folder, and lets it pass or says why not. */
-function passWalk(folder: string): void {
+function passWalk(part: WalkPart, folder: string): void {
   const walk = readJson<Written>(join(folder, 'flow.json'));
-  const limits = readJson<Limits>(join(here, 'tools', 'flow', 'limits.json'));
-  const faults = faultsOf(walk, limits, newest().sources);
+  const limits = readJson<AllLimits>(join(here, 'tools', 'flow', 'limits.json'));
+  const faults = faultsOf(walk, limits, newest().sources, WALKS[part]);
   if (faults.length > 0) throw new Error(`The walk does not pass.\n${faults.join('\n')}`);
   const { at, card, machine, steps } = walk;
-  pass('walk', { ...{ at, how: `${walk.browser} on ${machine}` }, ...{ card, machine, steps } });
+  pass(part, { ...{ at, how: `${walk.browser} on ${machine}` }, ...{ card, machine, steps } });
 }
 
 /** The workshop also runs single files, and its result does not say so. */
@@ -159,20 +162,21 @@ function runPart(part: Part): void {
     throw new Error(`${name} comes from ${commit}. Its gate needs that commit without a change.`);
   if (part === 'seen')
     throw new Error('Somebody has to look at the pictures, and then say `seen "<words>"`.');
-  if (part === 'walk') {
-    const folder = join(work, 'walk');
+  if (isWalk(part)) {
+    const folder = join(work, part);
     const at = `builds/${name}/`;
     rmSync(folder, { recursive: true, force: true });
     try {
-      run('node', 'tools/flow.ts', folder, '--build', site, '--at', at, '--query', FACE);
+      const visitor = ['--visitor', WALKS[part], '--query', FACE];
+      run('node', 'tools/flow.ts', folder, '--build', site, '--at', at, ...visitor);
     } catch (error) {
       if ((error as { status?: number }).status === NOT_YET)
-        throw new Error(`The walk goes on by itself. After it: passed walk ${folder}`, {
+        throw new Error(`The walk goes on by itself. After it: passed ${part} ${folder}`, {
           cause: error,
         });
       // In any other case it has said why, and `passWalk` says it once more.
     }
-    passWalk(folder);
+    passWalk(part, folder);
     return;
   }
   const all: Record<typeof part, string[]> = {
@@ -227,8 +231,8 @@ const orders: Record<string, () => void | Promise<void>> = {
   },
   passed: () => {
     const part = partFrom(first);
-    if (!second) throw new Error('Usage: passed <tests | shaders | walk> <folder>');
-    if (part === 'walk') return passWalk(second);
+    if (!second) throw new Error('Usage: passed <tests | shaders | walk | first-walk> <folder>');
+    if (isWalk(part)) return passWalk(part, second);
     const kind = { tests: 'test', shaders: 'shaders', words: null, seen: null }[part];
     if (kind === null) throw new Error(`The workshop does not check ${part}.`);
     const result = readJson<Result>(join(second, 'result.json'));

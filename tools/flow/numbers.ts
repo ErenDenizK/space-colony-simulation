@@ -17,6 +17,8 @@ export interface Freeze {
   causes: Cause[];
   /** Places in the code with the most time, if a profile was taken. */
   hot?: Cause[];
+  /** Whether a still picture covered for the live one meanwhile. */
+  isBehind?: boolean;
   /** What the card did in it for the first time, where the picture could wait for that. */
   uses?: FirstUse[];
 }
@@ -35,7 +37,9 @@ export interface Step {
   arrives: number | null;
   /** The slowest answer to a click, a key, a wheel, or a drag. It has to belong to it. See `answers.ts`. */
   answer: number | null;
-  /** The longest gap between two pictures, how many were too long, and how long those were together. */
+  /** The longest gap while something covers for the live picture. Then a click has to wait as well. */
+  behind?: number;
+  /** The longest gap between two live pictures, how many were too long, and how long those were together. */
   longest: number;
   gaps: number;
   frozen: number;
@@ -45,6 +49,9 @@ export interface Step {
   rate: number;
   slow: number;
   seconds: number;
+  /** Pixels of the live picture for each point of the page, in its usual picture and in its coarsest one. */
+  sharpness?: number;
+  coarsest?: number;
   /** What went over the net. */
   megabytes: number;
   requests: number;
@@ -62,6 +69,7 @@ export const MEASURES = [
     'silent',
     'arrives',
     'answer',
+    'behind',
     'longest',
     'gaps',
     'frozen',
@@ -166,6 +174,23 @@ export function paceOf(
   };
 }
 
+/**
+ * Whether the card meets every program for the first time, or knows them from a visit before. One number for both
+ * would hide the one behind the other.
+ */
+export const VISITORS = ['new card', 'comes back'] as const;
+export type VisitorKind = (typeof VISITORS)[number];
+
+/** The limits that hold for everybody, and what each kind of visitor has beside them. */
+export type AllLimits = Record<'both' | VisitorKind, Limits>;
+
+export function limitsFor({ both, ...own }: AllLimits, visitor: VisitorKind): Limits {
+  const names = new Set([both, own[visitor]].flatMap((one) => Object.keys(one)));
+  return Object.fromEntries(
+    [...names].map((name) => [name, { ...both[name], ...own[visitor][name] }]),
+  );
+}
+
 /** Says for each number over its limit where that was. */
 export function broken(steps: readonly Step[], limits: Limits): string[] {
   const megabytes = steps.reduce((sum, step) => sum + step.megabytes, 0);
@@ -201,12 +226,14 @@ const COLUMNS: readonly [string, (step: Step) => number | null][] = [
   ['silent', (step) => step.silent],
   ['arrives', (step) => step.arrives],
   ['answer', (step) => step.answer],
+  ['behind', (step) => step.behind ?? null],
   ['longest', (step) => step.longest],
   ['gaps', (step) => step.gaps],
   ['frozen', (step) => step.frozen],
   ['stalls', (step) => step.stalls],
   ['slow', (step) => step.slow],
   ['per s', (step) => step.rate],
+  ['pixels', (step) => step.sharpness ?? null],
   ['MB', (step) => step.megabytes],
   ['files', (step) => step.requests],
   ['heap MB', (step) => step.heapMegabytes],
@@ -263,7 +290,7 @@ export function freezesIn(freezes: readonly Freeze[], count: number): string {
   return [...freezes]
     .sort((a, b) => b.ms - a.ms)
     .slice(0, count)
-    .map(({ step, after, ms, causes, hot, uses = [] }) => {
+    .map(({ step, after, ms, causes, hot, isBehind, uses = [] }) => {
       const list = (all: readonly Cause[], most: number): string =>
         all
           .slice(0, most)
@@ -276,7 +303,7 @@ export function freezesIn(freezes: readonly Freeze[], count: number): string {
         names.length > 0
           ? `\n         ${names.length} for the first time: ${names.slice(0, 5).join('; ')}`
           : '';
-      return `${ms.toFixed(0).padStart(6)} ms  ${step}, after ${(after / 1000).toFixed(1)} s: ${list(causes, 4)}${code}${first}`;
+      return `${ms.toFixed(0).padStart(6)} ms  ${step}, after ${(after / 1000).toFixed(1)} s${isBehind ? ', behind the still picture' : ''}: ${list(causes, 4)}${code}${first}`;
     })
     .join('\n');
 }

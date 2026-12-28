@@ -43,6 +43,7 @@ export const WALK_WORDS = {
   query: /^[\w=&.*-]{1,200}$/,
   device: /^(laptop|tablet|large-tablet)$/,
   engine: /^(chromium|webkit)$/,
+  visitor: /^(new card|comes back)$/,
   net: /^[\d.]{1,8}(\/\d{1,5})?$/,
   until: /^[a-zA-Z ]{1,40}$/,
   // Only our own page, so that nobody can send the browser of the Mac anywhere else.
