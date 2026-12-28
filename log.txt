@@ -1,0 +1,68 @@
+open: longest gap 32 ms
+land on Maren: longest gap 154 ms
+another luck: longest gap 117 ms
+a deed: longest gap 143 ms
+another world: longest gap 191 ms
+land: longest gap 159 ms
+first days: longest gap 291 ms
+
+ee25afcd3 on ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Pro, Unspecified Version), Apple M1 Pro, 10 cores
+
+                   first s whole s   still  silent arrives  answer  behind longest    gaps  frozen  stalls    slow   per s  pixels      MB   files heap MB card MB
+open                    37      37      41    2454       -       -     110      32       0     0.0       0      28      44     1.5     1.7      17      87     615
+land on Maren            -       -       -       -    3609      42     0.0     154     115    8226       8      80      27     1.1      11     125     212     739
+another luck             -       -       -       -    1227      42     0.0     117     106    7971       1      98      18     1.0     1.1      15     234     704
+a deed                   -       -       -       -       -      74     0.0     143     154   12315       0     103      13     1.0     1.3      10     248     767
+another world           18      18   17799    1180       -     124     277     191      35    3659      11     136      16     1.2     0.3       9     252     800
+land                     -       -       -       -    6736      22     0.0     159       5     399       1      42      51     1.2     1.4      23     312     739
+first days               -       -       -       -       -       -     0.0     291     341   22101       4      73      21     1.0     3.5      30     406     806
+Times without an s are in milliseconds. A stall stands out of the pace.
+
+   291 ms  first days, after 26.9 s: the browser: layout, memory, or a card that is behind 235; visit.frame > visit.passRooms > view.follow > view.refresh 33
+         in the code: frame (src/app/visit.ts:1860) 54; requestAnimationFrame (src/app/visit.ts:1862) 54; passRooms (src/app/visit.ts:2090) 37; follow (src/view/view.ts:716) 36; refresh (src/view/view.ts:589) 33; appear (src/view/shown.ts:957) 29; render (src/view/view.ts:1511) 15; render (src/view/stage.ts:3690) 13; on (src/view/sites.ts:417) 12
+   277 ms  another world, after 6.3 s, behind the still picture: the browser: layout, memory, or a card that is behind 277
+         1 for the first time: 300160 letters PAGE CRATERS main=drawSkin into 0x8058 + 0x8058, ahead
+   191 ms  another world, after 2.1 s: the browser: layout, memory, or a card that is behind 185
+         in the code: frame (src/app/visit.ts:1860) 5.6; requestAnimationFrame (src/app/visit.ts:1862) 5.6; render (src/view/view.ts:1511) 5.2; render (src/view/stage.ts:3690) 4.5
+   186 ms  first days, after 33.4 s: the browser: layout, memory, or a card that is behind 160; the page waits, for the card or the screen 15; visit.frame > view.render > stage.render 9.7
+         in the code: frame (src/app/visit.ts:1860) 15; requestAnimationFrame (src/app/visit.ts:1862) 15; render (src/view/stage.ts:3690) 11; render (src/view/view.ts:1511) 11; each (src/view/stage.ts:3868) 7.6; each (src/view/stage.ts:3884) 5.3; advance (src/view/view.ts:917) 2.8; passRooms (src/app/visit.ts:2090) 2.8; each (src/view/stage.ts:3928) 2.3
+   159 ms  land, after 7.1 s: visit.moveTo > view.setMoment > view.refresh 56; script without a mark: FrameRequestCallback 31; visit.show 29; visit.frame 15
+         in the code: settle (src/app/visit.ts:1459) 135; refresh (src/view/view.ts:589) 75; setMoment (src/view/view.ts:526) 58; moveTo (src/app/visit.ts:1593) 58; appear (src/view/shown.ts:957) 55; show (src/app/visit.ts:1552) 32; show (src/app/story.ts:182) 28; tell (src/app/play/play-face.ts:227) 28; findLives (src/app/lives.ts:479) 25
+   154 ms  land on Maren, after 12.3 s: the browser: layout, memory, or a card that is behind 130; visit.frame > view.render > stage.render 7.4
+         in the code: frame (src/app/visit.ts:1860) 20; requestAnimationFrame (src/app/visit.ts:1862) 20; render (src/view/view.ts:1511) 17; render (src/view/stage.ts:3690) 14; each (src/view/stage.ts:3868) 5.5; each (src/view/stage.ts:3884) 4.7; noted (src/view/near-stones.ts:175) 3.2; gatheredAt (src/view/near-stones.ts:428) 3.2; stoneAt (src/view/near-stones.ts:451) 3.2
+   151 ms  another world, after 1.0 s: the browser: layout, memory, or a card that is behind 111; visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh 22; visit.frame > view.render > stage.render 11
+         in the code: frame (src/app/visit.ts:1860) 37; requestAnimationFrame (src/app/visit.ts:1862) 37; refresh (src/view/view.ts:589) 21; setMoment (src/view/view.ts:526) 21; moveTo (src/app/visit.ts:1593) 21; passYears (src/app/visit.ts:1978) 21; appear (src/view/shown.ts:957) 20; render (src/view/view.ts:1511) 13; render (src/view/stage.ts:3690) 12
+   147 ms  another world, after 0.8 s: the browser: layout, memory, or a card that is behind 91; visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh 36; visit.frame > view.render > stage.render 13; script without a mark: FrameRequestCallback 6.6
+         in the code: frame (src/app/visit.ts:1860) 53; requestAnimationFrame (src/app/visit.ts:1862) 53; refresh (src/view/view.ts:589) 34; setMoment (src/view/view.ts:526) 34; moveTo (src/app/visit.ts:1593) 34; passYears (src/app/visit.ts:1978) 34; appear (src/view/shown.ts:957) 32; placeOf (src/view/sites.ts:322) 19; on (src/view/sites.ts:417) 19
+   144 ms  another world, after 0.5 s: the browser: layout, memory, or a card that is behind 101; visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh 23; visit.frame > view.render > stage.render 12; script without a mark: FrameRequestCallback 6.3
+         in the code: frame (src/app/visit.ts:1860) 40; requestAnimationFrame (src/app/visit.ts:1862) 40; refresh (src/view/view.ts:589) 21; setMoment (src/view/view.ts:526) 21; moveTo (src/app/visit.ts:1593) 21; passYears (src/app/visit.ts:1978) 21; appear (src/view/shown.ts:957) 20; render (src/view/stage.ts:3690) 15; render (src/view/view.ts:1511) 15
+   143 ms  a deed, after 8.2 s: the browser: layout, memory, or a card that is behind 127; the page waits, for the card or the screen 9.9
+         in the code: frame (src/app/visit.ts:1860) 9.0; requestAnimationFrame (src/app/visit.ts:1862) 9.0; render (src/view/stage.ts:3690) 6.0; render (src/view/view.ts:1511) 6.0; each (src/view/stage.ts:3868) 4.5; passRooms (src/app/visit.ts:2090) 2.8; advance (src/view/view.ts:917) 2.4; each (src/view/stage.ts:3884) 2.2
+   140 ms  land on Maren, after 12.8 s: the browser: layout, memory, or a card that is behind 120; visit.frame > view.render > stage.render 6.3
+         in the code: frame (src/app/visit.ts:1860) 18; requestAnimationFrame (src/app/visit.ts:1862) 18; render (src/view/view.ts:1511) 13; render (src/view/stage.ts:3690) 11; each (src/view/stage.ts:3868) 3.8; each (src/view/stage.ts:3884) 3.0; goOn (src/view/near-ground.ts:174) 3.0; show (src/view/near-ground.ts:146) 3.0; layNearGround (src/view/stage.ts:3615) 3.0
+   136 ms  another world, after 0.6 s: the browser: layout, memory, or a card that is behind 100; visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh 19; visit.frame > view.render > stage.render 10; script without a mark: FrameRequestCallback 5.9
+         in the code: frame (src/app/visit.ts:1860) 33; requestAnimationFrame (src/app/visit.ts:1862) 33; refresh (src/view/view.ts:589) 17; setMoment (src/view/view.ts:526) 17; moveTo (src/app/visit.ts:1593) 17; passYears (src/app/visit.ts:1978) 17; appear (src/view/shown.ts:957) 15; render (src/view/stage.ts:3690) 13; render (src/view/view.ts:1511) 13
+
+The slowest answers:
+   124 ms  another world, click on "Maren"
+    98 ms  another world, click on "Mars"
+    74 ms  a deed, click on "Step in"
+    63 ms  a deed, click on "Stop the years"
+    56 ms  a deed, click on "Storm"
+    52 ms  a deed, click on "Year 1"
+    45 ms  another world, click on "Another world"
+    42 ms  land on Maren, click on "Settle here"
+    42 ms  another luck, click on "Maren"
+    26 ms  another luck, click on "Other luck"
+    22 ms  land, click on "Settle here"
+
+The most on the card: 120 MB in 2 of 140 x 140 x 768 of 0x8058; 89 MB in 1 of 4096 x 2048 of 0x881a; 67 MB in 1 of 4096 x 4096 of 0x81a6; 47 MB in 2 of 2268 x 1290 of 0x881a; 45 MB in 4 of 1565 x 890 of 0x881a; 38 MB in 1 of 768 x 768 x 6 of 0x881a
+
+open: firstSeconds is 37 and may be 35
+land on Maren: stalls is 8.0 and may be 5
+a deed: slow is 103 and may be 100
+another world: stalls is 11 and may be 5
+another world: slow is 136 and may be 100
+first days: longest is 291 and may be 250
+
+.-out/flow.json
