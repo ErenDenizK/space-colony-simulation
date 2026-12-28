@@ -118,6 +118,8 @@ const list = (values: readonly number[]): string =>
 export const WEATHER_MAP_FRAGMENT = /* glsl */ `
 precision highp float;
 uniform sampler2D uSource; // rank and origin of the large weather. See \`CloudMap\`.
+uniform sampler2D uCalm; // the same map without a storm
+uniform float uStorms; // 1 while a map is drawn that shows a storm beside the calm weather, and else 0
 uniform sampler2D uEven; // see \`evenness\`
 uniform highp sampler3D uNoise;
 uniform float uRadius;
@@ -273,5 +275,6 @@ void main() {
   grain = max(texel.x, texel.y);
   if (drawn > 0.0) deep += free * drawn * (${swell('TURN_A', 'here', MAPPED.streaks.patches[0])} + ${swell('TURN_B', 'here', MAPPED.streaks.patches[1])});
   outColor = vec4(mix(rank, even, free), deep, 0.0, 1.0);
+  if (uStorms > 0.0) outColor = vec4(texelFetch(uCalm, ivec2(gl_FragCoord.xy), 0).rg, outColor.rg);
 }
 `;
