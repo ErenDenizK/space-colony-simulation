@@ -71,6 +71,8 @@ interface Turn {
   above: number;
   /** The seconds after the click at which the town was laid out anew. */
   laid: number[];
+  /** The seconds until the eye had gone the first two centimeters. */
+  answered: number;
   /** The most that the sea lifted or dropped the eye from one picture to the next, in meters. */
   heaved: number;
 }
@@ -111,31 +113,40 @@ function turnsOf(
   };
   const [colony] = colonies;
   const town = colony!.town as unknown as Plain;
-  let { look: before, lift: lifted } = pass();
-  for (let i = 0; i < 10 * PICTURES; i += 1) ({ look: before, lift: lifted } = pass());
+  let { look: before, lift: lifted, position: last } = pass();
+  for (let i = 0; i < 10 * PICTURES; i += 1)
+    ({ look: before, lift: lifted, position: last } = pass());
   const homes = colony!.plan.placements.filter(({ kind, structure }) => {
     return kind === 'house' && colony!.hasNew(new Set(), (house) => house === structure);
   });
   const far = (one: Placement, other: Placement): number =>
     Math.hypot(one.x - other.x, one.z - other.z);
   const [first] = homes;
-  const last = homes.reduce((best, one) => (far(one, first!) > far(best, first!) ? one : best));
+  const farthest = homes.reduce((best, one) => (far(one, first!) > far(best, first!) ? one : best));
   if (hill > 0) {
-    const [x, z] = [(first!.x + last.x) / 2, (first!.z + last.z) / 2];
+    const [x, z] = [(first!.x + farthest.x) / 2, (first!.z + farthest.z) / 2];
     const { floorAt } = colony!;
     vi.spyOn(colony!, 'floorAt').mockImplementation(
       (atX, atZ) =>
         floorAt.call(colony, atX, atZ) +
-        hill * smoothstep(far(first!, last) / 3, 0, Math.hypot(atX - x, atZ - z)),
+        hill * smoothstep(far(first!, farthest) / 3, 0, Math.hypot(atX - x, atZ - z)),
     );
   }
   return Array.from({ length: count }, () => {
     if (hill > 0) {
       for (const { structure } of homes) visited.add(structure!);
-      visited.delete((colony!.house === first!.structure ? last : first!).structure!);
+      visited.delete((colony!.house === first!.structure ? farthest : first!).structure!);
     }
     view.retarget(true);
-    const turn = { seconds: 0, turning: 0, above: Infinity, laid: [] as number[], heaved: 0 };
+    const turn = {
+      seconds: 0,
+      turning: 0,
+      above: Infinity,
+      laid: [] as number[],
+      heaved: 0,
+      answered: 0,
+    };
+    const from = last;
     do {
       const { laid } = town;
       const { position, look, lift } = pass();
@@ -144,7 +155,8 @@ function turnsOf(
       turn.above = Math.min(turn.above, position.y - colony!.floorAt(position.x, position.z));
       turn.seconds += 1 / PICTURES;
       turn.heaved = Math.max(turn.heaved, Math.abs(lift - lifted));
-      [before, lifted] = [look, lift];
+      if (turn.answered === 0 && position.distanceTo(from) > 0.02) turn.answered = turn.seconds;
+      [before, lifted, last] = [look, lift, position];
     } while (view.isTurning && turn.seconds < LONGEST);
     return { ...turn, house: colony!.house! };
   });
@@ -256,6 +268,13 @@ describe('a turn to another window', () => {
     expect(most).toBeGreaterThan(0);
     // At every edge of a raft the eye once jumped by up to four meters.
     expect(most).toBeLessThan(0.08);
+  });
+
+  it('answers the key at once, though softly', () => {
+    for (const { answered } of [...streets!, ...hill!]) {
+      expect(answered).toBeGreaterThan(0.1);
+      expect(answered).toBeLessThan(0.25);
+    }
   });
 
   it('leads over the ground, and over the hill', () => {
