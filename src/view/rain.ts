@@ -10,7 +10,6 @@
 import { smoothstep } from '../core/math.ts';
 import {
   dryingBy,
-  GUSTS,
   HOLDS,
   LIQUIDS,
   standingWater,
@@ -80,15 +79,9 @@ export interface Shower {
   eaves: number;
   /** How far its cloud has closed the sky over the town, from 0 to 1. */
   closes: number;
-  /** When its first drop fell, in hours of the colony. Undefined for one that the lab asks for. */
-  begins?: number | undefined;
   /** How much of it has passed over the town, and how much of its cloud the picture shows, from 0 to 1. */
   part: number;
-  /** How far the deck of the storm is torn behind that cloud, from 0 to 1. */
-  tears: number;
   shown: number;
-  /** Hours for which it falls. */
-  hours: number;
   liquid: Liquid;
   /** Speed of small waves on puddles, against those of water on Earth. */
   haste: number;
@@ -166,33 +159,28 @@ export function rippleSpeed(meters: number, gravity: number, liquid: Liquid): nu
 }
 
 /** The weather of one moment, and how much of the cloud of its shower the picture shows. */
-export type Shown = Omit<Wetness, 'begins'> & { begins?: number; shown?: number };
+export type Shown = Omit<Wetness, 'begins'> & { shown?: number };
 
 /** The drops of a shower, and the water that it has brought so far. */
 export function fallingNow(
-  { begins, rate, peak: hardest, water, eaves, closes, tears, part, hours, shown = 1 }: Shown,
+  { rate, peak: hardest, water, eaves, closes, part, shown = 1 }: Shown,
   liquid: Liquid,
   facts: RainFacts,
   cloud = CLOUD_DEPTH,
 ): Shower {
-  // Below that, there are too few drops to say how they differ. The rain of this moment has no part in it:
-  // a gust would change how large all drops are and how fast they fall, and each would leap to where it
-  // would be had it fallen like that for hours.
-  const peak = Math.max(hardest, 0.1);
+  // Below that, there are too few drops to say how they differ.
+  const peak = Math.max(hardest, rate, 0.1);
   const largestDiameter = LARGEST[liquid];
   const larger = largestDiameter / LARGEST.water;
   const meanDiameter = larger / (THINNING.perMeter * Math.pow(peak, THINNING.power));
   const { kilogramsPerCubicMeter: density } = LIQUIDS[liquid];
   const shower: Shower = {
-    begins,
     rate,
     peak,
     water,
     eaves,
     closes,
     part,
-    tears,
-    hours,
     shown: Number.isFinite(part) ? shown : 0,
     liquid,
     haste: rippleSpeed(RING_METERS, facts.gravity, liquid) / RING_SPEED,
@@ -219,7 +207,7 @@ export function fallingNow(
     covers += many * (Math.PI / 4) * d ** 2;
   }
   shower.crowd *= rate / 3.6e6 / falls;
-  shower.crowdAtPeak *= (peak * (1 + GUSTS)) / 3.6e6 / falls;
+  shower.crowdAtPeak *= peak / 3.6e6 / falls;
   // A drop bends as much light aside as it blocks.
   shower.extinction = (2 * covers * peak) / 3.6e6 / falls;
   return shower;
@@ -241,8 +229,6 @@ export function showerOf(
     closes: falls > 0 ? 1 : 0,
     // Its middle, where it falls hardest. The lab knows no cloud that comes or goes.
     part: falls > 0 ? 0.4 : -Infinity,
-    hours: Math.max(minutes / 60, 0.1),
-    tears: 0,
   };
   return fallingNow(wetness, liquid, facts, cloud);
 }
