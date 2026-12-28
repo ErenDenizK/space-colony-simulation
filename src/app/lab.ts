@@ -393,6 +393,7 @@ export const lab = {
         ? clockThere(planet, shot.day)
         : clockOf(shot, planet);
     const t0 = performance.now();
+    if ((shot as any).probe) return probeWeather(view, shot as any);
     if (view.camera.isFree) view.camera.leave();
     // From orbit, the eye is at its next place at once instead of walking there.
     if (!shot.lives) view.position = 0;
@@ -604,3 +605,67 @@ declare global {
   }
 }
 window.lab = lab;
+
+function probeWeather(view: any, shot: any): Record<string, unknown> {
+  const { stage } = view;
+  const map = stage.weatherMap;
+  const gl = stage.renderer.getContext();
+  const pixel = new Uint8Array(4);
+  const done = (): number => {
+    stage.renderer.setRenderTarget(null);
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+    return performance.now();
+  };
+  const tell = (all: number[]): number[] => {
+    const s = [...all].sort((a, b) => a - b);
+    const r = (x: number): number => Math.round(x * 1000) / 1000;
+    return [r(s[s.length >> 1]!), r(s[Math.floor(s.length * 0.95)]!), r(s[s.length - 1]!)];
+  };
+  const rows: Record<string, number[]> = { empty: [], field: [], strip: [], last: [] };
+  const day = view.day;
+  for (let round = 0; round < 6; round += 1) {
+    map.leap({ ...stage.moment, day: day + round * 0.3 + 0.01, seconds: 0, runs: 'stands' });
+    for (let i = 0; i < 36; i += 1) {
+      const from = done();
+      rows.empty!.push(done() - from);
+      const start = performance.now();
+      stage.drawWeather(1);
+      rows[i < 4 ? 'field' : i < 35 ? 'strip' : 'last']!.push(done() - start);
+    }
+  }
+  const aspect = 960 / 540;
+  const out: Record<string, unknown> = { ms: 0 };
+  for (const [name, list] of Object.entries(rows)) out[name] = tell(list);
+  // Whole pictures as the page draws them: standing still, and at a week and a year an hour.
+  view.position = shot.s ?? 0;
+  for (const [name, pace] of [['stands', 0], ['week', 7 / 3600], ['year', 365 / 3600], ['stands again', 0]] as const) {
+    const whole: number[] = [];
+    const own: number[] = [];
+    let now = day;
+    const strips = stage.drawWeather;
+    stage.drawWeather = (): void => strips.call(stage, map.stripsNow);
+    const set = stage.setWeather;
+    for (let i = 0; i < 240; i += 1) {
+      now += pace / 60;
+      const moment = { ...stage.moment, day: now, seconds: 1 / 60, runs: pace ? 'lives' : 'stands' };
+      stage.setWeather = (): void => {
+        stage.moment = moment;
+        map.follow(moment);
+      };
+      const from = done();
+      view.render(aspect);
+      own.push(performance.now() - from);
+      whole.push(done() - from);
+    }
+    stage.setWeather = set;
+    stage.drawWeather = strips;
+    out[name] = [...tell(whole), ...tell(own)];
+  }
+  const t = performance.now();
+  for (let i = 0; i < 200; i += 1) map.follow({ ...stage.moment, day: 100 + i * 0.001, seconds: 1 / 60, runs: 'lives' });
+  out.follow = (performance.now() - t) / 200;
+  const u = performance.now();
+  for (let i = 0; i < 200; i += 1) stage.coveredAbove();
+  out.openAt = (performance.now() - u) / 200;
+  return out;
+}
