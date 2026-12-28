@@ -38,7 +38,7 @@ Ended colonies of 7 presets and 28 generated planets, with five lucks each, in a
 | Lost from the day of the landing on: 3 of 20 such towns or fewer last ten years longer | 16 |
 | A random event of the same time decides, in two studies of 33 and 31 | 0 and 1, and that one was the death of the last people |
 
-- **The trail is a poor judge.** Two of three times, taking out the first step does not save the town. One town on planet 22 lost its fate when the money for the ships ended in year 5, and lived for 37 more years. The report blames a breakdown in year 35.
+- **The trail is a poor judge.** Two of three times, taking out the first step does not save the town. One town on planet 22 was lost when the money for the ships ended in year 5, and lived for 37 more years. The report blames a breakdown in year 35.
 - **Half of the ends are decided at the landing,** by the planet and by what the ship brought.
 
 `node tools/causes.ts kinds` takes the heaviest event of each kind out of 27 towns and counts who is still there ten years later, in five pairs each:
