@@ -37,12 +37,17 @@ export interface Hands {
 }
 
 export function watchHands(stepNow: () => string): Hands {
-  /** Whatever changed so long before a hand came counts as changing by itself. */
-  const CALM_MS = 1000;
+  /** Whatever changed by itself so shortly before a hand came goes on doing so, and is no answer. */
+  const CALM_MS = 3000;
+  /** A change so shortly after a hand may come from it. A later one comes by itself. */
+  const HANDS_MS = 900;
   /** After so long without an answer, none is looked for any more. */
   const PATIENCE_MS = 6000;
-  /** Wheels, moves, and keys that follow each other so closely are one. */
-  const APART_MS = 400;
+  /**
+   * Wheels, moves, and keys that follow each other so closely are one. The eye is still under way from the
+   * last one, so nobody could tell which of them it follows.
+   */
+  const APART_MS = 1500;
   /** The eye has to change its pace by so much a millisecond, whatever it did before. */
   const LEAST_TURN = 2e-6;
   /** Changes that nobody sees. */
@@ -61,8 +66,11 @@ export function watchHands(stepNow: () => string): Hands {
   /** How much the pace of the eye, and the day, changed from one picture to the next. */
   let turns: number[] = [];
   let days: number[] = [];
-  const lastCame = new Map<string, number>();
-  const lastChanged = new WeakMap<Node, number>();
+  /** When a hand last did anything, and when it last did something that moves the eye. */
+  let lastHand = -Infinity;
+  let lastMove = -Infinity;
+  /** When something last changed by itself. */
+  const lastAlone = new WeakMap<Node, number>();
   const largest = (values: readonly number[]): number => Math.max(0, ...values);
   const apart = (a: readonly number[], b: readonly number[]): number =>
     Math.hypot(...a.map((value, i) => value - (b[i] ?? 0)));
@@ -77,11 +85,10 @@ export function watchHands(stepNow: () => string): Hands {
     const now = performance.now();
     for (const { target, attributeName } of changes) {
       if (attributeName !== null && UNSEEN.includes(attributeName)) continue;
-      const before = lastChanged.get(target) ?? -Infinity;
-      lastChanged.set(target, now);
+      const alone = lastAlone.get(target) ?? -Infinity;
+      if (now - lastHand > HANDS_MS && pending.length === 0) lastAlone.set(target, now);
       for (const one of pending)
-        // The first change after the hand. Later ones of the same thing find a time after it.
-        if (!one.isSeen && before < one.at - CALM_MS && isShown(target)) one.isSeen = true;
+        if (!one.isSeen && alone < one.at - CALM_MS && isShown(target)) one.isSeen = true;
     }
   }).observe(document, {
     ...{ subtree: true, childList: true, characterData: true, attributes: true },
@@ -95,10 +102,13 @@ export function watchHands(stepNow: () => string): Hands {
   };
   const came = (event: Event, kind: string, on = nameOf(event.target)): void => {
     const at = event.timeStamp;
-    const isMore = at - (lastCame.get(kind) ?? -Infinity) < APART_MS;
-    lastCame.set(kind, at);
+    const isMore = at - lastMove < APART_MS;
+    lastHand = at;
     // A row of clicks is a row of wishes. Everything else goes on.
-    if (isMore && kind !== 'click') return;
+    if (kind !== 'click') {
+      lastMove = at;
+      if (isMore) return;
+    }
     pending.push({
       ...{ step: stepNow(), kind, on, at, pace, isSeen: false },
       ...{ usual: largest(turns), usualDays: largest(days) },
@@ -114,6 +124,8 @@ export function watchHands(stepNow: () => string): Hands {
     },
     how,
   );
+  // A key that was held has moved the eye until now.
+  addEventListener('keyup', ({ timeStamp }) => (lastMove = lastHand = timeStamp), how);
   addEventListener(
     'pointermove',
     (event) => {

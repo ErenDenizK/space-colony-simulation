@@ -158,7 +158,9 @@ function runPart(part: Part): void {
       run('node', 'tools/flow.ts', folder, '--build', site, '--at', at, '--query', FACE);
     } catch (error) {
       if ((error as { status?: number }).status === NOT_YET)
-        throw new Error(`The walk goes on by itself. After it: passed walk ${folder}`);
+        throw new Error(`The walk goes on by itself. After it: passed walk ${folder}`, {
+          cause: error,
+        });
       // In any other case it has said why, and `passWalk` says it once more.
     }
     passWalk(folder);

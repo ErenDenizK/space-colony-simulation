@@ -59,6 +59,11 @@ export interface Flow {
   /** Begins a step. With `isLeaving`, the world that is shown now does not count. */
   begin(step: string, isLeaving?: boolean): void;
   noted(): Noted;
+  /**
+   * Puts another page in front of this one, or takes it away again. A browser without a window never does that
+   * by itself, so the page is told as if it had, and gets no pictures meanwhile.
+   */
+  cover(isCovered: boolean): void;
   /** Whether nothing of a new world is left out any more. */
   isComplete(): boolean;
   /** Takes a few milliseconds under a name of its own, so that a profile can be laid over the clock. */
@@ -321,6 +326,34 @@ export function hideProbe({
     },
   });
 
+  // ---- Another page in front
+  const nextPicture = window.requestAnimationFrame.bind(window);
+  const forget = window.cancelAnimationFrame.bind(window);
+  let isCovered = false;
+  /** Pictures that were asked for while nobody could see the page. Their numbers are below zero. */
+  const held = new Map<number, FrameRequestCallback>();
+  let heldSoFar = 0;
+  window.requestAnimationFrame = (draw) => {
+    if (!isCovered) return nextPicture(draw);
+    heldSoFar -= 1;
+    held.set(heldSoFar, draw);
+    return heldSoFar;
+  };
+  window.cancelAnimationFrame = (id) => {
+    if (!held.delete(id)) forget(id);
+  };
+  const cover = (wanted: boolean): void => {
+    isCovered = wanted;
+    Object.defineProperties(document, {
+      hidden: { configurable: true, value: wanted },
+      visibilityState: { configurable: true, value: wanted ? 'hidden' : 'visible' },
+    });
+    document.dispatchEvent(new Event('visibilitychange', { bubbles: true }));
+    if (wanted) return;
+    for (const draw of held.values()) nextPicture(draw);
+    held.clear();
+  };
+
   // ---- The clock
   let step = 'open';
   let noted = { gaps: [] as Gap[], frames: [] as number[] };
@@ -494,6 +527,7 @@ export function hideProbe({
       signs = [];
       runBefore = (page as unknown as Shown | undefined)?.visit.run ?? null;
     },
+    cover,
     isComplete: () => complete !== null,
     noted: () => ({
       ...noted,

@@ -395,16 +395,12 @@ class Visitor {
     return this.until(() => !window.page.visit.isTravelling, PATIENCE.way);
   }
 
-  /** Whether the page is in front, as the page itself sees it. */
-  private async bringAway(isAway: boolean): Promise<void> {
-    if (!this.context) return;
-    if (isAway) {
-      const other = await this.context.newPage();
-      await other.bringToFront();
-    } else {
-      await this.page.bringToFront();
-      for (const other of this.context.pages()) if (other !== this.page) await other.close();
-    }
+  /** Puts another page in front, or takes it away. */
+  private cover(isCovered: boolean): Promise<void> {
+    return this.page.evaluate(
+      (wanted) => (window as never as FlowWindow).flow.cover(wanted),
+      isCovered,
+    );
   }
 
   /** Lets the years pass, or stops them. */
@@ -635,9 +631,9 @@ class Visitor {
       [
         'away and back',
         async () => {
-          await this.bringAway(true);
+          await this.cover(true);
           await page.waitForTimeout(AWAY);
-          await this.bringAway(false);
+          await this.cover(false);
           await page.waitForTimeout(1500);
         },
       ],
