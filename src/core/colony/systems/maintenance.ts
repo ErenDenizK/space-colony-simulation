@@ -108,7 +108,7 @@ function wearAtSea(context: ColonyContext): WearAtSea | null {
       return raft !== null && rows.get(raft) === 0 ? onLand * SPRAY : onLand;
     },
     reasonOf: ({ id }) =>
-      rows.get(id) === 0
+      rows.get(id) === 0 && !context.state.sea?.shut
         ? 'The outer rafts take the waves first.'
         : 'Water eats at every joint, even where no wave comes.',
   };
