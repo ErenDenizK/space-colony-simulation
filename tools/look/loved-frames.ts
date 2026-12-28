@@ -73,6 +73,11 @@ const WIND_WORLD = { planet: 'r123', seed: 4, years: 40 };
 const MAREN = { planet: 'maren', seed: 1, years: 100 };
 /** Around the thirtieth year, a storm stands over that town for months. */
 const VOLCANO = clearDay(30, 97.5);
+const STORMY = { planet: 'maren', seed: 1, years: 20 };
+/** Showers pass within a minute of the page, so these moments are told as days, with the pace of the page. */
+const storm = (day: number): LabShot => ({ day, seconds: 20, paced: true });
+/** A place above the edge of that town. */
+const STREET: [number, number, number] = [-205, 34, 20];
 const MARS = { planet: 'mars', seed: 3, years: 60 };
 
 /** Frames that were already the measure for the choice of the look. */
@@ -155,6 +160,31 @@ export const LOVED: readonly LovedFrame[] = [
   { name: 'volcano-noon', load: MAREN, shot: { year: VOLCANO, clock: 0.5, rest: true } },
   { name: 'volcano-evening', load: MAREN, shot: { year: VOLCANO, clock: 0.76, rest: true } },
   { name: 'volcano-night', load: MAREN, shot: { year: VOLCANO, clock: 0.95, rest: true } },
+  // The three lights of a storm (decision 0084): it closes, it wakes, and a low star comes in beneath it.
+  {
+    name: 'storm-closes',
+    load: STORMY,
+    shot: {
+      ...storm(6702.79),
+      eye: { from: STREET, to: [187.66, 110, -56.32], fov: 60, clearance: 4 },
+    },
+  },
+  {
+    name: 'storm-strike',
+    load: STORMY,
+    shot: {
+      ...storm(6683.165417),
+      eye: { from: [79.83, 60, -320.2], to: [-16.94, 120, 67.92], fov: 56, clearance: 4 },
+    },
+  },
+  {
+    name: 'storm-bow',
+    load: { ...STORMY, seed: 5 },
+    shot: {
+      ...storm(3974.907),
+      eye: { from: [-119.93, 7, 4.19], to: [279.83, 67, -9.77], fov: 64, clearance: 4 },
+    },
+  },
   { name: 'mars-space', load: MARS, shot: { year: 60, sine: 0.1, s: 0.03 } },
   { name: 'mars-above', load: MARS, shot: { year: 60, sine: 0.1, s: 0.3 } },
 ];

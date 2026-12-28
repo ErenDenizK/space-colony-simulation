@@ -115,10 +115,6 @@ uniform float uFogBanks; // how much of the haze is fog of a storm, from 0 to 1
 uniform vec3 uRainVeil; // light of the sky around the town
 uniform vec4 uShowerSky; // light that comes down through the cloud of a shower from overhead and all sides, divided by pi, and what its rain takes per meter where it falls hardest
 uniform float uCloses; // how far such a cloud has closed the sky, from 0 to 1
-uniform vec4 uLid; // the deck of a gray day: how deep it stands over the town, what its deepest part lets through, meters from roll to roll, and loss per meter in banks of mist on the ground
-uniform vec3 uLidSky; // light that comes down through an ordinary cloud, divided by pi
-uniform vec3 uLidTint; // color that a deep one gives it
-uniform vec3 uLidMist; // damp air on the ground: loss per meter, meters over which it falls to a third, and its light as a share of what the deck sends down on average
 uniform vec4 uBow; // angles of the bow around the point opposite to the star, for red, green, and blue, in degrees, and 1 where there is one
 uniform vec4 uSecondBow; // the same after two mirrors inside of a drop, and half the width of an edge
 #define FLASHES 5
@@ -839,7 +835,7 @@ Cloud marchCloud(vec3 from, vec3 ray, float t0, float t1, float cosine) {
         folds = 0.55 * noiseLevel(at / 5200.0, level - 1.5).r + 0.3 * noiseLevel(at / 1900.0, level).g + 0.15 * tatters.g;
         float core = smoothstep(0.15, 1.3, (before + slope * 0.5 * (enter + leave)).x) * smoothstep(-2.2, 1.0, weather.y);
         float deepens = 1.0 - uShower.w;
-        base = mix(1.25, 0.55, core) * mix(1.0, 0.45 + 1.1 * smoothstep(0.25, 0.75, folds), 0.35 + 0.55 * deepens) * mix(uShower.w, 1.0, uLid.x * (1.0 - core) * 0.7);
+        base = mix(1.25, 0.55, core) * mix(1.0, 0.45 + 1.1 * smoothstep(0.25, 0.75, folds), 0.35 + 0.55 * deepens) * uShower.w;
         base = mix(1.0, base, based);
       } else base = mix(1.0, uShower.w, (1.0 - lookingDown));
       float height = r - uRadius;
@@ -1273,72 +1269,6 @@ Cloud underShower(vec3 from, vec3 ray, float t1) {
   return cloud;
 }
 
-/** How far inside of the deck a place lies, 0 at its border. */
-float lidInside(vec3 p, float grain) { return (cloudWeather(p, grain).x - 1.0 + uCloud.x + 0.06) / 0.46; }
-/**
- * The deck of a gray day from below. Wind that changes with height draws its foot into long rolls, as a
- * wind draws sand, and what hangs deeper is darker. Its light is what comes through from above, what the
- * ground sends up, and what comes in from the side where it ends.
- */
-void underLid(vec3 from, vec3 ray, float t1, inout Cloud first) {
-  float high = length(from) - uRadius;
-  float seen = uLid.x * (1.0 - smoothstep(0.75, 0.98, high / uCloud.z)) * (1.0 - uFar);
-  if (seen <= 0.0) return;
-  float at = sphere(from, ray, uRadius + uCloud.z).y;
-  if (at <= 0.0 || at > t1) return;
-  vec3 p = from + ray * at;
-  vec3 up = normalize(p);
-  float flat_ = max(dot(ray, up), 0.01);
-  float foot = at * uAirFoot / flat_;
-  vec3 q = adrift(p);
-  float size = uLid.z;
-  // The deck does not lie at one height: folds hang down, and near ones hide what is behind them.
-  vec2 way = normalize(uWind + vec2(1e-4, 0.0));
-  vec3 across_ = adrift(vec3(way.x, 0.0, way.y));
-  // Long along the wind's crests and short across them.
-  float along_ = dot(q, across_);
-  vec3 rest = q - across_ * along_;
-  vec4 wide = noiseLevel(q / (size * 11.0), log2(max(foot / (size * 0.17), 1.0)));
-  vec3 sheared = rest / 2.6 + across_ * (along_ + (wide.r - 0.5) * size * 1.1);
-  vec4 rolls = noiseLevel(sheared / (size * 3.1) + 0.27, log2(max(foot / (size * 0.05), 1.0)));
-  vec4 lumps = noiseLevel((rest / 1.7 + across_ * along_) / (size * 1.25) + 0.61, log2(max(foot / (size * 0.02), 1.0)));
-  vec4 fine = noiseLevel(q / (size * 0.42) + 0.13, log2(max(foot / (size * 0.0066), 1.0)));
-  float inside = lidInside(p, 900.0) + 0.35 * (rolls.r - 0.5) + 0.25 * (lumps.g - 0.5) + 0.1 * (fine.g - 0.5);
-  float cover = smoothstep(0.12, 0.62, inside) * seen;
-  if (cover <= 0.0) return;
-  float hangs = 0.5 * rolls.g + 0.32 * lumps.r + 0.18 * fine.b;
-  // Which way a fold faces, from the same pattern a little farther on.
-  float next = 0.6 * noiseLevel((sheared + across_ * size * 0.3) / (size * 3.1) + 0.27, 1.0).g + 0.4 * noiseLevel((rest / 1.7 + across_ * (along_ + size * 0.16)) / (size * 1.25) + 0.61, 0.5).r;
-  float slope = clamp((0.6 * rolls.g + 0.4 * lumps.r - next) * 6.0, -1.0, 1.0);
-  float folds = smoothstep(0.3, 0.7, hangs);
-  float deep = smoothstep(0.1, 1.3, inside) * mix(0.62, 1.22, folds) * mix(0.85, 1.12, smoothstep(0.3, 0.7, wide.b));
-  float lets = pow(uLid.y, clamp(deep, 0.0, 1.35));
-  float dome = 3.0 / 7.0 * (1.0 + 2.0 * max(dot(ray, normalize(from)), 0.0));
-  vec3 light = uLidSky * pow(uLidTint, vec3(clamp(deep, 0.0, 1.2))) * lets * mix(1.0, dome, 0.8);
-  // Where the deck ends somewhere near, open day shines in under it, on the side of each fold that faces it.
-  float e = 7.0 * uCloud.z;
-  vec3 east = normalize(cross(up, vec3(0.0, 0.0, 1.0)));
-  vec3 south = cross(east, up);
-  float x1 = lidInside(p + east * e, 3500.0);
-  float x0 = lidInside(p - east * e, 3500.0);
-  float z1 = lidInside(p + south * e, 3500.0);
-  float z0 = lidInside(p - south * e, 3500.0);
-  vec2 opens = vec2(smoothstep(0.6, 0.0, x1) - smoothstep(0.6, 0.0, x0), smoothstep(0.6, 0.0, z1) - smoothstep(0.6, 0.0, z0));
-  float near = clamp(length(opens), 0.0, 1.0);
-  if (near > 0.0) {
-    float faces = 0.5 + 0.5 * slope * dot(normalize(opens), way);
-    float sine = dot(up, uStarDirection);
-    vec3 day = uStarLight * (skyAt(0.0, sine) + 0.35 * starlightAt(0.0, sine) * max(sine, 0.0)) / PI;
-    light += day * near * 0.2 * faces * faces * mix(0.35, 1.2, folds);
-  }
-  light += uNight * 0.4;
-  float full = 1.0 - (1.0 - cover) * first.kept;
-  vec3 own = first.kept < 1.0 ? first.light / (1.0 - first.kept) : light;
-  first.light = mix(own, light, cover / max(full, 1e-4)) * full;
-  first.at = first.kept < 1.0 ? mix(first.at, at, cover) : at;
-  first.kept = 1.0 - full;
-}
-
 void main() {
   vec3 ray = rayAt(vUv);
   float depth = texture(uDepth, vUv).r;
@@ -1364,7 +1294,6 @@ void main() {
   float phaseGas = 3.0 / (16.0 * PI) * (1.0 + cosine * cosine);
 
   // The ray can cross the cloud layer twice: near the eye and again beyond the horizon.
-  float ends = 0.0; // where the ray would end without the deck of a gray day, for what shines above it
   Cloud first;
   Cloud second;
   first.at = 1e8; first.light = vec3(0.0); first.kept = 1.0;
@@ -1392,14 +1321,6 @@ void main() {
         float b0 = inner.y;
         float b1 = min(min(outer.y, t1), b0 + 26000.0);
         if (b1 > b0) second = marchCloud(from, ray, b0, b1, cosine);
-      }
-      // From below, the ray meets the deck on its way out, and that is the second of the two.
-      if (uLid.x > 0.0) {
-        if (first.kept >= 1.0) { first = second; second.at = 1e8; second.light = vec3(0.0); second.kept = 1.0; }
-        underLid(from, ray, t1, first);
-        ends = t1;
-        // Nothing shows behind it, so the steps through the air end there, over land and sky alike.
-        if (first.kept < 1.0) t1 = mix(min(t1, first.at + 5.0), t1, first.kept);
       }
       if (uFar > 0.0 && !open) lightFromBelow(first, uFar * texture(uScene, vUv).rgb);
     }
@@ -1527,8 +1448,8 @@ void main() {
     vec3 haze = hazeBelow * exp(-high / uAirShape.z);
     haze *= hazePattern(site, high, haze.g * dt);
     // Seen from outside, thick haze must not end at the height where the steps do.
-    float stops_ = 1.0 - smoothstep(0.0, 0.35, uFar) * smoothstep(HAZE_ENDS, 1.0, high / uAirShape.x);
-    haze *= stops_;
+    float ends = 1.0 - smoothstep(0.0, 0.35, uFar) * smoothstep(HAZE_ENDS, 1.0, high / uAirShape.x);
+    haze *= ends;
 #ifdef CLOUD_DECK
     haze *= clearness(length(site));
 #endif
@@ -1542,16 +1463,6 @@ void main() {
       // Rain washes the air, so behind a shower one sees far, and a low star lights hardly any haze. The
       // haze is back before the next front comes around, as the torn deck behind it is.
       haze *= 1.0 - WASHED * near * smoothstep(0.15, 0.8, part) * (1.0 - smoothstep(${TEAR.closing.toFixed(2)}, ${TEAR.shut.toFixed(2)}, over.y));
-    }
-    // Damp air under a deck lies on the land. It gets light from all of the deck, and so it stands as a pale
-    // band behind houses, while the deck right above is dark.
-    float damp = 0.0;
-    vec3 dampLight = vec3(0.0);
-    if (uLid.x > 0.0 && uLidMist.x > 0.0) {
-      float lies = max(height - (length(uCenter) - uRadius), 0.0) / uLidMist.y;
-      float banks = texture(uNoise, (p + uDrift) / vec3(900.0, 260.0, 900.0)).r - 0.5;
-      damp = uLid.x * uLidMist.x * exp(-lies * (1.0 - 0.9 * banks)) * max(1.0 + 1.6 * banks, 0.1) * (1.0 - uFar);
-      dampLight = uLidSky * pow(uLidTint, vec3(0.6)) * pow(uLid.y, 0.8) * uLidMist.z;
     }
     vec3 lost = max(gas + haze, vec3(1e-9));
     vec3 dust = haze * uHazeAlbedo;
@@ -1605,10 +1516,6 @@ void main() {
     if (falls > 0.0) {
       source += (uShowerSky.rgb * tint * dome + uStarLight * direct * (RAIN_GLOWS * lobe(0.5, cosine) + bow)) * falls;
       lost += falls;
-    }
-    if (damp > 0.0) {
-      source += dampLight * damp;
-      lost += damp;
     }
     vec3 stay = exp(-lost * dt);
     vec3 gained = source * (1.0 - stay) / lost;
@@ -1706,11 +1613,11 @@ void main() {
   float limit = mix(GLOW_LIMIT.x, GLOW_LIMIT.y, smoothstep(800.0, 7000.0, above));
   limit = mix(limit, 0.018, smoothstep(6e4, 6e5, above));
   light += glow / (1.0 + dot(limited, vec3(0.333)) * uExposure / limit);
-  vec4 veil = veilLight(from, ray, max(t1, ends), cosine);
+  vec4 veil = veilLight(from, ray, t1, cosine);
   if (height0 > uVeil.y) light = veil.rgb + light * veil.a;
   else light += kept * veil.rgb;
   kept *= veil.a;
-  light += shellLight(from, ray, max(t1, ends), cosine) * kept;
+  light += shellLight(from, ray, t1, cosine) * kept;
 #ifndef CLOUD_DECK
   // Mist creeps over the ground. Below a town that floats, there is none.
   // Where no map tells how high the ground is, a free eye takes it from what it sees there. But the
@@ -2241,7 +2148,7 @@ uniform sampler2D uImage;
 uniform sampler2D uGlowImage;
 uniform float uExposure;
 uniform float uGlowShare;
-uniform vec2 uContrast; // more from orbit, where no air lies in between; and what a low star adds
+uniform vec2 uContrast; // more from orbit, where no air lies in between; and by how much a low star lowers the land, and the sky with it
 uniform float uColorfulness; // 1 leaves colors as they are
 uniform float uPivot; // brightness that the contrast leaves as it is
 uniform vec3 uHalo; // light that fog adds around a lamp, where it hides everything
@@ -2277,9 +2184,10 @@ void main() {
   // Under smog blue is so faint that this would push it below black, and orange would turn to mustard.
   color = max(mix(vec3(light), color, uColorfulness), color * 0.55);
   float stops = log2(max(light, 1e-5) / uPivot);
-  // Before a low star the land sinks. The sky there is bright enough, and with the same contrast a
-  // third of it would be white.
-  color *= exp2(stops * (uContrast.x - 1.0) + stops / (1.0 + max(stops, 0.0)) * uContrast.y);
+  // Before a low star the land sinks, and the sky there is held back as an eye does it, which sees both a
+  // person in the shade and the glow behind. The bend at the middle is round, or it would draw a line.
+  float away = sqrt(stops * stops + 0.04) - 0.2;
+  color *= exp2(stops * (uContrast.x - 1.0) - away / (stops > 0.0 ? 1.0 + away : 1.0) * uContrast.y);
   color *= mix(uShade, vec3(1.0), smoothstep(-1.2, 1.4, stops));
   vec3 shown = encode(develop(color));
   outColor = vec4(shown, dot(shown, vec3(0.299, 0.587, 0.114)));
