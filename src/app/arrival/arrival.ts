@@ -9,6 +9,8 @@ import type { Margins } from '../../view/orbit-view.ts';
 export interface Arrival {
   /** Whether it covers for the live picture now. */
   readonly isUp: boolean;
+  /** The still picture. What lies below it on the page is drawn, and nobody sees it. */
+  readonly picture: HTMLImageElement;
   /**
    * Covers for a world that is on its way, and takes the live picture away. Returns whether there is a still
    * picture of that world. It slides in if another world has just left that way.

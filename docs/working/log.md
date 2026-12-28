@@ -4,6 +4,13 @@ Surprises worth remembering, newest first. The [guide](guide.md#learning-as-we-g
 
 An entry is a few lines: what happened, why, and what it cost or saved. Name the model and effort when they mattered.
 
+## 2026-12-28: Stops that looked random
+
+- **Stops at random moments stood at fixed places.** A table of 16 walks, by the seconds after each step, showed the same eight places. Which of them stopped changed from walk to walk, because it depended on what the browser had drawn before. A commit had looked guilty of the slow "Step in" only because of that.
+- **A profile of the page could not name them, and a trace of the browser named them at once.** The categories `gpu.dawn` and `disabled-by-default-gpu.dawn` tell every program that Chrome builds for its own drawing, with its time. They cost little enough for a whole walk.
+- **Whoever waits for the card must also stop asking it.** Behind the still picture, the page waited for its first picture and went on drawing more. Nothing there holds it back, so the live one came last in a queue of 0.3 s. A trial that waited after every draw made the stop vanish, and that was the proof.
+- **A repair looked guilty of a new stop, and was not.** Four walks in a row stopped for 0.5 s at the third world, and no older one had. Three trials, one without each suspect and one of the old code, showed the same expensive programs everywhere. They were drawn behind the still picture or in the live one, depending on whether two others had taken more than 250 ms together. A list of all first draws with their times then named the program.
+
 ## 2026-12-28: What a town costs, and who covers a new world
 
 - **Two parts of the page used one class for two things.** `arriving` meant "a still picture covers the page" to one, and "a small globe flies to the corner" to the other, which took the class away when it had landed. So a new world was built in plain sight, with an empty sky that stood still for 0.4 s. Five walks had named the stop, and none its cause. A list of what is on the page, written down every 30 ms, showed it in two minutes.
