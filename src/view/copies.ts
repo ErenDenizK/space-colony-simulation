@@ -454,22 +454,26 @@ export class Copies {
     let isAny = false;
     for (const batch of this.batches.values()) {
       this.settle(batch);
-      const rows: number[] = [];
+      const { spheres, scales } = batch;
+      const rowsAt: number[][] = batch.model.levels.map(() => []);
       if (batch.size >= least)
         for (let i = 0; i < batch.count; i += 1) {
           if (!isWanted(which, batch.rests?.[i] ?? STILL)) continue;
-          sphere.center.fromArray(batch.spheres, i * 4);
-          sphere.radius = batch.spheres[i * 4 + 3]!;
-          if (beam.intersectsSphere(sphere)) rows.push(i);
+          sphere.center.fromArray(spheres, i * 4);
+          sphere.radius = spheres[i * 4 + 3]!;
+          // Hundreds of stones lie around the eye, and most are hardly wider than a point of the map.
+          if (2 * sphere.radius < texel || !beam.intersectsSphere(sphere)) continue;
+          rowsAt[this.available(batch, (texel * CAST_TEXELS) / scales[i]!, true)]?.push(i);
         }
-      const level = rows.length > 0 ? this.available(batch, texel * CAST_TEXELS, true) : -1;
-      const shown = level >= 0 ? this.shownAt(batch, level) : null;
-      if (shown) {
-        gather(batch, rows, shown.casters);
-        isAny = true;
-      }
-      for (const other of batch.levels)
-        if (other) show(other.depth, other === shown ? rows.length : 0);
+      rowsAt.forEach((rows, level) => {
+        const shown = batch.levels[level] ?? (rows.length > 0 ? this.shownAt(batch, level) : null);
+        if (!shown) return;
+        if (rows.length > 0) {
+          gather(batch, rows, shown.casters);
+          isAny = true;
+        }
+        show(shown.depth, rows.length);
+      });
     }
     return isAny;
   }
@@ -511,13 +515,24 @@ function show(mesh: InstancedMesh, count: number): void {
   mesh.visible = count > 0;
 }
 
+/** Copies one row. A part of an array would be thrown away, and every picture asks for hundreds. */
+function copyRow(
+  from: ArrayLike<number>,
+  row: number,
+  to: { [at: number]: number },
+  at: number,
+  size: number,
+): void {
+  for (let i = 0; i < size; i += 1) to[at * size + i] = from[row * size + i]!;
+}
+
 /** Copies some rows of a batch to the graphics card. */
 function gather(batch: Batch, rows: readonly number[], shown: Rows): void {
   const { matrices, state } = shown;
   if (rows.length === 0) return;
   rows.forEach((row, i) => {
-    matrices.array.set(batch.matrices.array.subarray(row * 16, row * 16 + 16), i * 16);
-    state.array.set(batch.state.array.subarray(row * 4, row * 4 + 4), i * 4);
+    copyRow(batch.matrices.array, row, matrices.array, i, 16);
+    copyRow(batch.state.array, row, state.array, i, 4);
   });
   for (const attribute of [matrices, state]) {
     attribute.clearUpdateRanges();
@@ -531,7 +546,7 @@ function gather(batch: Batch, rows: readonly number[], shown: Rows): void {
 function gatherPoses(batch: Batch, rows: readonly number[], { poses }: Rows): void {
   if (!poses || rows.length === 0) return;
   rows.forEach((row, i) => {
-    poses.array.set(batch.poses.subarray(row * POSE, (row + 1) * POSE), i * POSE);
+    copyRow(batch.poses, row, poses.array, i, POSE);
   });
   poses.clearUpdateRanges();
   poses.addUpdateRange(0, rows.length * POSE);

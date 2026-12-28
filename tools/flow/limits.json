@@ -1,0 +1,14 @@
+{
+  "*": {
+    "longest": null,
+    "answer": null,
+    "frozen": null,
+    "heapMegabytes": null,
+    "cardMegabytes": null
+  },
+  "open": {
+    "firstSeconds": null,
+    "completeSeconds": null,
+    "megabytes": null
+  }
+}

@@ -292,7 +292,7 @@ export class Visit {
     // An object has arrived in more detail.
     this.view = new ColonyView(canvas, this.quality, () => this.redraw());
     this.view.stage.keepLand(options.get('land') === 'pages');
-    this.view.stage.foresee();
+    this.view.stage.foresee(this.view.work);
     this.view.calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
     canvas.after(this.still);
     this.face = makeFace(this);
@@ -306,6 +306,9 @@ export class Visit {
   open(): void {
     const { options, shared } = this;
     addEventListener('resize', () => this.resize());
+    // What may only be needed later waits for a moment in which no hand does anything.
+    for (const kind of ['pointerdown', 'pointermove', 'wheel', 'keydown'] as const)
+      addEventListener(kind, () => this.view.work.touch(), { capture: true, passive: true });
     this.resize();
     this.setScale();
     this.canvas.addEventListener('webglcontextrestored', () => this.redraw());
@@ -956,7 +959,7 @@ export class Visit {
   /** Lives the colony again with one thing changed, and shows both futures from `start` on. */
   async ask(question: Question, start = question.day): Promise<void> {
     const lived = this.run;
-    const changed = await this.liveWith(question);
+    const changed = await this.liveWith(question, true);
     if (lived && changed) this.showBoth(lived, changed, question, start);
   }
 
@@ -966,12 +969,15 @@ export class Visit {
    */
   async stepIn(question: Question): Promise<void> {
     const { playing } = this;
-    const changed = await this.liveWith(question);
+    const changed = await this.liveWith(question, false);
     if (changed) this.adopt(changed, question.day, playing);
   }
 
-  /** Lives the colony that is shown again with one thing changed. Null if nothing came of it. */
-  private async liveWith(question: Question): Promise<Lived | null> {
+  /**
+   * Lives the colony that is shown again with one thing changed, to be shown in its place or
+   * `isBeside` it. Null if nothing came of it.
+   */
+  private async liveWith(question: Question, isBeside: boolean): Promise<Lived | null> {
     const lived = this.run;
     // Nothing can change what happens to the shared colony.
     if (!lived || this.running || this.shared) return null;
@@ -992,11 +998,16 @@ export class Visit {
       if (ticket === this.runTicket) this.fail('This run broke off. Try something else.', error);
     }
     if (ticket !== this.runTicket) return null;
-    this.running = false;
     if (!result) {
+      this.running = false;
       this.face.showActions();
       return null;
     }
+    // The picture goes on while the town of that other life is laid out.
+    if (isBeside || !this.face.canStepIn) await this.view.begin(result.state);
+    else await this.view.prepare(result.state);
+    if (ticket !== this.runTicket) return null;
+    this.running = false;
     const { planet, colony, seed } = lived;
     const founding = foundingLine(result.state, planet.parameters, this.facts);
     const telling = new Telling([result.state], chooseBeats(result.state, founding));
@@ -1234,11 +1245,14 @@ export class Visit {
         this.fail('This run broke off. Try other luck or another value.', error);
     }
     if (ticket !== this.runTicket) return;
-    this.running = false;
     if (!result) {
+      this.running = false;
       this.face.showActions();
       return;
     }
+    await this.view.begin(result.state, this.face.canStepIn);
+    if (ticket !== this.runTicket) return;
+    this.running = false;
     // Somebody may have been followed meanwhile, whose life belongs to what was shown before.
     this.dropOther();
     const { state } = result;
@@ -1324,7 +1338,10 @@ export class Visit {
     this.face.showFacts();
     this.face.showControls();
     await this.loadWorld(false);
-    if (this.planet !== old.planet || !this.worldReady) return;
+    const isStill = (): boolean => this.planet === old.planet && this.worldReady;
+    if (!isStill()) return;
+    await this.view.begin(old.state, this.face.canStepIn);
+    if (!isStill() || this.run || this.running) return;
     this.show(old);
     this.face.openPage('story');
     // Whoever lives with a colony does not know its end yet, and goes on where they left it.
@@ -1578,6 +1595,7 @@ export class Visit {
       this.view.render(innerWidth / innerHeight, undefined, true);
     this.hasMoved = moving;
     this.face.placeOver(now);
+    this.view.work.spend(elapsed);
   }
 
   /** Lets the last days of the colony pass once more, and comes back to now. */

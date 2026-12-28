@@ -113,6 +113,8 @@ class NotingTown {
     return false;
   }
 
+  setTones(): void {}
+
   setWear(wear: readonly number[]): void {
     this.worn = wear;
   }

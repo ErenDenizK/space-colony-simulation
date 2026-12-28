@@ -278,6 +278,7 @@ export class Town {
   private placements: readonly Placement[] = [];
   private grown: number[] = [];
   private worn: number[] = [];
+  private tones: readonly number[] = [];
   /** What the past has left on each building, packed. */
   private marks: number[] = [];
   private aprons: number[] = [];
@@ -607,6 +608,13 @@ export class Town {
     this.copiesStale = true;
   }
 
+  /** How much light the walls of each thing throw back, against the design. By row, like the wear. */
+  setTones(tones: readonly number[]): void {
+    if (tones.every((value, row) => value === this.tones[row])) return;
+    this.tones = tones;
+    this.copiesStale = true;
+  }
+
   /** Hands every copy to the graphics card. */
   private arrangeCopies(): void {
     this.copiesStale = false;
@@ -634,7 +642,7 @@ export class Town {
           this.worn[row]!,
           random.uniform(),
           p.dyes ??
-            random.between(0.9, 1.06) +
+            random.between(0.9, 1.06) * (this.tones[row] ?? 1) +
               TONE_ROOM * withBuilt(this.marks[row]!, built, this.aprons[row]!),
         ],
         scale: p.scale,
@@ -726,7 +734,7 @@ export class Town {
     this.strewn.set(
       this.stones.map((p) => ({
         model: objectModel(p.kind, p.variant),
-        matrix: placed(p, turn),
+        matrix: placed(p, turn, p.flat),
         state: [this.placements.length, 0, p.chance, 1],
         scale: p.scale,
         motion: undefined,

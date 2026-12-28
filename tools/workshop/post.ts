@@ -27,8 +27,18 @@ const SENT = ['src', 'test', 'tools', 'objects', 'buildings', 'shared'];
 /** How often a commit is made anew because somebody else was faster. */
 const TRIES = 8;
 
-/** What the workshop does. It runs these three things and no other. */
-export type Kind = 'draw' | 'test' | 'shaders';
+/** What the workshop does. It runs these four things and no other. */
+export type Kind = 'draw' | 'test' | 'shaders' | 'flow';
+
+/** For a walk through the built page: what `tools/flow.ts` may be told, by the names of its options. */
+export const WALK_WORDS = {
+  query: /^[\w=&.*-]{1,200}$/,
+  device: /^(laptop|tablet)$/,
+  engine: /^(chromium|webkit)$/,
+  net: /^[\d.]{1,8}(\/\d{1,5})?$/,
+  until: /^[a-z ]{1,40}$/,
+} as const;
+export type Walk = Partial<Record<keyof typeof WALK_WORDS, string>> & { profile?: boolean };
 
 export interface Job {
   id: string;
@@ -39,6 +49,7 @@ export interface Job {
   pictures?: 'jpg' | 'png';
   /** For tests: files or folders in `test`. All of them, if there are none. */
   files?: string[];
+  walk?: Walk;
 }
 
 /** What a commit on the second branch says about a job. */
@@ -172,10 +183,12 @@ function commitsAfter(
     });
 }
 
-/** Whether a workshop has opened and not said goodbye. It may still be asleep, or without a net. */
-export async function isOpen(folder: string): Promise<boolean> {
+/** Whether a workshop is open, and for how many seconds it has said nothing since. Null if there never was one. */
+export async function doorOf(folder: string): Promise<{ open: boolean; since: number } | null> {
   const tip = await tipOf(folder, RESULTS);
-  return tip !== null && local(folder, ['log', '-1', '--format=%s', tip]) !== CLOSED;
+  if (tip === null) return null;
+  const [at, ...title] = local(folder, ['log', '-1', '--format=%ct %s', tip]).split(' ');
+  return { open: title.join(' ') !== CLOSED, since: Date.now() / 1000 - Number(at) };
 }
 
 /** What the workshop has said since a commit of its branch. */
@@ -220,13 +233,41 @@ export function readJob(text: string): Job | null {
   }
   const { id, kind, files = [] } = job;
   if (typeof id !== 'string' || !/^[\w-]{1,60}$/.test(id)) return null;
-  if (kind !== 'draw' && kind !== 'test' && kind !== 'shaders') return null;
+  if (kind !== 'draw' && kind !== 'test' && kind !== 'shaders' && kind !== 'flow') return null;
   if (kind === 'draw' && (typeof job.shots !== 'object' || job.shots === null)) return null;
   // A path in the project, and never an option or a way out of it.
   const isPath = (name: unknown): boolean =>
     typeof name === 'string' && /^(test|tools)(\/[\w.-]+)*$/.test(name) && !name.includes('..');
   if (!Array.isArray(files) || !files.every(isPath)) return null;
+  if (kind === 'flow' && !isWalk(job.walk ?? {})) return null;
   return job as Job;
+}
+
+/** Whether a walk holds only what `tools/flow.ts` may be told, and nothing that it could take for more. */
+function isWalk(walk: unknown): walk is Walk {
+  if (typeof walk !== 'object' || walk === null) return false;
+  return Object.entries(walk).every(([name, value]) => {
+    if (name === 'profile') return typeof value === 'boolean';
+    const known = Object.hasOwn(WALK_WORDS, name) && WALK_WORDS[name as keyof typeof WALK_WORDS];
+    return known && typeof value === 'string' && known.test(value);
+  });
+}
+
+/** The options of `tools/flow.ts` for a walk. */
+export const wordsOf = ({ profile, ...others }: Walk): string[] => [
+  ...Object.entries(others).flatMap(([name, value]) => [`--${name}`, value]),
+  ...(profile ? ['--profile'] : []),
+];
+
+/** The walk that somebody asks for with the options of `tools/flow.ts`. */
+export function walkFrom(words: readonly string[]): Walk {
+  const walk: Record<string, string | boolean> = {};
+  for (let i = 0; i < words.length; i += 1) {
+    const name = words[i]!.replace(/^--/, '');
+    walk[name] = name === 'profile' ? true : (words[(i += 1)] ?? '');
+  }
+  if (!isWalk(walk)) throw new Error(`The workshop cannot be told this: ${words.join(' ')}`);
+  return walk;
 }
 
 /** Puts files into git, and returns the tree that holds them side by side. */

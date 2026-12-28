@@ -3,7 +3,15 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import { append, JOBS, readJob, tipOf, treeWith } from '../../tools/workshop/post.ts';
+import {
+  append,
+  JOBS,
+  readJob,
+  tipOf,
+  treeWith,
+  walkFrom,
+  wordsOf,
+} from '../../tools/workshop/post.ts';
 import { ask, isThere, waitFor } from '../../tools/workshop/send.ts';
 import { serve, type Work } from '../../tools/workshop/serve.ts';
 
@@ -33,7 +41,7 @@ function places() {
 }
 
 const LOOKS = { busy: 0.05, quiet: 0.05, after: 60 };
-const FAST = { whole: 20, taken: 10, lost: 20, look: 0.05 };
+const FAST = { whole: 20, taken: 10, lost: 20, closed: 0, look: 0.05 };
 
 /** Runs a workshop while something happens, and closes it. */
 async function while_(home: string, work: Work, slots: number, does: () => Promise<void>) {
@@ -106,6 +114,27 @@ describe('a workshop on another computer', () => {
     expect(most).toBe(2);
   }, 60_000);
 
+  it('lets nothing run beside a walk that measures times', async () => {
+    const { all, cloud, mac } = places();
+    const running = new Set<string>();
+    const beside: string[] = [];
+    const together: Work = async (job, slot, out, log) => {
+      running.add(job.kind);
+      if (running.has('flow')) beside.push([...running].join(' '));
+      await new Promise((done) => setTimeout(done, 1500));
+      running.delete(job.kind);
+      return show(job, slot, out, log);
+    };
+    await while_(mac, together, 3, async () => {
+      const kinds = ['draw', 'flow', 'test'] as const;
+      const codes = await Promise.all(
+        kinds.map((kind) => ask(cloud, { kind, shots: [] }, join(all, kind), FAST)),
+      );
+      expect(codes).toEqual([0, 0, 0]);
+    });
+    expect(beside).toEqual(['flow']);
+  }, 60_000);
+
   it('hands on a failure, also one of its own', async () => {
     const { cloud, mac, into } = places();
     const broken: Work = (job) => {
@@ -141,13 +170,25 @@ describe('a workshop on another computer', () => {
     // There has never been one.
     expect(await ask(cloud, { kind: 'draw', shots: [] }, into, FAST)).toBeNull();
     await while_(mac, show, 1, async () => {});
-    expect(await isThere(cloud)).toBe(false);
+    expect(await isThere(cloud, 0)).toBe(false);
     // One that fell asleep without a word.
     await append(mac, 'refs/heads/claude/workshop-results', git(mac, 'mktree'), 'workshop: open');
     expect(await isThere(cloud)).toBe(true);
-    const late = { ...FAST, taken: 0.3, away: 60 };
+    const late = { ...FAST, taken: 1, away: 60 };
     expect(await ask(cloud, { kind: 'draw', shots: [] }, into, late)).toBeNull();
     expect(await isThere(cloud)).toBe(false);
+  }, 60_000);
+
+  it('keeps a job in line while it is only closed for a while', async () => {
+    const { cloud, mac, into } = places();
+    await while_(mac, show, 1, async () => {});
+    // Closed for longer than an open workshop may take, which has to be long enough for a busy machine.
+    const patience = { ...FAST, whole: 50, taken: 6, closed: 60 };
+    const asked = ask(cloud, { kind: 'draw', shots: [] }, into, patience);
+    await new Promise((done) => setTimeout(done, 7500));
+    await while_(mac, show, 1, async () => {
+      expect(await asked).toBe(0);
+    });
   }, 60_000);
 
   it('does again what an earlier life did not finish, and refuses what it does not do', async () => {
@@ -185,5 +226,17 @@ describe('a workshop on another computer', () => {
       expect(files(name)).toBeNull();
     expect(readJob(JSON.stringify({ id: '../a', kind: 'shaders' }))).toBeNull();
     expect(readJob('nothing')).toBeNull();
+  });
+
+  it('tells a walk only what a walk may be told', () => {
+    const words = ['--query', 'ui=edges&planet=mars', '--until', 'first days', '--profile'];
+    const walk = walkFrom(words);
+    expect(walk).toEqual({ query: 'ui=edges&planet=mars', until: 'first days', profile: true });
+    expect(wordsOf(walk)).toEqual(words);
+    expect(readJob(JSON.stringify({ id: 'a', kind: 'flow', walk }))).toMatchObject({ walk });
+    expect(readJob(JSON.stringify({ id: 'a', kind: 'flow' }))).not.toBeNull();
+    for (const wrong of [{ build: '/etc' }, { query: '$(x) y' }, { until: '--card' }, 'rm', [1]])
+      expect(readJob(JSON.stringify({ id: 'a', kind: 'flow', walk: wrong }))).toBeNull();
+    expect(() => walkFrom(['--build', '/etc'])).toThrow('cannot be told');
   });
 });
