@@ -8,6 +8,7 @@
  */
 
 import type { Look } from './look.ts';
+import { airOnWay, stormLight } from './storm-light.ts';
 
 export interface AirTable {
   width: number;
@@ -107,11 +108,18 @@ function transmittanceTable(model: AirModel): AirTable {
           : Math.min(1, Math.max(-1, (horizon * horizon - rho * rho - d * d) / (2 * r * d)));
       const depth: Triple = [0, 0, 0];
       const steps = 48;
+      // The planet in the picture is so small that a low star shines through far less air than there.
+      const { round, radius, gas } = model.look;
+      const longer =
+        stormLight.kind === 'none'
+          ? 1
+          : Math.max(1, airOnWay(mu, round) / airOnWay(mu, radius / gas.scaleHeight));
       for (let i = 0; i < steps; i += 1) {
         const t = (d * (i + 0.5)) / steps;
         const height = Math.sqrt(r * r + t * t + 2 * r * mu * t) - bottom;
         model.sample(height);
-        for (let c = 0; c < 3; c += 1) depth[c]! += (model.lost[c]! * d) / steps;
+        for (let c = 0; c < 3; c += 1)
+          depth[c]! += ((model.lost[c]! + model.gasShare[c]! * (longer - 1)) * d) / steps;
       }
       const at = (y * T_WIDTH + x) * 4;
       for (let c = 0; c < 3; c += 1) data[at + c] = Math.exp(-depth[c]!);
