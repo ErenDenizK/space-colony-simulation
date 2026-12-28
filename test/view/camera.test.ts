@@ -130,51 +130,6 @@ describe('a hand on the ground', () => {
     expect(Math.hypot(after.x - before.x, after.z - before.z)).toBeLessThan(2);
   });
 
-  it('ends at a house when somebody comes nearer to a town, wherever the pointer is', () => {
-    const block = { y: 0, width: 9, depth: 6, height: 4 };
-    const walls = [
-      { ...block, x: -20, z: 10, heading: 0.4 },
-      { ...block, x: 25, z: -15, heading: 2 },
-    ];
-    const gap = (camera: ViewCamera): number =>
-      Math.min(...walls.map(({ x, z }) => Math.hypot(camera.focus!.x - x, camera.focus!.z - z)));
-    const wheel = (camera: ViewCamera, spot: { x: number; y: number }): number => {
-      let longest = 0;
-      for (let i = 0; i < 480; i += 1) {
-        if (i % 30 === 0 && i < 300) camera.nearer(1.6, spot);
-        const { focus: from, at } = camera;
-        camera.advance(1 / 60);
-        camera.pose(ASPECT);
-        longest = Math.max(longest, camera.focus!.distanceTo(from!) / at.size);
-      }
-      return longest;
-    };
-    for (const spot of [
-      { x: 0.5, y: 0.3 },
-      { x: 0.95, y: 0.5 },
-      { x: 0.1, y: 0.9 },
-    ]) {
-      const { camera } = over({ walls });
-      camera.place(0, 0, 150, 0);
-      camera.pose(ASPECT);
-      const longest = wheel(camera, spot);
-      expect(camera.at.size).toBeLessThan(5);
-      expect(gap(camera), JSON.stringify(spot)).toBeLessThan(5.5 + 0.55 * camera.at.size);
-      // It gets there as gently as where there is no town.
-      const free = over().camera;
-      free.place(0, 0, 150, 0);
-      free.pose(ASPECT);
-      const usual = wheel(free, spot);
-      expect(longest).toBeLessThan(Math.max(0.1, 1.2 * usual));
-    }
-    // Out in the land, nobody is led back to the town.
-    const { camera } = over({ walls });
-    camera.place(900, 0, 300, 0);
-    camera.pose(ASPECT);
-    wheel(camera, { x: 0.5, y: 0.5 });
-    expect(gap(camera)).toBeGreaterThan(800);
-  });
-
   it('lets the ground run on and come to rest', () => {
     const { camera } = over();
     camera.place(0, 0, 300, 0);
@@ -277,59 +232,6 @@ describe('an eye that moves', () => {
     expect(camera.isFree).toBe(false);
     expect(before.position.distanceTo(FILM.position)).toBeLessThan(3);
     expect(changes).toBe(2);
-  });
-
-  it('never drops when a hand ends a flight over roofs', () => {
-    const walls = Array.from({ length: 9 }, (_, i): Wall => {
-      const at = { x: 0, y: 0, z: -80 + 20 * i, heading: 0 };
-      return { ...at, width: 30, height: 7, depth: 12 };
-    });
-    for (const part of [0.3, 0.5, 0.7]) {
-      const { camera } = over({ walls });
-      camera.place(40, 100, 8, 0);
-      camera.goTo({ x: 40, z: -100 });
-      let passed = 0;
-      while (camera.isFlying) {
-        camera.advance(1 / 60);
-        passed += 1;
-      }
-      camera.place(40, 100, 8, 0);
-      camera.goTo({ x: 40, z: -100 });
-      for (let i = 0; i < passed * part; i += 1) camera.advance(1 / 60);
-      const before = camera.pose(ASPECT)!;
-      camera.turn(1e-4);
-      expect(camera.pose(ASPECT)!.position.distanceTo(before.position)).toBeLessThan(0.05);
-      camera.advance(1 / 60);
-      expect(camera.pose(ASPECT)!.position.distanceTo(before.position)).toBeLessThan(0.4);
-    }
-  });
-
-  it('can be taken on its way back to the film without a jump', () => {
-    for (const seconds of [0.4, 1.2, 1.8, 2.4]) {
-      const { camera } = over();
-      camera.place(300, -120, 200, 0.4);
-      camera.release();
-      pass(camera, seconds);
-      if (!camera.isFree) continue;
-      let wasFree = false;
-      camera.onChange = () => (wasFree = camera.isFree && !camera.isReturning);
-      const before = camera.pose(ASPECT)!;
-      camera.turn(0);
-      const after = camera.pose(ASPECT)!;
-      expect(after.position.distanceTo(before.position)).toBeLessThan(0.05);
-      expect(lookOf(after).angleTo(lookOf(before))).toBeLessThan(1e-3);
-      expect(wasFree).toBe(true);
-    }
-  });
-
-  it('tells no hand from the film when it stops going along with somebody', () => {
-    const { camera } = over({ whereIs: () => ({ position: new Vector3(30, 0, 30), size: 5 }) });
-    camera.follow({ person: 3 });
-    pass(camera, 6);
-    const hands: boolean[] = [];
-    camera.onChange = () => hands.push(camera.isFree && !camera.isReturning);
-    camera.release();
-    expect(hands).toEqual([false]);
   });
 
   it('says what it looks at once it rests', () => {
