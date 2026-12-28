@@ -35,6 +35,7 @@ class Early implements Arrival {
   private readonly step = this.line.querySelector('b')!;
   private readonly after = this.line.querySelector('i')!;
   private promised = '';
+  private note = '';
   private isLong = false;
   private hasFailed = false;
   private timer = 0;
@@ -81,12 +82,23 @@ class Early implements Arrival {
     if (!this.isUp || this.hasFailed || this.step.textContent === step) return;
     this.step.textContent = step;
     this.isLong = false;
+    this.note = '';
+    this.line.classList.remove('counts');
     this.write();
     clearTimeout(this.timer);
     this.timer = window.setTimeout(() => {
       this.isLong = true;
       this.write();
     }, LONG_SECONDS * 1000);
+  }
+
+  count(step: string, { done, all }: { done: number; all: number }, note: string): void {
+    this.say(step);
+    if (this.hasFailed) return;
+    this.note = note;
+    this.line.style.setProperty('--done', `${done / all}`);
+    this.line.classList.add('counts');
+    this.write();
   }
 
   fail(words: string): void {
@@ -103,9 +115,9 @@ class Early implements Arrival {
   }
 
   private write(): void {
-    const { isLong, promised, after } = this;
-    const words = [isLong && 'This machine needs longer for it.', promised].filter(Boolean);
-    after.textContent = words.join(' ');
+    const { isLong, promised, note, after } = this;
+    const words = [note || (isLong && 'This machine needs longer for it.'), promised];
+    after.textContent = words.filter(Boolean).join(' ');
   }
 
   fit(margins: Margins): void {

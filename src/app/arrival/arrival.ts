@@ -18,6 +18,8 @@ export interface Arrival {
   hasStill(world: string): boolean;
   /** Says what is being done now. After a while, it adds that this machine needs longer. */
   say(step: string): void;
+  /** The same for something that is counted. `note` stands below it, and a line fills. */
+  count(step: string, progress: { done: number; all: number }, note: string): void;
   /** Says what will follow by itself, because somebody has asked for it, or takes that back with null. */
   promise(words: string | null): void;
   /** Keeps the picture where the live one will be, behind whatever a face lays over the canvas. */

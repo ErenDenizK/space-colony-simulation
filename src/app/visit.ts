@@ -30,7 +30,8 @@ import { FIRST_WORLD, PRESETS, findPreset } from '../core/planet/presets.ts';
 import type { Asked, Pointer } from '../view/asking.ts';
 import { Pace, SCALES } from '../view/pace.ts';
 import { arrivalClock, eclipseClock, eveningClock, starDirection } from '../view/sky.ts';
-import type { Quality } from '../view/stage.ts';
+import type { Progress } from '../view/first-draws.ts';
+import type { Occasion, Quality } from '../view/stage.ts';
 import type { Survey } from '../view/survey/survey.ts';
 import { FILM_FROM } from '../view/camera/camera.ts';
 import { ColonyView } from '../view/view.ts';
@@ -47,11 +48,13 @@ import { foundingLine } from './founding.ts';
 import { Jobs } from './jobs.ts';
 import { hostOn, known, knownLine } from './known.ts';
 import { noteVisit } from './leaving.ts';
+import { remember, remembered } from './memory.ts';
 import { MOMENT, type Place } from './place.ts';
 import { lifeOf, type Life } from './lives.ts';
 import type { Arrival } from './arrival/arrival.ts';
 import {
   LANDS_BY_ITSELF,
+  ONLY_ONCE,
   standsSince,
   wordsForCard,
   wordsForFirstDraws,
@@ -108,10 +111,15 @@ const SKY_SINE = 0.12;
 /** Milliseconds that the still picture waits at most for a slow card to finish the first live one. */
 const MOST_FOR_CARD = 60_000;
 /**
- * Milliseconds for which a still picture may stay longer, so that less has to be made ready after it: on a card
- * that has been here before, and on one that has not. There, all of it takes an M1 Pro about ten seconds.
+ * Milliseconds for which a still picture may stay longer, so that nothing has to be made ready after it: on a card
+ * that has been here before, and on one that has not. There, all of it takes an M1 Pro about 20 s, once. See
+ * decision 0082.
  */
-const WARMING_MILLISECONDS = { least: 3000, most: 14_000 };
+const WARMING_MILLISECONDS = { least: 3000, most: 30_000 };
+/** Nobody has touched anything for so many milliseconds, so a short stop of a still picture stops nobody. */
+const LEFT_ALONE = 3000;
+/** Under this name, the page remembers what it has learned about this device. */
+const MACHINE = 'machine';
 /** A face may say more than the usual two sides. */
 const NOTHING_COVERED = { left: 0, right: 0, top: 0, bottom: 0 };
 
@@ -344,6 +352,7 @@ export class Visit {
     // An object has arrived in more detail.
     this.view = new ColonyView(canvas, this.quality, () => this.redraw());
     this.view.stage.keepLand(options.get('land') !== 'pixels');
+    this.view.stage.isSlowCard = remembered(MACHINE).has('slow-card');
     this.view.stage.foresee(this.view.work);
     this.view.calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
     canvas.after(this.still);
@@ -1275,14 +1284,18 @@ export class Visit {
     if (wanted !== this.planet) return;
     this.worldReady = true;
     if (curtain?.isUp) {
+      // The first picture needs many of these programs, and would stop the page for seconds without a sign.
+      const count = (progress: Progress): void =>
+        curtain.count(wordsForFirstDraws(progress), progress, ONLY_ONCE);
+      // Without it, the page only stops more often. Nobody may be left behind the still picture for that.
+      await view.stage.warmUpBehind(WARMING_MILLISECONDS, count).catch(console.error);
+      if (view.stage.isSlowCard) remember(MACHINE, new Set(['slow-card']));
+      if (wanted !== this.planet) return;
       view.slide = 0;
       this.slideEnd = 0;
       this.redraw();
       await this.nextPicture();
-      if (await view.stage.drawn(MOST_FOR_CARD))
-        await view.stage.warmUpBehind(WARMING_MILLISECONDS, (progress) =>
-          curtain.say(wordsForFirstDraws(progress)),
-        );
+      await view.stage.drawn(MOST_FOR_CARD);
       if (wanted !== this.planet) return;
       await curtain.leave();
       if (wanted !== this.planet) return;
@@ -1605,9 +1618,12 @@ export class Visit {
     return isAsItWas && !this.shared && curtain?.hasStill(base.id) === true;
   }
 
-  /** Covers for the next world while it is on its way, if there is a still picture of it. */
+  /**
+   * Covers for the next world while it is on its way, with a still picture if there is one. Without a cover, the
+   * card would try out all that is new to it while somebody watches.
+   */
   private coverFor(slides: boolean): void {
-    if (this.hasStill) this.curtain?.cover(this.base.id, slides);
+    this.curtain?.cover(this.hasStill ? this.base.id : null, slides);
   }
 
   /** Resolves when the next picture has been drawn. */
@@ -1789,8 +1805,10 @@ export class Visit {
     if (this.curtain?.isUp) this.curtain.fit({ ...NOTHING_COVERED, ...this.face.covered() });
     this.dirty ||= moving;
     const { stage } = this.view;
-    // Nobody sees a picture behind the still one, and each of them would hold up the card.
-    if (this.dirty && !stage.warmsBehind) {
+    // Nobody sees a picture behind the still one, and each of them would hold up the card. The very first would
+    // also stop it for seconds, before anything has been tried out.
+    const isHidden = stage.warmsBehind || (!this.worldReady && this.curtain?.isUp === true);
+    if (this.dirty && !isHidden) {
       Object.assign(this.view.covered, this.face.covered());
       if (this.other) {
         const { left } = this.view.covered;
@@ -1806,7 +1824,7 @@ export class Visit {
       }
       if (moving) this.keepPace(elapsed);
       this.refine();
-    } else if (stage.isUnfinished && !stage.warmsBehind) {
+    } else if (stage.isUnfinished && !isHidden) {
       this.view.render(this.aspect, undefined, true);
       this.refine();
     }
@@ -1814,10 +1832,16 @@ export class Visit {
     this.face.placeOver(now);
     this.view.work.isCovered = this.curtain?.isUp ?? false;
     this.view.work.spend(elapsed);
-    if (this.worldReady && !this.curtain?.isUp) {
-      const usual = this.view.work.isCalm() ? 'calm' : 'busy';
-      this.view.stage.warmUp(this.wayIsFree() < 1 ? 'awaited' : usual);
-    }
+    if (this.worldReady && !this.curtain?.isUp) stage.warmUp(this.occasion);
+  }
+
+  /** What a first draw would come into the middle of now. */
+  private get occasion(): Occasion {
+    const { view, heading, slideEnd } = this;
+    if (this.wayIsFree() < 1) return 'awaited';
+    const stands = !this.playing && !this.recap && view.slide === slideEnd && heading === null;
+    if (stands && !view.stage.eyeMoves && view.work.isUntouched(LEFT_ALONE)) return 'quiet';
+    return view.work.isCalm() ? 'calm' : 'busy';
   }
 
   /** Lets the last days of the colony pass once more, and comes back to now. */
