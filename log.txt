@@ -1,0 +1,35 @@
+open: longest gap 58 ms
+another world: longest gap 147 ms
+a third world: longest gap 31 ms
+back again: longest gap 104 ms
+
+3a22ee85 on ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Pro, Unspecified Version), Apple M1 Pro, 10 cores
+
+                   first s whole s   still  silent arrives  answer  behind longest    gaps  frozen  stalls    slow   per s  pixels      MB   files heap MB card MB
+open                   8.1     8.1      26    1535       -       -     121      58       1      58       0      20      56     1.5     0.0       0      90     562
+another world          3.7     3.7    3698    1165       -      21      85     147      12     815       1      56      43     1.5     0.0       0      84     457
+a third world          3.1     3.1    3078     665       -      18      87      31       0     0.0       0      26      56     1.4     0.0       0      78     518
+back again             3.4     3.4    3366    1198       -      20      80     104      14     908       1      64      38     1.4     0.0       0      85     557
+Times without an s are in milliseconds. A stall stands out of the pace.
+
+   147 ms  another world, after 3.6 s: visit.frame > view.render > stage.render > stage.draw > card.readPixels 115; visit.frame > view.render > stage.render > card.readPixels 25
+   121 ms  open, after 5.1 s, behind the still picture: the browser: layout, memory, or a card that is behind 121
+   105 ms  open, after 5.5 s, behind the still picture: the browser: layout, memory, or a card that is behind 105
+   104 ms  back again, after 3.2 s: visit.frame > view.render > stage.render > stage.draw > card.readPixels 74; visit.frame > view.render > stage.render > card.readPixels 26
+    87 ms  a third world, after 2.7 s, behind the still picture: visit.frame > view.render > stage.render > card.readPixels 67; visit.frame > view.render > stage.render 14
+    85 ms  another world, after 3.3 s, behind the still picture: visit.frame > view.render > stage.render > card.readPixels 64; visit.frame > view.render > stage.render 14
+    84 ms  open, after 5.0 s, behind the still picture: the browser: layout, memory, or a card that is behind 47; programs.work > programs.send 37
+    80 ms  back again, after 3.0 s, behind the still picture: visit.frame > view.render > stage.render > card.readPixels 61; visit.frame > view.render > stage.render 13
+    79 ms  another world, after 4.4 s: visit.frame > view.render > stage.render > card.readPixels 47; card.readPixels 25
+    76 ms  open, after 0.1 s, behind the still picture: script without a mark: import.then 67; the browser: layout, memory, or a card that is behind 8.9
+    74 ms  another world, after 3.7 s: visit.frame > view.render > stage.render > card.readPixels 66; visit.frame > view.render > stage.render 3.5
+    70 ms  another world, after 3.9 s: visit.frame > view.render > stage.render > card.readPixels 61
+
+The slowest answers:
+    21 ms  another world, click on "Mars"
+    20 ms  back again, click on "Mars"
+    18 ms  a third world, click on "Titan"
+
+The most on the card: 120 MB in 2 of 140 x 140 x 768 of 0x8058; 117 MB in 5 of 2268 x 1290 of 0x881a; 67 MB in 1 of 4096 x 4096 of 0x81a6; 47 MB in 1 of 2268 x 1290 of 0x881a with 2 samples; 45 MB in 1 of 4096 x 2048 of 0x822f; 23 MB in 1 of 2268 x 1290 of 0x8cac with 2 samples
+
+.-out/flow.json
