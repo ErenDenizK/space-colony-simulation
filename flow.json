@@ -1,0 +1,348 @@
+{
+ "commit": "34485bfcc",
+ "sources": "6d08647a6192",
+ "at": "2026-12-28T22:01:01.924Z",
+ "machine": "Apple M1 Pro, 10 cores",
+ "wish": {
+  "engine": "chromium",
+  "device": "laptop",
+  "query": "ui=edges",
+  "isBlind": false,
+  "visitor": "new card",
+  "profiles": false,
+  "until": "open"
+ },
+ "card": "ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Pro, Unspecified Version)",
+ "browser": "159.0.8154.113",
+ "steps": [
+  {
+   "name": "open",
+   "firstSeconds": 36.87079999995232,
+   "completeSeconds": 36.87079999995232,
+   "still": 36.299999952316284,
+   "silent": 2599.5,
+   "arrives": null,
+   "answer": null,
+   "behind": 267.90000009536743,
+   "longest": 32.5,
+   "gaps": 0,
+   "frozen": 0,
+   "stalls": 0,
+   "rate": 45.04233980199122,
+   "slow": 26,
+   "seconds": 1.6650999999046325,
+   "sharpness": 1.5,
+   "coarsest": 1.5,
+   "megabytes": 1.727421,
+   "requests": 17,
+   "heapMegabytes": 74.604746,
+   "cardMegabytes": 570.0346156666667
+  }
+ ],
+ "freezes": [
+  {
+   "step": "open",
+   "after": 81.29999995231628,
+   "ms": 72.20000004768372,
+   "isBehind": true,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 72
+    }
+   ]
+  },
+  {
+   "step": "open",
+   "after": 202.09999990463257,
+   "ms": 102.60000014305115,
+   "isBehind": true,
+   "causes": [
+    {
+     "name": "script without a mark: import.then",
+     "ms": 100.69999980926514
+    }
+   ]
+  },
+  {
+   "step": "open",
+   "after": 304.7000000476837,
+   "ms": 79.39999985694885,
+   "isBehind": true,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 32.19999980926514
+    },
+    {
+     "name": "visit.frame",
+     "ms": 27.299999952316284
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 12.5
+    }
+   ]
+  },
+  {
+   "step": "open",
+   "after": 462.89999985694885,
+   "ms": 267.90000009536743,
+   "isBehind": true,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 243.80000019073486
+    },
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 13.900000095367432
+    }
+   ]
+  },
+  {
+   "step": "open",
+   "after": 775.7000000476837,
+   "ms": 206.39999985694885,
+   "isBehind": true,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 205
+    }
+   ]
+  },
+  {
+   "step": "open",
+   "after": 1014.7999999523163,
+   "ms": 222,
+   "isBehind": true,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 220.59999990463257
+    }
+   ]
+  },
+  {
+   "step": "open",
+   "after": 1280.2999999523163,
+   "ms": 129.59999990463257,
+   "isBehind": true,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 128.5
+    }
+   ]
+  },
+  {
+   "step": "open",
+   "after": 1448.2999999523163,
+   "ms": 123.70000004768372,
+   "isBehind": true,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 122.40000009536743
+    }
+   ]
+  },
+  {
+   "step": "open",
+   "after": 1664.5999999046326,
+   "ms": 200.20000004768372,
+   "isBehind": true,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 199.09999990463257
+    }
+   ]
+  },
+  {
+   "step": "open",
+   "after": 2582.0999999046326,
+   "ms": 139.10000014305115,
+   "isBehind": true,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 138.20000004768372
+    }
+   ]
+  },
+  {
+   "step": "open",
+   "after": 2915.399999856949,
+   "ms": 133.60000014305115,
+   "isBehind": true,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 132.90000009536743
+    }
+   ]
+  },
+  {
+   "step": "open",
+   "after": 3098.7999999523163,
+   "ms": 133.40000009536743,
+   "isBehind": true,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 132.80000019073486
+    }
+   ]
+  },
+  {
+   "step": "open",
+   "after": 5698.700000047684,
+   "ms": 66.59999990463257,
+   "isBehind": true,
+   "causes": [
+    {
+     "name": "view.setWorld",
+     "ms": 32.5
+    },
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 14.099999904632568
+    },
+    {
+     "name": "view.setWorld > stage.setWorld",
+     "ms": 4.6000001430511475
+    },
+    {
+     "name": "script without a mark: Worker.onmessage",
+     "ms": 4.300000190734863
+    },
+    {
+     "name": "unpack a message",
+     "ms": 3.6000001430511475
+    },
+    {
+     "name": "view.setWorld > stage.setWorld > stage.buildSpray",
+     "ms": 3.299999952316284
+    }
+   ]
+  },
+  {
+   "step": "open",
+   "after": 9131.799999952316,
+   "ms": 91.90000009536743,
+   "isBehind": true,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 91.60000014305115
+    }
+   ]
+  },
+  {
+   "step": "open",
+   "after": 9248.399999856949,
+   "ms": 67.70000004768372,
+   "isBehind": true,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 67.29999995231628
+    }
+   ]
+  },
+  {
+   "step": "open",
+   "after": 9346.799999952316,
+   "ms": 56.700000047683716,
+   "isBehind": true,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 56.299999952316284
+    }
+   ]
+  },
+  {
+   "step": "open",
+   "after": 10130.5,
+   "ms": 62.5,
+   "isBehind": true,
+   "causes": [
+    {
+     "name": "stage.askForEyes",
+     "ms": 47.49999952316284
+    },
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 13.600000143051147
+    }
+   ]
+  }
+ ],
+ "answers": [],
+ "largest": [
+  {
+   "name": "140 x 140 x 768 of 0x8058",
+   "count": 2,
+   "bytes": 120422400
+  },
+  {
+   "name": "2268 x 1290 of 0x881a",
+   "count": 5,
+   "bytes": 117028800
+  },
+  {
+   "name": "4096 x 4096 of 0x81a6",
+   "count": 1,
+   "bytes": 67108864
+  },
+  {
+   "name": "2268 x 1290 of 0x881a with 2 samples",
+   "count": 1,
+   "bytes": 46811520
+  },
+  {
+   "name": "4096 x 2048 of 0x8058",
+   "count": 1,
+   "bytes": 44739242.666666664
+  },
+  {
+   "name": "2268 x 1290 of 0x8cac with 2 samples",
+   "count": 1,
+   "bytes": 23405760
+  },
+  {
+   "name": "1134 x 645 of 0x881a",
+   "count": 4,
+   "bytes": 23405760
+  },
+  {
+   "name": "4096 x 4096 of 0x8229",
+   "count": 1,
+   "bytes": 16777216
+  },
+  {
+   "name": "1024 x 512 of 0x8814",
+   "count": 2,
+   "bytes": 16777216
+  },
+  {
+   "name": "1024 x 1024 of 0x881a",
+   "count": 2,
+   "bytes": 16777216
+  },
+  {
+   "name": "2268 x 1290 of 0x8cac",
+   "count": 1,
+   "bytes": 11702880
+  },
+  {
+   "name": "2268 x 1290 of 0x81a6",
+   "count": 1,
+   "bytes": 11702880
+  }
+ ],
+ "troubles": []
+}
