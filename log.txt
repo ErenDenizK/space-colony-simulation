@@ -1,0 +1,25 @@
+{"page":"ui=window&quality=high"}
+p-000 {"ms":435,"day":1954.013,"clock":0.26,"rain":0,"programs":76,"unforeseen":[],"exposure":13.078394959941969,"maps":0}
+p-001 {"ms":2413,"day":1954.029,"clock":0.266,"rain":0,"programs":76,"unforeseen":[],"exposure":12.200894231682147,"maps":0}
+p-002 {"ms":1517,"day":1954.044,"clock":0.273,"rain":0,"programs":76,"unforeseen":[],"exposure":12.145046371521149,"maps":0}
+p-003 {"ms":2343,"day":1954.06,"clock":0.279,"rain":0,"programs":76,"unforeseen":[],"exposure":211.0462200646021,"maps":0}
+p-004 {"ms":2524,"day":1954.075,"clock":0.285,"rain":0,"programs":76,"unforeseen":[],"exposure":211.06610337542838,"maps":0}
+p-005 {"ms":1321,"day":1954.091,"clock":0.291,"rain":0,"programs":76,"unforeseen":[],"exposure":211.06931729982776,"maps":0}
+p-006 {"ms":1340,"day":1954.106,"clock":0.297,"rain":0,"programs":76,"unforeseen":[],"exposure":211.0672739198112,"maps":0}
+p-007 {"ms":1603,"day":1954.122,"clock":0.304,"rain":0,"programs":76,"unforeseen":[],"exposure":211.0508912473572,"maps":0}
+p-008 {"ms":1584,"day":1954.138,"clock":0.31,"rain":0,"programs":76,"unforeseen":[],"exposure":11.169958776299397,"maps":0}
+p-009 {"ms":1324,"day":1954.153,"clock":0.316,"rain":0,"programs":76,"unforeseen":[],"exposure":10.558997061495432,"maps":0}
+p-010 {"ms":1439,"day":1954.169,"clock":0.322,"rain":0,"programs":76,"unforeseen":[],"exposure":9.82179544207403,"maps":0}
+p-011 {"ms":1299,"day":1954.184,"clock":0.328,"rain":0,"programs":76,"unforeseen":[],"exposure":9.180725403654177,"maps":0}
+p-012 {"ms":1290,"day":1954.2,"clock":0.335,"rain":0,"programs":76,"unforeseen":[],"exposure":8.62675117721294,"maps":0}
+p-013 {"ms":1731,"day":1954.215,"clock":0.341,"rain":0,"programs":76,"unforeseen":[],"exposure":8.145299775264169,"maps":0}
+p-014 {"ms":1283,"day":1954.231,"clock":0.347,"rain":0,"programs":76,"unforeseen":[],"exposure":7.7244972628808375,"maps":0}
+p-015 {"ms":1301,"day":1954.246,"clock":0.353,"rain":0,"programs":76,"unforeseen":[],"exposure":7.354642676736728,"maps":0}
+p-016 {"ms":1323,"day":1954.262,"clock":0.36,"rain":0,"programs":76,"unforeseen":[],"exposure":7.027788785262427,"maps":0}
+p-017 {"ms":1350,"day":1954.278,"clock":0.366,"rain":0,"programs":76,"unforeseen":[],"exposure":6.737565962667979,"maps":0}
+p-018 {"ms":1361,"day":1954.293,"clock":0.372,"rain":0,"programs":76,"unforeseen":[],"exposure":6.478894646556691,"maps":0}
+p-019 {"ms":1856,"day":1954.309,"clock":0.378,"rain":0,"programs":76,"unforeseen":[],"exposure":6.247376963449113,"maps":0}
+p-020 {"ms":1268,"day":1954.324,"clock":0.384,"rain":0,"programs":76,"unforeseen":[],"exposure":6.039414890365552,"maps":0}
+p-021 {"ms":1263,"day":1954.34,"clock":0.391,"rain":0,"programs":76,"unforeseen":[],"exposure":5.852032981448903,"maps":0}
+p-022 {"ms":1289,"day":1954.355,"clock":0.397,"rain":0,"programs":76,"unforeseen":[],"exposure":5.682796459349389,"maps":0}
+p-023 {"ms":1269,"day":1954.371,"clock":0.403,"rain":0,"programs":76,"unforeseen":[],"exposure":5.529526899689705,"maps":0}
