@@ -35,7 +35,6 @@ import {
   Points,
   RawShaderMaterial,
   RedFormat,
-  RGFormat,
   RepeatWrapping,
   RGBAFormat,
   Scene,
@@ -78,7 +77,7 @@ import { PAGE_VERTEX } from './shaders/pages.ts';
 import { UNSEEN_FRAGMENT } from './shaders/unseen.ts';
 import { climateAt, pressed, type ClimateLook, type Look, type Medium, type Rgb } from './look.ts';
 import { wallsAround } from './objects/frame.ts';
-import { askForPlainest, onArrival } from './objects/library.ts';
+import { onArrival } from './objects/library.ts';
 import { MOTIONS } from './objects/motions.ts';
 import { MAX_LAMPS, type ObjectModel } from './objects/model.ts';
 import { Town, NO_ROOM } from './town.ts';
@@ -146,7 +145,11 @@ import { Water } from './water.ts';
 import { airIn, cloudsIn, hazeIn, wetStorm, type StormAir } from './weather.ts';
 import { WeatherMap } from './weather-map.ts';
 import { RIDE_CELLS } from './riding.ts';
+import type { Shower } from './rain.ts';
+import { Rainfall } from './rainfall.ts';
 import { SURF_STEP } from './shore-mesh.ts';
+import { sandOf } from './sea-bed.ts';
+import { groundTable, TABLE_SIZE } from './ground-table.ts';
 import { directionFromSite } from './terrain.ts';
 import { ventNumbers } from './vents.ts';
 import { afarPart, afarShare, type AfarPart } from './afar.ts';
@@ -312,6 +315,15 @@ const GLOW_ON_FILM = 3.2;
 const FAIR_ENDS = [4000, 22_000] as const;
 /** Share of the lost light, on a scale of powers, by which a storm looks darker than a clear day. */
 const STORM_DIMMING = 0.42;
+/**
+ * The same for a shower, and what it adds to the contrast. A shower lasts, so an eye gets used to its
+ * light. Below a closed cloud nothing throws a shadow, and a photographer develops such a picture
+ * harder. Both chosen by looking.
+ */
+const RAIN_DIMMING = 0.23;
+const RAIN_CONTRAST = 0.2;
+/** How far an eye takes the light below a closed cloud for white. The rest still tells of the star (estimate). */
+const CLOSED_WHITE = 0.4;
 /** Focal length of a lens with this field of view on 35 mm film, in meters. */
 const FOCAL_LENGTH = 0.037;
 /** Light of the stars. Blue, but only as much as shade needs: more would lie over all as a veil. */
@@ -486,19 +498,17 @@ function isBrokenHalf(bits: number): boolean {
   return (bits & 0x7c00) === 0x7c00 || bits > 0x9400;
 }
 
-function climateTexture(climate: ClimateLook): DataTexture {
-  const width = climate.snow.length;
-  const data = new Uint8Array(width * 2);
-  for (let i = 0; i < width; i += 1) {
-    data[i * 2] = Math.round(climate.snow[i]! * 255);
-    data[i * 2 + 1] = Math.round(climate.ice[i]! * 255);
+/** Snow and ice from pole to pole, for the ground's table. */
+function climateRow({ snow, ice }: ClimateLook): Uint8Array<ArrayBuffer> {
+  const row = new Uint8Array(TABLE_SIZE * 4);
+  const last = snow.length - 1;
+  for (let i = 0; i < TABLE_SIZE; i += 1) {
+    const at = clamp(((i + 0.5) / TABLE_SIZE) * snow.length - 0.5, 0, last);
+    const low = Math.min(Math.floor(at), last - 1);
+    for (const [c, band] of [snow, ice].entries())
+      row[i * 4 + c] = Math.round(255 * lerp(band[low]!, band[low + 1]!, at - low));
   }
-  const texture = new DataTexture(data, width, 1, RGFormat, UnsignedByteType);
-  texture.minFilter = LinearFilter;
-  texture.magFilter = LinearFilter;
-  texture.unpackAlignment = 1;
-  texture.needsUpdate = true;
-  return texture;
+  return row;
 }
 
 function layTexture(lay: WorldData['lay']): DataTexture {
@@ -507,6 +517,19 @@ function layTexture(lay: WorldData['lay']): DataTexture {
   const texture = new DataTexture(half, size, size, RGBAFormat, HalfFloatType);
   texture.minFilter = LinearFilter;
   texture.magFilter = LinearFilter;
+  texture.unpackAlignment = 1;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+function bedTexture(bed: WorldData['bed']): DataTexture {
+  const { values, size } = bed ?? { values: new Float32Array(4), size: 1 };
+  const half = Uint16Array.from(values, (value) => DataUtils.toHalfFloat(value));
+  const texture = new DataTexture(half, size, size, RGBAFormat, HalfFloatType);
+  texture.minFilter = LinearMipmapLinearFilter;
+  texture.magFilter = LinearFilter;
+  texture.generateMipmaps = true;
+  texture.anisotropy = 8;
   texture.unpackAlignment = 1;
   texture.needsUpdate = true;
   return texture;
@@ -540,9 +563,9 @@ function rubbleColor(look: Look): Rgb {
   return [mean(0), mean(1), mean(2)];
 }
 
-/** Builds the bands of rock as one repeating strip. The fourth value is how well a band holds. */
-function strataTexture(look: Look): DataTexture {
-  const size = 512;
+/** The bands of rock as one repeating strip. The fourth value is how well a band holds. */
+function rockRow(look: Look): Uint8Array<ArrayBuffer> {
+  const size = TABLE_SIZE;
   const random = new RandomStream(look.key, 'strata');
   const bands: { color: Rgb; end: number; hard: number }[] = [];
   let total = 0;
@@ -570,15 +593,7 @@ function strataTexture(look: Look): DataTexture {
   // Stored as linear light, because the shader mixes colors.
   for (let i = 0; i < size * 4; i += 1)
     if (i % 4 !== 3) data[i] = Math.round((data[i]! / 255) ** 2 * 255);
-  const texture = new DataTexture(data, size, 1, RGBAFormat, UnsignedByteType);
-  texture.wrapS = RepeatWrapping;
-  texture.wrapT = RepeatWrapping;
-  texture.minFilter = LinearMipmapLinearFilter;
-  texture.magFilter = LinearFilter;
-  texture.generateMipmaps = true;
-  texture.anisotropy = 8;
-  texture.needsUpdate = true;
-  return texture;
+  return data;
 }
 
 /** So many strips of the map of the weather are drawn before the page gets its turn. */
@@ -625,6 +640,8 @@ export class Stage {
   private readonly cloudsFromGround: IUniform<Vector4> = { value: new Vector4() };
   private readonly terrainDepth = new Group();
   private readonly nearGround: NearGround;
+  /** Rain, and the water that it has left. A trial: only the lab asks for it. */
+  readonly rainfall: Rainfall;
   private craters: Craters | null = null;
   /** The skin of the land, drawn once and kept. Null while each pixel works it out. */
   private pages: GroundPages | null = null;
@@ -665,6 +682,8 @@ export class Stage {
   private readonly spray: Mesh<InstancedBufferGeometry, RawShaderMaterial>;
   /** Spray at the outer rafts of a town at sea. Each town brings its own places. */
   private readonly rimSpray: Mesh<InstancedBufferGeometry, RawShaderMaterial>;
+  /** How many times whoever takes a picture doubles its light. Below zero, it is halved. */
+  stops = 0;
   private company: Company | null = null;
   /** What throws the shadows of the night where the eye looks, and the direction that they are drawn for. */
   private nightLamp: NightLamp | null = null;
@@ -818,7 +837,6 @@ export class Stage {
       uShadowMatrix: value<Matrix4[]>([]),
       uShadowTexel: value(new Vector4()),
       uShadowOn: value(0),
-      uShadowStep: value(1 / quality.shadowSize),
       uPools: value<Texture | null>(null),
       uPoolArea: value(new Vector4()),
       uWindowLight: value(new Vector3()),
@@ -873,7 +891,6 @@ export class Stage {
       uSeaLampGain: value(1),
       uDarkness: value(1),
       uIceColor: value(new Vector3()),
-      uClimate: value<Texture | null>(null),
       uFeel: value(new Vector4()),
       uSnowFeel: value(new Vector4()),
       uWindFeel: value(new Vector4()),
@@ -892,7 +909,7 @@ export class Stage {
       uRays: value(Array.from({ length: RAYS }, () => new Vector4())),
       uSeam: value(new Vector4()),
       uDuneShade: value(0),
-      uSoil: value(new Vector3()),
+      uSoil: value(new Vector4()),
       uLay: value<Texture | null>(null),
       uRide: value(new Float32Array(RIDE_CELLS * 4)),
       uRafts: value(new Uint32Array(4)),
@@ -900,6 +917,10 @@ export class Stage {
       uAfloat: value(ASHORE),
       uDecks: value(NO_DECKS),
       uLayHalf: value(0),
+      uBedMap: value<Texture | null>(null),
+      uBed: value(new Vector4()),
+      uBedSand: value(new Vector4(0.08, 0.2, 0, 1)),
+      uStarFree: value(1),
       uDroplet: value(new Vector4()),
       uAirFoot: value(0),
       uStarWidth: value(0),
@@ -948,7 +969,16 @@ export class Stage {
       uPixelRatio: value(1),
       uExposure: value(1),
       uMotions: MOTIONS.uniform,
+      uRain: value(new Vector4()),
+      uRainUp: value(new Vector4(0, 1, 0, 0)),
+      uRainVeil: value(new Vector3()),
+      uCloses: value(0),
+      uShower: value(new Vector4(0, 0, 0, 1)),
+      uShowerSky: value(new Vector4()),
+      uShelterMatrix: value(new Matrix4()),
+      uShelter: value<Texture | null>(null),
     };
+    this.rainfall = new Rainfall(this.shared);
     this.materials = this.createMaterials();
     this.afar = this.createAfar();
     this.weatherMap = new WeatherMap(this.shared.uNoise!, quality.weatherSize);
@@ -997,8 +1027,8 @@ export class Stage {
       return [solid, torn, bars, lines, films];
     });
     this.town = this.addTown();
-    onArrival((what) => {
-      if (what) for (const town of this.towns) town.arrive(what);
+    onArrival(() => {
+      for (const town of this.towns) town.forget();
       this.onChange();
     });
     this.scene.matrixWorldAutoUpdate = false;
@@ -1064,9 +1094,9 @@ export class Stage {
 
   /** The most textures that one program really reads. Sixteen is all that every browser allows. */
   mostTextures(): number {
-    const gl = this.renderer.getContext();
+    const gl = this.renderer.getContext() as WebGL2RenderingContext;
     const kinds: number[] = [gl.INT, gl.FLOAT, gl.FLOAT_VEC2, gl.FLOAT_VEC3, gl.FLOAT_VEC4];
-    kinds.push(gl.FLOAT_MAT2, gl.FLOAT_MAT3, gl.FLOAT_MAT4);
+    kinds.push(gl.FLOAT_MAT2, gl.FLOAT_MAT3, gl.FLOAT_MAT4, gl.UNSIGNED_INT_VEC4);
     const counts = (this.renderer.info.programs ?? []).map(({ program }) => {
       const uniforms = gl.getProgramParameter(
         program as WebGLProgram,
@@ -1269,7 +1299,7 @@ export class Stage {
     );
     set('uFrostColor', vector(look.ground.frostColor));
     set('uFrost', Math.max(look.ground.frost, smoothstep(0.35, 0.95, world.surface.footing.snow)));
-    set('uStrata', strataTexture(look));
+    set('uStrata', groundTable(rockRow(look), climateRow(look.climate)));
     set('uRubble', vector(rubbleColor(look)));
     set('uSand', new Vector4(...look.ground.sand, look.ground.sandShare));
     set('uDamp', world.surface.footing.wet);
@@ -1318,14 +1348,25 @@ export class Stage {
     );
     set('uSeam', new Vector4(...look.ground.seamColor, look.landforms.plates));
     set('uDuneShade', look.duneShade);
-    set('uSoil', new Vector3(...world.soil));
+    set('uSoil', new Vector4(...world.soil, world.bed?.ebb ?? 0));
     this.layTexture = layTexture(world.lay);
     set('uLay', this.layTexture);
     set('uLayHalf', world.lay?.half ?? 0);
+    (this.shared.uBedMap!.value as Texture | null)?.dispose();
+    set('uBedMap', bedTexture(world.bed));
+    const { bed } = world;
+    this.hideStar();
+    set('uBed', bed ? new Vector4(...bed.middle, bed.half, bed.ebb) : new Vector4());
+    set(
+      'uBedSand',
+      new Vector4(
+        ...sandOf(footing.grainMillimeters, world.sea?.gravity ?? 9.81),
+        -Math.sin(world.front),
+        -Math.cos(world.front),
+      ),
+    );
     // Loaded now. In the middle of the first shadow pass, three.js would draw with the wrong map.
     this.renderer.initTexture(this.shared.uLay!.value as Texture);
-    (this.shared.uClimate!.value as Texture | null)?.dispose();
-    set('uClimate', climateTexture(look.climate));
     set('uTurn', [
       new Vector3(...frame.east),
       new Vector3(...frame.up),
@@ -1387,6 +1428,7 @@ export class Stage {
           : this.materials.nearTerrain,
       );
     for (const town of this.towns) town.forget();
+    this.rainfall.clear();
     if (this.foresees) this.programs.prepare(this.allPrograms(world));
   }
 
@@ -1400,7 +1442,6 @@ export class Stage {
     // three.js would ask for errors at the first use and wait for the answer. `Programs` asks when
     // the card is done.
     this.renderer.debug.checkShaderErrors = false;
-    askForPlainest();
   }
 
   /** Resolves when the first picture of this planet can be drawn, or at once if the page waits. */
@@ -1479,6 +1520,8 @@ export class Stage {
       ...(look.cloudWorld ? [] : this.twinsOf(this.nearPrograms(world))),
       ...(sea ? [own.spray, own.rimSpray] : []),
       own.sparks,
+      // The first shower must not wait for anything.
+      ...(this.mayRain ? this.rainfall.programs : []),
       ...(isPaged ? [...Object.values(pages.materials), land, smoothLand] : []),
       ...(isPaged ? [nearLand, nearSmoothLand] : []),
       ...(isPaged ? this.twinsOf([land, smoothLand, nearLand, nearSmoothLand]) : []),
@@ -1573,7 +1616,11 @@ export class Stage {
    * Builds into the programs of the ground only what this planet has. What is never used costs time
    * as well: the graphics card keeps room for it at every pixel.
    */
-  private fitGround({ look, vents }: WorldData): void {
+  private fitGround({ look, vents, bed, surface }: WorldData): void {
+    // Where the ground is damp, water stands in it on dry days as well, and all of it is drawn in one way.
+    // So the first drop of a shower finds the programs that it needs.
+    const wetted = Boolean(bed) || surface.footing.wet > 0;
+    const isMethane = surface.footing.liquid === 'methane';
     const { smooth, nearSmooth, smoothLand, nearSmoothLand } = this.materials;
     const smoothOnes = new Set<Material>([smooth, nearSmooth, smoothLand, nearSmoothLand]);
     for (const [own, twins] of this.afar)
@@ -1583,13 +1630,24 @@ export class Stage {
       ...[...this.afar.values()].flatMap((twins) => Object.values(twins)),
       ...Object.values(this.pages?.materials ?? {}),
     ];
+    // What they mirror goes by the same numbers.
+    const { composeMaterial: compose } = this;
+    if ('METHANE' in (compose.defines as object) !== isMethane) {
+      compose.defines = isMethane ? { METHANE: 1 } : {};
+      compose.needsUpdate = true;
+    }
     for (const material of all) {
       if (![TERRAIN_VERTEX, PAGE_VERTEX].includes(material.vertexShader)) continue;
       const defines = { ...(material.defines as Record<string, number>) };
       delete defines.CRATERS;
       delete defines.VENTS;
+      delete defines.WETTED;
+      delete defines.METHANE;
       if (craterNumbers(look).shares[0] > 0 && !smoothOnes.has(material)) defines.CRATERS = 1;
       if (vents.length > 0) defines.VENTS = 1;
+      // Only water that somebody has brought needs this. No page of the land keeps it.
+      if (wetted && material.vertexShader === TERRAIN_VERTEX) defines.WETTED = 1;
+      if (defines.WETTED && isMethane) defines.METHANE = 1;
       if (JSON.stringify(defines) === JSON.stringify(material.defines)) continue;
       material.defines = defines;
       // three.js keeps the program of every planet that has been here.
@@ -1888,6 +1946,7 @@ export class Stage {
     const now = direction.clone().normalize();
     if (now.equals(this.starDirection)) return;
     this.starDirection.copy(now);
+    this.hideStar();
     if (shadows) this.shadesFrom.copy(now);
   }
 
@@ -1928,6 +1987,21 @@ export class Stage {
       beam.w = smoothstep(from, from - NIGHT_MAPS.over, sine);
     }
     for (const town of this.towns) town.setStar(beam.w > 0 ? this.nightWay : this.shadesFrom);
+  }
+
+  /** How much of the star the land leaves free, for the flat that the tide has bared. */
+  private hideStar(): void {
+    const { x, y, z } = this.starDirection;
+    const { bed, look } = this.world ?? {};
+    let free = 1;
+    if (bed && look?.star) {
+      const turn = ((Math.atan2(x, z) * 180) / Math.PI + 360) % 360;
+      const at = Math.floor(turn);
+      const ridge = lerp(bed.skyline[at % 360]!, bed.skyline[(at + 1) % 360]!, turn - at);
+      const wide = look.star.angularRadius;
+      free = smoothstep(-wide, wide, Math.asin(clamp(y, -1, 1)) - ridge);
+    }
+    this.shared.uStarFree!.value = free;
   }
 
   /** Sets what stands in the sky. */
@@ -1986,6 +2060,21 @@ export class Stage {
     shown.growth = cloudGrowth(shown.clouds);
     shown.water?.setStorm(wanted);
     fillTables(shown.texture, shown.tables);
+  }
+
+  /** Whether a storm here is made of clouds and drops, and something liquid can fall from them. */
+  get mayRain(): boolean {
+    return !!this.world && this.world.look.stormFog > 0 && !!this.world.surface.footing.liquid;
+  }
+
+  /** Millimeters of rain that fall on a town in an hour, now. */
+  rainOver(town: Town): number {
+    return this.rainfall.showerOver(town)?.rate ?? 0;
+  }
+
+  /** Lets it rain on a town, or shows what rain has left there. With null, the town is dry. */
+  setRain(town: Town, shower: Shower | null): void {
+    this.rainfall.setShower(town, shower);
   }
 
   /** Moves the sea to a moment, in seconds. */
@@ -2185,6 +2274,7 @@ export class Stage {
     const { star } = look;
     const share = this.company?.starShare ?? 1;
     const sine = this.starDirection.dot(up);
+    const { closes, lets: cloudLets } = this.closedSky(airs);
     let arriving = 0;
     let calm = 0;
     if (star) {
@@ -2207,6 +2297,11 @@ export class Stage {
       for (const { tables, clouds } of airs)
         arriving += under(tables, clouds.coverage) / airs.length;
       calm = under(this.world!.air, look.cloud.coverage);
+      if (closes > 0) {
+        const [r, g, b] = this.lightOnGround();
+        const below = luminance([r * star.color[0], g * star.color[1], b * star.color[2]]);
+        arriving = lerp(arriving, star.irradiance * share * cloudLets * below, closes);
+      }
     }
     // Under a far, faint star the eye settles for less, so a day there still looks like a day.
     // Under smog as on Titan, a sixth of that light is all that a day ever has.
@@ -2236,8 +2331,12 @@ export class Stage {
     const deck = smoothstep(0.35, 0.8, look.cloud.coverage) * (look.cloudWorld ? 0 : 1);
     const above = deck * aboveClouds;
     const white = lerp(ground, 0.46, above) * lerp(1, 1 / (1 - look.cloud.coverage * 0.36), above);
+    // In thick smog everything has nearly one tone, and an eye there learns to tell the rest apart.
+    const thick = smoothstep(1, 4, look.haze.extinction[1] * look.haze.scaleHeight);
+    const smog = Math.max(thick, 2.4 * look.smog);
     // A storm darkens the day, and the eye follows only part of the way.
-    const dimmed = Math.pow(Math.min(1, total / (calm + night)), STORM_DIMMING);
+    const follows = lerp(STORM_DIMMING, RAIN_DIMMING, closes);
+    const dimmed = Math.pow(Math.min(1, total / (calm + night)), follows);
     const near = (key * dimmed * Math.PI) / (white * total);
     // From orbit the lit side is in view, so the eye settles for it. Above the night there is none,
     // and the eye stays as wide as it is on the ground there.
@@ -2260,19 +2359,19 @@ export class Stage {
       (1 - smoothstep(0.55, 0.95, height));
     const exposure =
       Math.exp(lerp(Math.log(near), Math.log(orbit), toDay)) *
-      Math.exp(-2.6 * veil - 0.9 * smogged);
+      Math.exp(-2.6 * veil - 0.9 * smogged) *
+      2 ** this.stops;
     this.exposureNow = exposure;
     const develop = this.developMaterial.uniforms;
-    // In thick smog everything has nearly one tone, and an eye there learns to tell the rest apart.
-    const thick = smoothstep(1, 4, look.haze.extinction[1] * look.haze.scaleHeight);
-    const smog = Math.max(thick, 2.4 * look.smog);
     const dusk = 0.8 * (1 - lowStar) * this.daylight;
     develop.uContrast!.value = lerp(
       1.27 + 0.3 * smog + 0.16 * look.cloud.coverage * this.daylight + dusk,
       ORBIT_CONTRAST,
       toDay,
     );
-    develop.uContrast!.value += 2.7 * veil;
+    // Smog has lent its contrast already.
+    const flat = closes * RAIN_CONTRAST * (1 - Math.min(1, smog));
+    develop.uContrast!.value += 2.7 * veil + flat * (1 - height);
     // Contrast draws color out as well, except where a low star or smog has already given it enough.
     const contrast = develop.uContrast!.value as number;
     develop.uColorfulness!.value =
@@ -2346,7 +2445,10 @@ export class Stage {
       const seen = star.color.map(
         (c, i) => c * lerp(adapted[i]!, adaptedInSpace[i]!, height),
       ) as unknown as Rgb;
-      (this.shared.uStarLight!.value as Vector3).copy(vector(seen, star.irradiance * share));
+      // Below a closed cloud there is one light only, and an eye takes that for white, as a camera does.
+      const gray = luminance(seen);
+      const tint = seen.map((c) => lerp(c, gray, closes * CLOSED_WHITE)) as unknown as Rgb;
+      (this.shared.uStarLight!.value as Vector3).copy(vector(tint, star.irradiance * share));
     } else (this.shared.uStarLight!.value as Vector3).set(0, 0, 0);
     // Stars are as bright by day as by night. Only the eye closes, so they sink below the light of the
     // sky at dawn, and by day none of them is left.
@@ -2416,13 +2518,27 @@ export class Stage {
     );
   }
 
+  /** How far showers have closed the sky over the towns in the picture, and what such a cloud lets through. */
+  private closedSky(airs: readonly ShownAir[]): { closes: number; lets: number } {
+    let [closes, lets] = [0, 1];
+    for (const [town, air] of this.airs) {
+      const shower = airs.includes(air) ? this.rainfall.showerOver(town) : null;
+      if (!shower) continue;
+      closes += shower.closes / airs.length;
+      lets = shower.cloudLets;
+    }
+    return { closes, lets };
+  }
+
   /**
    * Light that went astray in the air still remembers its star. Toward a low one the sky glows in the
    * color that the long way has left, and away from it lies the color that got lost on that way.
    */
   private sideTheSky(airs: readonly ShownAir[], sine: number, height: number): void {
     const { look } = this.world!;
-    const low = smoothstep(0.5, 0.05, sine) * smoothstep(-0.32, -0.04, sine);
+    // Nobody can tell where the star stands behind the cloud of a shower.
+    const { closes } = this.closedSky(airs);
+    const low = (1 - closes) * smoothstep(0.5, 0.05, sine) * smoothstep(-0.32, -0.04, sine);
     const share = low * (1 - look.smog) * (1 - smoothstep(0, 0.5, height));
     const tone = [0, 1, 2].map((c) => {
       let sum = 0;
@@ -2521,6 +2637,10 @@ export class Stage {
     );
     this.shared.uFogBanks!.value = wet;
     this.shared.uWellMixed!.value = smoothstep(0, 0.5, this.world!.look.ground.coat);
+    // Wind of ordinary strength stirs about half of what it could.
+    const stirred = clamp(8 * Math.sqrt(water?.uniforms.uRipple[0] ?? 0.004), 0.25, 1);
+    this.rainfall.hold(town, this.seaSeconds, stirred);
+    this.veilByRain(town);
     if (water)
       for (const [name, value] of Object.entries(water.uniforms)) this.shared[name]!.value = value;
     // Things stand in the same light everywhere, and only this tells them that nothing wets their feet.
@@ -2535,6 +2655,65 @@ export class Stage {
     this.shared.uClearShare!.value = clearShare(haze.extinction[1] / Math.max(calm, 1e-12));
     (this.shared.uHazeAlbedo!.value as Vector3).copy(vector(haze.albedo));
     (this.shared.uHazeForward!.value as Vector3).copy(vector(haze.forward));
+  }
+
+  /**
+   * What level ground below a closed cloud would get if the cloud took nothing, for a star of strength
+   * 1. The ground works out its own light with the same numbers, see `weatherAt` and `domeOver`. If the
+   * sky of a shower were darker than that, wet sand would outshine the water beside it.
+   */
+  private lightOnGround(): Rgb {
+    const { look, air } = this.world!;
+    const { y } = this.starDirection;
+    const { direct } = lightAtSite(look, air, look.cloud.top, y);
+    const { sky } = lightAtSite(look, air, look.floatHeight, y);
+    const toward = 0.5 + (0.5 * (0.55 + y)) / Math.sqrt(1.3025 + 1.1 * y);
+    const dome = lerp(1, 1.25 * toward * toward, 0.75 * smoothstep(-0.05, 0.1, y));
+    return [0, 1, 2].map((i) => (direct[i]! * Math.max(y, 0) + sky[i]!) * dome) as unknown as Rgb;
+  }
+
+  /** What the sky sends from each side, as brightness, below a cloud that has closed so far. */
+  private skyNow(closes: number, lets: number): Vector3 {
+    const { look, air } = this.world!;
+    const open = lightAtSite(look, air, look.floatHeight, this.starDirection.y).sky;
+    const below = this.lightOnGround();
+    const [r, g, b] = open.map((c, i) => lerp(c, below[i]! * lets, closes)) as unknown as Rgb;
+    return new Vector3(r, g, b)
+      .multiply(this.shared.uStarLight!.value as Vector3)
+      .divideScalar(Math.PI)
+      .add(this.shared.uNight!.value as Vector3);
+  }
+
+  /**
+   * Light that comes out of a drop toward the eye. It bends what stands behind it into one small
+   * picture, about 165 degrees wide: half of it is sky, and half of it wet ground. 6 percent are lost.
+   */
+  private lightInDrops(town: Town): Vector3 {
+    const { plain } = this.world!.look.ground;
+    const [r, g, b] = plain.map((c) => 0.94 * (0.5 + 0.5 * 0.5 * c)) as unknown as Rgb;
+    const { closes = 0, cloudLets = 1 } = this.rainfall.showerOver(town) ?? {};
+    return this.skyNow(closes, cloudLets).multiply(new Vector3(r, g, b));
+  }
+
+  /** Where the cloud of a shower is, how light it is below it, and what its rain takes from the hills. */
+  private veilByRain(town: Town): void {
+    const shower = this.rainfall.showerOver(town);
+    const { closes = 0, cloudLets = 1, shown = 0 } = shower ?? {};
+    this.shared.uCloses!.value = closes;
+    // Only water on the ground asks for this light.
+    const isWet = this.world!.bed || this.world!.surface.footing.wet > 0;
+    (this.shared.uRainVeil!.value as Vector3).copy(
+      shower || isWet ? this.skyNow(closes, cloudLets) : new Vector3(),
+    );
+    const cloud = this.shared.uShower!.value as Vector4;
+    if (!shower || shown <= 0) {
+      cloud.set(0, 0, 0, 1);
+      return;
+    }
+    const wind = this.shared.uWind!.value as Vector2;
+    cloud.set(shower.part, Math.atan2(wind.x, wind.y), shown, cloudLets);
+    const below = this.skyNow(1, cloudLets);
+    (this.shared.uShowerSky!.value as Vector4).set(below.x, below.y, below.z, shower.extinction);
   }
 
   /** Tells the shaders around which stones the surf foams. */
@@ -2669,9 +2848,19 @@ export class Stage {
     for (const { town } of parts) {
       town.hold();
       this.float(town);
-      if (near) town.prepare(this.world, eye, ground, !this.foresees);
-      // Whoever draws only on demand has to come back for the rest.
-      if (near && town.isBehind) this.onChange();
+      if (near) town.prepare(this.world, eye, ground);
+      if (near)
+        this.rainfall.look(
+          renderer,
+          town,
+          {
+            eye: eye.position,
+            target: eye.target,
+            seconds: this.seaSeconds,
+            wind: shared.uWind!.value as Vector2,
+          },
+          (material, into) => this.draw(material, into),
+        );
     }
     this.layNearGround(nearPatch(eye, ground), near);
     this.freezeSea(eye);
@@ -2705,6 +2894,8 @@ export class Stage {
       near &&
       parts.length === 1 &&
       isKeepable(this.world) &&
+      // No page knows what a shower has brought, and it dries by itself.
+      !this.rainfall.showerOver(this.town) &&
       Object.values(this.pages.materials).every((one) => this.canDraw(one));
     this.waitsForPages = isPaged && !this.pages!.prepare(camera, perRadian / this.scale, this.town);
     this.readPages(isPaged);
@@ -2794,7 +2985,7 @@ export class Stage {
     each(this.sceneTarget, () => {
       if (near)
         for (const { town } of parts)
-          if (town.solids.visible) town.choose(camera, perRadian / this.scale, this.foresees);
+          if (town.solids.visible) town.choose(camera, perRadian / this.scale);
       renderer.setRenderTarget(this.sceneTarget);
       renderer.setClearColor(0x000000, 0);
       renderer.clear(true, true, false);
@@ -2842,6 +3033,17 @@ export class Stage {
       renderer.render(this.barScene, camera);
       for (const one of late) one.visible = true;
     });
+
+    if (near && parts.some(({ town }) => this.rainfall.showerOver(town)))
+      each(image, (town) => {
+        renderer.setRenderTarget(image);
+        if (!this.rainfall.programs.every((one) => this.canDraw(one))) return;
+        this.rainfall.draw(renderer, camera, image, {
+          light: this.lightInDrops(town),
+          gravity: look.gravity,
+          wind: shared.uWind!.value as Vector2,
+        });
+      });
 
     if (this.unseen) {
       const other = image === this.composed ? this.lensed! : this.composed!;

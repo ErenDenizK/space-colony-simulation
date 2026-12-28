@@ -13,12 +13,11 @@ import type { Footing } from '../core/planet/footing.ts';
 
 import { contactOf, isExact, type Touching } from './contact.ts';
 import { doorstepOf } from './doors.ts';
-import { footOf, guessedFoot, wallEndsOf } from './foot.ts';
+import { footOf, guessedFoot, wallEndsOf, type Foot } from './foot.ts';
 import { blastsOf } from './landing.ts';
 import { yearsOf } from './neglect.ts';
 import { objectModel, type ObjectKind } from './objects/catalog.ts';
 import type { ObjectModel } from './objects/model.ts';
-import { outlineOf, type Foot } from './objects/outline.ts';
 import type { Placement } from './settlement.ts';
 import { indoorsOf, sillsOf, type OpenGround, type Sill } from './sills.ts';
 import type { Lying } from './traces.ts';
@@ -93,10 +92,8 @@ export interface Settling {
   traces: readonly Lying[];
   /** Whether the foot of something is only a guess, because its mesh has not arrived. */
   isRough: boolean;
-  /** Models of which it is not known yet exactly where they touch the ground. */
+  /** Models whose mesh is still too coarse to say exactly where they touch the ground. */
   vague: ObjectModel[];
-  /** How many different models can touch the ground here, also those that nobody has built yet. */
-  kinds: number;
 }
 
 /** What the picture knows about a thing on one day. */
@@ -369,7 +366,6 @@ export function settlingOf(
   const sills: Sill[] = [];
   const fresh = placements.map(() => 1);
   const vague = new Set<ObjectModel>();
-  const kinds = new Set<ObjectModel>();
   const { walks, sink } = treadOf(footing);
   // As high as snow and dust lie everywhere along a wall that nobody shovels free.
   const kept = 0.6 * (bankOf(footing).height + sink);
@@ -381,16 +377,10 @@ export function settlingOf(
   placements.forEach((p, row) => {
     const { risen, years, neglect, slope } = standing(row);
     // A piece that stands on another one does not touch the ground.
-    if ((p.up ?? 0) > 0) return;
+    if (risen < SETTLES_FROM || (p.up ?? 0) > 0) return;
     const isStone = p.kind === 'boulder';
-    const model = objectModel(p.kind, p.variant);
-    if (!isStone && !PASSING.has(p.kind) && !kinds.has(model)) {
-      kinds.add(model);
-      // Long before somebody builds it, or the ground would change a moment after it stands.
-      if (outlineOf(model)?.contact === undefined) outlineOf(model)?.request();
-    }
-    if (risen < SETTLES_FROM) return;
     lying.push(...blastsOf(p, years, footing));
+    const model = objectModel(p.kind, p.variant);
     const measured = isStone || p.kind === 'stone' ? guessedFoot(model) : footOf(model);
     isRough ||= measured === undefined;
     const door = doorOf(p);
@@ -445,7 +435,6 @@ export function settlingOf(
     ...{ fresh, pads, obstacles, doorsteps, touching, sills, isRough },
     traces: lying,
     vague: [...vague],
-    kinds: kinds.size,
   };
 }
 

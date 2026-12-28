@@ -1,5 +1,6 @@
 /** Shared shader code: reading the air tables, and the light at any point. */
 
+import { CLOSES, OPENS } from '../../core/planet/showers.ts';
 import { AIR_TABLES } from '../air.ts';
 import { BEAM, HALFWAY, ROUGHNESS, TATTERED, THICKEST, UNEVEN, UNEVEN_STEEPER } from '../clouds.ts';
 import { BY_NIGHT, NIGHT, NIGHT_SHADOW } from './night-light.ts';
@@ -17,6 +18,43 @@ uniform mat4 uShadowMatrix[4];
 uniform float uShadowOn;
 float starTap(int map, vec2 at, float depth) {
   return texture(uShadow, vec3((at + vec2(map & 1, map >> 1)) * 0.5, depth));
+}
+`;
+
+/**
+ * Meters from the front of a shower to its end. Invented: true ones measure 5 to 30 km, and at the pace of
+ * the page a shorter one would rush by.
+ */
+export const SHOWER_LENGTH = 37_500;
+/** The cloud of a shower is drawn so many meters around the town. */
+const SHOWER_REACH = 90_000;
+
+/**
+ * The cloud of a shower. The wind carries it over the land, so it comes over the horizon, takes the
+ * light from one hill after the other, and leaves in the same way. See `core/planet/showers.ts` for
+ * when it does, and `stage.ts` for the numbers. All places are told as the town sees them.
+ */
+const SHOWER = /* glsl */ `
+uniform vec4 uShower; // part of it that has passed over the town, the angle around y toward which it drifts, how much of it is shown, and the share of light that comes through it
+/** Direction toward which it drifts. */
+vec2 showerWay() { return vec2(sin(uShower.y), cos(uShower.y)); }
+/** Part of the shower that has passed over a place. */
+float showerPart(vec3 site) { return uShower.x - dot(site.xz, showerWay()) / ${SHOWER_LENGTH.toFixed(1)}; }
+/** How much of it is there at all. No cloud reaches around a planet. */
+float showerNear(vec3 site) {
+  return uShower.z * smoothstep(${SHOWER_REACH.toFixed(1)}, 0.6 * ${SHOWER_REACH.toFixed(1)}, length(site.xz)) * step(-0.2 * uRadius, site.y);
+}
+/** How far it has closed the sky over a place, from 0 to 1. The town goes by \`closesAt\` in \`showers.ts\`. */
+float closedOver(vec3 site) {
+  if (uShower.z <= 0.0) return 0.0;
+  float part = showerPart(site);
+  return showerNear(site) * smoothstep(${CLOSES[0].toFixed(3)}, ${CLOSES[1].toFixed(3)}, part) * (1.0 - smoothstep(${OPENS[0].toFixed(3)}, ${OPENS[1].toFixed(3)}, part));
+}
+/** How hard it rains at a place, against the hardest of this shower. As \`shapeAt\` in \`showers.ts\`, without gusts. */
+float rainsOver(vec3 site) {
+  if (uShower.z <= 0.0) return 0.0;
+  float part = showerPart(site);
+  return showerNear(site) * smoothstep(0.0, 0.3, part) * (1.0 - smoothstep(0.5, 1.0, part));
 }
 `;
 
@@ -61,6 +99,8 @@ const float PI = 3.14159265;
  * says how much of the light is a mirror image.
  */
 const float SEA_MARK = 4.0 / 1024.0;
+// Above 1 plus this, the rest tells how much of a pixel is a mirror whose image is not drawn yet.
+const float WATER_MARK = 2.0;
 
 /** A direction of the picture along the planet's own axes. */
 vec3 turned(vec3 q) {
@@ -117,6 +157,8 @@ vec3 skyAt(float height, float sine) {
   );
   return airTable(uv, ${place('sky')});
 }
+
+${SHOWER}
 
 /** Drops throw most light nearly straight on, so only this share of their depth stops a beam. */
 const float BEAM = ${BEAM};
@@ -231,6 +273,7 @@ float cloudThrough(float depth, float sine) {
  */
 const vec3 CURLS = vec3(60.0, 140.0, 0.2);
 vec2 cloudBorder(vec3 onSphere, float grain, float weather);
+bool showsShower = false; // whether the clouds of the weather include that of a shower
 /**
  * How far inside of a small cloud of a fair day the place lies that \`cloudBorder\` was last asked for: about
  * 0 at its rim and 0.2 in its middle, and 1 where there are no such clouds. Their border stops to grow at
@@ -279,6 +322,8 @@ vec2 cloudBorder(vec3 onSphere, float grain, float weather) {
   // The thickest clouds close the last gaps. Left open, they would end like torn paper.
   float closed = smoothstep(0.98, 0.998, uCloud.x);
   border = mix(border, 1.0, closed);
+  // From below, the cloud of a shower is drawn by itself, see \`underShower\`.
+  if (showsShower) border = max(border, mix(-0.4, 1.0, closedOver(q + uCenter)));
   // A closed deck covers everything, so only its hills and valleys tell where the weather is.
   float over = smoothstep(0.4, 0.8, uCloud.x);
   float top = mix(0.3 + 0.7 * smoothstep(0.0, 1.0, border), 0.22 + 0.78 * smoothstep(edge * 0.8, 1.0, n), over);
@@ -385,12 +430,18 @@ vec3 meanShade(vec3 out_, float reach, float depth) {
   }
   return sum / float(SHADE_TAPS);
 }
+Weather shutBy(Weather weather, float shut, vec3 through) {
+  return Weather(weather.direct * (1.0 - shut), mix(weather.sky, through, shut), mix(weather.overcast, 1.0, shut));
+}
 /** \`sine\` is that of the star above the horizon there. */
 Weather weatherAt(vec3 p, float sine) {
   vec3 out_ = p - uCenter;
   float height = length(out_) - uRadius;
   Weather weather = Weather(starlightAt(height, sine), skyAt(height, sine), 0.0);
-  if (uCloud.x <= 0.0) return weather;
+  float shut = closedOver(p);
+  // Below the cloud of a shower there is one light only. See \`lightOnGround\` in \`stage.ts\`.
+  vec3 through = shut > 0.0 ? (starlightAt(uCloud.w, sine) * max(sine, 0.0) + weather.sky) * uShower.w : vec3(0.0);
+  if (uCloud.x <= 0.0) return shutBy(weather, shut, through);
   float thin = 0.0;
   // Clouds that have sunk toward the land leave its highest places free. Those rise out of them
   // bit by bit, or a line would run around every summit.
@@ -434,7 +485,7 @@ Weather weatherAt(vec3 p, float sine) {
   // Clouds trade direct light for a soft gray light from everywhere.
   vec3 above = starlightAt(uCloud.w, sine) * max(sine, 0.0) + weather.sky;
   weather.sky = mix(weather.sky, above * 0.45 * (0.5 + 1.15 * thin), weather.overcast);
-  return weather;
+  return shutBy(weather, shut, through);
 }
 
 /** Share of the sky that a surface faces. */
@@ -475,7 +526,8 @@ export const LIGHT = /* glsl */ `
 ${WEATHER}
 ${STAR_SHADOW}
 uniform vec4 uShadowTexel; // size of one shadow texel in meters, per map
-uniform float uShadowStep; // the same as a share of a map
+/** The same as a share of a map. Four of them share the picture. */
+float shadowStep() { return 2.0 / float(textureSize(uShadow, 0).x); }
 uniform sampler2D uPools;
 uniform vec4 uPoolArea; // center x, center z, half width, unused
 uniform vec3 uWindowLight; // light that a lit window gives off
@@ -547,7 +599,7 @@ float mapShadow(vec3 p, vec3 n, vec3 from) {
   float facing = clamp(dot(n, from), 0.0, 1.0);
   float slant = sqrt(1.0 - facing * facing);
   // From close up a texel is wider than a pixel. Where the map has grown with the picture, it is not.
-  bool isClose = uShadowTexel[0] < 31.0 * uShadowStep;
+  bool isClose = uShadowTexel[0] < 31.0 * shadowStep();
   for (int i = 0; i < 4; i++) {
     float size = uShadowTexel[i];
     // Lifted so far that no tap of the filter can reach the ground's own depth.
@@ -557,7 +609,7 @@ float mapShadow(vec3 p, vec3 n, vec3 from) {
     vec2 border = abs(at.xy - 0.5) * 2.0;
     float inside = 1.0 - smoothstep(0.82, 0.97, max(border.x, border.y));
     if (inside <= 0.0 || at.z <= 0.0 || at.z >= 1.0) continue;
-    lit += (i == 0 && isClose ? tapWide(i, at, uShadowStep) : tap(i, at, uShadowStep)) * inside * open;
+    lit += (i == 0 && isClose ? tapWide(i, at, shadowStep()) : tap(i, at, shadowStep())) * inside * open;
     open *= 1.0 - inside;
     if (open < 0.01) break;
   }
