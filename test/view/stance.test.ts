@@ -251,14 +251,20 @@ describe('people who have arrived', () => {
     expect(seen).toBeGreaterThan(5);
   }, 60_000);
 
-  it('leave each other room when many couples come to the square', () => {
+  it('leave each other room when many couples come to one side of the square', () => {
     const day = LAST - 1;
     const bondOf = bondsOn(state, day);
     const houses = new Map<number, number[]>();
     for (const [id, house] of record.on(day, 0.5).homes)
       if (house >= 0) houses.set(house, [...(houses.get(house) ?? []), id]);
+    // Those whose usual places are on one side of the square, so that they need the same ground.
+    const toOneSide = (person: number): number => {
+      const { path } = places.of({ place: 'square' }, person)!;
+      return Math.hypot(path[0]!, path[1]! - 6.5);
+    };
     const errands = [...houses]
       .filter(([, people]) => people.length > 1)
+      .sort(([, a], [, b]) => toOneSide(a[0]!) - toOneSide(b[0]!))
       .slice(0, 12)
       .map(([home, people]): Errand => ({
         ...{ kind: 'square', people: people.slice(0, 2), home, to: { place: 'square' } },
