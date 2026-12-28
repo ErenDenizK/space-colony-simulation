@@ -75,8 +75,6 @@ export interface Placement {
   person?: number;
   /** It stands on the heap of soil, so what is heaped around it has that color too. */
   dug?: boolean;
-  /** For what moves outside: how much of it is there, from 0 to 1. Without it, that is all. */
-  built?: number;
   /** Colors of a person indoors, as `figureOf` packs them. */
   dyes?: number;
 }
@@ -99,8 +97,6 @@ export interface SettlementPlan {
   crossed?: ReadonlyMap<number, readonly number[]>;
   /** The same place on a town in the air, with everything that hangs around it. */
   aloft?: Watch;
-  /** The middle of the edge of the yard from which people come, with the direction into it. */
-  gate?: { spot: readonly [x: number, z: number]; heading: number };
   /** Ground that people leveled for more than one thing, or around it. */
   leveled?: readonly Pad[];
 }

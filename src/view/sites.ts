@@ -94,16 +94,14 @@ const LOOK = 0.4;
 const DOORS_WITHIN = 40;
 
 /** Whether a place is behind the cloth of a site or in it, and not in one of its gates. */
-export function isBehind(
-  { at, frame }: Pick<Cover, 'at' | 'frame'>,
-  x: number,
-  z: number,
-  half = SHOULDER,
-): boolean {
+export function isBehind({ at, frame }: Cover, x: number, z: number, half = SHOULDER): boolean {
   const { xs, zs, gates, notches } = frame;
-  const [sin, cos] = [Math.sin(at.heading), Math.cos(at.heading)];
-  const [dx, dz] = [x - at.x, z - at.z];
-  const [right, ahead] = [cos * dx - sin * dz, sin * dx + cos * dz];
+  const sin = Math.sin(at.heading);
+  const cos = Math.cos(at.heading);
+  const dx = x - at.x;
+  const dz = z - at.z;
+  const right = cos * dx - sin * dz;
+  const ahead = sin * dx + cos * dz;
   if (right < xs[0]! - half || right > xs.at(-1)! + half) return false;
   if (ahead < zs[0]! - half || ahead > zs.at(-1)! + half) return false;
   const isInNotch = notches.some(
@@ -118,13 +116,18 @@ export function isBehind(
   });
 }
 
-/** Whether a way, as x and z of its corners, leads through a site anywhere but at a gate. */
+/**
+ * Whether a way, as x and z of its corners, leads through a site anywhere but at a gate. Each new
+ * site asks for all ways of the town, so this makes no lists: they were 60 MB in a second.
+ */
 export function isCrossing(cover: Cover, way: ArrayLike<number>): boolean {
   const { x, z } = cover.at;
   const far = Math.hypot(cover.frame.xs.at(-1)!, cover.frame.zs.at(-1)!) + 2;
   for (let i = 2; i < way.length; i += 2) {
-    const [ax, az] = [way[i - 2]!, way[i - 1]!];
-    const [bx, bz] = [way[i]! - ax, way[i + 1]! - az];
+    const ax = way[i - 2]!;
+    const az = way[i - 1]!;
+    const bx = way[i]! - ax;
+    const bz = way[i + 1]! - az;
     const long = Math.hypot(bx, bz);
     if (Math.hypot(ax - x, az - z) > long + 2 * far) continue;
     const steps = Math.ceil(long / LOOK) || 1;
@@ -200,7 +203,6 @@ export class Sites {
   private readonly plan: SettlementPlan;
   private readonly room: SiteRoom;
   private readonly names: readonly string[];
-  private readonly isInActs: (row: number) => boolean;
   /** Rows on which somebody works and has not finished. */
   private readonly begun = new Set<number>();
   /** Sites around which something stands, as last asked for. */
@@ -213,18 +215,8 @@ export class Sites {
   constructor(
     plan: SettlementPlan,
     height: (x: number, z: number) => number,
-    {
-      names = [],
-      before,
-      isInActs = () => false,
-    }: {
-      names?: readonly string[];
-      before?: Sites | undefined;
-      /** Whether people put up what stands around a building act by act. See `works.ts`. */
-      isInActs?: (row: number) => boolean;
-    } = {},
+    { names = [], before }: { names?: readonly string[]; before?: Sites | undefined } = {},
   ) {
-    this.isInActs = isInActs;
     this.plan = plan;
     this.names = names;
     this.room = new SiteRoom(plan, height);
@@ -315,10 +307,7 @@ export class Sites {
     if (site.at) return site.at;
     // Whatever comes and goes on one place has the same scaffold, so none ever turns into another.
     const { x, y, z, heading } = this.plan.placements[site.rows[0]!]!;
-    const variant = scaffoldAround({
-      ...this.room.around(site.rows),
-      ...(this.isInActs(site.rows[0]!) && { isInActs: true }),
-    });
+    const variant = scaffoldAround(this.room.around(site.rows));
     site.at = { variant, structure: null, x, y, z, scale: 1, heading };
     return site.at;
   }

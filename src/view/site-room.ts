@@ -50,9 +50,12 @@ interface NearLane extends Lane {
   reach: number;
 }
 
+/** It is asked for each cell of a map, and so is `beside`. Lists for pairs would be most garbage of a town. */
 const farFrom = ({ from, to }: Lane, x: number, z: number): number => {
-  const [bx, bz] = [to[0] - from[0], to[1] - from[1]];
-  const [dx, dz] = [x - from[0], z - from[1]];
+  const bx = to[0] - from[0];
+  const bz = to[1] - from[1];
+  const dx = x - from[0];
+  const dz = z - from[1];
   const t = Math.min(1, Math.max(0, (dx * bx + dz * bz) / Math.max(1e-9, bx * bx + bz * bz)));
   return Math.hypot(bx * t - dx, bz * t - dz);
 };
@@ -86,8 +89,8 @@ class Taken {
       for (let i = from(x); i <= to(x); i += 1) {
         const at = k * this.size + i;
         if (this.cells[at]) continue;
-        const [midX, midZ] = [(i + 0.5) * CELL - this.reach, (k + 0.5) * CELL - this.reach];
-        if (isTaken(midX, midZ)) this.cells[at] = 1;
+        if (isTaken((i + 0.5) * CELL - this.reach, (k + 0.5) * CELL - this.reach))
+          this.cells[at] = 1;
       }
   }
 }
@@ -136,8 +139,10 @@ interface Plot {
 
 /** How far a place is from the walls of a plot, in meters. */
 function beside({ x, z, sin, cos, low, high }: Plot, atX: number, atZ: number): number {
-  const [dx, dz] = [atX - x, atZ - z];
-  const [right, ahead] = [cos * dx - sin * dz, sin * dx + cos * dz];
+  const dx = atX - x;
+  const dz = atZ - z;
+  const right = cos * dx - sin * dz;
+  const ahead = sin * dx + cos * dz;
   return Math.hypot(
     Math.max(low[0] - right, 0, right - high[0]),
     Math.max(low[1] - ahead, 0, ahead - high[1]),
@@ -256,7 +261,8 @@ export class SiteRoom {
         const ahead = (bulk.z + Math.floor(i / bulk.columns) + 0.5) * p.scale;
         const [x, z] = [atRight + c * right + s * ahead, atAhead - s * right + c * ahead];
         const isIn = (toX: number, toZ: number): boolean => {
-          const [dx, dz] = [toX - x, toZ - z];
+          const dx = toX - x;
+          const dz = toZ - z;
           return Math.abs(c * dx - s * dz) < half && Math.abs(s * dx + c * dz) < half;
         };
         for (const map of [taken, things]) map.take(x, z, half * Math.SQRT2, isIn);
