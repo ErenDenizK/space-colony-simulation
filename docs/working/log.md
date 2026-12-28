@@ -508,3 +508,11 @@ An entry is a few lines: what happened, why, and what it cost or saved. Name the
 - **The night in the morning was an eclipse.** Print what the sky holds before searching for a wrong state.
 - **Loved frames need a day, and not only an hour,** once the weather follows the day.
 - **A script that a shell is reading must not be edited.** The shell reads on at the old place in the new text. Two jobs had been sent, and their results had to be fetched by hand.
+
+## 2026-12-28: The light of a storm
+
+- **A cure that made it worse was the cause.** The more the eye closed before a low star, the whiter the sky got. The contrast was tied to that closing. Three rounds of smaller numbers did nothing, and one picture that showed brightness in stops instead of colors told it at once.
+- **An exponent below zero painted clouds pink.** Where a cloud was thinner than usual, "deepen the color" ran backward. It was taken for a beautiful sunset for two rounds. Color each suspect green before praising it.
+- **Look for what makes a thing impossible before building it.** No bow could ever have stood, because the cloud of a storm never opened. The old pictures of the bow had used a sky that the rules do not have.
+- **A count found what no picture could.** Lightning flashed from places without a cloud, and at the wrong lows, because the list did not use the seed of the colony. The pictures had shown the moments that were searched for.
+- **Say how rare a thing is, and compute it.** The first guess for a bow was a few in a year of visits. It is one in eleven years on Maren.
