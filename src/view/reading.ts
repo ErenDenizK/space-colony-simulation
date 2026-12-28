@@ -367,7 +367,11 @@ function* layOut(
   }
   const layout: Layout = {
     ...{ key, planned, added, plan, names, places, nearStones, cleared },
-    sites: new Sites(plan, (x, z) => probe(x, z).y, { names, before: before?.sites }),
+    sites: new Sites(plan, (x, z) => probe(x, z).y, {
+      ...{ names, before: before?.sites },
+      isInActs: (row) =>
+        plan.placements[row]!.kind === 'house' && plan.placements[row]!.plot !== undefined,
+    }),
     flotilla: plan.fleet ? new Flotilla(plan.fleet, world) : null,
     bends: new Map(),
     slopes: before?.slopes ?? new Map(),

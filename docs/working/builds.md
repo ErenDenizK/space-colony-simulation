@@ -4,26 +4,27 @@ For whoever works on loading, on smooth pictures, or on what goes out. Eren ente
 
 ## 1. What a visitor feels
 
-Milliseconds unless it says more. "First" is the limit for the first build on the Mac. "Today" is `8c35c8e` in Chrome on the M1 Pro, while the Mac also drew for others. A visit without that found the same order. **Nothing was measured on Safari or an iPad,** so those goals are chosen.
+Milliseconds unless it says more. "First" is the limit for the first build on the Mac. "Before" is `8c35c8e`, and "now" is `20116c8c` of 28 December, both in Chrome on the M1 Pro. A walk an hour earlier, two merges before, had stops of 390 to 587 ms at the opening, the landing, and a new world. Pictures were waiting in the workshop then, which may be the cause, but nobody has proven it. Walk twice before believing one stop. **Nothing was measured on Safari or an iPad,** so those goals are chosen. **Bold** is above the limit.
 
-| What | In the tool | Goal: Mac, iPad | First | Today |
-|---|---|---|---|---|
-| Something of the world to see | `still`, new | 1 s, 1.5 s | 1.5 s | 6.9 s |
-| First live picture | `firstSeconds` | 4 s, 6 s | 7 s | 6.9 s |
-| Longest time without a sign while loading | `silent`, new | 1 s, 1 s | 2 s | about 6 s |
-| Visible answer to a click | `answer`, see below | 100, 100 | 200 | 5 to 798 |
-| From "Settle here" to a town in the picture | `arrives`, new | 5 s, 5 s | 8 s | not measured |
-| Longest gap: opening | `longest` | 100, 150 | 250 | 464 |
-| Longest gap: landing | `longest` | 100, 150 | 250 | **4259** |
-| Longest gap: moving | `longest` | 100, 150 | 250 | 279 to 836 |
-| Longest gap: years pass | `longest` | 100, 150 | 250 | 371 to 643 |
-| Gaps that stand out, in one step | `stalls` | 0, 0 | 5 | up to 172 |
-| 19 of 20 pictures within, in each step | `slow` | 34, 34 | 100 | 210 to 416 in a town |
-| Page memory, MB | `heapMegabytes` | 500, 400 | 800 | 1091 |
-| Card memory, MB, estimate | `cardMegabytes` | 800, 450 | 850 | 818 |
-| Net: first picture, one town, whole walk, MB | `megabytes` | 3, 10, 20 | 3, 13, 20 | 1.5, 10 to 12, 28 to 31 |
+| What | In the tool | Goal: Mac, iPad | First | Before | Now |
+|---|---|---|---|---|---|
+| Something of the world to see | `still` | 1 s, 1.5 s | 1.5 s | 6.9 s | 0.04 s |
+| First live picture | `firstSeconds` | 4 s, 6 s | 7 s | 6.9 s | **7.4**, second visit **8.6** |
+| Longest time without a sign while loading | `silent` | 1 s, 1 s | 2 s | about 6 s | 1.8, second visit 1.9 |
+| Visible answer to a click | `answer` | 100, 100 | 200 | 5 to 798 | 11 to 205, a year far away **433** |
+| From "Settle here" to a town in the picture | `arrives` | 5 s, 5 s | 8 s | not measured | 2.8 s on Maren, 6.7 s on Mars |
+| Longest gap: opening | `longest` | 100, 150 | 250 | 464 | 148, second visit **283** |
+| Longest gap: landing | `longest` | 100, 150 | 250 | 4259 | 167 on Maren, 214 on Mars |
+| Longest gap: another world | `longest` | 100, 150 | 250 | 343 | **306, 466**, back again **318** |
+| Longest gap: moving | `longest` | 100, 150 | 250 | 279 to 836 | 108 to 238 |
+| Longest gap: years pass | `longest` | 100, 150 | 250 | 371 to 643 | 164 and 216, a hundred years **294** |
+| Gaps that stand out, in one step | `stalls` | 0, 0 | 5 | up to 172 | **up to 49** |
+| 19 of 20 pictures within, in each step | `slow` | 34, 34 | 100 | 210 to 416 in a town | **84 to 188** in a town |
+| Page memory, MB | `heapMegabytes` | 500, 400 | 800 | 1091 | 558 |
+| Card memory, MB, estimate | `cardMegabytes` | 800, 450 | 850 | 818 | 793, back again **860** |
+| Net: first picture, one town, whole walk, MB | `megabytes` | 3, 10, 20 | 3, 13, 20 | 1, 16 for the walk | 1.6, 10 to 12, **28 to 31** on a longer walk |
 
-**What these numbers hide.** "Today" was measured before two repairs of the tool. `answer` ended with the next picture, even if nothing in it had changed: the landing answered in 5 ms and then stood still for 4.3 s. Now it waits for a change that belongs to the hand, so expect larger numbers. `heapMegabytes` counted garbage too, which is now collected first, so expect smaller ones. The walk has also grown by a landing on Maren, another luck, a deed, and the eyes, and takes about 23 MB instead of 16. A first picture within 4 s probably needs repair 14: building Maren alone took 8 s of the processor on a shared Linux machine, and may take 3 to 4 on the Mac.
+**What these numbers hide.** "Before" was measured before two repairs of the tool. `answer` ended with the next picture, even if nothing in it had changed: the landing answered in 5 ms and then stood still for 4.3 s. Now it waits for a change that belongs to the hand, so its numbers are larger. `heapMegabytes` counted garbage too, which is now collected first, so its numbers are smaller. The walk has also grown by a landing on Maren, another luck, a deed, and the eyes, and takes about 23 MB instead of 16. A first picture within 4 s probably needs repair 14: building Maren alone took 8 s of the processor on a shared Linux machine, and may take 3 to 4 on the Mac.
 
 **The whole walk loads more than its 20 MB, and that is still open.** The limit comes from a walk that saw one town. Now it lands on three worlds with three ways to build. A list of all 277 files showed that none comes twice, that the second visit asks for nothing, and that packing them again saves 0.2%. 11 of 28 MB are the files with the plain meshes of 87 designs, 15 the finer ones that the way to a street and to a window asks for, and 1 the outlines. A visitor waits for one town at a time, so a landing has a limit of its own: 13 MB. Whoever measured this proposes 32 MB for the walk. Limits only become stricter here, so that takes a decision, and until then the walk says so. Only fewer or smaller levels in the files would lower both.
 
@@ -40,7 +41,11 @@ Milliseconds unless it says more. "First" is the limit for the first build on th
 3. **The card** gets land in patches, near ones first, and its programs ("Lighting the ground").
 4. **The live picture** fades in from the same eye within 0.6 s. A click before that is remembered, and the page says so.
 
-There is no percentage, because nobody knows it. After 8 s in one step, the line says that this machine needs longer.
+There is no percentage, because nobody knows it. Programs can be counted, so that step says "40 of 120" as soon as the first is there. After 8 s in one step, the line says that this machine needs longer.
+
+**A town that has stood for years** is announced with its year, and not with a landing. The still picture shows another hour than the card of the start page asks for, so the star moves on during the way down. **A world without a still picture** that is chosen during the wait lets the old one fade. **If the page cannot start,** it says whether a file did not come or the browser has no WebGL 2.
+
+**After a reload,** a tab goes back to the year and to the town or window where somebody was (`place.ts`). It still flies there from orbit, because that hides the wait. The open card and the exact place of a free eye are lost.
 
 **After the first picture:** storms, the weather map, fine ground, the coarsest mesh of all 215 objects (0.41 MB), and the programs of the other eyes.
 
@@ -78,15 +83,20 @@ First users: the layout at a landing, meshes, uploads of land, scaffolds. `Progr
 - **Delivered** by GitHub Pages, as Eren prefers, from a branch `pages` with finished files only. It is one commit, replaced each time, so the tool first fetches the branch and carries over the builds that stay. `.nojekyll` lies beside them. Pages is still off and has to be switched on once.
 - **Side by side:** `builds/<name>/` holds a build, `models/` the meshes of all builds kept and `index.html` leads to the current one with the whole query. An address without a place leads to its `start.html`, where one is chosen. That is the page in Turkish, and it lies in `start/`. `404.html` does the same for links to builds that are gone. The Mac walks to the first days of a new build at its real address before `index.html` leads there. Nothing reloads under a visitor.
 - **Kept:** the last three and the last that Eren called good. `builds.json` on the branch says which. `tools/publish.ts back` only changes where `index.html` leads. It works after the next delivery and up to ten minutes in which a browser keeps the old page. All builds share one storage, so what the page stores names its form, and an older build leaves alone what it does not know. The way back is tried once before the first build goes out.
-- **In orders,** each after `npm run publish:pages --`. On the Mac: `make`, `gate`, `seen "<who looked at which pictures>"`, `push`. Then `npm run flow -- <folder> --address https://erendenizk.github.io/space-colony-simulation/builds/<name>/ --query ui=edges`, then `lead <name>` and `push`. Back: `back`, `push`. In the cloud, `gate words` runs here, and `passed tests <folder>`, `passed shaders <folder>`, and `passed walk <folder>` take what the workshop has answered. A walk passes only if it went through a page with the same sources. The very first build is led to at once.
+- **In orders,** each after `npm run publish:pages --`. On the Mac: `make`, `gate`, `seen "<who looked at which pictures>"`, `push`. Then `npm run flow -- <folder> --address https://erendenizk.github.io/space-colony-simulation/builds/<name>/ --query ui=edges`, then `lead <name>` and `push`. Back: `back`, `push`. `push` leaves a build that has not passed everything at home and sends the rest, so the way back is never blocked. The folder of the site has to be empty, new, or its own. If the server has lost the branch, the folder stays as it is and the next `push` sends all of it. In the cloud, `gate words` runs here, and `passed tests <folder>`, `passed shaders <folder>`, and `passed walk <folder>` take what the workshop has answered. Each result carries a mark of the sources that it was made from, and another mark is refused. The very first build is led to at once.
 - **At most once a day,** and never while he is inside. The workshop runs on the same Mac, so it stops before he enters.
 - **On his Mac without a net:** `npm run build && npm run preview`.
 - **Few, steady files:** 860 of 881 are meshes. Their names carry a hash, so only changed ones are sent. The way out is a private page on claude.ai: 256 files and 64 MB a call, and no query in the address.
+- **Tools say `pace=no`** in the address if they need whole pictures. Everybody else has the pace, whatever the quality.
 - **Remarks:** a key "Copy this place" copies the address with build, world, luck, deeds, day, hour, and eye. The last three are not in it yet. Each remark becomes a line on the board and closes with the build that repairs it.
 
 ## 5. The order of repairs
 
 S is up to two hours, M half a day, L more. Two open branches change `stage.ts`, `town.ts`, `shown.ts`, `floor.ts`, and `copies.ts`, so repairs there stay a few lines long. After repair 4, one walk on the resting Mac shows what a town still waits for.
+
+**In the first build:** 1 to 10a, and 10b. Nobody has held 7 in the hand or watched the film of 9. Beside them, what a review and two visitors found: the opening that says what goes wrong, one light from the still picture to the town, coming closer that ends at a house, shadows of the lamp without gaps, people who stay when the years stop, a reload that leads back, and the way out of a window over the roofs. What each repair was for stays below, with the words of the time.
+
+**Next, in this order:** the stop when a world changes, then the pixels of a town (`slow`, C27 and the ground from pages), the first live picture (14), and clouds that fall into slices from 2 to 4 km, in both qualities (C16).
 
 **For the first build**
 

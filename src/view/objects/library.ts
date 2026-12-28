@@ -92,6 +92,9 @@ async function fetchPart({
   return unpacked((await fetchFile(file)).slice(start, start + length));
 }
 
+/** Milliseconds after which something that did not load may be asked for again. */
+const ASKS_AGAIN_MS = 4000;
+
 /**
  * Returns a function that asks for something once, and again later if that fails. `take` keeps what
  * was found, and returns it as others know it.
@@ -115,7 +118,11 @@ function asking<T>(load: () => Promise<T>, take: (found: T) => Arrival): () => v
         (reason: unknown) => {
           console.warn('An object did not load.', reason);
           // Another try later. Until then, a coarser mesh stands in.
-          setTimeout(() => (asked = false), 4000);
+          setTimeout(() => {
+            asked = false;
+            // A page at rest draws nothing, and then nobody would ask again.
+            for (const listener of listeners) listener(null);
+          }, ASKS_AGAIN_MS);
         },
       );
   };

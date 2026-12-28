@@ -25,6 +25,7 @@ import { NearGround } from '../../src/view/near-ground.ts';
 import { dropMesh } from '../../src/view/objects/at-rest.ts';
 import { meshOf, type ObjectMesh, type ObjectModel } from '../../src/view/objects/model.ts';
 import { Raising } from '../../src/view/objects/raising.ts';
+import { Rainfall } from '../../src/view/rainfall.ts';
 import { PRESETS } from '../../src/core/planet/presets.ts';
 import { buildWorld } from '../../src/view/world.ts';
 
@@ -141,6 +142,15 @@ describe('the first draw with each program', () => {
       for (const [, size, name] of inputs)
         expect(corners.getAttribute(name!)?.itemSize, name).toBeGreaterThanOrEqual(Number(size));
     }
+  });
+
+  it('knows every program of a shower, and lets the dry days come first', () => {
+    const rainfall = new Rainfall({});
+    const [picture, eaves] = [new WebGLRenderTarget(8, 8), new WebGLRenderTarget(8, 8)];
+    const uses = rainfall.uses(picture, eaves, new BufferGeometry());
+    expect(new Set(uses.map(({ material }) => material))).toEqual(new Set(rainfall.programs));
+    expect(uses.every(({ isLater }) => isLater)).toBe(true);
+    expect(uses.filter(({ into }) => into === eaves)).toHaveLength(1);
   });
 
   const drawn: { material: unknown; many: boolean }[] = [];

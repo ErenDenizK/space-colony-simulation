@@ -13,6 +13,7 @@ import type { OutwardPath } from '../outward.ts';
 import type { EyePose } from '../stage.ts';
 import { beyond, outsideShare, swing, widest } from './beyond.ts';
 import { flight, type Flight } from './flight.ts';
+import { besideWall, riseAt, riseOver, STEPS } from './over-roofs.ts';
 import {
   carry,
   copyOf,
@@ -117,10 +118,19 @@ const NEAR_GROUND = 30;
 const ZOOMS = 9;
 const FOLLOWS = 5;
 const SETTLES = 7;
+/** How fast the eye comes down from over the roofs once somebody has ended its flight, per second. */
+const SINKS = 1.2;
 /** How fast a push dies down once nobody holds the ground, per second. */
 const RUNS_OUT = 3.6;
+/**
+ * Whoever comes nearer to a town ends with something of it in the picture. The nearest wall may be so far
+ * from its middle, in heights of the picture. Larger pictures than `below` meters are left alone.
+ */
+const IN_SIGHT = { near: 0.5, far: 1, below: 1500 };
 /** Seconds in which the eye goes over from the film to the hand. */
 const HANDOVER = 0.9;
+/** Share of its flight back from which on the eye goes over to the film. */
+export const FILM_FROM = 0.55;
 /** What a held key does in one second: shares of the picture, radians, and powers of e. */
 const STEER = { slide: 0.85, turn: 1.1, tilt: 0.7, nearer: 1.3 };
 /** No hand moves the picture faster than this, in its own heights per second. */
@@ -170,7 +180,15 @@ export class ViewCamera {
   private moved = { angle: 0, turn: 0, tilt: 0 };
   private steering: Steering = STILL;
   private steered: Steering = { ...STILL };
-  private flying: { flight: Flight; passed: number; goal: CameraTarget | null } | null = null;
+  private flying: {
+    flight: Flight;
+    passed: number;
+    goal: CameraTarget | null;
+    /** How far it rises over the roofs on its way. */
+    rise: Float32Array | null;
+  } | null = null;
+  /** What is left of the rise of a flight that somebody has ended halfway, in meters. */
+  private lifted = 0;
   private followed: CameraTarget | null = null;
   private seam: Seam | null = null;
   private returning = false;
@@ -189,6 +207,18 @@ export class ViewCamera {
   /** Whether the eye is on its way back to the film. */
   get isReturning(): boolean {
     return this.returning;
+  }
+
+  /** How far the eye has come back to the film, from 0 where it sets off to 1 once it is there. */
+  get returned(): number {
+    if (!this.free) return 1;
+    const { flying } = this;
+    return this.returning && flying ? Math.min(1, flying.passed / flying.flight.seconds) : 0;
+  }
+
+  /** Where a free eye is, or null while the film has it. */
+  get standsAt(): Vector3 | null {
+    return this.free && this.world ? this.eye(this.aspect).position : null;
   }
 
   /** A place of the whole canvas as one of the part that nothing covers. See `covered` of the view. */
@@ -262,6 +292,7 @@ export class ViewCamera {
     this.world = world;
     this.orbit = blank();
     this.stop();
+    this.lifted = 0;
     this.seam = null;
     this.followed = null;
     const wasFree = this.free;
@@ -272,16 +303,29 @@ export class ViewCamera {
 
   /** Takes the eye out of the film, where it is just now. Every gesture does this by itself. */
   take(): void {
-    this.returning = false;
-    if (this.free || !this.world) return;
-    const film = this.world.film(this.aspect);
-    if (!film) return;
-    this.orbit = this.fit({ ...film, target: this.world.meant?.() ?? film.target });
+    if (!this.world) return;
+    if (this.free) {
+      if (!this.returning) return;
+      // Near the end of its way back, the picture is the film's already.
+      const shown = this.returned > FILM_FROM ? this.pose(this.aspect) : null;
+      this.interrupt();
+      if (shown) this.begin(shown, shown.target);
+    } else {
+      const film = this.world.film(this.aspect);
+      if (!film) return;
+      this.begin(film, this.world.meant?.() ?? film.target);
+    }
+    this.onChange();
+  }
+
+  /** Goes on from a picture of the film, which looks at `target`. */
+  private begin(film: EyePose, target: Vector3): void {
+    this.orbit = this.fit({ ...film, target });
     this.wanted = this.orbit.size;
     this.free = true;
+    this.lifted = 0;
     this.settle();
     this.seam = this.seamTo(film);
-    this.onChange();
   }
 
   /** Puts the eye somewhere at once, for tools. Angles are in degrees, clockwise from north. */
@@ -289,8 +333,8 @@ export class ViewCamera {
     const { world } = this;
     if (!world) return;
     this.stop();
+    this.lifted = 0;
     this.seam = null;
-    this.returning = false;
     this.free = true;
     const up = new Vector3(x, 0, z).sub(world.center).normalize();
     const angle = (heading * Math.PI) / 180;
@@ -310,6 +354,7 @@ export class ViewCamera {
   /** Gives the eye back to the film at once, for tools. */
   leave(): void {
     this.stop();
+    this.lifted = 0;
     this.free = false;
     this.seam = null;
   }
@@ -319,9 +364,13 @@ export class ViewCamera {
     if (!this.free || this.returning || !this.world) return;
     const film = this.world.film(this.aspect);
     this.stop();
+    // Whoever hears that nobody is followed any more has to know that no hand has done it.
+    this.returning = true;
     this.setFollowed(null);
     if (!film || this.calm) {
+      this.returning = false;
       this.free = false;
+      this.lifted = 0;
       this.onChange();
       return;
     }
@@ -411,6 +460,7 @@ export class ViewCamera {
     carry(goal, goal.up, point.normalize());
     goal.lift = 0;
     goal.size = this.within(goal.size / factor);
+    this.keepTown(goal, this.orbit.size, this.townFrom(this.orbit));
     this.setFollowed(null);
     this.returning = false;
     this.fly(goal, null, 1.4);
@@ -435,6 +485,11 @@ export class ViewCamera {
     if (this.seam) {
       this.seam.left -= seconds / HANDOVER;
       if (this.seam.left <= 0) this.seam = null;
+      moving = true;
+    }
+    if (this.lifted > 0) {
+      const left = this.calm ? 0 : this.lifted * Math.exp(-seconds * SINKS);
+      this.lifted = left < 0.01 ? 0 : left;
       moving = true;
     }
     if (this.flying) {
@@ -472,8 +527,11 @@ export class ViewCamera {
     this.wanted = this.within(this.wanted);
     if (Math.abs(Math.log(this.wanted / orbit.size)) > 1e-4) {
       const share = this.calm ? 1 : 1 - Math.exp(-seconds * ZOOMS);
+      const [before, town] = [orbit.size, this.followed ? null : this.townFrom(orbit)];
       orbit.size = Math.exp(lerp(Math.log(orbit.size), Math.log(this.wanted), share));
       if (this.zoomAt) this.pull(this.zoomAt, this.wanted < orbit.size * 1.0001 ? 1 : 0.6);
+      if (this.keepTown(orbit, before, town) && this.zoomAt)
+        this.zoomAt.point = this.under(this.zoomAt.spot) ?? this.zoomAt.point;
       moving = true;
     } else this.zoomAt = null;
     if (this.stayWith(seconds)) moving = true;
@@ -489,9 +547,8 @@ export class ViewCamera {
     const eye = this.eye(aspect);
     const pose = this.poseOf(eye);
     if (this.returning && this.flying) {
-      const share = this.flying.passed / this.flying.flight.seconds;
       const film = world.film(aspect);
-      return film ? mixed(pose, film, smoothstep(0.55, 1, share)) : pose;
+      return film ? mixed(pose, film, smoothstep(FILM_FROM, 1, this.returned)) : pose;
     }
     const { seam } = this;
     if (!seam) return pose;
@@ -521,6 +578,7 @@ export class ViewCamera {
   /** Whoever takes hold of the eye ends its flight and its own runs. */
   private interrupt(): void {
     if (this.flying) this.wanted = this.orbit.size;
+    this.lifted = this.riseNow;
     this.flying = null;
     this.returning = false;
     this.push = { ...this.push, speed: 0, turn: 0, tilt: 0 };
@@ -542,11 +600,29 @@ export class ViewCamera {
       this.settle();
       return;
     }
-    this.flying = {
-      flight: flight(this.orbit, goal, this.world!.radius, hurry),
-      passed: 0,
-      goal: target,
-    };
+    const way = flight(this.orbit, goal, this.world!.radius, hurry);
+    this.flying = { flight: way, passed: 0, goal: target, rise: this.riseOn(way) };
+  }
+
+  /** How far the eye is above its way now, for the roofs. */
+  private get riseNow(): number {
+    const { flying, lifted } = this;
+    if (!flying) return lifted;
+    return Math.max(lifted, riseAt(flying.rise, flying.passed / flying.flight.seconds));
+  }
+
+  /** Looks for roofs below a flight before it begins. */
+  private riseOn(way: Flight): Float32Array | null {
+    const world = this.world!;
+    const walls = world.walls();
+    if (walls.length === 0) return null;
+    const places = Array.from({ length: STEPS + 1 }, (_, k) => {
+      const orbit = way.at(k / STEPS);
+      const floor = world.ground(orbit.up, Math.max(2, orbit.size / 24));
+      const middle = world.center.clone().addScaledVector(orbit.up, floor + orbit.lift);
+      return eyeOf(orbit, middle, world.radius, this.aspect).position;
+    });
+    return riseOver(places, walls);
   }
 
   private flyOn(seconds: number): void {
@@ -561,6 +637,7 @@ export class ViewCamera {
     if (!this.returning) return;
     this.returning = false;
     this.free = false;
+    this.lifted = 0;
     this.onChange();
   }
 
@@ -672,6 +749,37 @@ export class ViewCamera {
   }
   private lastSpot: Spot | null = null;
 
+  /** The nearest wall to the middle of the picture: how far it is, and the way there in meters. */
+  private townFrom({ up, size }: Orbit): { gap: number; x: number; z: number } | null {
+    const { world, floor } = this;
+    if (!world || size > IN_SIGHT.below) return null;
+    let nearest: { gap: number; x: number; z: number } | null = null;
+    for (const wall of world.walls()) {
+      const [x, z] = wayTo(wall, up.x * floor, up.z * floor);
+      const gap = Math.hypot(x, z);
+      if (!nearest || gap < nearest.gap) nearest = { gap, x, z };
+    }
+    return nearest;
+  }
+
+  /**
+   * Moves the middle of a picture that has come nearer, so that it does not leave the town behind: what lies
+   * under a pointer beside a house is often a slope far behind it. Whoever has begun out in the land is
+   * free. `before` and `town` are the size and the nearest wall from before.
+   */
+  private keepTown(orbit: Orbit, before: number, town: { gap: number } | null): boolean {
+    const share = (town?.gap ?? Infinity) / before;
+    if (share > IN_SIGHT.far || orbit.size >= before) return false;
+    // A house at the edge of the picture comes toward the middle little by little.
+    const most = Math.max(IN_SIGHT.near, share * Math.sqrt(orbit.size / before)) * orbit.size;
+    const now = this.townFrom(orbit);
+    if (!now || now.gap <= most) return false;
+    const by = 1 - most / now.gap;
+    const to = orbit.up.clone().multiplyScalar(this.floor);
+    carry(orbit, orbit.up.clone(), to.add(new Vector3(now.x * by, 0, now.z * by)).normalize());
+    return true;
+  }
+
   private within(size: number): number {
     const { world, orbit } = this;
     if (!world) return size;
@@ -719,15 +827,10 @@ export class ViewCamera {
     const missing = floor - away;
     let rise = missing > soft ? missing : missing > -soft ? (missing + soft) ** 2 / (4 * soft) : 0;
     let fall = 0;
+    rise = Math.max(rise, this.riseNow);
     if (eye.position.lengthSq() < 4e6)
       for (const wall of world.walls()) {
-        const dx = eye.position.x - wall.x;
-        const dz = eye.position.z - wall.z;
-        const [sin, cos] = [Math.sin(wall.heading), Math.cos(wall.heading)];
-        const gap = Math.hypot(
-          Math.max(0, Math.abs(cos * dx - sin * dz) - wall.width / 2),
-          Math.max(0, Math.abs(sin * dx + cos * dz) - wall.depth / 2),
-        );
+        const gap = besideWall(wall, eye.position);
         if (gap >= BESIDE_WALL) continue;
         const isBelow = wall.hangs && eye.position.y < wall.y + wall.height / 2;
         if (isBelow) {
@@ -1010,12 +1113,22 @@ function facing(look: Vector3, up: Vector3): Quaternion {
 }
 
 /** A point on the way from one point of a ball to another. */
+/** The shortest way from a place to a wall, along x and z, in meters. Nothing inside of it. */
+function wayTo({ x, z, heading, width, depth }: Wall, fromX: number, fromZ: number) {
+  const [dx, dz] = [fromX - x, fromZ - z];
+  const [sin, cos] = [Math.sin(heading), Math.cos(heading)];
+  const beyondSide = (at: number, half: number): number => at - clamp(at, -half, half);
+  const side = beyondSide(cos * dx - sin * dz, width / 2);
+  const ahead = beyondSide(sin * dx + cos * dz, depth / 2);
+  return [-(cos * side + sin * ahead), -(cos * ahead - sin * side)] as const;
+}
+
 function swingTo(from: Vector3, to: Vector3, share: number): Vector3 {
   return swing(from.clone().normalize(), to.clone().normalize(), share);
 }
 
 /** An eye between two others that see nearly the same. */
-function mixed(a: EyePose, b: EyePose, share: number): EyePose {
+export function mixed(a: EyePose, b: EyePose, share: number): EyePose {
   if (share <= 0) return a;
   const lookOf = ({ position, target }: EyePose): Vector3 => target.clone().sub(position);
   const [from, to] = [lookOf(a), lookOf(b)];

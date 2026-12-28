@@ -24,6 +24,8 @@ export interface Arrival {
   fit(margins: Margins): void;
   /** Fades over to the live picture, which has to be there. Resolves when the fade has begun. */
   leave(): Promise<void>;
+  /** Says that nothing will follow, and why. Whatever is said after it no longer counts. */
+  fail(words: string): void;
   /** Ends it because something went wrong. The page says elsewhere what. */
   give(): void;
 }
