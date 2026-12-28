@@ -260,6 +260,8 @@ export interface StageTools {
     terrainDepth: RawShaderMaterial;
   };
   materialsFor: (model: ObjectModel) => ModelMaterials;
+  /** Whether something can be drawn with a material without waiting for the card. */
+  canDraw: (material: RawShaderMaterial) => boolean;
   depthTarget: (width: number, height: number) => WebGLRenderTarget;
   shadowSize: number;
   /** Width of the maps of the ground's skin, in texels. */
@@ -351,8 +353,6 @@ export class Town {
   /** What the lamp that throws shadows sees: out of the window, and back into the room. */
   private readonly lampMap: KeptDepths;
   readonly floor: Floor;
-  /** Another number whenever something has grown or gone. The rain looks at the roofs again then. */
-  shape = 0;
   private walksStale = true;
   private readonly areas = new ShadowAreas();
   private readonly star = new Vector3(0, 1, 0);
@@ -401,6 +401,7 @@ export class Town {
       this.lines.add(copies.lines);
     }
     this.settled = new GroundMap(tools.renderer, tools.shared, tools.settledSize);
+    this.settled.canDraw = tools.canDraw;
     this.poolTarget = new WebGLRenderTarget(1024, 1024, {
       type: HalfFloatType,
       depthBuffer: false,
@@ -570,16 +571,20 @@ export class Town {
 
   /**
    * Brings the maps of this town up to date for an eye above ground of some height. Call `hold`
-   * first. All of them show what is there `atOnce`, or one after the other in the next pictures.
+   * first. All of them show what is there `atOnce`, or one after the other in the next pictures. The
+   * maps of the skin are only drawn if the ground in this picture `readsFloor`.
    */
   prepare(
     world: WorldData,
     eye: Pick<EyePose, 'position' | 'target' | 'fieldOfView' | 'hand'>,
     ground: number,
     atOnce = true,
+    readsFloor = true,
   ): void {
     // The ground throws shadows too, so it takes its shape first.
     const renewed = this.settled.prepare(nearPatch(eye, ground), atOnce);
+    const { canDraw, materials } = this.tools;
+    const [canSkin, canPool] = [this.floor.programs.every(canDraw), canDraw(materials.pools)];
     // The skin runs over the shape below it.
     const isSkin = ({ x, y, z }: Vector3): boolean =>
       z > 0 && renewed.some((area) => touches(area, x, y, z + BESIDE_SKIN));
@@ -589,7 +594,10 @@ export class Town {
       this.walksStale = false;
       this.floor.setWalks(...this.walked(), world.surface.footing);
     }
-    if (isFirm) this.floor.prepare(this.tools.renderer, eye.position, eye.target, ground);
+    if (isFirm) {
+      const isRead = readsFloor && canSkin;
+      this.floor.prepare(this.tools.renderer, eye.position, eye.target, ground, isRead);
+    }
     this.own.uFloorLeft = this.floor.left;
     // Their row in the table of lights comes after the last one of the settlement.
     if (this.copiesStale || this.stonesStale) this.arrangeStones();
@@ -597,6 +605,7 @@ export class Town {
     this.noticeArrivals(atOnce);
     this.keepShadows(world, eye.hand, this.chooseLamp(eye), atOnce);
     this.isBehind ||= this.settled.isBehind || this.arrived.size > 0;
+    this.isBehind ||= !canPool || (readsFloor && !canSkin);
     const above = Math.max(eye.position.y - ground, 1);
     const around =
       lerp(
@@ -611,7 +620,7 @@ export class Town {
       this.around = around;
       this.poolsDrawn = false;
     }
-    if (!this.poolsDrawn) this.drawPools();
+    if (!this.poolsDrawn && canPool) this.drawPools();
     if (world.sea) this.gatherSeaLamps(world.front, eye);
   }
 
@@ -668,7 +677,6 @@ export class Town {
     this.worn = placements.map((_, row) => wear(row));
     this.marks = placements.map((_, row) => marks(row));
     this.aprons = placements.map((_, row) => apron(row));
-    this.shape = this.grown.reduce((sum, stands, row) => sum + stands * (row + 1), 0);
     this.reach = 0;
     this.town = 0;
     placements.forEach((p, row) => {
@@ -809,16 +817,6 @@ export class Town {
     return others
       .map((other) => other.depths.visible && other.chooseCasters(beam, least, texel))
       .reduce((any, one) => any || one, isAny);
-  }
-
-  /**
-   * Draws what stands in the way of the rain, as seen along its way, into the target that is set.
-   * People and rovers are left out. They pass, so the ground below them is as wet as the rest.
-   */
-  drawShelter(camera: Camera): void {
-    this.chooseCasters(beamOf(camera), 0, 0.02, 'all');
-    this.traffic.depths.visible = false;
-    this.tools.renderer.render(this.tools.shadows, camera);
   }
 
   /** Places what moves outside. Cheap enough for every frame, except for the shadows. */

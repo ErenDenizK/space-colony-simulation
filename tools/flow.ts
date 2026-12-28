@@ -12,7 +12,8 @@
  * - `--query ui=edges`: more of the address of the page.
  * - `--device tablet`, `large-tablet`: a page as large as on an iPad Pro of 11 or 13 inches. It is still the same browser.
  * - `--engine webkit`: the engine of Safari, if Playwright has installed it. It names fewer causes.
- * - `--profile`: names the places in the code that filled each gap. Everything is a little slower then.
+ * - `--profile`: names the places in the code that filled each gap, and what the card did for the first
+ *   time. Its programs are new in each such walk, as for a new visitor. Everything is a little slower.
  * - `--net 50/20`: a road of 50 megabits in a second, on which each file waits 20 ms.
  * - `--until walk`: only the first steps, up to this one.
  * - `--limits <file>`: other limits than those in `tools/flow/limits.json`.

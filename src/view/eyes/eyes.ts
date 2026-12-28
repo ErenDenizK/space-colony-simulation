@@ -11,6 +11,7 @@ import {
   NearestFilter,
   RawShaderMaterial,
   WebGLRenderTarget,
+  type BufferGeometry,
   type IUniform,
   type Material,
   type Mesh,
@@ -30,7 +31,7 @@ import type { Moment, Sight } from './sight.ts';
 import { StoresSight } from './stores-sight.ts';
 
 /** The eyes that there are. */
-type EyeName = 'heat' | 'stores' | 'ground';
+export type EyeName = 'heat' | 'stores' | 'ground';
 /**
  * What a visitor can open: an eye, or one with another look of its picture after a colon. The heat eye
  * shows grays from cold to warm, `heat:iron` the same in the colors of real cameras, and `heat:loss`
@@ -68,8 +69,10 @@ interface Drawer {
 
 /** All materials that an eye draws with. */
 interface Worn {
+  kind: EyeName;
   inside: readonly RawShaderMaterial[];
-  extra: readonly RawShaderMaterial[];
+  /** What it adds to the scene, and how the corners of that lie in memory. */
+  extra: { materials: readonly RawShaderMaterial[]; corners: BufferGeometry | null };
   over: RawShaderMaterial;
 }
 
@@ -82,8 +85,8 @@ export class Eyes {
   private kind: EyeName | null = null;
   /** Whether something can be drawn with a material without waiting for the card. */
   isReady: (material: Material) => boolean = () => true;
-  /** Called with all that an eye draws with when somebody opens it before that is ready. */
-  onWish: (materials: readonly RawShaderMaterial[]) => void = () => {};
+  /** Called when somebody opens an eye before all that it draws with is ready. */
+  onWish: (kind: EyeName) => void = () => {};
   /** What the ordinary picture is drawn with in this world, as far as it is known ahead. */
   private seen: readonly RawShaderMaterial[] = [];
   private look: string | undefined;
@@ -114,7 +117,7 @@ export class Eyes {
     const kind = (name as EyeName | undefined) ?? null;
     this.kind = kind;
     if (kind) this.look = look;
-    if (kind && !now && !this.canOpen(kind)) this.onWish(this.materialsOf(kind));
+    if (kind && !now && !this.canOpen(kind)) this.onWish(kind);
     if (now) this.open.splice(0, Infinity, ...(kind ? [{ kind, share: 1 }] : []));
     this.tidy();
   }
@@ -122,6 +125,21 @@ export class Eyes {
   /** Whether an eye has to be drawn. */
   get isOpen(): boolean {
     return this.open.length > 0;
+  }
+
+  /** The eye that somebody has opened, whether it is ready or not. */
+  get wished(): EyeName | null {
+    return this.kind;
+  }
+
+  /** Whether it is not ready yet. */
+  get isWaiting(): boolean {
+    return this.kind !== null && !this.open.some(({ kind }) => kind === this.kind);
+  }
+
+  /** Whether an open eye reads the map of prints and pebbles around it. */
+  get readsFloor(): boolean {
+    return this.open.some(({ kind }) => kind === 'heat');
   }
 
   /** Lets eyes open or shut further. Returns whether anything changed. */
@@ -222,12 +240,13 @@ export class Eyes {
   private wornBy(kind: EyeName): Worn {
     const drawer = this.drawer(kind);
     const inside = this.seen.flatMap((one) => this.wornFor(drawer, one) ?? []);
-    return { inside, extra: drawer.sight.drawsExtra ?? [], over: drawer.over };
+    const { drawsExtra: materials = [], extraCorners: corners = null } = drawer.sight;
+    return { kind, inside, extra: { materials, corners }, over: drawer.over };
   }
 
   private materialsOf(kind: EyeName): RawShaderMaterial[] {
     const { inside, extra, over } = this.wornBy(kind);
-    return [...inside, ...extra, over];
+    return [...inside, ...extra.materials, over];
   }
 
   private canOpen(kind: EyeName): boolean {

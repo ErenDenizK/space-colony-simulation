@@ -32,7 +32,6 @@ import type { TownNow } from './heard.ts';
 import { heapAt, heightWithHeap, standOn, stonesOn, type Stand } from './lookout.ts';
 import { leftOfWreck, packAge, packNeglect, type Beds } from './neglect.ts';
 import { objectModel, type ObjectKind } from './objects/catalog.ts';
-import { outlineOf } from './objects/outline.ts';
 import { meshesArrived, meshesOnTheWay } from './objects/library.ts';
 import { isEarthen } from './objects/homes.ts';
 import { MAX_LAMPS } from './objects/model.ts';
@@ -1191,8 +1190,6 @@ export class ShownColony {
   /** Looks again at what stands here once more of its meshes have arrived. */
   refine(): void {
     const { settled } = this.reading.layout;
-    // One that did not load is asked for again, and `asking` sees to it that this is not too often.
-    for (const model of settled.vague) if (!isExact(model)) outlineOf(model)?.request();
     if (settled.guessedAt === null || settled.guessedAt === meshesArrived()) return;
     settled.guessedAt = meshesArrived();
     // The ground moves once, when the last outline is there. One that is lost holds up no other.

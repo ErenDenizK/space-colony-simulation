@@ -454,8 +454,10 @@ export class GroundMap {
     this.change([EVERYWHERE]);
   }
 
-  /** Whether the last frame still showed an older map, because images are on their way. */
+  /** Whether the last frame still showed an older map, because images or programs are on their way. */
   isBehind = false;
+  /** Whether something can be drawn with a material without waiting for the card. */
+  canDraw: (material: RawShaderMaterial) => boolean = () => true;
 
   /**
    * Brings the map up to date for an eye that needs a part of the ground in more detail. Returns
@@ -464,7 +466,9 @@ export class GroundMap {
    */
   prepare({ x, z, half }: Pick<NearPatch, 'x' | 'z' | 'half'>, atOnce = true): readonly Area[] {
     const { uSettledNear: near, uSettledTown: town } = this.uniforms;
-    this.isBehind = !this.contacts.send(this.renderer, atOnce);
+    this.isBehind =
+      !this.contacts.send(this.renderer, atOnce) ||
+      !this.programs.every((one) => this.canDraw(one));
     if (this.isBehind) return [];
     const isUseful = town.w > 0 && half < WIDEST_NEAR * town.z;
     if (!isUseful) near.w = 0;
