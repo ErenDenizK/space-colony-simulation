@@ -1,0 +1,22 @@
+open: longest gap 25 ms
+
+ec62441da on ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Pro, Unspecified Version), Apple M1 Pro, 10 cores
+
+                   first s whole s   still  silent arrives  answer  behind longest    gaps  frozen  stalls    slow   per s  pixels      MB   files heap MB card MB
+open                    36      36      29    2386       -       -    2275      25       0     0.0       0      21      56     1.5     1.7      17      91     562
+Times without an s are in milliseconds. A stall stands out of the pace.
+
+  2275 ms  open, after 9.3 s, behind the still picture: the browser: layout, memory, or a card that is behind 2274
+    73 ms  open, after 5.2 s, behind the still picture: view.setWorld 33; the browser: layout, memory, or a card that is behind 13; view.setWorld > stage.setWorld 8.5; script without a mark: Worker.onmessage 4.8
+    72 ms  open, after 0.2 s, behind the still picture: script without a mark: import.then 66; the browser: layout, memory, or a card that is behind 5.6
+    71 ms  open, after 8.5 s, behind the still picture: the browser: layout, memory, or a card that is behind 71
+    53 ms  open, after 0.2 s, behind the still picture: visit.frame 25; script without a mark: FrameRequestCallback 12; the page waits, for the card or the screen 11
+
+The slowest answers:
+
+
+The most on the card: 120 MB in 2 of 140 x 140 x 768 of 0x8058; 117 MB in 5 of 2268 x 1290 of 0x881a; 67 MB in 1 of 4096 x 4096 of 0x81a6; 47 MB in 1 of 2268 x 1290 of 0x881a with 2 samples; 45 MB in 1 of 4096 x 2048 of 0x822f; 23 MB in 1 of 2268 x 1290 of 0x8cac with 2 samples
+
+open: firstSeconds is 36 and may be 35
+
+.-out/flow.json

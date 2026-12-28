@@ -1,0 +1,200 @@
+{
+ "commit": "ec62441da",
+ "sources": "e62d7c43e7ae",
+ "at": "2026-12-28T22:12:59.440Z",
+ "machine": "Apple M1 Pro, 10 cores",
+ "wish": {
+  "engine": "chromium",
+  "device": "laptop",
+  "query": "ui=edges",
+  "isBlind": false,
+  "visitor": "new card",
+  "profiles": false,
+  "until": "open"
+ },
+ "card": "ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Pro, Unspecified Version)",
+ "browser": "159.0.8154.113",
+ "steps": [
+  {
+   "name": "open",
+   "firstSeconds": 35.64119999980927,
+   "completeSeconds": 35.64119999980927,
+   "still": 29.299999952316284,
+   "silent": 2386.0999999046326,
+   "arrives": null,
+   "answer": null,
+   "behind": 2274.7999999523163,
+   "longest": 24.59999990463257,
+   "gaps": 0,
+   "frozen": 0,
+   "stalls": 0,
+   "rate": 56.089298604612345,
+   "slow": 21.399999856948853,
+   "seconds": 1.8007000000476838,
+   "sharpness": 1.5,
+   "coarsest": 1.5,
+   "megabytes": 1.700985,
+   "requests": 17,
+   "heapMegabytes": 90.598253,
+   "cardMegabytes": 561.6454956666668
+  }
+ ],
+ "freezes": [
+  {
+   "step": "open",
+   "after": 150.5,
+   "ms": 71.59999990463257,
+   "isBehind": true,
+   "causes": [
+    {
+     "name": "script without a mark: import.then",
+     "ms": 65.60000014305115
+    },
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 5.599999904632568
+    }
+   ]
+  },
+  {
+   "step": "open",
+   "after": 222.09999990463257,
+   "ms": 52.799999952316284,
+   "isBehind": true,
+   "causes": [
+    {
+     "name": "visit.frame",
+     "ms": 24.50000023841858
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 12.09999966621399
+    },
+    {
+     "name": "the page waits, for the card or the screen",
+     "ms": 11.099999904632568
+    }
+   ]
+  },
+  {
+   "step": "open",
+   "after": 5177.5,
+   "ms": 72.5,
+   "isBehind": true,
+   "causes": [
+    {
+     "name": "view.setWorld",
+     "ms": 32.80000019073486
+    },
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 13.400000095367432
+    },
+    {
+     "name": "view.setWorld > stage.setWorld",
+     "ms": 8.5
+    },
+    {
+     "name": "script without a mark: Worker.onmessage",
+     "ms": 4.799999475479126
+    },
+    {
+     "name": "unpack a message",
+     "ms": 4
+    },
+    {
+     "name": "view.setWorld > stage.setWorld > stage.buildSpray",
+     "ms": 3.3000001907348633
+    }
+   ]
+  },
+  {
+   "step": "open",
+   "after": 8492.799999952316,
+   "ms": 70.89999985694885,
+   "isBehind": true,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 70.59999990463257
+    }
+   ]
+  },
+  {
+   "step": "open",
+   "after": 9293,
+   "ms": 2274.7999999523163,
+   "isBehind": true,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 2274.4000000953674
+    }
+   ]
+  }
+ ],
+ "answers": [],
+ "largest": [
+  {
+   "name": "140 x 140 x 768 of 0x8058",
+   "count": 2,
+   "bytes": 120422400
+  },
+  {
+   "name": "2268 x 1290 of 0x881a",
+   "count": 5,
+   "bytes": 117028800
+  },
+  {
+   "name": "4096 x 4096 of 0x81a6",
+   "count": 1,
+   "bytes": 67108864
+  },
+  {
+   "name": "2268 x 1290 of 0x881a with 2 samples",
+   "count": 1,
+   "bytes": 46811520
+  },
+  {
+   "name": "4096 x 2048 of 0x822f",
+   "count": 1,
+   "bytes": 44739242.666666664
+  },
+  {
+   "name": "2268 x 1290 of 0x8cac with 2 samples",
+   "count": 1,
+   "bytes": 23405760
+  },
+  {
+   "name": "1134 x 645 of 0x881a",
+   "count": 4,
+   "bytes": 23405760
+  },
+  {
+   "name": "4096 x 4096 of 0x8229",
+   "count": 1,
+   "bytes": 16777216
+  },
+  {
+   "name": "1024 x 1024 of 0x881a",
+   "count": 2,
+   "bytes": 16777216
+  },
+  {
+   "name": "2268 x 1290 of 0x8cac",
+   "count": 1,
+   "bytes": 11702880
+  },
+  {
+   "name": "2268 x 1290 of 0x81a6",
+   "count": 1,
+   "bytes": 11702880
+  },
+  {
+   "name": "2048 x 1024 of 0x81a6",
+   "count": 1,
+   "bytes": 8388608
+  }
+ ],
+ "troubles": []
+}
