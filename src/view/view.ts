@@ -56,7 +56,7 @@ import { lookedAt, poseOn, type Tripod } from './tripod.ts';
 import { WALKERS_REACH } from './walkers.ts';
 import { FlyingStar } from './flying-star.ts';
 import { Rains } from './rains.ts';
-import { knownStorms, stormDepthOn, type StormAir, type StormRecord } from './weather.ts';
+import { stormDepthOn, type StormAir, type StormRecord } from './weather.ts';
 import { groundAt, terrainOf, type WorldData } from './world.ts';
 
 /** Seconds in which the eye turns from one window to another, low between both or from higher up. */
@@ -80,7 +80,7 @@ const NEVER_IN_THE_WAY: ReadonlySet<Placement['kind']> = new Set([
 const WEATHER_SECONDS = 0.9;
 /** Share by which people hurry when it pours on them. */
 const HURRIES = 0.4;
-/** How many times faster than in truth the wind carries dust and fog, so that it is seen. */
+/** How many times faster than in truth the wind carries dust and clouds, so that it is seen. */
 const WIND_HASTE = 9;
 /** How far back up the way the eye goes at least before it turns from one window to another. */
 const TURN_BACK = 0.24;
@@ -362,7 +362,6 @@ export class ColonyView {
     this.skyDays = 0;
     this.around.setMoment(this.day, this.clock);
     this.stage.setWorld(world, survey !== null);
-    this.stage.setPlanet(planet, facts);
     this.stage.setStar(starDirection(planet.parameters, facts, this.clock));
     this.clearRun();
     this.camera.setWorld(this.cameraWorld());
@@ -722,8 +721,8 @@ export class ColonyView {
    */
   sideOf(planet: Planet): { site: Vector; cloudTurn: number } | undefined {
     if (this.place?.planet !== planet) return undefined;
-    const { frame } = this.place.world;
-    return { site: frame.up, cloudTurn: 0 };
+    const { frame, clouds } = this.place.world;
+    return { site: frame.up, cloudTurn: clouds?.turn ?? 0 };
   }
 
   /** Homes with a lit front window at this moment. */
@@ -933,12 +932,10 @@ export class ColonyView {
     }
     // The eye has to be low to see waves move, and ice lies still.
     const raining = this.letRain(seconds);
-    // From afar, the next moment of the page is soon enough for them.
-    const drifting = !this.calm && this.position > SEA_MOVES_FROM && this.stage.cloudSpeed > 0;
     const heaving =
       !this.calm && this.position > SEA_MOVES_FROM && (this.stage.heaves || this.rains.isMoving);
     if (heaving) this.seaSeconds += Math.min(seconds, 0.1);
-    if (this.turned >= 1) return walking || changing || heaving || raining || drifting || unfolding;
+    if (this.turned >= 1) return walking || changing || heaving || raining || unfolding;
     // It comes to a window as slowly as the way down does while the room there is not ready.
     const wanted = this.isComing && !this.room.isReady ? LINGERS.pace : 1;
     this.haste += (wanted - this.haste) * Math.min(1, seconds * 3);
@@ -973,23 +970,6 @@ export class ColonyView {
     return changed;
   }
 
-  /** Lets the clouds of the planet go on to the moment of the next picture. */
-  private blowClouds(seconds: number): void {
-    const { place, playing, skims, calm } = this;
-    // Two futures share one sky. It never changes to that of the other one, however they grow.
-    const [first] = this.colonies;
-    if (!place) return;
-    const { look } = place.world;
-    const lives = calm ? undefined : this.livesAt?.();
-    this.stage.setWeather({
-      day: lives ?? this.day,
-      seconds,
-      runs: calm ? 'stands' : lives !== undefined ? 'lives' : playing || skims ? 'races' : 'stands',
-      seed: this.seed,
-      stormsOn: (day) => (first ? knownStorms(look, this.recordOver(first), day) : []),
-    });
-  }
-
   /**
    * The record of the storms over one of the futures. It ends with its colony, but the weather goes on.
    * So where the other one has lived longer, the later storms come from there.
@@ -1008,7 +988,7 @@ export class ColonyView {
   }
 
   /** Lets the storms of the shown day rain. Returns whether the picture has to be drawn again. */
-  letRain(seconds: number): boolean {
+  private letRain(seconds: number): boolean {
     this.rains.isMoving = false;
     if (!this.place || !this.stage.mayRain) return false;
     let changed = false;
@@ -1472,11 +1452,10 @@ export class ColonyView {
     if (this.place) {
       const { wind, windMetersPerSecond } = this.place.world.surface;
       const meters = Math.min(0.1, this.sinceDrawn) * Math.max(1, windMetersPerSecond) * WIND_HASTE;
-      // Fog is read this far upwind of where it is drawn. Clouds go by the days, see `blowClouds`.
+      // Clouds are read this far upwind of where they are drawn.
       this.drift.x -= Math.sin(wind) * meters;
       this.drift.z -= Math.cos(wind) * meters;
     }
-    this.blowClouds(this.sinceDrawn);
     this.sinceDrawn = 0;
     if (!this.calm) this.stage.setDrift(this.drift);
     this.stage.setSeaTime(this.seaSeconds);
