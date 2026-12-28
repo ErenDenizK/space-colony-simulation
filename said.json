@@ -1,0 +1,54 @@
+{
+  "m700": {
+    "ms": 60,
+    "eye": [
+      383,
+      16,
+      266
+    ],
+    "star": 0.24,
+    "error": 0,
+    "triangles": 4346778,
+    "calls": 700,
+    "textures": 14
+  },
+  "m720": {
+    "ms": 49,
+    "eye": [
+      383,
+      16,
+      266
+    ],
+    "star": 0.14,
+    "error": 0,
+    "triangles": 4390423,
+    "calls": 710,
+    "textures": 14
+  },
+  "m735": {
+    "ms": 62,
+    "eye": [
+      383,
+      16,
+      266
+    ],
+    "star": 0.07,
+    "error": 0,
+    "triangles": 4423127,
+    "calls": 724,
+    "textures": 14
+  },
+  "m745": {
+    "ms": 65,
+    "eye": [
+      383,
+      16,
+      266
+    ],
+    "star": 0.02,
+    "error": 0,
+    "triangles": 4444486,
+    "calls": 754,
+    "textures": 14
+  }
+}
