@@ -72,6 +72,7 @@ His choice reached us as descriptions, so each frame was looked for among our ow
 | `night-round-window`, `home-starless` | Round and oval lit windows in the dark | Likely | Starless, 1, years 12 and 40 |
 | `volcano-morning`, `volcano-noon`, `volcano-evening`, `volcano-night` | A town at a shore with a volcano: a hazy day, evening, and night | Certain, except which of the two by day | Maren, 1, 30; 0.27, 0.5, 0.76, 0.95 |
 | `mars-space`, `mars-above` | Mars from space, and a town on Mars from above | Likely | Mars, 3, 60, low sun |
+| `storm-closes`, `storm-strike`, `storm-bow` | The storm closes in teal over the town, a flash strikes the sea beside the volcano, and a double bow stands over the tents. He was shown the three as directions on 28 December and wanted all of them | Certain | Maren, seeds 1, 1, and 5; days 6702.79, 6683.165, and 3974.907 |
 | `mars-town` | **Not loved.** He saw it again on the evening of 26 December and named it poor in far distance, ground, depth, and light, with no contrast that an artist would have set. It had stood here by mistake, as likely. `tools/look/not-loved/` keeps it for the judges | Certain | Mars, 3, 60, low sun |
 | `trappist-1e-town-dusk` | Not among the fifteen. He chose it on 25 December, and the light from the left is what he loved | Certain | TRAPPIST-1e, 3, 18, always dusk |
 
