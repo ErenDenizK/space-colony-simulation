@@ -1,0 +1,117 @@
+open: longest gap 33 ms
+land on Maren: longest gap 170 ms
+another luck: longest gap 283 ms
+a deed: longest gap 290 ms
+another world: longest gap 438 ms
+land: longest gap 146 ms
+first days: longest gap 387 ms
+to a street: longest gap 155 ms
+walk: longest gap 300 ms
+turn: longest gap 210 ms
+ten years: longest gap 174 ms
+a hundred years: longest gap 193 ms
+up to space: longest gap 126 ms
+down to a window: longest gap 262 ms
+each eye: longest gap 332 ms
+panels: longest gap 334 ms
+
+07587e89 on ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Pro, Unspecified Version), Apple M1 Pro, 10 cores
+
+                   first s whole s   still  silent arrives  answer  behind longest    gaps  frozen  stalls    slow   per s  pixels      MB   files heap MB card MB
+open                   6.8     6.8      21    1550       -       -     233      33       0     0.0       0      26      50     1.5     0.0       0      88     632
+land on Maren            -       -       -       -    2651      23     0.0     170     177   12863      25     101      25     1.5      10     120     208     851
+another luck             -       -       -       -    1206      69     0.0     283     158   14675       3     145      11     1.5     1.3      16     230     857
+a deed                   -       -       -       -       -      90     0.0     290     118   12908       1     124     9.4     1.5     1.5      11     249     862
+another world          7.2     7.2    7250    1178       -      77     167     438      38    4614       6     226      12     1.5     0.1       4     243     852
+land                     -       -       -       -    6783      15     0.0     146      28    1727       2      52      43     1.5     1.3      20     301     819
+first days               -       -       -       -       -       -     0.0     387     470   35937       8      99      13     1.5     3.6      36     380     902
+to a street              -       -       -       -       -     294     0.0     155      76    6526       0     113      12     1.5     4.1      12     436     921
+walk                     -       -       -       -       -      17     0.0     300      93    8532       3     105      11     1.5     0.0       0     437     919
+turn                     -       -       -       -       -      68     0.0     210      93    8493       0     111      11     1.5     0.5       4     436     920
+ten years                -       -       -       -       -     122     0.0     174     169   12655       0     109      14     1.5     0.0       0     420     909
+a hundred years          -       -       -       -       -     186     0.0     193      61    5735       0     106      11     1.5     1.9       7     443     905
+up to space              -       -       -       -       -     172     0.0     126      29    2925       0     124      10     1.5     0.0       0     444     908
+down to a window         -       -       -       -       -     118     0.0     262     227   24367       1     150      11     1.5     2.3      32     480     936
+each eye                 -       -       -       -       -     307     0.0     332     179   24356       3     241     7.7     1.5     0.0       0     490     937
+panels                   -       -       -       -       -     319     0.0     334      97   15040       2     302     6.8     1.5     0.0       0     491     937
+Times without an s are in milliseconds. A stall stands out of the pace.
+
+   438 ms  another world, after 4.3 s: the browser: layout, memory, or a card that is behind 423
+   387 ms  first days, after 32.8 s: visit.frame > view.render > stage.render 384
+   375 ms  first days, after 35.6 s: visit.frame > view.render > stage.render 339; visit.frame > visit.passYears > visit.moveTo > view.setMoment > view.refresh 24
+   371 ms  first days, after 30.0 s: visit.frame > view.render > stage.render 366
+   335 ms  another world, after 2.5 s: visit.changeColony > visit.forget > visit.keepLastFrame > view.render > stage.render 116; the browser: layout, memory, or a card that is behind 109; visit.frame > view.render > stage.render 100
+   334 ms  panels, after 12.9 s: visit.frame > view.render > stage.render 213; the browser: layout, memory, or a card that is behind 118
+   333 ms  panels, after 12.3 s: visit.frame > view.render > stage.render 172; the browser: layout, memory, or a card that is behind 158
+   332 ms  each eye, after 15.2 s: visit.frame > view.render > stage.render 327
+   326 ms  panels, after 12.6 s: visit.frame > view.render > stage.render 322
+   325 ms  each eye, after 10.2 s: visit.frame > view.render > stage.render 320
+   320 ms  panels, after 6.7 s: visit.frame > view.render > stage.render 189; the browser: layout, memory, or a card that is behind 129
+   320 ms  each eye, after 1.4 s: visit.frame > view.render > stage.render 315
+
+The slowest answers:
+   319 ms  panels, click on "See"
+   307 ms  each eye, click on "DaylightAs a person would see it."
+   299 ms  each eye, click on "StoresWhat is left of food, spare parts,"
+   294 ms  to a street, wheel on "The planet and its settlement"
+   289 ms  panels, click on "See"
+   240 ms  each eye, click on "See"
+   217 ms  panels, click on "Needs"
+   192 ms  each eye, click on "HeatHow warm each wall, window, and pers"
+   187 ms  each eye, click on "See"
+   186 ms  a hundred years, click on "Year 99 Nobody knows"
+   172 ms  up to space, click on "Planet"
+   166 ms  panels, click on "What if"
+
+The most on the card: 140 MB in 6 of 2268 x 1290 of 0x881a; 120 MB in 2 of 140 x 140 x 768 of 0x8058; 94 MB in 1 of 2268 x 1290 of 0x881a with 4 samples; 67 MB in 1 of 4096 x 4096 of 0x81a6; 47 MB in 1 of 2268 x 1290 of 0x8cac with 4 samples; 45 MB in 1 of 4096 x 2048 of 0x822f
+
+error: numbers in each of 600 pictures: sent 5, spared 0, draws 0
+error: numbers in each of 600 pictures: sent 8, spared 0, draws 0
+error: numbers in each of 600 pictures: sent 620, spared 0, draws 135
+error: numbers in each of 600 pictures: sent 141, spared 0, draws 28
+error: numbers in each of 600 pictures: sent 989, spared 0, draws 308
+error: numbers in each of 600 pictures: sent 1057, spared 0, draws 325
+land on Maren: stalls is 25 and may be 5
+land on Maren: slow is 101 and may be 100
+land on Maren: cardMegabytes is 851 and may be 850
+another luck: longest is 283 and may be 250
+another luck: slow is 145 and may be 100
+another luck: cardMegabytes is 857 and may be 850
+a deed: longest is 290 and may be 250
+a deed: slow is 124 and may be 100
+a deed: cardMegabytes is 862 and may be 850
+another world: longest is 438 and may be 250
+another world: stalls is 6.0 and may be 5
+another world: slow is 226 and may be 100
+another world: cardMegabytes is 852 and may be 850
+first days: longest is 387 and may be 250
+first days: stalls is 8.0 and may be 5
+first days: cardMegabytes is 902 and may be 850
+to a street: answer is 294 and may be 200
+to a street: slow is 113 and may be 100
+to a street: cardMegabytes is 921 and may be 850
+walk: longest is 300 and may be 250
+walk: slow is 105 and may be 100
+walk: cardMegabytes is 919 and may be 850
+turn: slow is 111 and may be 100
+turn: cardMegabytes is 920 and may be 850
+ten years: slow is 109 and may be 100
+ten years: cardMegabytes is 909 and may be 850
+a hundred years: slow is 106 and may be 100
+a hundred years: cardMegabytes is 905 and may be 850
+up to space: slow is 124 and may be 100
+up to space: cardMegabytes is 908 and may be 850
+down to a window: longest is 262 and may be 250
+down to a window: slow is 150 and may be 100
+down to a window: cardMegabytes is 936 and may be 850
+each eye: answer is 307 and may be 200
+each eye: longest is 332 and may be 250
+each eye: slow is 241 and may be 100
+each eye: cardMegabytes is 937 and may be 850
+panels: answer is 319 and may be 200
+panels: longest is 334 and may be 250
+panels: slow is 302 and may be 100
+panels: cardMegabytes is 937 and may be 850
+whole walk: megabytes is 27 and may be 20
+
+.-out/flow.json
