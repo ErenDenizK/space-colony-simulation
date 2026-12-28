@@ -29,7 +29,7 @@ import {
   type Texture,
 } from 'three';
 import { clamp, lerp, smoothstep, TAU } from '../core/math.ts';
-import { courseOn, type Course, type KnownStorm } from '../core/planet/weather-course.ts';
+import type { Course, KnownStorm } from '../core/planet/weather-course.ts';
 import type { PlanetFacts } from '../core/planet/physics.ts';
 import type { CloudMap } from './clouds.ts';
 import { SCREEN_VERTEX } from './shaders/passes.ts';
@@ -41,7 +41,7 @@ import {
 } from './shaders/weather-field.ts';
 import { WEATHER_MAP_FRAGMENT } from './shaders/weather-map.ts';
 import type { Vector } from './terrain.ts';
-import { around, WeatherField } from './weather-field.ts';
+import { around, coursesOver, WeatherField } from './weather-field.ts';
 import { deckOf, meltedRank, rankOf } from './weather-ranks.ts';
 
 /** The map is drawn in so many strips, so that a slow card never works on one task for long. */
@@ -440,13 +440,9 @@ export class WeatherMap {
   /** The storms of the record on a day, as weather that has a place. */
   coursesOn(day: number): readonly Course[] {
     if (!this.clouds) return [];
-    const { kind } = this.clouds;
     const { seed, stormsOn } = this.moment;
-    const { parameters, winds } = kind;
-    const key = [...kind.key, seed];
-    return stormsOn(day).flatMap(
-      (storm) => courseOn(key, parameters, this.facts!, winds, storm, day) ?? [],
-    );
+    const storms = stormsOn(day);
+    return storms.length > 0 ? coursesOver(this.clouds.kind, this.facts!, seed, storms, day) : [];
   }
 
   private causesOn(day: number): string {

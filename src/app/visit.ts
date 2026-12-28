@@ -96,6 +96,8 @@ const NEARLY_THERE = 0.02;
 const WINDOW_SECONDS = 10;
 /** Height of the star once people live there: dusk, so that their windows can be seen. */
 const SETTLED_SINE = -0.1;
+/** Days after a landing among which the page looks for a clear one. */
+const CLEAR_WITHIN_DAYS = 6;
 /** Seconds in which the first evening falls, for an eye on its way down, and for one in place. */
 const EVENING_ON_THE_WAY = 9;
 const EVENING_SECONDS = 4;
@@ -1325,7 +1327,7 @@ export class Visit {
     const tell = (): void => curtain?.say(wordsForCard(view.stage.readiness));
     tell();
     const telling = setInterval(tell, 400);
-    await view.ready();
+    await view.prepared();
     clearInterval(telling);
     if (wanted !== this.planet) return;
     this.worldReady = true;
@@ -1427,10 +1429,28 @@ export class Visit {
   }
 
   /** Lets the star sink after the landing. Where it never moves, nothing happens. */
-  private startEvening(): void {
+  /**
+   * The first day after the landing on which the sky over the town is open, or day 0 if none is near. The
+   * eye comes to rest there, and a gray deck would be all that somebody sees of a world at first.
+   */
+  private clearDay(): number {
+    const [, next] = this.telling.beats;
+    // Nothing that the story tells may be passed over.
+    const within = Math.min(CLEAR_WITHIN_DAYS, this.lastDay, (next?.day ?? Infinity) - 1);
+    const evening = this.options.has('hour') ? null : this.settledHour;
+    return this.view.clearDayFrom(0, within, evening ?? this.clock);
+  }
+
+  /** Hour of the evening in which a landing ends, or null where no star rises or sets. */
+  private get settledHour(): number | null {
     const { parameters } = this.planet;
-    if (!this.facts.star || parameters.tidallyLocked) return;
-    const goal = eveningClock(parameters, this.facts, SETTLED_SINE);
+    if (!this.facts.star || parameters.tidallyLocked) return null;
+    return eveningClock(parameters, this.facts, SETTLED_SINE);
+  }
+
+  private startEvening(): void {
+    const goal = this.settledHour;
+    if (goal === null) return;
     const seconds = this.awaited ? EVENING_ON_THE_WAY : EVENING_SECONDS;
     this.evening = { from: this.clock, to: goal, passed: 0, seconds };
   }
@@ -1497,8 +1517,10 @@ export class Visit {
     const person = now.people[this.sharedLife ?? -1];
     this.sharedLife = null;
     const asked = options.has('still') || Boolean(question) || person !== undefined;
-    this.opening.begin({ world: this.base.id, asked, calm: this.view.calm });
-    this.moveTo((this.stillYear ?? 0) * DAYS_PER_YEAR);
+    const arrival = { world: this.base.id, asked, calm: this.view.calm };
+    const isFree = !this.shared && this.opening.choosesDay(arrival);
+    this.opening.begin(arrival);
+    this.moveTo(isFree ? this.clearDay() : (this.stillYear ?? 0) * DAYS_PER_YEAR);
     if (this.opening.isOn) this.chooseWindow();
     this.playFrom(this.opening.isOn ? 1 : 'rest');
     if (!options.has('hour')) this.startEvening();

@@ -170,7 +170,7 @@ import { sprayPlaces } from './spray.ts';
 import { hoodOf, suitDyes, type SuitedModel } from './suits.ts';
 import { Water } from './water.ts';
 import { airIn, hazeIn, stormCover, wetStorm, type StormAir } from './weather.ts';
-import { WeatherMap, type WeatherMoment } from './weather-map.ts';
+import { WeatherMap, type Drawing, type WeatherMoment } from './weather-map.ts';
 import type { Work } from './work.ts';
 import { RIDE_CELLS } from './riding.ts';
 import type { Shower } from './rain.ts';

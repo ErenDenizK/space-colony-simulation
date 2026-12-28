@@ -341,7 +341,7 @@ export const lab = {
   ): Promise<{ made: number; unforeseen: string[]; seconds: number; shades: number }> {
     const { stage } = view!;
     const start = performance.now();
-    await view!.ready();
+    await view!.prepared();
     const seconds = (performance.now() - start) / 1000;
     for (let i = 0; i <= steps; i += 1) {
       this.shoot({ ...shot, s: i / steps });
