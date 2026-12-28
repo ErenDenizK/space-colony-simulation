@@ -243,6 +243,11 @@ export class Sites {
     }
   }
 
+  /** Notes what is around all sites. Otherwise the first scaffold does it, and that takes a while. */
+  *prepare(): Generator<void, void> {
+    yield* this.room.prepare();
+  }
+
   /**
    * How much of the work may be done on each row, when so much of it should be, and `stands` tells
    * how much is. Two buildings never stand on one place, and nobody adds to a house whose scaffold
