@@ -17,7 +17,7 @@ import {
 } from '../colony.ts';
 import { FOOD_USE } from '../content.ts';
 import { yearsInWords } from '../polar-night.ts';
-import { LINES_GIVE, LINES_LAST_YEARS, LINES_PARTS, SEA_TRIAL, hasSea, seaGrowth } from '../sea.ts';
+import { LINES_GIVE, LINES_LAST_YEARS, LINES_PARTS, SEA_TRIAL, seaGrowth } from '../sea.ts';
 import { breakStructure } from '../trouble.ts';
 import {
   DAYS_PER_YEAR,
@@ -162,9 +162,8 @@ export const seaSystem: ColonySystem = {
   reads: ['clock', 'environment', 'people', 'structures', 'society', 'air', 'labor', 'afloat'],
   writes: ['sea', 'structures', 'stocks', 'flows', 'log'],
   step(context) {
-    const { state, facts } = context;
-    if (!hasSea(facts) || living(state).length === 0) return;
-    state.sea ??= beginSea(context.facts);
+    const { state } = context;
+    if (!state.sea || living(state).length === 0) return;
     turnSea(context, state.sea);
     tendLines(context, state.sea);
   },

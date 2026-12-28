@@ -22,6 +22,7 @@ import {
 } from './colony.ts';
 import { FOOD_USE, OXYGEN_USE, STRUCTURE_TYPES } from './content.ts';
 import { describeLanding, packAgain, whoLands } from './founding.ts';
+import { hasSea } from './sea.ts';
 import { landFamilies, partyOf } from './settlers.ts';
 import { afloatSystem } from './systems/afloat.ts';
 import { chronicleSystem, takeSample } from './systems/chronicle.ts';
@@ -45,7 +46,7 @@ import { nitrogenSystem } from './systems/nitrogen.ts';
 import { powerSystem, sharePower } from './systems/power.ts';
 import { noteShipDay, shipSystem } from './systems/ship.ts';
 import { societySystem } from './systems/society.ts';
-import { seaSystem } from './systems/sea.ts';
+import { beginSea, seaSystem } from './systems/sea.ts';
 import { retreatSystem } from './systems/retreat.ts';
 import { rulesSystem } from './systems/rules.ts';
 import { tiesSystem } from './systems/ties.ts';
@@ -320,6 +321,7 @@ export function foundColony(experiment: Experiment): ColonyContext {
     addStructure(context, need.kind);
     moor(state);
   }
+  if (hasSea(facts)) state.sea = beginSea(facts);
   // Now that it is known what there is, homes go to the middle, and what needs wind to the rim.
   for (const structure of state.structures) structure.raft = null;
   moor(state);
