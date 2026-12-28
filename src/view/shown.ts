@@ -228,8 +228,12 @@ export class ShownColony {
   private reading: Reading;
   /** The window that the descent ends at. */
   target: TargetWindow | null = null;
-  /** The window that the eye just turns away from. Until it is far, everything there stays. */
+  /** The window that the eye turns away from. Everything around it stays until nobody sees that. */
   private leaving: TargetWindow | null = null;
+  /** Whether the eye is nearer to the next window than to the one that it leaves. */
+  private isBehind = false;
+  /** How the lamps burn in the picture. */
+  private burnsNow = new Float32Array(0);
   /** Who has the front window of every home of theirs: whoever is followed, or was until now. */
   private atFront: number | null = null;
   /** The place that a free eye looks at. People are drawn around it, and not around the target. */
@@ -816,14 +820,25 @@ export class ShownColony {
     this.giveFront(person);
   }
 
+  /**
+   * The eye is nearer to the next window now, so the lamp there throws the shadows. The rooms that it
+   * comes from stay as they are, because their lamps would go out for whoever is let go, and all of
+   * the town would be laid out anew while the eye flies.
+   */
+  passMiddle(): void {
+    this.isBehind = true;
+    this.town.setLights(this.burnsNow, this.target);
+  }
+
   /** The eye turns away from a window, or has left it with null. */
   leave(window: TargetWindow | null): void {
     this.leaving = window;
+    this.isBehind = false;
     if (!window && this.atFront !== this.followed) this.giveFront(this.followed);
   }
 
   get isLeaving(): boolean {
-    return this.leaving !== null;
+    return this.leaving !== null && !this.isBehind;
   }
 
   private giveFront(person: number | null): void {
@@ -883,6 +898,8 @@ export class ShownColony {
     // For a tool, no time passes from one picture to the next.
     const seconds = this.isExact || (moved === 0 && !playing && passed === 0) ? null : moved;
     if (seconds === null) this.isNewPicture = true;
+    // Everything in the picture changes now, so what the eye has left may change as well.
+    if (this.isBehind && (seconds === null || playing)) this.leave(null);
     this.isPlaying = playing;
     this.isJump ||= seconds === null || playing;
     if (this.isJump) this.movingOut.jump();
@@ -1090,7 +1107,8 @@ export class ShownColony {
         kind === 'house' && isEarthen(variant) ? this.reading.ages.toneAt(structure, this.day) : 1,
       ),
     );
-    this.town.setLights(allLights, this.leaving ?? this.target);
+    this.burnsNow = allLights;
+    this.town.setLights(allLights, this.isBehind ? this.target : (this.leaving ?? this.target));
     this.sendOut(closeUp, watch);
     this.move(watch.walked, true, !watch.playing);
   }

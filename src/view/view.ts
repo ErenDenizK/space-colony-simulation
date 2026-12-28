@@ -574,7 +574,8 @@ export class ColonyView {
     this.turned = before ? 0 : 1;
     this.turnRise = undefined;
     this.lastOfTurn = null;
-    if (!before) this.leaveWindows(false);
+    // At the end of a turn, the last window is behind the eye already.
+    if (!before && this.colonies.some(({ isLeaving }) => isLeaving)) this.leaveWindows(false);
   }
 
   /** From high above, people outside are too small to be seen. */
@@ -895,10 +896,8 @@ export class ColonyView {
     // It comes to a window as slowly as the way down does while the room there is not ready.
     const pace = this.isTurningAway || this.room.isReady ? 1 : 0.2;
     this.turned = Math.min(1, this.turned + (pace * seconds) / TURN_SECONDS);
-    if (!this.isTurningAway && this.colonies.some(({ isLeaving }) => isLeaving)) {
-      this.leaveWindows(false);
-      this.refresh();
-    }
+    if (!this.isTurningAway)
+      for (const colony of this.colonies) if (colony.isLeaving) colony.passMiddle();
     if (this.turned >= 1) this.turnFrom(null);
     return true;
   }
