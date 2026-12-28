@@ -158,6 +158,8 @@ class Words {
         return `${name} ${homeward ? 'comes' : 'goes'}${company} ${homeward ? 'from' : 'to'} the stone of ${this.relative(person, target!)}. ${firstName(target!)} died ${ago(day - target!.end!.day)}.`;
       case 'from the ship':
         return `${name} came by ship ${ago(day - person.arrivedDay)}${company}.${lives}`;
+      case 'move in':
+        return `${name} moves from the ship into ${this.place(home)}${company}.`;
       case 'to the ship':
         return `${name} goes home by ship in ${span(person.end!.day - day)}${company}, after ${span(day - Math.max(0, person.bornHere ? person.bornDay : person.arrivedDay))} here.`;
       case 'repair': {

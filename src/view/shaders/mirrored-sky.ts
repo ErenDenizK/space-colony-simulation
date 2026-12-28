@@ -38,11 +38,7 @@ vec3 skyMirrored(vec3 from, vec3 up, vec3 ray, float spread) {
   at = (at * (SIZE - 1.0) + 0.5) / SIZE;
   at.x /= 3.0;
   vec3 light = textureLod(uMirrored, at, 0.0).rgb;
-  float closed = closedOver(from + uCenter);
-  // Below the cloud of a shower there is one light only, and it is darkest along the horizon. See \`weatherAt\`.
-  vec3 shut = vec3(0.0);
-  if (closed > 0.0) shut = (uStarLight * (starlightAt(uCloud.w, sine) * max(sine, 0.0) + skyAt(0.0, sine)) * uShower.w / PI + uNight) * 3.0 / 7.0 * (1.0 + 2.0 * climb);
-  if (uCloud.x <= 0.0) return mix(light, shut, closed);
+  if (uCloud.x <= 0.0) return light;
   // Clouds count as one thin sheet. Waves blur most of all a low, distant one.
   float shell = uRadius + mix(uCloud.z, uCloud.w, 0.35);
   float b = dot(from, ray);
@@ -55,8 +51,7 @@ vec3 skyMirrored(vec3 from, vec3 up, vec3 ray, float spread) {
   float through = exp(-cover * depth * 0.4);
   vec3 thick = textureLod(uMirrored, at + vec3(1.0 / 3.0, 0.0, 0.0), 0.0).rgb;
   vec3 thin = textureLod(uMirrored, at + vec3(2.0 / 3.0, 0.0, 0.0), 0.0).rgb;
-  light = max(light + holds * (thick + through * thin), 0.0);
-  return mix(light, shut, closedOver(from + ray * way + uCenter));
+  return max(light + holds * (thick + through * thin), 0.0);
 }
 `;
 
@@ -100,8 +95,8 @@ void main() {
   vec3 q = from + ray * min(cloudAt, reach);
   float sine = dot(q, star) / length(q);
   vec3 direct = uStarLight * starlightAt(uCloud.w, sine);
-  vec3 thick = uCloudColor.rgb * (direct * 0.055 + uStarLight * skyAt(height, sine) / PI * 0.75 + uNight * 0.7);
-  vec3 thin = uCloudColor.rgb * direct * 0.5 * lobe(0.6, cosine);
+  vec3 thick = uCloudColor * (direct * 0.055 + uStarLight * skyAt(height, sine) / PI * 0.75 + uNight * 0.7);
+  vec3 thin = uCloudColor * direct * 0.5 * lobe(0.6, cosine);
 
   vec3 light = vec3(0.0);
   vec3 behind = vec3(0.0);
