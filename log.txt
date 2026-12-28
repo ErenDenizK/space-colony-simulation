@@ -1,0 +1,26 @@
+
+ RUN  v5.1.2 .
+
+
+== 2:225:1400
+
+
+== 3:52.6:1500
+
+
+== 1:53:1500
+plot 5 gone at 55.5357
+
+== 0:54.4:1700
+plot 5 gone at 55.9557
+
+== 5:121:1500
+
+
+== 0:409.2:1500
+
+
+ Test Files  6 passed (6)
+      Tests  6 passed (6)
+   Start at  03:21:01
+   Duration  73.92s (tests 93%, import 6%, transform 1%)
