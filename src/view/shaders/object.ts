@@ -184,7 +184,7 @@ export const OBJECT_VERTEX = /* glsl */ `
 ${BARS}
 precision highp float;
 ${EARTHEN}
-uniform vec4 uAirShape; // see \`AIR\`
+uniform float uCloudWorld;
 uniform mat4 modelViewMatrix;
 uniform mat4 modelMatrix;
 uniform mat4 projectionMatrix;
@@ -258,7 +258,7 @@ void main() {
   if (earth || deck) finish = ${FINISH.solid};
   float room = floor(trait.y * 255.0 + 0.5);
   float bar = trait.w * trait.w * ${BAR_MOST};
-  if (finish == 1 && (uAirShape.w > 0.5 || uAfloat.z > 0.5)) {
+  if (finish == 1 && (uCloudWorld > 0.5 || uAfloat.z > 0.5)) {
     // There is no soil on a deck.
     at = vec3(0.0);
   } else if (finish == 1) {
@@ -530,7 +530,7 @@ vec3 cracked(vec3 color, float crack, float pixel) {
 vec3 settling() {
   // At sea it is salt.
   if (uAfloat.z > 0.5) return vec3(0.42, 0.42, 0.405);
-  return uAirShape.w > 0.5 ? vec3(0.27, 0.225, 0.155) : mix(uPlain, uFrostColor, uFrost);
+  return uCloudWorld > 0.5 ? vec3(0.27, 0.225, 0.155) : mix(uPlain, uFrostColor, uFrost);
 }
 
 /** How much of a surface that faces up so far is hidden by the frost of a cold building. */
@@ -746,7 +746,7 @@ vec3 shaded() {
     float size = length(vPlace[0]);
     color = rockColor(vPosition, vLocal * size, up, size, vPosition.y - vPlace[3].y - 0.12 * size, vState.z, away, n);
   } else {
-    bool cloud = uAirShape.w > 0.5;
+    bool cloud = uCloudWorld > 0.5;
     vec3 grime = settling();
     vec4 speckled = texture(uNoise, vPosition / 7.0);
     float speck = speckled.g;
@@ -917,7 +917,7 @@ vec3 shaded() {
     vec3 sky = uStarLight * skyAt(height, sine) / PI + uNight;
     // Clouds are darkest along the horizon. See \`AIR_FRAGMENT\`.
     if (closes > 0.0) sky = mix(sky, light.sky / (PI * max(open, 0.2)) * 3.0 / 7.0 * (1.0 + 2.0 * max(dot(mirrored, up), 0.0)), closes);
-    sky = (sky + flashMirrored(vPosition, mirrored)) * smoothstep(-0.25, 0.25, dot(mirrored, up));
+    sky *= smoothstep(-0.25, 0.25, dot(mirrored, up));
     float power = exp2(3.0 + gloss * 7.0);
     float shine = pow(max(dot(normalize(eye + key.to), n), 0.0), power) * (power + 8.0) / 25.0 * nightSharp();
     float facing = max(dot(n, key.to), 0.0);
@@ -1066,7 +1066,7 @@ in vec3 position;
 in vec4 paint;
 in vec4 state;
 in mat4 instanceMatrix;
-uniform vec4 uAirShape; // see \`AIR\`
+uniform float uCloudWorld;
 uniform vec3 uAfloat;
 in vec4 normal;
 int finishOf() { return int(paint.a * 255.0 + 0.5); }
@@ -1082,7 +1082,7 @@ void main() {
   vec3 here = position;
   vec3 n = vec3(0.0, 1.0, 0.0);
   moved(here, n);
-  vec3 at = finishOf() == 1 && (uAirShape.w > 0.5 || uAfloat.z > 0.5) ? vec3(0.0) : slumped(here, wreck, state.z);
+  vec3 at = finishOf() == 1 && (uCloudWorld > 0.5 || uAfloat.z > 0.5) ? vec3(0.0) : slumped(here, wreck, state.z);
   if (wreck > 0.0 && isTakenApart(state.w)) {
     // Walls end where the picture cuts them, and the roof throws no shadow on the floor any more.
     float left = leftOf(wreck);
@@ -1112,9 +1112,10 @@ uniform vec3 cameraPosition;
 uniform float uPixelsPerRadian;
 uniform float uPixelRatio;
 uniform float uFar; // 1 for an eye in orbit
-uniform vec4 uAirShape; // see \`AIR\`
+uniform float uCloudWorld;
 uniform float uDarkness; // 1 by night, 0 by day
 uniform vec3 uHaze;
+uniform float uHazeHeight;
 in vec3 position;
 in vec4 facing; // direction the window looks, area in square meters
 in vec3 tint;
@@ -1133,7 +1134,7 @@ void main() {
   // Far away, light spreads over a fixed spot and dims. By night it does so slowly, so that it can be
   // found. By day it dims as fast as light really does, or a town would glow brighter than its roofs in
   // the sun. Under thick smog nobody finds it from orbit either.
-  float hidden = uFar * (1.0 - uAirShape.w) * smoothstep(1.0, 3.0, uHaze.g * uAirShape.z);
+  float hidden = uFar * (1.0 - uCloudWorld) * smoothstep(1.0, 3.0, uHaze.g * uHazeHeight);
   float share = min(side * side / (size * size), 1.0);
   float level = mix(share, pow(share, mix(0.17, 1.0, hidden)), uDarkness);
   vTint = tint * level * need * seen;
@@ -1165,7 +1166,7 @@ uniform vec3 uEye;
 uniform vec3 uCenter;
 uniform float uRadius;
 uniform vec3 uHaze;
-uniform vec4 uAirShape; // see \`AIR\`
+uniform float uHazeHeight;
 uniform vec4 uThin; // see \`airHeight\`
 in vec3 position;
 in vec4 tint;
@@ -1178,7 +1179,7 @@ float hazeBefore(vec3 way) {
   if (ahead <= 0.0) return 0.0;
   float lowest = max(length(from + way * ahead) - uRadius, 0.0);
   float high = max(lowest * uThin.x - uThin.y, 0.0);
-  return uHaze.g * exp(-high / uAirShape.z) * sqrt(6.283 * uRadius * uAirShape.z * uThin.x);
+  return uHaze.g * exp(-high / uHazeHeight) * sqrt(6.283 * uRadius * uHazeHeight * uThin.x);
 }
 
 void main() {

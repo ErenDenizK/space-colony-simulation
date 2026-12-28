@@ -48,7 +48,6 @@ const LEAST_SEGMENTS = 24;
 const EVENING_HOUR = 0.76;
 
 export interface WorldData {
-  facts: PlanetFacts;
   look: Look;
   air: AirTables;
   /** How far an eye that lives here weakens or strengthens red, green, and blue. */
@@ -143,7 +142,6 @@ export function buildWorld(planet: Planet, segments: number, tide?: Tide): World
         )
       : rings;
   return {
-    facts,
     look,
     air,
     adapted: adaptedTo(look, air),
@@ -156,7 +154,7 @@ export function buildWorld(planet: Planet, segments: number, tide?: Tide): World
       : mesh,
     vents: terrain.vents,
     crater: craterOf(terrain, frame),
-    clouds: buildCloudMap(look, planet.parameters, facts, frame, surface.wind),
+    clouds: buildCloudMap(look, planet.parameters, frame),
     surface,
     tones: tonesOf(look, rings, frame),
     sea,
