@@ -690,9 +690,10 @@ Cloud marchCloud(vec3 from, vec3 ray, float t0, float t1, float cosine) {
       float sine = dot(up, uStarDirection);
       if (slopes.x < 0.0) slopes = cloudSlopes(from, ray, t0, t1);
       // How much cloud lies between here and the star. What is hardly seen takes it from its neighbor,
-      // and so do further parts of a step.
+      // and so do further parts of a step. But an eye above a closed sky looks at one even top, and
+      // there the border between the two would be a line. So each part has its own shade for it.
       bool seen = cloud.kept * (1.0 - kept) > 0.03 / float(parts);
-      if (seen && shaded != i) {
+      if (seen && (shaded != i || lookingDown > 0.0)) {
         shaded = i;
         shade = 0.0;
         float reach = (uCloud.w - uCloud.z) * 0.35;
