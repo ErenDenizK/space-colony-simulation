@@ -12,7 +12,7 @@ import { RandomStream } from '../core/random.ts';
 import { choiceOf } from './choice.ts';
 import { TURNS } from './circles.ts';
 import { GROWN } from './stance.ts';
-import { habitOf } from './windows.ts';
+import { awakeAtHome, habitOf } from './windows.ts';
 
 /** Some people of one house who see somebody in another one. */
 export interface Visit {
@@ -39,7 +39,7 @@ const VISITED = 3;
 const BEGINS = [0.66, 0.69] as const;
 const ENDS = [0.84, 0.92] as const;
 
-interface Custom extends Pick<Visit, 'hours' | 'turn'> {
+interface Custom extends Pick<Visit, 'hours'> {
   readonly goes: boolean;
 }
 const customs = new Map<number, Custom>();
@@ -51,7 +51,6 @@ function customOf(person: number): Custom {
     custom = {
       goes: luck.chance(VISITS),
       hours: { from: luck.between(...BEGINS), to: luck.between(...ENDS) },
-      turn: luck.integer(0, TURNS - 1),
     };
     customs.set(person, custom);
   }
@@ -77,15 +76,22 @@ function readVisits(state: ColonyState, day: number, hasDays: boolean): Visit[] 
     arrivedDay <= day && day - bornDay >= GROWN * DAYS_PER_YEAR && (!end || end.day > day)
       ? (homes.findLast((home) => home.day <= day)?.house ?? null)
       : null;
-  /** Without days, only those who keep the same shift are awake and off work together. */
-  const isUp = ({ id }: Person): boolean => {
+  /**
+   * Without days, only those who keep the same shift are off work together, and they take turns. That
+   * is so few in a small town that all of them go, and to whoever is at home more than they are.
+   */
+  const isOff = ({ id }: Person): boolean => {
     const { shift } = habitOf(id);
     return hasDays || (shift > 0.34 && shift < 0.68);
   };
-  const isGuest = (person: Person): boolean => habitOf(person.id).out >= SELDOM_HOME;
-
-  /** Without days, few are off work together, and they take turns. So all of them go. */
+  const isGuest = (person: Person): boolean =>
+    isOff(person) && (!hasDays || habitOf(person.id).out >= SELDOM_HOME);
   const goes = ({ id }: Person): boolean => !hasDays || customOf(id).goes;
+  const mayHost = (host: Person, guest: Person): boolean =>
+    hasDays
+      ? !isGuest(host)
+      : habitOf(host.id).out < habitOf(guest.id).out &&
+        awakeAtHome({ person: host.id, followed: false }, null);
 
   const busy = new Set<number>();
   /** Houses that have guests. Only one room of a house is drawn, so one visit goes to each. */
@@ -93,7 +99,7 @@ function readVisits(state: ColonyState, day: number, hasDays: boolean): Visit[] 
   const visits: Visit[] = [];
   for (const person of people) {
     const { id } = person;
-    if (busy.has(id) || !isGuest(person) || !goes(person) || !isUp(person)) continue;
+    if (busy.has(id) || !isGuest(person) || !goes(person)) continue;
     const home = houseOf(person);
     if (home === null) continue;
     const close = tiesOf(state, id, day)
@@ -101,7 +107,7 @@ function readVisits(state: ColonyState, day: number, hasDays: boolean): Visit[] 
         const other = people[one]!;
         const house = houseOf(other);
         const isFree = house !== null && house !== home && !visited.has(house) && !busy.has(one);
-        return speaking && isFree && !isGuest(other) && isUp(other);
+        return speaking && isFree && mayHost(other, person);
       })
       .slice(0, VISITED)
       .map((tie) => tie.person);
@@ -116,14 +122,13 @@ function readVisits(state: ColonyState, day: number, hasDays: boolean): Visit[] 
       partner &&
       !busy.has(partner.id) &&
       isGuest(partner) &&
-      isUp(partner) &&
       houseOf(partner) === home &&
       [id, host].every((one) => !quarrelOf(state, one, partner.id, day));
     const guests = [id, ...(comesAlong ? [partner.id] : [])];
     for (const one of [...guests, host]) busy.add(one);
     visited.add(houseOf(people[host]!)!);
-    const { hours, turn } = customOf(id);
-    visits.push({ guests, host, hours, turn });
+    // Like the circles, they are spread over the turns, so that no turn is without any for long.
+    visits.push({ guests, host, hours: customOf(id).hours, turn: visits.length % TURNS });
   }
   return visits;
 }

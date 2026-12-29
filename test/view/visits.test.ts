@@ -118,8 +118,23 @@ describe('visits', () => {
         }
       }
     }
-    expect(some / asked).toBeGreaterThan(0.15);
+    expect(some / asked).toBeGreaterThan(0.3);
     expect(longest).toBeLessThan(0.34);
+  });
+
+  it('come to most turns of a small town whose star stands still', () => {
+    const { state: locked } = runColony(createExperiment(findPreset('trappist-1e'), 3, {}, 40));
+    const there = new ErrandRecord(locked, stonesOf(locked));
+    let [turns, some] = [0, 0];
+    for (let day = 2000; day + 1 < locked.clock.day; day += 331)
+      for (const share of [0.1, 0.45, 0.8]) {
+        const visits = there.on(day + share, null).errands.filter(({ kind }) => kind === 'visit');
+        turns += 1;
+        if (visits.length > 0) some += 1;
+        for (const { about } of visits)
+          expect(awakeAtHome({ person: about!, followed: false }, null)).toBe(true);
+      }
+    expect(some / turns).toBeGreaterThan(0.5);
   });
 
   it('are at most one for each host, and are read once for a day', () => {
