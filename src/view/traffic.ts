@@ -278,7 +278,7 @@ export class Traffic {
     // Whoever is led on at once needs no spot of their own among the things of a site.
     if (!to.passage && !to.isExact && !keepsSpot && !this.isLed(walk, to)) {
       const others = this.walks.filter((other) => other !== walk);
-      to = placeFor(walk, goal, others, this.bondOf, this.places.seats);
+      to = placeFor(walk, goal, others, this.bondOf, this.places);
       // The way itself leads there, or they would shoot to the side in its last meters.
       if (to !== goal) lead();
     }

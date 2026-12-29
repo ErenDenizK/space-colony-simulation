@@ -150,11 +150,16 @@ export class Places {
   gather(circles: readonly Circle[], homes: ReadonlyMap<number, number>, bondOf: BondOf): void {
     this.meetings ??= new Meetings({
       ...{ plan: this.plan, height: this.height },
-      isTaken: (at) => this.yards?.holds(at) ?? false,
+      isTaken: (at) => this.isTaken(at),
       pathFrom: (structure) => this.paths.get(structure)?.path ?? null,
       yard: this.stocks.get('yard') ?? null,
     });
     this.grounds = this.meetings.on(circles, homes, bondOf);
+  }
+
+  /** Whether a place belongs to a building, or to a scaffold around one. */
+  isTaken(at: Spot): boolean {
+    return this.yards?.holds(at) ?? false;
   }
 
   /** Every place at which somebody of a circle stands on this day, whether they are there or not. */

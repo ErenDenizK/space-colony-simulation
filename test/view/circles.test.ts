@@ -407,6 +407,35 @@ describe('a circle of any size', () => {
     expect(full.look(100).filter(({ errand }) => errand?.kind === 'together')).toEqual([]);
   });
 
+  it('leaves no couple on the square in a wall because of its seats', () => {
+    let couples = 0;
+    const { places } = towns[0];
+    for (const one of daysOf(towns[0]).filter((_, i) => i > 3)) {
+      const circles = circlesOf(land)(one);
+      const { homes } = evening(circles, one);
+      const members = new Set(circles.flatMap((circle) => circle.members));
+      const pairs = [...homes]
+        .filter(([id, home]) => home >= 0 && !members.has(id) && land.people[id]!.partners.length)
+        .slice(0, 12)
+        .map(([id, home]): Errand => {
+          const people = [id, land.people[id]!.partners[0]!.id];
+          return { kind: 'square', people, home, to: { place: 'square' } };
+        })
+        .filter(({ people: [a, b] }) => a! < b! && homes.has(b!));
+      const { planAt, look } = evening(circles, one, pairs);
+      planAt(0.77, 0, true);
+      const stood = new Set<string>();
+      for (let seconds = 0.1; seconds < 120; seconds += 0.2)
+        for (const { errand, there, person, x, z } of look(seconds)) {
+          if (errand?.kind !== 'square' || !there?.startsWith('square')) continue;
+          stood.add(`${person}`);
+          expect(places.isTaken([x, z]), `${person} on day ${one}`).toBe(false);
+        }
+      couples += stood.size / 2;
+    }
+    expect(couples).toBeGreaterThan(10);
+  });
+
   it('says whom somebody meets, and that somebody else eats alone', () => {
     const told = (circle: Circle, homeward: boolean): string => {
       const [person] = circle.members as [number];

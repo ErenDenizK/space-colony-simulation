@@ -2,7 +2,7 @@
 
 import { clamp } from '../core/math.ts';
 import type { Errand } from './errands.ts';
-import { movedTo, type Place } from './places.ts';
+import { movedTo, type Place, type Places } from './places.ts';
 import {
   apartAt,
   apartOnTheWay,
@@ -23,6 +23,12 @@ const BESIDE_DOOR = 1;
 const LOOKS_BESIDE = { step: 0.2, most: 3.2 };
 /** The same ahead and behind, where there is room. */
 const ROWS = 0.85;
+
+/** The room in a wall is less than the least that others leave anywhere. */
+const WALL = -2;
+
+/** What people who look for room outside keep away from. */
+type Ground = Pick<Places, 'seats' | 'isTaken'>;
 
 /** Whether an errand leads to somebody who has died, at a stone or at a rail. */
 const isMourning = (errand: Errand | null): errand is Errand => !!errand && 'stone' in errand.to;
@@ -90,20 +96,20 @@ export function seatsOf({ figures }: Pick<Walk, 'figures'>, { seats }: Place): S
 /**
  * The place around whose first corner a group has room, as far as their ties say from `others` who
  * are there already or on the way there. It is the place itself, or another spot of it. They leave
- * `kept` free for others who will come.
+ * the seats of circles free for those who will come, and do not stand in what is built.
  */
 export function placeFor(
   walk: Walk,
   place: Place,
   others: readonly Walk[],
   bondOf: BondOf,
-  kept: readonly Stand[] = [],
+  ground?: Ground,
 ): Place {
   if (seatsOf(walk, place)) return place;
-  const usual = roomAround(walk, place, others, bondOf, kept);
+  const usual = roomAround(walk, place, others, bondOf, ground);
   const { elsewhere } = place;
   const other =
-    usual.room < 0 && elsewhere ? roomAround(walk, elsewhere, others, bondOf, kept) : null;
+    usual.room < 0 && elsewhere ? roomAround(walk, elsewhere, others, bondOf, ground) : null;
   const [{ spot }, at] = other && other.room > usual.room ? [other, elsewhere!] : [usual, place];
   const isUsual = Math.hypot(spot[0] - place.path[0]!, spot[1] - place.path[1]!) < 1e-3;
   return isUsual ? place : movedTo(at, spot);
@@ -118,7 +124,7 @@ function roomAround(
   place: Place,
   others: readonly Walk[],
   bondOf: BondOf,
-  kept: readonly Stand[],
+  ground?: Ground,
 ): { spot: Spot; room: number } {
   const { figures, errand } = walk;
   const { stance = 'work', key } = place;
@@ -136,9 +142,13 @@ function roomAround(
     const as: Stance = isSameLoss ? 'stone' : isSameWork ? 'work' : 'meet';
     return (other.stands ?? []).map((at, i) => ({ at, as, person: other.figures[i]!.person }));
   });
+  const kept = ground?.seats ?? [];
   /** 1 where there is room enough, and less the closer they are to somebody. */
   const roomAt = (stands: readonly Stand[]): number => {
     let [room, away] = [1, 1];
+    // Other places are chosen for what stands there, or know how far there is room.
+    const isInWall = stance === 'meet' && stands.some(({ x, z }) => ground?.isTaken([x, z]));
+    if (isInWall) return WALL;
     for (const { x, z } of stands)
       for (const at of kept)
         room = Math.min(room, Math.hypot(x - at.x, z - at.z) / apartAt('meet', STRANGERS));
