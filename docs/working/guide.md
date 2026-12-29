@@ -94,6 +94,7 @@ Eren asked on 28 December how many rounds of quality really pay. Counted from ou
 
 - **One look by somebody who did not build it, and one repair. Always.** The largest gains and nearly all real faults lie there.
 - **A second round only for faults that one can name.** Never for "a little better". If the picture is good and does not strike, a new direction helps and a round does not.
+- **The second complaint about one area is no longer a repair.** Ask what one rule would answer both, and build that. Then look at everything once. A plain fault with one cause, such as a crash or a hole, is still just repaired. ([The case that taught us](../look/light.md#one-system-for-light-and-eye))
 - **There is no third round.** It goes back to the [roadmap](../plan.md) as a row, with what was learned.
 
 Where the effort of 28 December went, in shares of what 119 helpers used, weighted by list prices (**ours**, measured):

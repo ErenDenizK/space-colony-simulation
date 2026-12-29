@@ -52,6 +52,19 @@ Eren's measure for light is a night drive in GTA 6. The session on the Mac read 
 
 The strongest frames show a dark shape before lit ground, and not a bright lamp. Fog and wet ground did not occur, so it says nothing about our haze and our rain.
 
+## One system for light and eye
+
+Eren doubted on 29 December that repairing one disliked picture after another leads anywhere, and asked whether the whole should be put in order first. The code says that he is right. The function that decides how bright a picture is (`adapt` in `src/view/stage.ts`) holds 78 numbers set by hand, and 67 commits touched it or its forerunners in four days, merges counted. Each came for one case: a low star, smog, a storm, a wall before the star. They act on each other. When the one weather came in, the eye closed twice for the same star, and two loved pictures went dark. The repair for those was one more case.
+
+So row R2 of the [roadmap](../plan.md#now) goes in this order:
+
+1. **Know the target.** Measure the pictures that Eren loved and those he refused in the same way: how much is black, how far the brightest thing stands above the rest, and how much light arrives beside it. What parts the two groups becomes the target. If nothing parts them, say so, and stop here.
+2. **One list of lights.** Star, gap in the clouds, lamp, lava, giant, and lightning each have a place, a color, and a strength. Ground, walls, sea, cloud, and people take their light from this list only.
+3. **One rule for the eye.** It gets what arrives from that list and the target, and no names of cases. It still never reads the finished picture, because that would flicker.
+4. **One pass over everything.** All loved pictures and the [48 views drawn by lot](lots-1226.md), old beside new. What is still wrong shows what the rule misses. It changes the rule and not the picture.
+
+The old way stays switched on until the new one wins that comparison. The danger is real: a rule for all can take the edge off a loved picture. That is why those are looked at first.
+
 ## 1. What made the storm so good
 
 1. One strong light fell off over the whole picture, and most of the picture was quiet.

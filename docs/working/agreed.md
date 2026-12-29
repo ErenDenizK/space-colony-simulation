@@ -213,6 +213,7 @@ The measure: as if one stood there, or had gone there and filmed it. Nine of ten
 - **One roadmap.** Everything that was done, planned, or talked about stands in [the plan](../plan.md), and all work starts from it. What was talked about before counts as approved. A new idea gets a row and does not jump to the front.
 - **The house with its lamps on at noon is the floor** for every moment of the project, not for that one planet ([the bar](../look/README.md)). His remarks on single pictures are to be read as rules for the whole.
 - **Real work instead of rounds of quality.** One look and one repair, a second only for faults with a name ([what a round is worth](guide.md#what-a-round-is-worth-and-what-costs)). Whatever costs again and again is cut first, and helpers are few.
+- **A system first, then a pass over everything,** in place of a small repair for each thing that he disliked. It was his feeling, he left the judgment to the lead, and the code agreed with him ([light and eye](../look/light.md#one-system-for-light-and-eye)).
 - **When Eren says good night, the work goes on** from the roadmap within the limits that he gave. On the night to 29 December it stopped, and he had expected the opposite.
 
 [`CLAUDE.md`](../../CLAUDE.md) has the rules, among them everything that Eren asked for on how to talk, decide, and finish. What stands only here:
