@@ -349,6 +349,8 @@ export class ShownColony {
   private isOutdated = false;
   /** Whether the rooms were filled while nobody knew who is outside. */
   private isGuessed = false;
+  /** Whether the last plan sent somebody out who is still drawn in a room, or took a guest there. */
+  private isTwice = false;
   /** Things that a tool looks at. They stand on the ground. */
   beside: readonly Staged[] = [];
   /** Those of them that stand in the town, and the list that they come from. */
@@ -797,10 +799,12 @@ export class ShownColony {
     const { away, risen, fallen, burning, stores, rooms } = this;
     // Whoever has gone out since, or was kept for the eye that left, would be there twice.
     if ((this.isGuessed && !this.isOutdated) || (rooms.hasKept && !this.isOnTheWay)) return false;
-    // A page that stands still lights no lamps by itself when somebody comes home or leaves. While
-    // the eye flies to the next window, that waits, because the town would be laid out anew.
-    const isFlying = this.leaving !== null;
-    const isLitRight = this.isPlaying || isFlying || this.litFor === this.awayFromHouse;
+    // A page that stands still lights no lamps by itself when somebody comes home or leaves, here or
+    // next door. While the eye flies to the next window, that waits, because the town would be laid
+    // out anew.
+    const isFlying = this.isOnTheWay;
+    const isLitRight =
+      this.isPlaying || isFlying || (!this.isTwice && this.litFor === this.awayFromHouse);
     return (
       isLitRight &&
       [away, risen, fallen, burning, stores, rooms].every(({ isSettled }) => isSettled)
@@ -1223,10 +1227,12 @@ export class ShownColony {
     // rooms yet, so they are right from the first moment.
     const roomsOf = (all: readonly Inside[]): string =>
       all.map(({ house, key }) => `${house} ${key}`).join();
-    if (this.isNewPicture && closeUp && !isSure && roomsOf(this.households()) !== roomsOf(atHome)) {
+    const isRight = !closeUp || roomsOf(this.households()) === roomsOf(atHome);
+    if (this.isNewPicture && !isSure && !isRight) {
       this.appear(closeUp, watch, true);
       return;
     }
+    this.isTwice = !isRight && !this.isOutdated;
     this.move(watch.walked, true, !watch.playing);
   }
 

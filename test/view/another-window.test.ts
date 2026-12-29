@@ -253,9 +253,16 @@ function roomLeft({ planetId, years }: { planetId: string; years: number }, seco
   const shown = (): string =>
     `${inside.rooms.rooms.get(house)?.key} with a lamp of ${lamp().toFixed(2)}`;
   const before = shown();
+  // A guest is out of their own house, and rightly in the room of somebody else.
+  const homeOf = (id: number): number | undefined =>
+    inside.staysNow.find(({ person, from, to }) => person === id && from <= day && day < to)?.house;
   const twice = [...inside.rooms.rooms.values()]
-    .flatMap((room) => room.people.map(({ key }) => key))
-    .filter((key) => inside.traffic.people.has(Number(key.replace('person ', ''))));
+    .flatMap(({ people }) => people)
+    .filter(({ key, house: room }) => {
+      const id = Number(key.replace('person ', ''));
+      return inside.traffic.people.has(id) && homeOf(id) === room;
+    })
+    .map(({ key }) => key);
   const during = new Set<string>();
   visited.clear();
   visited.add(house);
@@ -323,7 +330,8 @@ describe('the room that the eye leaves', () => {
   });
 
   it('changes like all others once the eye has come to the next window', () => {
-    expect(left.after).toMatch(/^ with a lamp of 1/);
+    // Each person has their own lamp, from 0.72 to 1.12.
+    expect(left.after).toMatch(/^ with a lamp of (0\.[7-9]|1)/);
   });
 });
 
