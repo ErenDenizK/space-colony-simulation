@@ -548,6 +548,23 @@ describe('a circle of any size', () => {
     expect(whole).toBeLessThan(200);
   });
 
+  it('sets out only if all of it can be there before it is over', () => {
+    const one = 12_000;
+    const circles = circlesOf(land)(one, 0.77);
+    const { homes, traffic } = evening(circles, one);
+    const coming = circles.map((circle) => ({ circle, people: circle.members }));
+    const chosen = (secondsLeft: number, anew = false): number =>
+      traffic.choose(coming, {
+        ...{ circles, homes, anew, near: { x: 0, z: 0 }, bondOf: bondsOn(land, one) },
+        ...{ stands: () => true, secondsLeft: () => secondsLeft },
+      }).size;
+    expect(chosen(Infinity)).toBeGreaterThan(1);
+    expect(chosen(Infinity)).toBeLessThanOrEqual(5);
+    expect(chosen(1)).toBe(0);
+    // In a new picture, they have been there for a while.
+    expect(chosen(1, true)).toBe(chosen(Infinity, true));
+  });
+
   it('leaves no couple on the square in a wall because of its seats', () => {
     let couples = 0;
     const { places } = towns[0];

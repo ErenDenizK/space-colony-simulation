@@ -61,8 +61,6 @@ const MOST_IN_CIRCLES = MOST_WALKERS / 2;
 const MOST_CIRCLES = 5;
 /** Whoever is on the way home and closer to it than this is as good as in, in meters. */
 const SOON_IN = 30;
-/** Nobody sets out for an evening with others who would take longer than this, in seconds. */
-const LONGEST_WAY = 130;
 /** Whoever has a new place in a circle so close to the old one goes there straight, in meters. */
 const CLOSES_UP = 3;
 /** Seconds within which a circle parts once its hour is over. */
@@ -472,8 +470,8 @@ export class Traffic {
 
   /**
    * Which of the circles that could meet are seen, whether there is room for them by now or not.
-   * They are those near the eye whose members do not have far to go: in a large town, an evening is
-   * over before somebody has walked from one end to the other. Whoever is in none of them has the
+   * They are those near the eye whose members do not have far to go: in a large town, an evening may
+   * be over before somebody has walked from one end to the other. Whoever is in none of them has the
    * usual errands of the day. See `ErrandRecord.on`.
    */
   choose(
@@ -485,8 +483,13 @@ export class Traffic {
       stands,
       bondOf,
       anew,
+      secondsLeft,
     }: Pick<Plan, 'near' | 'stands' | 'bondOf' | 'anew'> &
-      Pick<Outings, 'homes'> & { circles: readonly Circle[] },
+      Pick<Outings, 'homes'> & {
+        circles: readonly Circle[];
+        /** Until a circle goes home, as fast as the days pass now. */
+        secondsLeft: (circle: Circle) => number;
+      },
   ): ReadonlySet<Circle> {
     const isUsed = this.isUsed(stands);
     this.places.gather(circles, homes, bondOf);
@@ -506,7 +509,7 @@ export class Traffic {
       const last = isOut
         ? 0
         : Math.max(...comers.map((person) => this.secondsTo(place, person, homes)));
-      if (last > LONGEST_WAY) return [];
+      if (last > secondsLeft(circle)) return [];
       return [{ circle, people: comers, away: away + last }];
     });
     return new Set(nearestOf(able, out).map(({ circle }) => circle));

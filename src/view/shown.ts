@@ -1342,12 +1342,19 @@ export class ShownColony {
       return isThere && !isCutOff && !shut.has(row) && (until === undefined || until > day);
     };
     const middle = this.middleOfInterest;
+    const { dayHours } = this.place.facts.site;
+    /** Days that pass in a second. In a still picture, an evening has no end. */
+    const pace = planned && !anew ? (day - planned.day) / (walked - planned.seconds) : 0;
     const outings = this.withWorks(
       this.reading.errands.on(day, hour, this.outdoors, stayIn, (coming, circles, homes) =>
         // Nobody could see a circle come together while the years fly by.
         fast
           ? new Set()
-          : this.traffic.choose(coming, { circles, homes, near: middle, stands, bondOf, anew }),
+          : this.traffic.choose(coming, {
+              ...{ circles, homes, near: middle, stands, bondOf, anew },
+              secondsLeft: ({ hours: { to } }) =>
+                hour !== null && pace > 0 ? ((to - hour) * dayHours) / 24 / pace : Infinity,
+            }),
       ),
     );
     this.isJump = false;
