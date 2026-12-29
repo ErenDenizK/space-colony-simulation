@@ -23,9 +23,9 @@ const CLOUD_DROP = 15e-6;
  * hardest (estimate). A shower brings more than that, because rising air refills it all the time. Storm
  * clouds on Earth hold 5 to 20 millimeters, and up to 30 in their core (from memory).
  */
-const HELD_HOURS = 0.85;
+export const HELD_HOURS = 0.85;
 /** Millimeters in an ordinary cloud of rain, and how fast deeper ones get darker (estimates). */
-const ORDINARY = { millimeters: 10, power: 0.4 };
+export const ORDINARY = { millimeters: 10, power: 0.4 };
 
 /**
  * Share of the light that a deep cloud leaves, against an ordinary one that keeps no color. Light wanders
