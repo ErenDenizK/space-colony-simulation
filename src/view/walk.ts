@@ -334,9 +334,14 @@ function placesAt(walk: Walk, walked: readonly number[]): readonly Spot[] {
   return regrouped(spots, were, kept, turn);
 }
 
-/** How much is left of a shift. It gets smaller only as they walk, so nobody glides on the spot. */
-function keptOf({ from }: Shift, trip: Trip, at: number): number {
-  const gone = 1 - smoothstep(0, EASE_METERS, at - from);
+/**
+ * How much is left of a shift. It gets smaller only as they walk, so nobody glides on the spot. On a
+ * way of a step or two, it is gone at the end, or they would do their work from beside their place.
+ */
+function keptOf({ x, z, from }: Shift, trip: Trip, at: number): number {
+  const left = trip.outMeters + trip.wayMeters + trip.inMeters - from;
+  const within = Math.min(EASE_METERS, Math.max(left, Math.hypot(x, z)));
+  const gone = 1 - smoothstep(0, within, at - from);
   // A doorway is as wide as one person.
   const room = (meters: number): number => smoothstep(0, DOOR_METERS, doorAway(trip, meters));
   const before = room(from);
