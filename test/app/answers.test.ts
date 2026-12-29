@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { answerTo, wordOn } from '../../src/app/answers.ts';
+import { answerTo, awayWords, wordOn } from '../../src/app/answers.ts';
 import { structureName } from '../../src/core/colony/colony.ts';
 import { runColony } from '../../src/core/colony/engine.ts';
 import { stonesOf } from '../../src/core/colony/stones.ts';
@@ -15,6 +15,11 @@ const record = new ErrandRecord(state, stones);
 const days = Array.from({ length: 89 }, (_, i) => 300 + i * 180);
 
 describe('answers', () => {
+  it('say whether whoever is not behind their window is on the way back', () => {
+    expect(awayWords(false)).toBe('Out just now.');
+    expect(awayWords(true)).toBe('On the way home now.');
+  });
+
   it('say who somebody is and why they are outside, both ways', () => {
     const kinds = new Set<string>();
     for (const day of days)

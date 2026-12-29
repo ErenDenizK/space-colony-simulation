@@ -321,6 +321,10 @@ class Words {
   }
 }
 
+/** What the page adds about somebody whose window it shows while they are not behind it. */
+export const awayWords = (homeward: boolean): string =>
+  homeward ? 'On the way home now.' : 'Out just now.';
+
 /** One or two sentences about what a visitor points at, or null if the record holds none. */
 export function answerTo(state: ColonyState, asked: Asked, day: number): Reply | null {
   const words = new Words(state, day);

@@ -37,7 +37,7 @@ import { MOST_TURNING } from '../view/camera/turning.ts';
 import { LINGERS } from '../view/room-ahead.ts';
 import { ColonyView } from '../view/view.ts';
 import type { WorldData } from '../view/world.ts';
-import { answerTo, type Reply } from './answers.ts';
+import { answerTo, awayWords, type Reply } from './answers.ts';
 import { answerOfSky, deedsFor, type Deed, type Sky } from './deeds.ts';
 import { Telling, chooseBeats, tellBoth } from './beats.ts';
 import { make } from './dom.ts';
@@ -223,6 +223,8 @@ export class Visit {
   private host: number | null = null;
   /** Whether the way down bends to each new house of theirs. */
   private keepsUp = false;
+  /** What the page has last said about where the resident is. */
+  private toldWhere = '';
   /** Seconds of the telling that have passed, where time follows the story. */
   private toldSeconds = 0;
   running = false;
@@ -585,11 +587,19 @@ export class Visit {
       : this.atWindow(run.state, 0);
     const twin = other && this.atWindow(other.state, 1);
     if (!twin || twin.lines.join() === who.lines.join())
-      return { name: who.name, text: who.lines.join(' ') };
+      return { name: who.name, text: [...who.lines, ...this.whereNow()].join(' ') };
     const name = twin.name === who.name ? who.name : 'One window, two lives';
     const said = (one: Portrait): string =>
       `${one.name === name ? '' : `${one.name}. `}${one.lines.join(' ')}`;
     return { name, text: this.bothFutures(said(who), said(twin)) };
+  }
+
+  /** Says so while whoever the page tells of is not in the room that the eye looks into. */
+  private whereNow(): string[] {
+    const { other, view } = this;
+    const person = this.followed?.life.person ?? view.residents[0]?.resident ?? null;
+    const gone = other || person === null ? null : view.goneOut(person);
+    return gone ? [awayWords(gone.homeward)] : [];
   }
 
   /**
@@ -1590,6 +1600,7 @@ export class Visit {
       this.passBorder(now, seconds),
       this.passHeads(seconds),
     ];
+    this.passResident();
     const moving = moves.includes(true);
     if (moving && this.view.camera.isFree) this.noticePlace();
     this.face.follow(now);
@@ -1799,6 +1810,14 @@ export class Visit {
       view.position = 0;
     }
     return true;
+  }
+
+  /** People leave and come home while a still page waits, and its words go with them. */
+  private passResident(): void {
+    const where = this.nearness > 0 ? this.whereNow().join() : '';
+    if (where === this.toldWhere) return;
+    this.toldWhere = where;
+    this.face.showResident();
   }
 
   /** Tells about whoever lives behind the window, but only at that window. */
