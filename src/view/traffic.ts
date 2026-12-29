@@ -30,6 +30,7 @@ import {
   type Outings,
 } from './errands.ts';
 import type { Movement } from './objects/motions.ts';
+import type { Playing } from './play.ts';
 import type { Placement, SettlementPlan } from './settlement.ts';
 import { restOf, type HeightProbe, type Place, type Places } from './places.ts';
 import { Rovers } from './rovers.ts';
@@ -75,6 +76,12 @@ const START_SECONDS = 25;
 const ROOM_FROM = 0.8;
 /** Nobody is put somewhere along their way closer to others than this, in meters. */
 const FREE = 0.8;
+/** Most guests who are out for visits. Nobody sees them behind a door, but they count as outside. */
+const MOST_GUESTS = 12;
+/** Share of the guests who are still on their way there in a new picture (invented). */
+const STILL_COMING = 0.35;
+/** A guest stays for so long after a visit, in seconds, until the room is drawn without them. */
+const TAKES_LEAVE = 12;
 /** How much wider than a body a cart is on each side, in meters. */
 const CART_WIDER = 0.3;
 /** What one figure's walk is ahead of the next one's, in meters. */
@@ -123,6 +130,8 @@ export interface Plan {
   stands: (row: number) => boolean;
   /** What two people are to each other on this day. */
   bondOf: BondOf;
+  /** Seconds until an hour of this day, as fast as the days pass now. Without it, there is time. */
+  secondsUntil?: (hour: number) => number;
 }
 
 /** Tells people who build where to go next. See `works.ts`. */
@@ -220,19 +229,26 @@ export class Traffic {
   whereabouts(seconds: number): {
     away: ReadonlySet<number>;
     guests: ReadonlyMap<number, readonly number[]>;
+    /** Whom the guests in a house visit, by its structure. */
+    hosts: ReadonlyMap<number, number>;
   } {
     const away = new Set<number>();
     const guests = new Map<number, number[]>();
+    const hosts = new Map<number, number>();
     for (const walk of this.wasFast ? [] : this.walks) {
       const stage = stageOf(walk, seconds);
       const { to, home, figures } = walk;
       if (stage === 'waiting' || (stage === 'inside' && to.key === home.key)) continue;
       const people = figures.map(({ person }) => person);
       for (const person of people) away.add(person);
-      const table = stage === 'inside' && to.staySeconds === Infinity ? structureOf(to) : null;
-      if (table !== null) guests.set(table, [...(guests.get(table) ?? []), ...people]);
+      // Whoever is about to leave has put on their suit.
+      const stays = stage === 'inside' && walk.trip.staySeconds === Infinity;
+      const table = stays ? structureOf(to) : null;
+      if (table === null) continue;
+      guests.set(table, [...(guests.get(table) ?? []), ...people]);
+      if (walk.errand?.kind === 'visit') hosts.set(table, walk.errand.about!);
     }
-    return { away, guests };
+    return { away, guests, hosts };
   }
 
   /** Whom the figures stand for, by person. */
@@ -323,11 +339,14 @@ export class Traffic {
       gaps: walk.company.map((_, i) => i * IN_LINE),
       staySeconds: this.stayAt(walk, to, luck),
     };
-    walk.stands = to.passage
-      ? null
-      : to.isExact
-        ? [{ x: to.path[0]!, z: to.path[1]!, heading: to.heading }]
-        : standsFor(walk, to, this.bondOf);
+    // A child stops wherever the run has brought them, and takes no last step to a mark.
+    const isAtPlay = !!walk.errand && 'play' in walk.errand.to && !!to.isExact;
+    walk.stands =
+      to.passage || isAtPlay
+        ? null
+        : to.isExact
+          ? [{ x: to.path[0]!, z: to.path[1]!, heading: to.heading }]
+          : standsFor(walk, to, this.bondOf);
     walk.began = seconds;
   }
 
@@ -382,7 +401,7 @@ export class Traffic {
 
   /** Fits the figures to a day. `looksOf` tells what a person looks like on it. */
   plan(plan: Plan, looksOf: (person: number) => Appearance): void {
-    const { outings, seconds, near, anew, fast, stands, bondOf } = plan;
+    const { outings, seconds, near, anew, fast, stands, bondOf, secondsUntil } = plan;
     this.stands = stands;
     this.bondOf = bondOf;
     this.near = near;
@@ -390,20 +409,23 @@ export class Traffic {
     if (anew) this.walks = [];
     else this.at(seconds);
     const isUsed = this.isUsed(stands);
-    this.places.gather(outings.circles ?? [], outings.homes, bondOf);
+    this.places.gather(outings.circles ?? [], outings.homes, bondOf, outings.playing);
     const asked: Wanted[] = [];
     for (const errand of outings.errands) {
-      // Nobody could see a circle come together while the years fly by.
-      if (fast && 'circle' in errand.to) continue;
+      // Nobody could see a circle come together, or children play, while the years fly by.
+      if (fast && ('circle' in errand.to || 'play' in errand.to)) continue;
       const { people, home: house, to, kind } = errand;
       if (!isUsed(house)) continue;
       const inside = insideOf(to);
       if (inside !== null && kind !== 'repair' && !isUsed(inside)) continue;
       const home = this.places.of({ structure: house }, people[0]!);
-      const goal =
+      const found =
         this.places.of(to, people[0]!, kind === 'repair', people) ??
         this.foreman?.placeOf(to) ??
         null;
+      // One visit is one visit. Only in a flight, where each evening is another one, do they go
+      // back and forth.
+      const goal = found && kind === 'visit' && !fast ? { ...found, staySeconds: Infinity } : found;
       if (!home || !goal || (goal.rafts && !goal.rafts.some(stands))) continue;
       const fetches = errand.from ? this.places.of(errand.from, people[0]!) : null;
       if (errand.from && !fetches) continue;
@@ -421,7 +443,7 @@ export class Traffic {
     });
     // A circle comes before others, so that all of it is there and they find room beside it.
     const rank = ({ errand, away }: Wanted): number =>
-      RARE.has(errand.kind) ? -2 : 'circle' in errand.to ? -1 : away;
+      RARE.has(errand.kind) ? -3 : 'circle' in errand.to ? -2 : 'play' in errand.to ? -1 : away;
     wanted.sort((a, b) => rank(a) - rank(b));
 
     const waiting = new Set(wanted);
@@ -452,9 +474,27 @@ export class Traffic {
     const people = wanted.reduce((sum, { looks }) => sum + looks.length, 0);
     const most = fast ? Math.min(MOST_WALKERS, people + SPARE_WALKERS) : MOST_WALKERS;
     let starts = 0;
+    const started = new Set<number>();
     const outside = this.people;
+    let guests = this.walks
+      .filter(({ errand, isOver }) => errand?.kind === 'visit' && !isOver)
+      .reduce((sum, { figures }) => sum + figures.length, 0);
     for (const one of waiting) {
-      if (!fast && one.errand.people.some((person) => outside.has(person))) {
+      const { kind, about, people: goes, to, until, comers } = one.errand;
+      if (kind === 'visit' && !fast) {
+        const last =
+          anew || until === undefined ? 0 : this.secondsTo(one.goal, goes[0]!, outings.homes);
+        const isLate = last > 0 && last > (secondsUntil?.(until!) ?? Infinity);
+        if (isLate || guests + goes.length > MOST_GUESTS) continue;
+        guests += goes.length;
+      }
+      // Children play as a group or not at all.
+      const lacks =
+        'play' in to ? comers!.filter((child) => child !== goes[0] && !outside.has(child)) : [];
+      const yetToCome = lacks.filter((child) => !started.has(child)).length;
+      if (count + goes.length + yetToCome > most) continue;
+      const isHostOut = kind === 'visit' && outside.has(about!);
+      if (!fast && (isHostOut || goes.some((person) => outside.has(person)))) {
         this.pending.push(one);
         continue;
       }
@@ -463,6 +503,7 @@ export class Traffic {
       if (fast && !anew && starts >= MOST_STARTS) break;
       starts += 1;
       count += one.looks.length;
+      for (const person of goes) started.add(person);
       this.start(one, seconds, anew, isRare || fast ? 1 : START_SECONDS);
     }
     this.rovers.plan(outings.living, seconds, anew);
@@ -627,6 +668,10 @@ export class Traffic {
   /** Lets a new group come out of a door, or puts it somewhere along its way. */
   private start(one: Wanted, seconds: number, anywhere: boolean, within: number): void {
     const { errand, home, goal, fetches, looks } = one;
+    const leaves =
+      errand.leaves === undefined
+        ? null
+        : this.places.of({ structure: errand.leaves }, errand.people[0]!);
     const walk: Walk = {
       errand,
       figures: errand.people.map((person, i) => {
@@ -659,18 +704,25 @@ export class Traffic {
       errand.kind === 'from the ship' || errand.kind === 'move in'
         ? [goal, home]
         : // Whoever carries something has done so for a while when somebody looks.
-          [anywhere && fetches ? fetches : home, goal];
+          [anywhere && fetches ? fetches : (leaves ?? home), goal];
     this.setOut(walk, from, to, seconds);
     let isPlaced = false;
     this.isPlacing = true;
-    // A circle has been together for a while.
-    if (anywhere && to.staySeconds === Infinity) {
-      walk.began = seconds - timesOf(walk.trip).settled - ARRIVED_BEFORE;
+    const { there, settled } = timesOf(walk.trip);
+    const isComing = errand.kind === 'visit' && luck.chance(STILL_COMING);
+    // A circle has been together for a while, and so have most hosts and guests.
+    if (anywhere && to.staySeconds === Infinity && !isComing) {
+      walk.began = seconds - settled - ARRIVED_BEFORE;
+      isPlaced = true;
+    }
+    // Children are in the middle of their game, each at a spot of their own.
+    if (anywhere && 'play' in errand.to) {
+      walk.began = seconds - settled - luck.uniform() * to.staySeconds;
       isPlaced = true;
     }
     // Somewhere on the way there, on the way back, or at one of its ends, where nobody else is.
     for (let tries = 0; tries < 8 && anywhere && !isPlaced; tries += 1) {
-      walk.began = seconds - luck.uniform() * 2 * tripSeconds(walk.trip);
+      walk.began = seconds - luck.uniform() * (isComing ? there : 2 * tripSeconds(walk.trip));
       this.advance(walk, seconds);
       isPlaced = !this.isInTheWay(walk, seconds);
     }
@@ -719,7 +771,11 @@ export class Traffic {
     walk.fetches = fetches;
     walk.isOver = false;
     // Whoever was about to leave a circle stays after all.
-    if (walk.to.key === goal.key && goal.staySeconds === Infinity) walk.trip.staySeconds = Infinity;
+    if (walk.to.key !== goal.key || walk.to.isExact) return;
+    walk.to = { ...walk.to, staySeconds: goal.staySeconds };
+    if (goal.staySeconds === Infinity) walk.trip.staySeconds = Infinity;
+    // And no visit lasts for a whole flight through the years.
+    else this.part(walk, this.seenAt);
   }
 
   /** Lets a circle part, not all at one moment. Whoever is about to leave already does so. */
@@ -727,7 +783,8 @@ export class Traffic {
     if (walk.trip.staySeconds !== Infinity) return;
     const luck = new RandomStream('part', walk.figures[0]!.person, walk.to.key);
     const stayed = Math.max(0, seconds - walk.began - timesOf(walk.trip).settled);
-    walk.trip.staySeconds = stayed + luck.uniform() * PART_SECONDS;
+    const least = walk.errand?.kind === 'visit' ? TAKES_LEAVE : 0;
+    walk.trip.staySeconds = stayed + least + luck.uniform() * PART_SECONDS;
   }
 
   /** Those who are out for the same thing as before go on. */
@@ -754,7 +811,8 @@ export class Traffic {
       if (!same || !waiting.has(same)) continue;
       if (same.home.key !== walk.home.key) continue;
       // Their circle meets at another spot now, so they walk there.
-      if (same.goal.seats && same.goal.key !== walk.goal.key) continue;
+      const mayMove = same.goal.seats || 'play' in same.errand.to;
+      if (mayMove && same.goal.key !== walk.goal.key) continue;
       this.take(walk, same.errand, same, same.looks);
       waiting.delete(same);
       free.delete(walk);
@@ -866,7 +924,9 @@ export class Traffic {
     isStranger: boolean,
   ): boolean {
     const stage = stageOf(walk, seconds);
-    const isGuest = stage === 'inside' && walk.to.staySeconds === Infinity;
+    // Whoever is just going in to a host or a table does so, and comes out again.
+    const isGoingIn = stage === 'door' && !!walk.to.passage && !isComingOut(walk, seconds);
+    const isGuest = (stage === 'inside' || isGoingIn) && walk.to.staySeconds === Infinity;
     if (stage === 'waiting' || (stage === 'inside' && !isGuest)) return false;
     const people = walk.figures.map(({ person }) => person);
     const usable = (house: number | null | undefined): house is number =>
@@ -879,7 +939,8 @@ export class Traffic {
       (usable(before) ? walk.home : this.openPlace(walk, isUsed));
     // Whoever has met with others stays for a moment, and then goes home from there. Those at a table
     // inside come out first, so their errand is not over yet. After a flight, nobody knows who met.
-    const hasMet = !isStranger && !!walk.errand && 'circle' in walk.errand.to;
+    const hasMet =
+      !isStranger && !!walk.errand && ('circle' in walk.errand.to || walk.errand.kind === 'visit');
     if (home && hasMet && walk.to.staySeconds === Infinity && (isGuest || stage === 'there')) {
       this.part(walk, seconds);
       walk.home = home;
@@ -916,8 +977,9 @@ export class Traffic {
   private startPending(seconds: number): void {
     const outside = this.people;
     this.pending = this.pending.filter((one) => {
-      const { people } = one.errand;
-      const isIn = !people.some((person) => outside.has(person));
+      const { people, kind, about } = one.errand;
+      const isHostOut = kind === 'visit' && outside.has(about!);
+      const isIn = !isHostOut && !people.some((person) => outside.has(person));
       if (!isIn || this.count + people.length + this.keptFrom(one) > MOST_WALKERS) return true;
       this.start(one, seconds, false, RARE.has(one.errand.kind) ? 1 : START_SECONDS);
       return false;
@@ -1084,7 +1146,9 @@ export class Traffic {
         const step =
           isOver || this.isPlacing || !errand || figures.length > 1
             ? null
-            : this.foreman?.next(figures[0]!.person, errand.to, to);
+            : 'play' in errand.to
+              ? this.playOn(figures[0]!.person, errand.to.play, to, at)
+              : this.foreman?.next(figures[0]!.person, errand.to, to);
         if (step) {
           const { place, corners } = step;
           const here = to.passage ? undefined : { cornersTo: () => corners, moving: false };
@@ -1095,6 +1159,20 @@ export class Traffic {
       });
     }
     return true;
+  }
+
+  /** The spot to which a child runs who has stood at one for a moment, and the way there. */
+  private playOn(
+    child: number,
+    playing: Playing,
+    at: Place,
+    seconds: number,
+  ): { place: Place; corners: number[] } | null {
+    const taken = new Set(this.walks.map(({ to }) => to.key));
+    const luck = new RandomStream('play', child, seconds.toFixed(2));
+    const place = this.places.playOn(playing, at, (key) => taken.has(key), luck);
+    const [x, z] = [at.path[0]!, at.path[1]!];
+    return place && { place, corners: [x, z, place.path[0]!, place.path[1]!] };
   }
 
   /** Whether somebody is where others are already, or at a door that others use or wait for. */

@@ -7,8 +7,9 @@ import type { Circle } from './circles.ts';
 import { passageOf, type Passage } from './doors.ts';
 import { ABOARD, type Goal } from './errands.ts';
 import { ROW_METERS, SLAB_METERS } from './graves.ts';
-import { Meetings, pathOf, type Meeting } from './meeting.ts';
+import { Meetings, pathOf, type Meeting, type Playground } from './meeting.ts';
 import type { ObjectKind } from './objects/catalog.ts';
+import type { Playing } from './play.ts';
 import type { Placement, SettlementPlan } from './settlement.ts';
 import type { BondOf, Stance } from './stance.ts';
 import type { Spot } from './together.ts';
@@ -63,6 +64,8 @@ export interface Place {
 
 /** Seconds that people spend behind a door, at a stone, at work on something, and anywhere else. */
 const STAY = { inside: 60, stone: 40, work: 60, site: 80, crates: 14, rail: 90, other: 20 };
+/** How long a child who plays stands at one spot, in seconds, and how fast they run to the next. */
+const PLAY = { least: 0.2, most: 3, pace: 1.4 };
 /** Foot and top of the stair of a ship, and a place behind its door, in the space of the ship. */
 const SHIP_STAIR = [
   [1.84, 0.1, 3.7],
@@ -117,10 +120,12 @@ export class Places {
   /** Made when somebody first sets out. */
   private net: Net | null = null;
   private readonly yards: Yards | null;
-  /** Made when circles first meet. */
+  /** Made when circles first meet, or children first play. */
   private meetings: Meetings | null = null;
   /** Where the circles of the day stand, by their keys. */
   private grounds: ReadonlyMap<string, Meeting> = new Map();
+  /** Where the children of the day play, by the keys of their groups. */
+  private playgrounds: ReadonlyMap<string, Playground> = new Map();
 
   constructor(plan: SettlementPlan, stones: readonly Stone[], height: HeightProbe) {
     this.plan = plan;
@@ -144,17 +149,31 @@ export class Places {
   }
 
   /**
-   * Finds the ground of every circle of a day. `homes` tells who lives in which house. Before that,
-   * no circle has a place outside.
+   * Finds the ground of every circle of a day, and of the children who play now. `homes` tells who
+   * lives in which house. Before that, none of them has a place outside.
    */
-  gather(circles: readonly Circle[], homes: ReadonlyMap<number, number>, bondOf: BondOf): void {
-    this.meetings ??= new Meetings({
+  gather(
+    circles: readonly Circle[],
+    homes: ReadonlyMap<number, number>,
+    bondOf: BondOf,
+    playing: readonly Playing[] = [],
+  ): void {
+    this.grounds = this.free.on(circles, homes, bondOf);
+    this.playgrounds = this.free.toPlay(playing, this.grounds);
+  }
+
+  private get free(): Meetings {
+    return (this.meetings ??= new Meetings({
       ...{ plan: this.plan, height: this.height },
       isTaken: (at) => this.isTaken(at),
       pathFrom: (structure) => this.paths.get(structure)?.path ?? null,
       yard: this.stocks.get('yard') ?? null,
-    });
-    this.grounds = this.meetings.on(circles, homes, bondOf);
+    }));
+  }
+
+  /** Whether there is room for children to play near their school. */
+  hasGround({ school }: Playing): boolean {
+    return this.free.hasPlayground(school);
   }
 
   /** Whether a place belongs to a building, or to a scaffold around one. */
@@ -164,7 +183,51 @@ export class Places {
 
   /** Every place at which somebody of a circle stands on this day, whether they are there or not. */
   get seats(): readonly Stand[] {
-    return [...this.grounds.values()].flatMap(({ stands }) => [...stands.values()]);
+    const inCircles = [...this.grounds.values()].flatMap(({ stands }) => [...stands.values()]);
+    const atPlay = [...this.playgrounds.values()].flatMap(({ spots }) =>
+      spots.map(([x, z]): Stand => ({ x, z, heading: 0 })),
+    );
+    return [...inCircles, ...atPlay];
+  }
+
+  /** One of the spots between which children run. Each begins at another one. */
+  private atPlay({ key, members }: Playing, child: number): Place | null {
+    const ground = this.playgrounds.get(key);
+    return ground ? this.spotToPlay(key, ground, members.indexOf(child), PLAY.least) : null;
+  }
+
+  private spotToPlay(
+    key: string,
+    { middle, spots, away }: Playground,
+    nth: number,
+    staySeconds: number,
+  ): Place {
+    const [x, z] = spots[nth % spots.length]!;
+    return {
+      key: `play ${key} ${nth} at ${middle.map((one) => one.toFixed(1)).join(' ')}`,
+      ...{ path: [x, z, ...away.flat()], passage: null, isExact: true, staySeconds },
+      heading: Math.atan2(middle[0] - x, middle[1] - z),
+    };
+  }
+
+  /**
+   * Where a child runs next, from the spot at which they are. Nobody else is at that spot or on the
+   * way there, as `isTaken` tells by its key. `luck` is that of this child at this moment.
+   */
+  playOn(
+    { key }: Playing,
+    at: Place,
+    isTaken: (key: string) => boolean,
+    luck: RandomStream,
+  ): Place | null {
+    const ground = this.playgrounds.get(key);
+    if (!ground) return null;
+    const next = ground.spots
+      .map((_, nth) => this.spotToPlay(key, ground, nth, luck.between(PLAY.least, PLAY.most)))
+      .filter((place) => place.key !== at.key && !isTaken(place.key));
+    const place = next[luck.integer(0, next.length - 1)];
+    // Nobody keeps to the right on open ground.
+    return place ? { ...place, pace: PLAY.pace, narrow: [Infinity, 0] } : null;
   }
 
   /** The place of some members of a circle, who come together. */
@@ -195,6 +258,7 @@ export class Places {
     people: readonly number[] = [person],
   ): Place | null {
     if ('circle' in goal) return this.ofCircle(goal.circle, people);
+    if ('play' in goal) return this.atPlay(goal.play, person);
     // At sea, the evening and the dead lead to the same place: the rail before the open water.
     if (this.plan.rail && 'stone' in goal) return this.atRail(goal.stone);
     if (this.plan.rail && 'place' in goal && goal.place === 'square') return this.atRail(person);

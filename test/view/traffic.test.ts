@@ -278,7 +278,13 @@ describe('a slow day', () => {
         const isRenamed = last.has(figure) && last.get(figure) !== person;
         if (!last.has(figure) || (wanted.has(person) && !isRenamed)) continue;
         // Whoever was at a door already is behind it before long, and says nothing until then.
-        if (way.length < 60) continue;
+        // Two who go through the lock one after the other take longer than somebody alone.
+        const [start, stop] = [way[0]!, way.at(-1)!];
+        const goesIn =
+          !start.errand &&
+          fromDoor(start) < 4 &&
+          Math.hypot(start.x - stop.x, start.z - stop.z) < 5;
+        if (way.length < 60 || (goesIn && way.length < 160)) continue;
         const text = `${person} on day ${now}`;
         expect(way.filter(({ errand }) => errand?.kind !== 'home').length, text).toBe(0);
         expect(way.filter(({ there }) => there !== null).length, text).toBe(0);

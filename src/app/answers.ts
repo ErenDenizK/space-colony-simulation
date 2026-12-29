@@ -17,6 +17,7 @@ import {
 import type { Asked } from '../view/asking.ts';
 import type { Circle } from '../view/circles.ts';
 import { ABOARD, type Errand, type Goal } from '../view/errands.ts';
+import type { Playing } from '../view/play.ts';
 import { GROWN } from '../view/stance.ts';
 import { cracksOf } from '../view/marks.ts';
 import { statusAt } from '../view/windows.ts';
@@ -195,6 +196,13 @@ class Words {
         }
         const [host] = others;
         return `${name} ${goes} ${where}${company}. ${firstName(host!)}’s ${wordOn(this.state, host!, target!, day) ?? 'family'} ${firstName(target!)} lives there.`;
+      }
+      case 'play': {
+        const { play } = to as { play: Playing };
+        const mates = (errand.comers ?? play.members)
+          .filter((one) => one !== id)
+          .map((one) => this.relative(person, this.person(one)));
+        return `${name} ${homeward ? 'has played' : 'plays'} with ${listOf(mates)} near the school.`;
       }
       case 'together': {
         const { circle } = to as { circle: Circle };

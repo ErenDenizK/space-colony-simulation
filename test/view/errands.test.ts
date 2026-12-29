@@ -109,6 +109,11 @@ describe('errands', () => {
         const { circle } = to as Extract<Goal, { circle: unknown }>;
         expect(record.on(day, null).circles!.map(({ key }) => key)).toContain(circle.key);
         for (const id of people) expect(circle.members).toContain(id);
+      } else if (kind === 'play') {
+        expect(age(first, day)).toBeGreaterThanOrEqual(6);
+        expect(age(first, day)).toBeLessThan(14);
+        const { play } = to as Extract<Goal, { play: unknown }>;
+        expect(play.members).toContain(first);
       } else {
         expect(kind).toBe('work');
         expect(statusAt(goal!, day)).toBe('working');

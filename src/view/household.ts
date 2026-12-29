@@ -73,6 +73,19 @@ export function skinOf(people: readonly Person[], id: number): number {
   return (skinOf(people, one) + skinOf(people, other) + (id % 2)) >> 1;
 }
 
+/**
+ * Who is drawn in a room in which somebody has guests: them and the host before all others.
+ * Whoever the page tells of, if that is somebody else of the house, stays in front.
+ */
+export function withGuests(
+  { host, guests }: { host: number; guests: readonly number[] },
+  shown: number | null,
+  family: readonly number[],
+): number[] {
+  const first = shown !== null && shown !== host ? [shown] : [];
+  return [...new Set([...first, host, ...guests, ...family])].slice(0, COMPANY);
+}
+
 /** What someone does at home. The same person does the same thing until life changes. */
 export function poseOf(
   person: Person,
@@ -91,6 +104,10 @@ export function poseOf(
   const calm: Pose[] = place.company ? ['talking', 'cup', 'talking', 'book'] : ['book', 'cup'];
   return calm[(person.id * 5 + (place.first ? 0 : 2)) % calm.length]!;
 }
+
+/** What a host and their guests do. Nobody works or reads while somebody is there to see them. */
+export const poseInCompany = (person: number, life: Weather): Pose =>
+  life.cold || life.fortune === 'empty' ? 'cold' : person % 3 === 0 ? 'cup' : 'talking';
 
 /** People closer together than this hide each other, in meters. Children stay close. */
 const ELBOW_ROOM = 1.4;

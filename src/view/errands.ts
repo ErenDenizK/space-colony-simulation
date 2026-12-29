@@ -19,11 +19,21 @@ import {
   type StructureKind,
 } from '../core/colony/types.ts';
 import { RandomStream } from '../core/random.ts';
-import { circlesOf, enoughOf, meetingAt, type Circle, type CirclesOn } from './circles.ts';
+import { choiceOf } from './choice.ts';
+import {
+  circlesOf,
+  enoughOf,
+  isEveningOf,
+  meetingAt,
+  type Circle,
+  type CirclesOn,
+} from './circles.ts';
 import { BOARDING_DAYS } from './pad.ts';
+import { arePlaying, playingOf, playsAt, type Playing, type PlayingOn } from './play.ts';
 import { isByHand } from './survey/panels.ts';
 import { GROWN } from './stance.ts';
 import { inGroups } from './together.ts';
+import { isTimeOf, visitsOf, type VisitsOn } from './visits.ts';
 import { awakeAtHome, habitOf, statusAt } from './windows.ts';
 
 /** Reasons to go out. Whoever has several follows the first one. */
@@ -38,6 +48,7 @@ export const ERRANDS = [
   'build',
   'carry',
   'school',
+  'play',
   'together',
   'visit',
   'square',
@@ -62,13 +73,14 @@ export const ABOARD = -1;
 
 /**
  * Where an errand leads: to a structure, to the stone of somebody, to the plot on which people build,
- * to a circle, or to a place of the town. The hold is that of the ship, at the foot of its ramp.
+ * to a circle, to children who play, or to a place of the town. The hold is that of the ship, at the foot of its ramp.
  */
 export type Goal =
   | { readonly structure: number }
   | { readonly stone: number }
   | { readonly site: number }
   | { readonly circle: Circle }
+  | { readonly play: Playing }
   | { readonly place: 'pad' | 'square' | 'hold' | 'yard' | 'shelves' };
 
 export interface Errand {
@@ -82,8 +94,12 @@ export interface Errand {
   readonly from?: Goal;
   /** Whom it is about: the dead, the newborn, or whoever is visited. */
   readonly about?: number;
-  /** All who come to a circle this time. Its other members are ill or needed elsewhere. */
+  /** All who come to a circle or play this time. Its other members are ill or needed elsewhere. */
   readonly comers?: readonly number[];
+  /** The structure in which they are before it, if that is not their home. */
+  readonly leaves?: number;
+  /** The hour at which it is over, as a share of the day. Whoever cannot be there before it stays. */
+  readonly until?: number;
 }
 
 /** A circle that could meet now, and those of its members who can come. */
@@ -117,6 +133,8 @@ export interface Outings {
   readonly living: number;
   /** All circles of the day, whatever the hour is, so that each keeps its place beside the others. */
   readonly circles?: readonly Circle[] | undefined;
+  /** The groups of children who play now. */
+  readonly playing?: readonly Playing[] | undefined;
 }
 
 /** Age from which a child goes to school and comes along, in years. */
@@ -134,10 +152,8 @@ const NEWBORN_DAYS = 20;
 const CLOSE = 0.5;
 /** Most people who walk together. */
 export const MOST_TOGETHER = 3;
-/** Share of those who are out on an evening and would visit somebody (invented). */
-const VISITS = 0.35;
-/** They visit one of so many who are closest to them. */
-const VISITED = 3;
+/** In a storm, in an outbreak, or below the rays of a giant, this share is lower, and no child plays. */
+const PLAYS_FROM = 0.95;
 /** Shares of people who are on their way to work, by whether their work is outside (invented). */
 const OUTDOOR_WAYS = 0.42;
 const INDOOR_WAYS = 0.12;
@@ -185,21 +201,6 @@ function luckOutside(person: number): number {
   return luck;
 }
 
-/** One of several things that somebody keeps to, even when others are added. */
-function choiceOf(person: number, from: readonly number[]): number {
-  let best = from[0]!;
-  let most = -1;
-  for (const id of from) {
-    const luck = (Math.imul(person + 1, 40_503) ^ Math.imul(id + 1, 2_654_435)) >>> 0;
-    const value = (Math.imul(luck, 0x9e3779b1) >>> 0) / 2 ** 32;
-    if (value > most) {
-      most = value;
-      best = id;
-    }
-  }
-  return best;
-}
-
 /** Days since something that happens again on the same day of every later year. */
 const sinceDayOfYear = (days: number): number => days % DAYS_PER_YEAR;
 
@@ -217,8 +218,17 @@ class Here {
   readonly clock: number | null;
   private readonly stayIn: ReadonlySet<number>;
   private readonly inBed: ReadonlySet<number>;
+  /** Those who are neither at home nor on an errand, such as whoever sits on the bench. */
+  private readonly elsewhere: ReadonlySet<number>;
 
-  constructor(state: ColonyState, day: number, clock: number | null, stayIn: ReadonlySet<number>) {
+  constructor(
+    state: ColonyState,
+    day: number,
+    clock: number | null,
+    stayIn: ReadonlySet<number>,
+    elsewhere: ReadonlySet<number>,
+  ) {
+    this.elsewhere = elsewhere;
     this.state = state;
     this.day = day;
     this.clock = clock;
@@ -269,6 +279,13 @@ class Here {
     const isIn = this.stayIn.has(id) || this.inBed.has(id);
     return !this.busy.has(id) && !isIn && this.homes.has(id);
   }
+  /** Whether somebody can be visited: at home, awake, well, and without an errand of their own. */
+  isIn({ id }: Person): boolean {
+    const isAway = this.busy.has(id) || this.elsewhere.has(id) || !this.homes.has(id);
+    return (
+      !isAway && !this.inBed.has(id) && awakeAtHome({ person: id, followed: false }, this.clock)
+    );
+  }
   isOut({ id }: Person): boolean {
     return !awakeAtHome({ person: id, followed: false }, this.clock);
   }
@@ -294,6 +311,12 @@ class Here {
   }
 }
 
+/** What the picture knows and the record does not. */
+export interface Around {
+  readonly elsewhere?: ReadonlySet<number>;
+  readonly hasGround?: (playing: Playing) => boolean;
+}
+
 /** Finds the errands of any day of one run. */
 export class ErrandRecord {
   /** The stones, the first one first. */
@@ -303,15 +326,20 @@ export class ErrandRecord {
   /** By the dead, who mattered to them on their last day. */
   private readonly mourners = new Map<number, Tie[]>();
   private readonly circlesOn: CirclesOn;
+  private readonly visitsOn: VisitsOn;
+  private readonly playingOn: PlayingOn;
 
   constructor(
     state: ColonyState,
     stones: readonly Stone[],
     circlesOn: CirclesOn = circlesOf(state),
+    playingOn: PlayingOn = playingOf(state),
   ) {
     this.state = state;
     this.stones = stones;
     this.circlesOn = circlesOn;
+    this.visitsOn = visitsOf(state);
+    this.playingOn = playingOn;
   }
 
   /** Those who were close to somebody at the end and spoke with them, the closest first. */
@@ -327,7 +355,8 @@ export class ErrandRecord {
   /**
    * Everybody who is out on a day, the rarest reasons first. `outdoors` is the share of usual ways
    * that people do not put off, and whoever is in `stayIn` is at home, as the sick are. Whoever is
-   * in a circle that `choose` leaves out has the usual errands of the day.
+   * in a circle that `choose` leaves out has the usual errands of the day. Those `elsewhere` are out
+   * without an errand, so nobody visits them. No child plays where `hasGround` knows no room for it.
    */
   on(
     day: number,
@@ -335,8 +364,10 @@ export class ErrandRecord {
     outdoors = 1,
     stayIn: ReadonlySet<number> = new Set(),
     choose: Choose = (coming) => new Set(coming.map(({ circle }) => circle)),
+    { elsewhere = new Set(), hasGround = () => true }: Around = {},
   ): Outings {
-    const here = new Here(this.state, day, clock, stayIn);
+    const here = new Here(this.state, day, clock, stayIn, elsewhere);
+    let playing: readonly Playing[] = [];
     const errands: Errand[] = [];
     this.toStones(here, errands);
     this.withShips(here, errands);
@@ -346,8 +377,10 @@ export class ErrandRecord {
     const dares = ({ id }: Person): boolean => outdoors >= 1 || (id * 0.618034) % 1 < outdoors;
     if (outdoors > 0) {
       this.toSites(here, errands);
+      if (outdoors >= PLAYS_FROM) playing = this.toPlay(here, errands, hasGround);
       this.toSchool(here, errands, dares);
       this.toCircles(here, errands, dares, choose);
+      this.toVisits(here, errands, dares);
       this.inTheEvening(here, errands, dares);
       this.toWork(here, errands, dares);
     }
@@ -368,7 +401,7 @@ export class ErrandRecord {
         );
     }
     const circles = this.circlesOn(day, clock);
-    return { errands, idle, homes: here.homes, living: here.people.length, circles };
+    return { errands, idle, homes: here.homes, living: here.people.length, circles, playing };
   }
 
   /**
@@ -573,6 +606,38 @@ export class ErrandRecord {
     }
   }
 
+  /**
+   * Children who play stay in the school until all of them come out, and go home before it is dark.
+   * Whoever was at home already comes from there. Each runs about alone, so each has an errand.
+   */
+  private toPlay(
+    here: Here,
+    errands: Errand[],
+    hasGround: (playing: Playing) => boolean,
+  ): Playing[] {
+    if (here.clock !== null && !within(here.clock, 0.5, 0.75)) return [];
+    return this.playingOn(here.day).filter((playing) => {
+      const { members, school } = playing;
+      if (!hasGround(playing)) return false;
+      const able = members.filter((id) => here.isHere(id) && here.isFree(here.person(id)));
+      if (!arePlaying(able)) return false;
+      const doing = able.map((id) => ({ id, does: playsAt(playing, id, here.day, here.clock) }));
+      const now = doing.filter(({ does }) => does !== null).map(({ id }) => here.person(id));
+      for (const person of now) {
+        const { id } = person;
+        const isAtSchool = here.isOut(person);
+        const home = here.homeOf(person)!;
+        here.take([person]);
+        if (doing.find((one) => one.id === id)!.does === 'plays')
+          errands.push({
+            ...{ kind: 'play', people: [id], home, to: { play: playing }, comers: able },
+            ...(isAtSchool && { leaves: school }),
+          });
+      }
+      return doing.some(({ does }) => does === 'plays');
+    });
+  }
+
   /** Brothers and sisters go together, and a parent brings the small ones. */
   private toSchool(here: Here, errands: Errand[], dares: (person: Person) => boolean): void {
     const schools = here.working.get('school');
@@ -658,9 +723,38 @@ export class ErrandRecord {
   }
 
   /**
-   * Whoever is not at home in the evening sees somebody close in another house, or walks with a
-   * partner. Nobody visits a person whom they don't speak to.
+   * Those who see somebody close in another house. Whoever is visited is at home, and stays there.
+   * If one of them has a circle, both wait to see whether it meets, and part no later than it does.
    */
+  private toVisits(here: Here, errands: Errand[], dares: (person: Person) => boolean): void {
+    const { day, clock } = here;
+    if (clock !== null && !within(clock, 0.6, 0.95)) return;
+    const circles = this.circlesOn(day, clock);
+    for (const visit of this.visitsOn(day, clock)) {
+      if (!isTimeOf(visit, day, clock)) continue;
+      const all = [...visit.guests, visit.host];
+      const mayMeet = circles
+        .filter(({ members }) => all.some((id) => members.includes(id)))
+        // Turns begin and end together, so there no circle takes anybody out of a visit.
+        .every((one) => clock === null || isEveningOf(one, clock));
+      if (!mayMeet || !all.every((id) => here.isHere(id))) continue;
+      const guests = visit.guests.map((id) => here.person(id));
+      const host = here.person(visit.host);
+      const [home, house] = [here.homeOf(guests[0]!), here.homeOf(host)];
+      const canGo = guests.every(
+        (guest) => here.isFree(guest) && dares(guest) && here.homeOf(guest) === home,
+      );
+      if (!canGo || !here.isIn(host) || house === undefined || house === ABOARD || house === home)
+        continue;
+      here.take([host]);
+      errands.push({
+        ...{ kind: 'visit', people: here.take(guests), home: home! },
+        ...{ to: { structure: house }, about: host.id, until: visit.hours.to },
+      });
+    }
+  }
+
+  /** Whoever is not at home in the evening and visits nobody walks with a partner. */
   private inTheEvening(here: Here, errands: Errand[], dares: (person: Person) => boolean): void {
     const goesOut = (person: Person): boolean =>
       here.isFree(person) &&
@@ -674,32 +768,7 @@ export class ErrandRecord {
       const partner = here.partnerOf(person);
       const isMate = partner && goesOut(partner) && here.homeOf(partner) === home;
       const mate = isMate && here.speak(person, partner) ? partner : null;
-      const close =
-        luckOutside(person.id) < VISITS
-          ? tiesOf(this.state, person.id, here.day)
-              .filter(({ person: id, speaking }) => {
-                const other = here.person(id);
-                const house = here.homeOf(other);
-                return (
-                  speaking && here.age(other) >= GROWN && house !== undefined && house !== home
-                );
-              })
-              .slice(0, VISITED)
-          : [];
-      if (close.length > 0) {
-        const about = choiceOf(
-          person.id,
-          close.map((tie) => tie.person),
-        );
-        const comesAlong = mate && here.speak(mate, here.person(about));
-        errands.push({
-          kind: 'visit',
-          people: here.take([person, ...(comesAlong ? [mate] : [])]),
-          home,
-          to: { structure: here.homeOf(here.person(about))! },
-          about,
-        });
-      } else if (mate)
+      if (mate)
         errands.push({
           kind: 'square',
           people: here.take([person, mate]),

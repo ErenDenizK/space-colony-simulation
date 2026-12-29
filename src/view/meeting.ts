@@ -43,6 +43,12 @@ const LOOKS: Record<Outside, { from: number; to: number }> = {
   yard: { from: 3, to: 13 },
   rail: { from: 0, to: 0 },
 };
+/** The same for children who play, from the door of the school. */
+const LOOKS_TO_PLAY = { from: 3, to: 26 };
+/** From the middle of their ground to the spots between which they run, in meters. */
+export const PLAYGROUND = 3;
+/** Spots between which they run. There are more of them than children. */
+const SPOTS = 7;
 const STEP = 0.8;
 /** Directions in which they look for it. */
 const AROUND = 20;
@@ -66,6 +72,13 @@ export interface Meeting {
   readonly away: readonly Spot[];
   /** Rows of the rafts that it needs, if it needs others than those on the way. */
   readonly rafts?: readonly number[];
+}
+
+/** Where children play: a few spots on free ground, and the way from there to the square. */
+export interface Playground {
+  readonly middle: Spot;
+  readonly spots: readonly Spot[];
+  readonly away: readonly Spot[];
 }
 
 /** What a plan has for people who stay outside. */
@@ -251,6 +264,53 @@ export class Meetings {
     return found;
   }
 
+  /**
+   * The ground on which each group plays, by its key, near its school and off every way. It keeps
+   * away from the circles, which begin before the last children are in.
+   */
+  toPlay(
+    groups: readonly { readonly key: string; readonly school: number }[],
+    circles: ReadonlyMap<string, Meeting>,
+  ): ReadonlyMap<string, Playground> {
+    const found = new Map<string, Playground>();
+    const taken = [...circles.values()].map(({ middle, radius }) => ({ middle, radius }));
+    for (const { key, school } of groups) {
+      let ground: Free | null = null;
+      for (const { middle, look } of this.nearSchool(school)) {
+        const isApart = taken.every(
+          (other) => metersBetween(other.middle, middle) >= BETWEEN + other.radius + PLAYGROUND,
+        );
+        ground = isApart ? look() : null;
+        if (ground) break;
+      }
+      if (!ground) continue;
+      const { middle, heading, away } = ground;
+      taken.push({ middle, radius: PLAYGROUND });
+      const spots = Array.from({ length: SPOTS }, (_, i) =>
+        around(middle, heading + (2 * Math.PI * i) / SPOTS, PLAYGROUND),
+      );
+      found.set(key, { middle, spots, away });
+    }
+    return found;
+  }
+
+  /** Whether children have room to play near a school at all. */
+  hasPlayground(school: number): boolean {
+    return this.nearSchool(school).some(({ look }) => look() !== null);
+  }
+
+  private nearSchool(school: number): readonly Candidate[] {
+    const key = `play ${school}`;
+    let known = this.free.get(key);
+    if (!known) {
+      const door = this.grounds.pathFrom(school);
+      const luck = new RandomStream('spot', key);
+      known = door ? this.beside(LOOKS_TO_PLAY, [door[0]!, door[1]!], PLAYGROUND, luck) : [];
+      this.free.set(key, known);
+    }
+    return known;
+  }
+
   /** Every place that may be free before the door of a host, or at any other place of the town. */
   private placesAt(
     at: Outside,
@@ -271,17 +331,21 @@ export class Meetings {
       at === 'rail'
         ? this.alongRail(plan.rail ?? [], wide, luck)
         : at === 'square'
-          ? this.beside(at, [0, 0], wide, luck)
+          ? this.beside(LOOKS[at], [0, 0], wide, luck)
           : from
-            ? this.beside(at, [from[0]!, from[1]!], wide, luck)
+            ? this.beside(LOOKS[at], [from[0]!, from[1]!], wide, luck)
             : [];
     this.free.set(key, found);
     return found;
   }
 
   /** Places around something, the nearest ones first. */
-  private beside(at: Outside, middle: Spot, radius: number, luck: RandomStream): Candidate[] {
-    const { from, to } = LOOKS[at];
+  private beside(
+    { from, to }: { from: number; to: number },
+    middle: Spot,
+    radius: number,
+    luck: RandomStream,
+  ): Candidate[] {
     const turned = luck.uniform();
     const found: Candidate[] = [];
     for (let away = from + radius; away <= to; away += STEP)

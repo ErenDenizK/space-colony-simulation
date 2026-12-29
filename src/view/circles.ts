@@ -40,7 +40,7 @@ export type CirclesOn = (day: number, clock: number | null) => readonly Circle[]
  * Where no star tells the hour, 24 hours have so many turns in which circles meet. The record holds
  * no shifts, so this is invented, as are the hours of an evening.
  */
-const TURNS = 3;
+export const TURNS = 3;
 /** They stay for so long after their turn, in days, until the next ones have come from far away. */
 const STAYS_ON = 0.2;
 

@@ -14,7 +14,15 @@ import {
   type Site,
 } from '../core/colony/types.ts';
 import { lightShip, loadOn, unloadedBy } from './aboard.ts';
-import { companyOf, lifeAtHome, placeFor, poseOf, skinOf } from './household.ts';
+import {
+  companyOf,
+  lifeAtHome,
+  placeFor,
+  poseInCompany,
+  poseOf,
+  skinOf,
+  withGuests,
+} from './household.ts';
 import { BELLY, DECK, DECK_TOP, blockedBy, inFrame, levelAt } from './aloft.ts';
 import { bendAround, type Bend } from './descent.ts';
 import { standAmong } from './graves.ts';
@@ -957,13 +965,17 @@ export class ShownColony {
     );
   }
 
-  /** Puts everything into the picture. With `closeUp`, people stand in the rooms near the target. */
-  appear(closeUp: boolean, watch: Watch): void {
+  /**
+   * Puts everything into the picture. With `closeUp`, people stand in the rooms near the target.
+   * `isSure` is set once it is known who is at home.
+   */
+  appear(closeUp: boolean, watch: Watch, isSure = false): void {
     const { state, plan, lights, day } = this;
     const homes = this.homeRows();
+    const atHome = closeUp ? this.households() : [];
     const inside = this.rooms
       .fit(
-        closeUp ? this.households() : [],
+        atHome,
         this.passed,
         (house) => {
           const row = homes.get(house);
@@ -1134,6 +1146,14 @@ export class ShownColony {
     this.burnsNow = allLights;
     this.town.setLights(allLights, this.isBehind ? this.target : (this.leaving ?? this.target));
     this.sendOut(closeUp, watch);
+    // Only now it is known who is out and who has guests. In a new picture, nobody has seen the
+    // rooms yet, so they are right from the first moment.
+    const roomsOf = (all: readonly Inside[]): string =>
+      all.map(({ house, key }) => `${house} ${key}`).join();
+    if (this.isNewPicture && closeUp && !isSure && roomsOf(this.households()) !== roomsOf(atHome)) {
+      this.appear(closeUp, watch, true);
+      return;
+    }
     this.move(watch.walked, true, !watch.playing);
   }
 
@@ -1345,16 +1365,23 @@ export class ShownColony {
     const { dayHours } = this.place.facts.site;
     /** Days that pass in a second. In a still picture, an evening has no end. */
     const pace = planned && !anew ? (day - planned.day) / (walked - planned.seconds) : 0;
+    const secondsUntil = (at: number): number =>
+      hour !== null && pace > 0 ? ((at - hour) * dayHours) / 24 / pace : Infinity;
     const outings = this.withWorks(
-      this.reading.errands.on(day, hour, this.outdoors, stayIn, (coming, circles, homes) =>
-        // Nobody could see a circle come together while the years fly by.
-        fast
-          ? new Set()
-          : this.traffic.choose(coming, {
-              ...{ circles, homes, near: middle, stands, bondOf, anew },
-              secondsLeft: ({ hours: { to } }) =>
-                hour !== null && pace > 0 ? ((to - hour) * dayHours) / 24 / pace : Infinity,
-            }),
+      this.reading.errands.on(
+        ...([day, hour, this.outdoors, stayIn] as const),
+        (coming, circles, homes) =>
+          // Nobody could see a circle come together while the years fly by.
+          fast
+            ? new Set()
+            : this.traffic.choose(coming, {
+                ...{ circles, homes, near: middle, stands, bondOf, anew },
+                secondsLeft: ({ hours: { to } }) => secondsUntil(to),
+              }),
+        {
+          elsewhere: new Set(this.atBench.map(({ person }) => person)),
+          hasGround: (playing) => this.reading.layout.places.hasGround(playing),
+        },
       ),
     );
     this.isJump = false;
@@ -1372,7 +1399,7 @@ export class ShownColony {
         },
         seconds: walked,
         near: middle,
-        ...{ bondOf, anew, fast, stands },
+        ...{ bondOf, anew, fast, stands, secondsUntil },
       },
       this.looksOf,
     );
@@ -1391,7 +1418,7 @@ export class ShownColony {
    * Nobody goes home with a panel in their hands, and those who move into a new house have nothing
    * else to do until they are there.
    */
-  private withWorks({ errands, idle, homes, living, circles }: Outings): Outings {
+  private withWorks({ errands, idle, homes, living, circles, playing }: Outings): Outings {
     const { works, movingOut, plan, state, day } = this;
     const inBed = inBedOn(state, day);
     works.inBed = inBed;
@@ -1420,7 +1447,10 @@ export class ShownColony {
       errands: [
         ...kept,
         ...moving,
-        ...errands.filter(({ people }) => people.every((person) => isFree(person))),
+        ...errands.filter(
+          ({ kind, people, about }) =>
+            people.every((person) => isFree(person)) && (kind !== 'visit' || isFree(about!)),
+        ),
       ],
       idle: new Map(
         [...idle].map(([house, all]) => [house, all.filter(({ person }) => isFree(person))]),
@@ -1432,7 +1462,7 @@ export class ShownColony {
           movingOut.isUnderWay(person) ? ABOARD : house,
         ]),
       ),
-      ...{ living, circles },
+      ...{ living, circles, playing },
     };
   }
 
@@ -2021,7 +2051,8 @@ export class ShownColony {
     // Nobody is in a room and outside at once. A plan that is out of date tells nothing about that.
     const outside = new Set(this.isOutdated ? [] : this.traffic.people);
     for (const { person } of this.atBench) outside.add(person);
-    for (const { row, away, stays } of homes.values()) {
+    const visits = this.isOutdated ? null : this.traffic.whereabouts(this.walkedTo);
+    for (const [house, { row, away, stays }] of homes) {
       const lit = (stay: Stay): boolean => due[row * MAX_LAMPS + stay.slot]! > 0;
       const resident = stays.find((stay) => stay.slot === 0);
       const home = plan.placements[row]!;
@@ -2030,10 +2061,21 @@ export class ShownColony {
         .filter((stay) => lit(stay) && !outside.has(stay.person))
         .map((stay) => stay.person);
       // Whoever comes home first lights the room at the front, also while its owner sleeps.
-      const first = resident && awake.includes(resident.person) ? resident.person : awake[0];
+      const usual = resident && awake.includes(resident.person) ? resident.person : awake[0];
+      // Guests are seen with whom they visit, and not alone in a room.
+      const visited = visits?.hosts.get(house);
+      const host = visited !== undefined && awake.includes(visited) ? visited : null;
+      const told = [this.followed, this.host].find((one) => one !== null && awake.includes(one));
+      const first = host === null ? usual : (told ?? host);
       const owner = first === undefined ? undefined : state.people[first];
       if (!owner) continue;
-      const company = away < COMPANY_SIGHT ? companyOf(state, owner, awake, this.day) : [];
+      const family = companyOf(state, owner, awake, this.day);
+      const all =
+        host === null
+          ? [owner.id, ...family]
+          : withGuests({ host, guests: visits!.guests.get(house)! }, told ?? null, family);
+      const company = away < COMPANY_SIGHT ? all.slice(1) : [];
+      const inCompany = new Set(host === null ? [] : [host, ...visits!.guests.get(house)!]);
       const { stands } = objectModel(home.kind, home.variant);
       const sin = Math.sin(home.heading);
       const cos = Math.cos(home.heading);
@@ -2042,7 +2084,7 @@ export class ShownColony {
         const person = state.people[id]!;
         const ageYears = (this.day - person.bornDay) / DAYS_PER_YEAR;
         if (ageYears < 2) continue;
-        const pose = poseOf(
+        const usually = poseOf(
           person,
           {
             first: i === 0,
@@ -2053,6 +2095,7 @@ export class ShownColony {
           ageYears,
           tradeOn(person, this.day),
         );
+        const pose = inCompany.has(id) ? poseInCompany(id, life) : usually;
         const skin = skinOf(state.people, id);
         const looks = { key: id, skin, female: person.female, ageYears };
         const place = placeFor(RESIDENTS[figureOf(looks, pose).variant]!, stands, taken);
