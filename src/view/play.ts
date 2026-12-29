@@ -117,23 +117,26 @@ function readGroups(state: ColonyState, day: number): Playing[] {
 }
 
 /** As few as this are a group. */
-export const arePlaying = (children: readonly number[]): boolean => children.length >= LEAST;
+const arePlaying = (children: readonly number[]): boolean => children.length >= LEAST;
 
 /**
- * Whether a child of a group plays now, or is still in the school and will come out to play. `day`
- * has its fraction.
+ * Who of a group plays now, or is still in the school and will come out to play. `able` are those
+ * who can today, and `day` has its fraction. Nobody plays alone, so the last two go home together.
  */
-export function playsAt(
+export function gameAt(
   { turn }: Pick<Playing, 'turn'>,
-  child: number,
+  able: readonly number[],
   day: number,
   clock: number | null,
-): 'plays' | 'waits' | null {
+): { does: 'plays' | 'waits'; children: readonly number[] } | null {
+  if (!arePlaying(able)) return null;
   if (clock === null) {
     const at = day * TURNS;
-    return Math.floor(at) % TURNS === turn && at % 1 < SHARE_OF_TURN ? 'plays' : null;
+    const isTurn = Math.floor(at) % TURNS === turn && at % 1 < SHARE_OF_TURN;
+    return isTurn ? { does: 'plays', children: able } : null;
   }
-  const until = HOURS.to + HOURS.late * ((child * 0.618034) % 1);
-  if (clock > HOURS.from && clock < until) return 'plays';
-  return clock > STAYS_FROM && clock <= HOURS.from ? 'waits' : null;
+  if (clock <= STAYS_FROM) return null;
+  if (clock <= HOURS.from) return { does: 'waits', children: able };
+  const children = able.filter((child) => clock < HOURS.to + HOURS.late * ((child * 0.618034) % 1));
+  return arePlaying(children) ? { does: 'plays', children } : null;
 }

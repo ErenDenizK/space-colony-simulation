@@ -29,7 +29,7 @@ import {
   type CirclesOn,
 } from './circles.ts';
 import { BOARDING_DAYS } from './pad.ts';
-import { arePlaying, playingOf, playsAt, type Playing, type PlayingOn } from './play.ts';
+import { gameAt, playingOf, type Playing, type PlayingOn } from './play.ts';
 import { isByHand } from './survey/panels.ts';
 import { GROWN } from './stance.ts';
 import { inGroups } from './together.ts';
@@ -47,8 +47,8 @@ export const ERRANDS = [
   'newborn',
   'build',
   'carry',
-  'school',
   'play',
+  'school',
   'together',
   'visit',
   'square',
@@ -94,7 +94,10 @@ export interface Errand {
   readonly from?: Goal;
   /** Whom it is about: the dead, the newborn, or whoever is visited. */
   readonly about?: number;
-  /** All who come to a circle or play this time. Its other members are ill or needed elsewhere. */
+  /**
+   * All who come to a circle this time, or play now. Its other members are ill, needed elsewhere, or
+   * have gone home from the game.
+   */
   readonly comers?: readonly number[];
   /** The structure in which they are before it, if that is not their home. */
   readonly leaves?: number;
@@ -133,7 +136,7 @@ export interface Outings {
   readonly living: number;
   /** All circles of the day, whatever the hour is, so that each keeps its place beside the others. */
   readonly circles?: readonly Circle[] | undefined;
-  /** The groups of children who play now. */
+  /** The same for the groups of children who play, or no group where nobody plays on this day. */
   readonly playing?: readonly Playing[] | undefined;
 }
 
@@ -609,33 +612,34 @@ export class ErrandRecord {
   /**
    * Children who play stay in the school until all of them come out, and go home before it is dark.
    * Whoever was at home already comes from there. Each runs about alone, so each has an errand.
+   * Returns all groups that have ground, whatever the hour is. If one were missing once it is over,
+   * the next one would move to its ground in the middle of a game.
    */
   private toPlay(
     here: Here,
     errands: Errand[],
     hasGround: (playing: Playing) => boolean,
-  ): Playing[] {
-    if (here.clock !== null && !within(here.clock, 0.5, 0.75)) return [];
-    return this.playingOn(here.day).filter((playing) => {
+  ): readonly Playing[] {
+    const groups = this.playingOn(here.day).filter(hasGround);
+    for (const playing of groups) {
       const { members, school } = playing;
-      if (!hasGround(playing)) return false;
       const able = members.filter((id) => here.isHere(id) && here.isFree(here.person(id)));
-      if (!arePlaying(able)) return false;
-      const doing = able.map((id) => ({ id, does: playsAt(playing, id, here.day, here.clock) }));
-      const now = doing.filter(({ does }) => does !== null).map(({ id }) => here.person(id));
-      for (const person of now) {
-        const { id } = person;
+      const game = gameAt(playing, able, here.day, here.clock);
+      if (!game) continue;
+      const { does, children } = game;
+      for (const id of children) {
+        const person = here.person(id);
         const isAtSchool = here.isOut(person);
         const home = here.homeOf(person)!;
         here.take([person]);
-        if (doing.find((one) => one.id === id)!.does === 'plays')
+        if (does === 'plays')
           errands.push({
-            ...{ kind: 'play', people: [id], home, to: { play: playing }, comers: able },
+            ...{ kind: 'play', people: [id], home, to: { play: playing }, comers: children },
             ...(isAtSchool && { leaves: school }),
           });
       }
-      return doing.some(({ does }) => does === 'plays');
-    });
+    }
+    return groups;
   }
 
   /** Brothers and sisters go together, and a parent brings the small ones. */

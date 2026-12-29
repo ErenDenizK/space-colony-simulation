@@ -84,6 +84,27 @@ describe('children who play', () => {
     expect(some).toBeGreaterThan(15);
   });
 
+  it('never play alone, and know who has gone home', () => {
+    let fewer = 0;
+    for (const day of days)
+      for (let clock = 0.7; clock < 0.735; clock += 0.0005) {
+        const groups = new Map<string, Errand[]>();
+        for (const errand of playAt(day, clock)) {
+          const { key } = (errand.to as { play: Playing }).play;
+          groups.set(key, [...(groups.get(key) ?? []), errand]);
+        }
+        for (const errands of groups.values()) {
+          const out = errands.flatMap(({ people }) => people);
+          expect(out.length, `day ${day} at ${clock.toFixed(4)}`).toBeGreaterThanOrEqual(2);
+          for (const { comers, to } of errands) {
+            expect(comers).toEqual(out);
+            if (out.length < (to as { play: Playing }).play.members.length) fewer += 1;
+          }
+        }
+      }
+    expect(fewer).toBeGreaterThan(0);
+  });
+
   it('do not where there is no ground for it', () => {
     const day = days.find((one) => playAt(one, 0.68).length > 1)!;
     const { errands, playing } = record.on(day, 0.68, 1, new Set(), undefined, {
@@ -147,6 +168,32 @@ describe('a game', () => {
         expect(Math.max(right, ahead), `${kind}`).toBeGreaterThan(0.5);
       }
     }
+  });
+
+  it('stays on its ground when another one is over', () => {
+    let after = 0;
+    for (const one of days) {
+      const grounds = new Map<string, string>();
+      const { homes } = record.on(one, 0.68);
+      for (let clock = 0.65; clock < 0.735; clock += 0.001) {
+        const { errands, circles, playing } = record.on(one, clock);
+        const games = errands.filter(({ kind }) => kind === 'play');
+        places.gather(circles!, homes, bondsOn(state, one), playing);
+        const keys = new Set<string>();
+        for (const { people, to } of games) {
+          const place = places.of(to, people[0]!);
+          if (!place) continue;
+          const { key } = (to as { play: Playing }).play;
+          keys.add(key);
+          const [, middle] = place.key.split(' at ') as [string, string];
+          expect(middle, `${key} on day ${one}`).toBe(grounds.get(key) ?? middle);
+          grounds.set(key, middle);
+        }
+        if (keys.size > 0 && keys.size < grounds.size) after += 1;
+      }
+    }
+    // Some go on while another group is at home already.
+    expect(after).toBeGreaterThan(0);
   });
 
   it('is a run from spot to spot with short stops, each at another moment', () => {

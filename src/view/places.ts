@@ -149,7 +149,7 @@ export class Places {
   }
 
   /**
-   * Finds the ground of every circle of a day, and of the children who play now. `homes` tells who
+   * Finds the ground of every circle of a day, and of the children who play on it. `homes` tells who
    * lives in which house. Before that, none of them has a place outside.
    */
   gather(
