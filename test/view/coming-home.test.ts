@@ -7,7 +7,7 @@ import { runColony } from '../../src/core/colony/engine.ts';
 import { stonesOf } from '../../src/core/colony/stones.ts';
 import { DAYS_PER_YEAR } from '../../src/core/colony/types.ts';
 import { createExperiment } from '../../src/core/experiment.ts';
-import { PRESETS } from '../../src/core/planet/presets.ts';
+import { findPreset, PRESETS } from '../../src/core/planet/presets.ts';
 import type { BenchVisit } from '../../src/view/bench-visit.ts';
 import { passageOf } from '../../src/view/doors.ts';
 import { ErrandRecord } from '../../src/view/errands.ts';
@@ -262,6 +262,77 @@ describe('an evening that does not end', () => {
       look();
     }
   };
+  const rest = (living: Living, house: number): void => {
+    const { x, y, z, heading } = living.colony.plan.placements[living.colony.rowOf(house)!]!;
+    living.colony.seenFrom(
+      new Vector3(x + 7.5 * Math.sin(heading), y + 2, z + 7.5 * Math.cos(heading)),
+    );
+    living.colony.isWatched = true;
+  };
+
+  it('has nobody come home twice where no star tells the hour', () => {
+    const dark = findPreset('starless');
+    const { state: town } = runColony(createExperiment(dark, 5, {}, 15));
+    // The pace of the shared page. A turn of a third of a day is over after 130 seconds.
+    const pace = 30 / 86_400;
+    let came = 0;
+    // In the last house, all who are grown up are out at first, and one of them is called home.
+    for (const house of [57, 27, 28]) {
+      const living = new Living(placeOn(dark), town, 5200 + 1 / 3 - 130 * pace, pace);
+      const { colony } = living;
+      goTo(living, house);
+      living.watch(8);
+      rest(living, house);
+      const ways = new Map<number, number>();
+      let before = new Set<number>();
+      living.watch(230, () => {
+        const inside = living.inRoom(house);
+        const out = new Set(
+          living.people.map(({ person }) => person).filter((one) => colony.homeOf(one) === house),
+        );
+        for (const person of out) {
+          expect(inside, `${person} is in two places`).not.toContain(person);
+          if (!before.has(person)) ways.set(person, (ways.get(person) ?? 0) + 1);
+        }
+        before = out;
+      });
+      for (const [person, count] of ways) expect(count, `ways of ${person}`).toBe(1);
+      came += [...ways.keys()].filter((person) => living.inRoom(house).includes(person)).length;
+    }
+    expect(came).toBeGreaterThan(0);
+  }, 240_000);
+
+  it('leaves whoever has come home in the room when the hour is chosen by hand', () => {
+    let count = 0;
+    // On these days, the hour of the page is not the one that the day would have.
+    for (const [day, house] of [
+      [4092, 12],
+      [4092, 25],
+      [4128, 25],
+    ] as const) {
+      const living = new Living(place, state, day, 1 / 86_400);
+      const at = (clock: number) => () => ({ day, clock });
+      pass(living, 1, at(0.77));
+      goTo(living, house);
+      pass(living, 5, at(0.77));
+      rest(living, house);
+      const before = new Set(living.inRoom(house));
+      pass(living, 90, at(0.77));
+      const came = living.inRoom(house).filter((person) => !before.has(person));
+      count += came.length;
+      for (const clock of [0.79, 0.84, 0.88, 0.7])
+        pass(living, 12, at(clock), {
+          look: () => {
+            for (const person of came) {
+              expect(outside(living, person), `${person} at ${clock}`).toBeUndefined();
+              expect(living.inRoom(house), `at ${clock}`).toContain(person);
+            }
+          },
+        });
+    }
+    expect(count).toBeGreaterThan(0);
+  }, 240_000);
+
   it('keeps the lamp of the watched room lit while time plays slowly', () => {
     const { dayHours } = place.facts.site;
     for (const house of [48, 12, 50]) {
@@ -295,6 +366,48 @@ describe('an evening that does not end', () => {
       expect(dark * PICTURE_SECONDS, `house ${house}`).toBeLessThan(5);
     }
   }, 240_000);
+
+  it('calls somebody home if all who are grown up are out already', () => {
+    const house = 23;
+    const living = new Living(place, state, START, (0.24 * place.facts.site.dayHours) / 24 / 150);
+    living.skipTo(0.715);
+    goTo(living, house);
+    const wasOut = living.people
+      .filter(({ person }) => living.colony.homeOf(person) === house && isGrown(person, START))
+      .map(({ person }) => person);
+    expect(wasOut.length).toBeGreaterThan(0);
+    living.watch(8);
+    expect(living.people.some(({ person, homeward }) => wasOut.includes(person) && homeward)).toBe(
+      true,
+    );
+    // Without that, they would stay out for the whole evening.
+    let isBack = false;
+    living.watch(130, () => {
+      const inside = living.inRoom(house);
+      isBack ||= inside.some((person) => wasOut.includes(person));
+      if (isBack) expect(inside.length, `at ${living.clock.toFixed(3)}`).toBeGreaterThan(0);
+    });
+    expect(isBack).toBe(true);
+  }, 240_000);
+});
+
+describe('a small child whom nobody could see', () => {
+  it('does not take the lamp at the front, or somebody who comes later would not have it', () => {
+    const [house, day] = [17, 3200];
+    const living = new Living(place, state, day, 1 / 86_400);
+    living.skipTo(0.7);
+    goTo(living, house);
+    living.watch(9);
+    const up = [...record.on(living.day, living.clock).homes]
+      .filter(([, home]) => home === house)
+      .map(([person]) => person)
+      .filter((person) => awakeAtHome({ person, followed: false }, living.clock))
+      .filter((person) => living.colony.goneOut(person) === null);
+    expect(up).toHaveLength(1);
+    expect(living.day - state.people[up[0]!]!.bornDay).toBeLessThan(2 * DAYS_PER_YEAR);
+    expect(living.inRoom(house)).toEqual([]);
+    expect(lampOf(living)).toBe(0);
+  }, 60_000);
 });
 
 describe('whoever sits on the bench', () => {

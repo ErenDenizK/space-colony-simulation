@@ -6,87 +6,159 @@ import { inBedOn, tradeOn } from '../../src/core/colony/colony.ts';
 import { stonesOf } from '../../src/core/colony/stones.ts';
 import { createExperiment } from '../../src/core/experiment.ts';
 import { findPreset, PRESETS } from '../../src/core/planet/presets.ts';
-import { AtHome, keeperOf, nightOf, type Resident } from '../../src/view/at-home.ts';
-import { TURNS } from '../../src/view/circles.ts';
+import { AtHome, keepersOf, type Moment, type Resident } from '../../src/view/at-home.ts';
 import { ErrandRecord, WORKPLACES } from '../../src/view/errands.ts';
 import { awakeAtHome, statusAt } from '../../src/view/windows.ts';
 
 const one = (person: number, more: Partial<Resident> = {}): Resident => ({
-  ...{ person, isGrown: true, isIn: true, goes: false },
+  ...{ person, isGrown: true, isIn: true, goes: false, way: null, seconds: 0 },
   ...more,
 });
 
 describe('whoever stays at home', () => {
+  const goes = { goes: true };
+  const out = { goes: true, isIn: false, way: 'out' } as const;
+  const homeward = { isIn: false, way: 'home' } as const;
+
   it('is nobody while somebody grown up is there anyway', () => {
-    expect(keeperOf([one(1, { goes: true }), one(2)], null)).toBeNull();
-    expect(keeperOf([one(1), one(2)], null)).toBeNull();
-    expect(keeperOf([], null)).toBeNull();
+    expect(keepersOf([one(1, goes), one(2)], [])).toEqual([]);
+    expect(keepersOf([one(1), one(2)], [])).toEqual([]);
+    expect(keepersOf([one(1), one(2, out)], [])).toEqual([]);
+    expect(keepersOf([], [])).toEqual([]);
   });
 
   it('is the first one who could go, if all others are out or on their way', () => {
-    const goes = { goes: true };
-    expect(keeperOf([one(1, goes), one(2, goes)], null)).toBe(1);
-    // Whoever is out already is not called back for it.
-    expect(keeperOf([one(1, { goes: true, isIn: false }), one(2, goes)], null)).toBe(2);
-    expect(keeperOf([one(1, goes), one(2, { isIn: false })], null)).toBe(1);
-    expect(keeperOf([one(1, { goes: true, isIn: false })], null)).toBeNull();
+    expect(keepersOf([one(1, goes), one(2, goes)], [])).toEqual([1]);
+    // Whoever is out already is not called back while somebody can stay.
+    expect(keepersOf([one(1, out), one(2, goes)], [])).toEqual([2]);
+    expect(keepersOf([one(1, goes), one(2, homeward)], [])).toEqual([1]);
+    // Those who sleep or are away for another reason cannot stay there.
+    expect(keepersOf([one(1, { isIn: false })], [])).toEqual([]);
   });
 
   it('stays until somebody else is there, and does not take turns', () => {
     // Asked again, they have no errand, because they stay.
-    expect(keeperOf([one(1, { goes: true }), one(2)], 2)).toBe(2);
-    expect(keeperOf([one(1), one(2)], 2)).toBeNull();
-    expect(keeperOf([one(2), one(3, { isIn: false })], 2)).toBe(2);
+    expect(keepersOf([one(1, goes), one(2)], [2])).toEqual([2]);
+    expect(keepersOf([one(1), one(2)], [2])).toEqual([]);
+    expect(keepersOf([one(2), one(3, { isIn: false })], [2])).toEqual([2]);
   });
 
   it('is somebody grown up if a child would be alone', () => {
     const child = one(3, { isGrown: false });
-    expect(keeperOf([child, one(1, { goes: true })], null)).toBe(1);
+    expect(keepersOf([child, one(1, goes)], [])).toEqual([1]);
     // If only children are at home, one of them being there is enough.
-    expect(keeperOf([child, one(4, { isGrown: false, goes: true })], null)).toBeNull();
-    expect(keeperOf([one(4, { isGrown: false, goes: true })], null)).toBe(4);
+    expect(keepersOf([child, one(4, { isGrown: false, ...goes })], [])).toEqual([]);
+    expect(keepersOf([one(4, { isGrown: false, ...goes })], [])).toEqual([4]);
+  });
+
+  it('is called home if all who are grown up are out, and does not turn around', () => {
+    expect(keepersOf([one(1, out), one(2, out)], [])).toEqual([1]);
+    // Whoever has the shorter way is there first.
+    const far = { ...out, seconds: 90 };
+    expect(keepersOf([one(1, far), one(2, { ...out, seconds: 20 })], [])).toEqual([2]);
+    // Somebody who is coming anyway is better.
+    expect(keepersOf([one(1, out), one(2, homeward)], [])).toEqual([2]);
+    // But two do not take turns at it.
+    expect(keepersOf([one(1, out), one(2, homeward)], [1])).toEqual([1]);
+    expect(keepersOf([one(1), one(2, homeward)], [2])).toEqual([2]);
+    // A child waits until they are there.
+    const child = one(3, { isGrown: false });
+    expect(keepersOf([child, one(1, out)], [])).toEqual([1]);
+    expect(keepersOf([one(3, { isGrown: false, ...goes }), one(1, out)], [])).toEqual([3, 1]);
+    expect(keepersOf([one(3, { isGrown: false, ...out })], [])).toEqual([]);
   });
 });
 
 describe('an evening', () => {
-  it('knows who has come home, and forgets it in the next night', () => {
+  const at = (day: number, clock: number | null = 0.8, dayHours = 24): Moment => ({
+    ...{ day, clock, dayHours },
+  });
+  const watched = { person: (id: number) => id === 7, house: (id: number) => id === 2 };
+  const seen = (from: Moment): AtHome => {
     const atHome = new AtHome();
-    atHome.begin(4);
-    atHome.comes(7, 'work');
-    atHome.noteHouse(2);
+    atHome.begin(from);
+    for (const person of [7, 8]) atHome.comes(person, 'work');
+    for (const house of [2, 3]) atHome.noteHouse(house);
+    return atHome;
+  };
+
+  it('knows who has come home, and forgets it at midnight', () => {
+    const atHome = seen(at(4.8));
     const { version } = atHome;
     atHome.comes(7, 'work');
-    atHome.begin(4);
+    atHome.begin(at(4.9, 0.9), watched);
     expect(atHome.version).toBe(version);
     expect(atHome.has(7)).toBe(true);
-    expect(atHome.isDone([7, 8], 'work')).toBe(true);
+    expect(atHome.isDone([7, 9], 'work')).toBe(true);
     expect(atHome.isDone([7], 'square')).toBe(false);
     // Being out for something else does not make the first thing undone.
     atHome.comes(7, 'square');
     expect(atHome.isDone([7], 'work')).toBe(true);
     // A circle or a visit has an hour at which it is over, so nobody sets out for it again.
-    atHome.comes(8, 'together');
-    expect(atHome.isDone([8], 'together')).toBe(false);
-    atHome.begin(5);
+    atHome.comes(9, 'together');
+    expect(atHome.isDone([9], 'together')).toBe(false);
+    // A room has only a few places, and the first ones keep theirs.
+    expect(atHome.among([9, 8, 7, 1])).toEqual([7, 8, 9]);
+    atHome.begin(at(5.01, 0.01), watched);
     expect(atHome.has(7)).toBe(false);
     expect(atHome.hadSomebody(2)).toBe(false);
     expect(atHome.version).toBeGreaterThan(version);
   });
 
-  it('lasts until midnight on any world, whatever the hour of the landing was', () => {
-    for (const dayHours of [24, 24.66, 61, 9])
-      for (const landing of [0, 0.5]) {
-        const clockOn = (day: number): number => (landing + (24 * day) / dayHours) % 1;
-        let last: { night: number; clock: number } | null = null;
-        for (let day = 900; day < 910; day += 0.01) {
-          const clock = clockOn(day);
-          const night = nightOf(day, clock, dayHours, TURNS);
-          if (last) expect(night !== last.night, `${dayHours} ${day}`).toBe(clock < last.clock);
-          last = { night, clock };
-        }
-      }
-    expect(nightOf(10.1, null, 0, TURNS)).toBe(nightOf(10.3, null, 0, TURNS));
-    expect(nightOf(10.1, null, 0, TURNS)).not.toBe(nightOf(10.4, null, 0, TURNS));
+  it('has those at home for the rest of it who were called there', () => {
+    const atHome = seen(at(4.7, 0.7));
+    atHome.call(5);
+    atHome.begin(at(4.9, 0.9), watched);
+    expect([...atHome.called]).toEqual([5]);
+    atHome.begin(at(5.01, 0.01), watched);
+    expect([...atHome.called]).toEqual([]);
+    // Where no night comes, it is over after a turn, also while the eye is there.
+    const dark = seen(at(100, null, 0));
+    dark.call(7);
+    dark.begin(at(100.2, null, 0), watched);
+    expect([...dark.called]).toEqual([7]);
+    dark.begin(at(100.4, null, 0), watched);
+    expect([...dark.called]).toEqual([]);
+  });
+
+  it('is another one on another day, although nobody has seen the night', () => {
+    const atHome = seen(at(4.85, 0.85));
+    atHome.begin(at(5.7, 0.7));
+    expect(atHome.has(7)).toBe(false);
+    expect(atHome.hadSomebody(2)).toBe(false);
+  });
+
+  it('goes on when the hour is chosen by hand, on any day', () => {
+    for (let day = 3000; day < 3100; day += 1) {
+      const atHome = seen(at(day, 0.67, 24.66));
+      const { version } = atHome;
+      for (const clock of [0.7, 0.89, 0.68, 0.8]) atHome.begin(at(day, clock, 24.66));
+      expect(atHome.version, `day ${day}`).toBe(version);
+    }
+  });
+
+  it('does not take those out of the room whom the eye sees where no night comes', () => {
+    // A world whose hour never changes, and days that pass at one hour.
+    for (const [clock, dayHours] of [
+      [null, 0],
+      [0.77, 24.66],
+    ] as const) {
+      const atHome = seen(at(100, clock, dayHours));
+      atHome.begin(at(100.2, clock, dayHours), watched);
+      expect(atHome.has(8)).toBe(true);
+      for (const day of [101, 102, 103]) atHome.begin(at(day, clock, dayHours), watched);
+      expect(atHome.has(7)).toBe(true);
+      expect(atHome.hadSomebody(2)).toBe(true);
+      // They may go out again, through the door.
+      expect(atHome.isDone([7], 'work')).toBe(false);
+      // Nobody has seen the others.
+      expect(atHome.has(8)).toBe(false);
+      expect(atHome.hadSomebody(3)).toBe(false);
+      // Once the eye is elsewhere, it is over for them as well.
+      atHome.begin(at(103, clock, dayHours));
+      expect(atHome.has(7)).toBe(false);
+      expect(atHome.hadSomebody(2)).toBe(false);
+    }
   });
 });
 

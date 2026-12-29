@@ -56,8 +56,7 @@ import { figureOf, RESIDENTS } from './objects/people.ts';
 import { PANELS_IN_STACK, withPieces } from './objects/plots.ts';
 import { Reading, type Grounds, type Place } from './reading.ts';
 import { atOnce } from './work.ts';
-import { AtHome, keeperOf, nightOf, type Resident } from './at-home.ts';
-import { TURNS } from './circles.ts';
+import { AtHome, keepersOf, type Resident } from './at-home.ts';
 import { rotorOf, Spinning, turned, type Rotor } from './rotors.ts';
 import { footprint, isSite, rackStep, type Placement, type SettlementPlan } from './settlement.ts';
 import { CLOSED, shutBy, siteAt, type Cover, type Turn } from './sites.ts';
@@ -295,8 +294,8 @@ export class ShownColony {
   /** Whether the eye has come to rest at the window of `target`. */
   isWatched = false;
   private readonly atHome = new AtHome();
-  /** By house, who stays there so that the room does not become empty. */
-  private keepers: ReadonlyMap<number, number> = new Map();
+  /** By house, who stays there or comes back so that the room does not become empty. */
+  private keepers: ReadonlyMap<number, readonly number[]> = new Map();
   /** Whether so many days pass between two plans that each evening is another one. */
   private isFlight = false;
   /** Those who had left home in the last picture, or null if that has nothing to do with this one. */
@@ -1235,6 +1234,10 @@ export class ShownColony {
     return { ...stay, slot: isStandIn ? 0 : stay.slot, followed: stay.followed || isHome };
   }
 
+  /** Whether somebody is old enough to be drawn in a room. */
+  private readonly isDrawn = ({ person }: Stay): boolean =>
+    this.day - this.state.people[person]!.bornDay >= DRAWN_FROM * DAYS_PER_YEAR;
+
   /** Those who live in a house on the shown day. */
   private residentsOf(house: number | null): Stay[] {
     const { day } = this;
@@ -1254,7 +1257,8 @@ export class ShownColony {
     for (const one of new Set([house, left])) {
       if (one === null) continue;
       const up = this.residentsOf(one)
-        .filter((stay) => !away.has(stay.person) && this.isUp(stay))
+        // The room would look empty in the light of a small child.
+        .filter((stay) => !away.has(stay.person) && this.isUp(stay) && this.isDrawn(stay))
         .sort((a, b) => a.slot - b.slot);
       if (up.length === 0 || up[0]!.slot === 0) continue;
       const before = standIns.get(one)?.person;
@@ -1472,12 +1476,17 @@ export class ShownColony {
     const fast = playing && planned !== null && Math.abs(day - planned.day) > FAST_DAYS;
     this.isFlight = fast;
     const { dayHours } = this.place.facts.site;
-    this.atHome.begin(fast ? null : nightOf(day, hour, dayHours, TURNS));
+    const left = leaving && plan.placements[leaving.placement]!.structure;
+    const looksInto = (house: number | null): boolean =>
+      closeUp && house !== null && (house === this.house || house === left);
+    this.atHome.begin(fast ? null : { day, clock: hour, dayHours }, {
+      person: (person) => looksInto(this.homeOf(person)),
+      house: looksInto,
+    });
     const gone: ReadonlyMap<number, Gone> = anew ? new Map() : this.traffic.gone(walked);
     if (anew || fast) this.gone = null;
     const stayIn = new Set<number>();
     for (const { person } of this.atBench) stayIn.add(person);
-    const left = leaving && plan.placements[leaving.placement]!.structure;
     if (fast) {
       // Each evening is another one, so whoever is in the room stays there.
       for (const person of [this.followed, this.host]) if (person !== null) stayIn.add(person);
@@ -1488,6 +1497,7 @@ export class ShownColony {
     if (closeUp && left !== null)
       for (const { person } of [...this.residentsOf(left), ...this.residentsOf(this.house)])
         if (fast || !gone.has(person)) stayIn.add(person);
+    for (const person of this.atHome.called) stayIn.add(person);
     // Whoever is on the way home from work does not turn around.
     for (const [person, { errand }] of gone) if (errand.isReturn) stayIn.add(person);
     const bondOf = bondsOn(state, day);
@@ -1509,7 +1519,12 @@ export class ShownColony {
       hour !== null && pace > 0 ? ((at - hour) * dayHours) / 24 / pace : Infinity;
     const ask = (): Outings => {
       const found = this.reading.errands.on(
-        ...([day, hour, this.outdoors, new Set([...stayIn, ...this.keepers.values()])] as const),
+        ...([
+          day,
+          hour,
+          this.outdoors,
+          new Set([...stayIn, ...[...this.keepers.values()].flat()]),
+        ] as const),
         (coming, circles, homes) =>
           // Nobody could see a circle come together while the years fly by.
           fast
@@ -1529,10 +1544,9 @@ export class ShownColony {
     if (fast) this.keepers = new Map();
     let outings = ask();
     if (!fast) {
-      const before = this.keepers;
+      const before = new Set([...this.keepers.values()].flat());
       this.keepers = this.findKeepers(outings, gone);
-      if ([...this.keepers].some(([house, person]) => before.get(house) !== person))
-        outings = ask();
+      if ([...this.keepers.values()].flat().some((person) => !before.has(person))) outings = ask();
     }
     this.isJump = false;
     // Where nobody walks, people could only appear and vanish while the years pass.
@@ -1566,26 +1580,26 @@ export class ShownColony {
   }
 
   /**
-   * Who stays at home so that the watched room does not become empty, by house, and the same where
+   * Who stays at home or comes back so that the watched room is not empty, by house, and the same where
    * whoever the page tells of lives, because the eye may go there at any moment.
    */
   private findKeepers(
-    { errands }: Outings,
+    { errands, homes }: Outings,
     gone: ReadonlyMap<number, Gone>,
-  ): ReadonlyMap<number, number> {
+  ): ReadonlyMap<number, readonly number[]> {
     const { day, state, keepers, followed, host } = this;
     const told = [followed, host].filter((person) => person !== null);
     const houses = new Set(told.map((person) => this.homeOf(person)));
     if (this.watched.closeUp) houses.add(this.house);
     const goes = new Set(errands.flatMap(({ people }) => people));
     const away = new Set([...gone.keys(), ...this.atBench.map(({ person }) => person)]);
-    const found = new Map<number, number>();
+    const found = new Map<number, readonly number[]>();
+    const isGrown = (person: number): boolean =>
+      day - state.people[person]!.bornDay >= GROWN * DAYS_PER_YEAR;
     for (const house of houses) {
       if (house === null || house === ABOARD) continue;
-      const ageOf = (person: number): number =>
-        (day - state.people[person]!.bornDay) / DAYS_PER_YEAR;
       const residents = this.residentsOf(house)
-        .filter(({ person }) => ageOf(person) >= DRAWN_FROM)
+        .filter(this.isDrawn)
         .sort(
           (a, b) =>
             Number(told.includes(b.person)) - Number(told.includes(a.person)) || a.slot - b.slot,
@@ -1597,10 +1611,19 @@ export class ShownColony {
             ? awakeAtHome({ person, followed: true }, this.hour)
             : this.isUp(stay);
           const isIn = isUp && !away.has(person);
-          return { person, isIn, isGrown: ageOf(person) >= GROWN, goes: goes.has(person) };
+          const out = gone.get(person);
+          return {
+            ...{ person, isIn, isGrown: isGrown(person), goes: goes.has(person) },
+            way: out ? (out.homeward ? 'home' : 'out') : null,
+            seconds: out ? this.traffic.secondsBack(out.errand, homes) : 0,
+          };
         });
-      const keeper = keeperOf(residents, keepers.get(house) ?? null);
-      if (keeper !== null) found.set(house, keeper);
+      const those = keepersOf(residents, keepers.get(house) ?? []);
+      if (those.length > 0) found.set(house, those);
+      // Those who go to and fro may be on the way back just now, and would set out again.
+      for (const { person, way, goes: isBusy } of residents)
+        if (way !== null && (isBusy || way === 'out') && those.includes(person))
+          this.atHome.call(person);
     }
     return found;
   }
@@ -1640,6 +1663,8 @@ export class ShownColony {
       ...traffic.people,
       ...this.atBench.map(({ person }) => person),
       ...residents.filter((stay) => this.isUp(stay)).map(({ person }) => person),
+      // The lamp goes out before people leave the room, so they may still be there.
+      ...residents.map(({ person }) => person).filter((person) => this.rooms.has(house, person)),
     ]);
     const { state } = this;
     const front =
@@ -2352,7 +2377,7 @@ export class ShownColony {
       const building = plan.placements[row]!;
       const life = lifeAtHome(sample, resident !== undefined);
       const awake = stays
-        .filter((stay) => lit(stay) && !outside.has(stay.person))
+        .filter((stay) => lit(stay) && !outside.has(stay.person) && this.isDrawn(stay))
         .map((stay) => stay.person);
       // Whoever comes home first lights the room at the front, also while its owner sleeps.
       const usual = resident && awake.includes(resident.person) ? resident.person : awake[0];
@@ -2363,8 +2388,9 @@ export class ShownColony {
       const first = host === null ? usual : (told ?? host);
       const owner = first === undefined ? undefined : state.people[first];
       if (!owner) continue;
-      // Whoever has just come in is seen there, also if they are no family.
-      const home = awake.filter((person) => person !== owner.id && this.atHome.has(person));
+      // Whoever has just come in is seen there, also if they are no family. The first ones keep their
+      // place, or they would be gone from a full room as soon as others come home.
+      const home = this.atHome.among(awake).filter((person) => person !== owner.id);
       const family = [...new Set([...home, ...companyOf(state, owner, awake, this.day)])].slice(
         0,
         MOST_BESIDE,
@@ -2382,7 +2408,6 @@ export class ShownColony {
       for (const [i, id] of [owner.id, ...company].entries()) {
         const person = state.people[id]!;
         const ageYears = (this.day - person.bornDay) / DAYS_PER_YEAR;
-        if (ageYears < 2) continue;
         const usually = poseOf(
           person,
           {
