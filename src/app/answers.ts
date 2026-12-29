@@ -134,7 +134,7 @@ class Words {
   /** Why one of the people on an errand is outside. */
   walker(
     id: number,
-    { kind, people, to, from: source, about, home }: Errand,
+    { kind, people, to, from: source, about, home, ...errand }: Errand,
     homeward: boolean,
   ): string {
     const { day } = this;
@@ -199,7 +199,9 @@ class Words {
       case 'together': {
         const { circle } = to as { circle: Circle };
         const { members, at } = circle;
-        const mates = members.filter((one) => one !== id).map((one) => this.person(one));
+        // Nobody meets those who are ill this evening, or needed elsewhere.
+        const comers = errand.comers ?? members;
+        const mates = comers.filter((one) => one !== id).map((one) => this.person(one));
         // Whether they stand before a door or on the square is for the picture to show.
         const where = typeof at === 'string' ? '' : ` in ${this.place(at.inside)}`;
         if (mates.length === 0) {
@@ -215,7 +217,7 @@ class Words {
         ];
         const ties = tiesOf(this.state, id, day);
         const [oldest] = ties
-          .filter(({ person: one, relation }) => relation === 'friend' && members.includes(one))
+          .filter(({ person: one, relation }) => relation === 'friend' && comers.includes(one))
           .sort((a, b) => a.since - b.since);
         const since = oldest
           ? ` ${firstName(person)} and ${firstName(this.person(oldest.person))} have been friends for ${span(day - oldest.since)}.`

@@ -1328,7 +1328,28 @@ export class ShownColony {
       this.works.settle();
       this.movingOut.jump();
     }
-    const outings = this.withWorks(this.reading.errands.on(day, hour, this.outdoors, stayIn));
+    const fast = playing && planned !== null && Math.abs(day - planned.day) > FAST_DAYS;
+    const bondOf = bondsOn(state, day);
+    const stands = (row: number): boolean => {
+      const { structure, until } = plan.placements[row]!;
+      const isThere =
+        structure === null || statusAt(state.structures[structure]!, day) === 'working';
+      // Whoever is cut off by a gap stays where they are.
+      const isCutOff = plan.crossed
+        ?.get(row)
+        ?.some((cell) => !this.reading.layout.flotilla!.hasRaft(cell));
+      // Those who live in a house that others build on have a gate in the scaffold.
+      return isThere && !isCutOff && !shut.has(row) && (until === undefined || until > day);
+    };
+    const middle = this.middleOfInterest;
+    const outings = this.withWorks(
+      this.reading.errands.on(day, hour, this.outdoors, stayIn, (coming, circles, homes) =>
+        // Nobody could see a circle come together while the years fly by.
+        fast
+          ? new Set()
+          : this.traffic.choose(coming, { circles, homes, near: middle, stands, bondOf, anew }),
+      ),
+    );
     this.isJump = false;
     // Where nobody walks, people could only appear and vanish while the years pass.
     const isEmpty = calm && playing;
@@ -1343,21 +1364,8 @@ export class ShownColony {
           ),
         },
         seconds: walked,
-        near: this.middleOfInterest,
-        bondOf: bondsOn(state, day),
-        anew,
-        fast: playing && planned !== null && Math.abs(day - planned.day) > FAST_DAYS,
-        stands: (row) => {
-          const { structure, until } = plan.placements[row]!;
-          const isThere =
-            structure === null || statusAt(state.structures[structure]!, day) === 'working';
-          // Whoever is cut off by a gap stays where they are.
-          const isCutOff = plan.crossed
-            ?.get(row)
-            ?.some((cell) => !this.reading.layout.flotilla!.hasRaft(cell));
-          // Those who live in a house that others build on have a gate in the scaffold.
-          return isThere && !isCutOff && !shut.has(row) && (until === undefined || until > day);
-        },
+        near: middle,
+        ...{ bondOf, anew, fast, stands },
       },
       this.looksOf,
     );

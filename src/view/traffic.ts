@@ -20,7 +20,15 @@ import { companyFor, IN_LINE, inCompany, middleOf, shortestOrder, type Spot } fr
 import { makeRoom, type Advice, type Body } from './crowd.ts';
 import { INNER_DOOR, momentOf, timesOf, tripSeconds, type Trip } from './doors.ts';
 import { Doorways } from './doorways.ts';
-import { ABOARD, RARE, type Errand, type Goal, type Idle, type Outings } from './errands.ts';
+import {
+  ABOARD,
+  RARE,
+  type Coming,
+  type Errand,
+  type Goal,
+  type Idle,
+  type Outings,
+} from './errands.ts';
 import type { Movement } from './objects/motions.ts';
 import type { Placement, SettlementPlan } from './settlement.ts';
 import { restOf, type HeightProbe, type Place, type Places } from './places.ts';
@@ -51,6 +59,10 @@ export const MOST_WALKERS = 44;
 /** Most of them who meet in circles, so that others are out as well. */
 const MOST_IN_CIRCLES = MOST_WALKERS / 2;
 const MOST_CIRCLES = 5;
+/** Whoever is on the way home and closer to it than this is as good as in, in meters. */
+const SOON_IN = 30;
+/** Nobody sets out for an evening with others who would take longer than this, in seconds. */
+const LONGEST_WAY = 130;
 /** Whoever has a new place in a circle so close to the old one goes there straight, in meters. */
 const CLOSES_UP = 3;
 /** Seconds within which a circle parts once its hour is over. */
@@ -144,6 +156,10 @@ export class Traffic {
   private made = 0;
   /** Errands of people who first have to come in from the last one. */
   private pending: Wanted[] = [];
+  /** People of circles for whom there was no room yet at the last plan. */
+  private kept = 0;
+  /** Meters from houses to places of circles, by both. They only tell who can be there in time. */
+  private readonly wayMeters = new Map<string, number>();
   /** Whether years flew by at the last plan. */
   private wasFast = false;
   /** Nobody asks for work while people are only put somewhere. */
@@ -187,6 +203,7 @@ export class Traffic {
       if (width > 2 && kind !== 'landing-pad') tracks.set(structure ?? kind, points);
     }
     this.places = places;
+    this.wayMeters.clear();
     this.rowOf = rows;
     this.rovers.lay(tracks);
     for (const walk of this.walks) walk.isOutdated = true;
@@ -357,6 +374,14 @@ export class Traffic {
   // -------------------------------------------------------------------------
   // Plans
 
+  /** Tells whether a structure stands and is used, if `stands` says so of its row. */
+  private isUsed(stands: Plan['stands']): (structure: number) => boolean {
+    return (structure) => {
+      const row = this.rowOf.get(structure);
+      return row !== undefined && stands(row);
+    };
+  }
+
   /** Fits the figures to a day. `looksOf` tells what a person looks like on it. */
   plan(plan: Plan, looksOf: (person: number) => Appearance): void {
     const { outings, seconds, near, anew, fast, stands, bondOf } = plan;
@@ -366,10 +391,7 @@ export class Traffic {
     this.pending = [];
     if (anew) this.walks = [];
     else this.at(seconds);
-    const isUsed = (structure: number): boolean => {
-      const row = this.rowOf.get(structure);
-      return row !== undefined && stands(row);
-    };
+    const isUsed = this.isUsed(stands);
     this.places.gather(outings.circles ?? [], outings.homes, bondOf);
     const asked: Wanted[] = [];
     for (const errand of outings.errands) {
@@ -390,8 +412,15 @@ export class Traffic {
       const away = Math.min(...[home, goal].map(({ path }) => farFrom(near, path)));
       asked.push({ errand, home, goal, fetches, looks: people.map(looksOf), away });
     }
-    const meets = this.wholeCircles(asked, outings);
-    const wanted = asked.filter(({ errand: { to } }) => !('circle' in to) || meets.has(to.circle));
+    const { meets, yields, kept } = this.wholeCircles(asked, outings, seconds);
+    this.kept = kept;
+    const wanted = asked.flatMap((one): Wanted[] => {
+      const { errand } = one;
+      if (!('circle' in errand.to)) return yields(one) ? [] : [one];
+      const comers = meets.get(errand.to.circle);
+      // Somebody may have been held up since the record told who comes.
+      return comers ? [{ ...one, errand: { ...errand, comers } }] : [];
+    });
     // A circle comes before others, so that all of it is there and they find room beside it.
     const rank = ({ errand, away }: Wanted): number =>
       RARE.has(errand.kind) ? -2 : 'circle' in errand.to ? -1 : away;
@@ -432,7 +461,7 @@ export class Traffic {
         continue;
       }
       const isRare = RARE.has(one.errand.kind);
-      if (count + one.looks.length > most) continue;
+      if (count + one.looks.length + this.keptFrom(one) > most) continue;
       if (fast && !anew && starts >= MOST_STARTS) break;
       starts += 1;
       count += one.looks.length;
@@ -442,49 +471,154 @@ export class Traffic {
   }
 
   /**
-   * The circles that are seen outside. Each comes as a whole or not at all, those that are out
-   * already first, and then those that are nearest to where the eye is going.
+   * Which of the circles that could meet are seen, whether there is room for them by now or not.
+   * They are those near the eye whose members do not have far to go: in a large town, an evening is
+   * over before somebody has walked from one end to the other. Whoever is in none of them has the
+   * usual errands of the day. See `ErrandRecord.on`.
    */
-  private wholeCircles(asked: readonly Wanted[], { homes }: Outings): ReadonlySet<Circle> {
-    const coming = new Map<Circle, { people: number[]; away: number; isOut: boolean }>();
-    const outside = this.people;
-    const out = new Set(
+  choose(
+    coming: readonly Coming[],
+    {
+      circles,
+      homes,
+      near,
+      stands,
+      bondOf,
+      anew,
+    }: Pick<Plan, 'near' | 'stands' | 'bondOf' | 'anew'> &
+      Pick<Outings, 'homes'> & { circles: readonly Circle[] },
+  ): ReadonlySet<Circle> {
+    const isUsed = this.isUsed(stands);
+    this.places.gather(circles, homes, bondOf);
+    // In a new picture, nobody is out yet.
+    const out: ReadonlySet<string> = anew ? new Set() : this.circlesOut;
+    const able = coming.flatMap(({ circle, people }): Gathering[] => {
+      const inside = insideOf({ circle });
+      if (inside !== null && !isUsed(inside)) return [];
+      const comers = people.filter((person) => isUsed(homes.get(person)!));
+      if (comers.length < enoughOf(circle)) return [];
+      const place = this.places.of({ circle }, comers[0]!, false, comers);
+      if (!place || (place.rafts && !place.rafts.some(stands))) return [];
+      const away = farFrom(near, place.path);
+      // Nobody sees how the circles of a new picture came together.
+      if (anew) return [{ circle, people: comers, away }];
+      const isOut = out.has(circle.key);
+      const last = isOut
+        ? 0
+        : Math.max(...comers.map((person) => this.secondsTo(place, person, homes)));
+      if (last > LONGEST_WAY) return [];
+      return [{ circle, people: comers, away: away + last }];
+    });
+    return new Set(nearestOf(able, out).map(({ circle }) => circle));
+  }
+
+  /** About how long somebody takes to a place. Whoever is out has to go home first. */
+  private secondsTo(place: Place, person: number, homes: Outings['homes']): number {
+    const house = homes.get(person)!;
+    const home = this.places.of({ structure: house }, person);
+    if (!home) return Infinity;
+    const [x, z] = [place.path[0]!, place.path[1]!];
+    const key = `${house} ${x.toFixed(1)} ${z.toFixed(1)}`;
+    let meters = this.wayMeters.get(key);
+    if (meters === undefined) {
+      const way = this.places.between(home.path, place.path, this.stands);
+      meters = lengthOf(lineOver(way, flat));
+      this.wayMeters.set(key, meters);
+    }
+    const walk = this.walks.find(({ figures }) => figures.some((one) => one.person === person));
+    const back = walk ? metersHome(walk, this.seenAt) : 0;
+    return (back + meters) / this.speedOf(person);
+  }
+
+  /** The keys of all circles of which somebody is out. */
+  private get circlesOut(): ReadonlySet<string> {
+    return new Set(
       this.walks.flatMap(({ errand }) =>
         errand && 'circle' in errand.to ? [errand.to.circle.key] : [],
       ),
     );
-    let count = this.count;
+  }
+
+  /**
+   * The circles that come now, each as a whole or not at all, with those who come. In a town where
+   * many are out, there is no room for one until some of the others are in. So whoever is on the way
+   * to work or from it goes home, those first who are there soonest. `yields` tells of such errands,
+   * and `kept` is the number of people for whom nobody else may set out.
+   */
+  private wholeCircles(
+    asked: readonly Wanted[],
+    { homes }: Outings,
+    seconds: number,
+  ): { meets: ReadonlyMap<Circle, number[]>; yields: (one: Wanted) => boolean; kept: number } {
+    const gatherings = new Map<Circle, { circle: Circle; people: number[]; away: number }>();
+    const outside = this.people;
+    const areNew = (people: readonly number[]): boolean => !people.some((one) => outside.has(one));
+    let rare = 0;
     for (const { errand, goal } of asked) {
       const { to, people, kind } = errand;
-      const isNew = !people.some((person) => outside.has(person));
-      if (RARE.has(kind) && isNew) count += people.length;
+      if (RARE.has(kind) && areNew(people)) rare += people.length;
       if (!('circle' in to)) continue;
-      const known = coming.get(to.circle);
+      const known = gatherings.get(to.circle);
       if (known) known.people.push(...people);
       else
-        coming.set(to.circle, {
-          ...{ people: [...people], away: farFrom(this.near, goal.path) },
-          isOut: out.has(to.circle.key),
+        gatherings.set(to.circle, {
+          ...{ circle: to.circle, people: [...people] },
+          away: farFrom(this.near, goal.path),
         });
     }
-    const chosen = new Set<Circle>();
-    let inCircles = 0;
-    const inOrder = [...coming].sort(
-      ([, a], [, b]) => Number(b.isOut) - Number(a.isOut) || a.away - b.away,
-    );
-    for (const [circle, { people, isOut }] of inOrder) {
-      // Whoever lives where the table is does not have to come.
+    // Whoever lives where the table is does not have to come, but is there.
+    const allOf = ({ circle, people }: Gathering): number[] => {
       const table = insideOf({ circle });
       const there = circle.members.filter((one) => table !== null && homes.get(one) === table);
+      return circle.members.filter((one) => people.includes(one) || there.includes(one));
+    };
+    const whole = [...gatherings.values()].filter(
+      (one) => allOf(one).length >= enoughOf(one.circle),
+    );
+
+    const wanted = new Set(asked.map(({ errand }) => keyOf(errand)));
+    const stays = (walk: Walk): boolean =>
+      !walk.isOver && !!walk.errand && wanted.has(keyOf(walk.errand));
+    const canYield = this.walks
+      .filter((walk) => stays(walk) && walk.errand!.kind === 'work')
+      .map((walk) => ({ walk, meters: metersHome(walk, seconds) }))
+      .sort((a, b) => a.meters - b.meters);
+    const countOf = (walks: readonly Walk[]): number =>
+      walks.reduce((sum, { figures }) => sum + figures.length, 0);
+    const most = MOST_WALKERS - rare - countOf(this.walks.filter(stays));
+    const mostYield = countOf(canYield.map(({ walk }) => walk));
+
+    const meets = new Map<Circle, number[]>();
+    const out = this.circlesOut;
+    let count = this.count + rare;
+    let [coming, kept] = [0, 0];
+    for (const one of nearestOf(whole, out)) {
+      const { circle, people } = one;
       const more = people.filter((person) => !outside.has(person)).length;
-      if (people.length + there.length < enoughOf(circle)) continue;
-      if (chosen.size >= MOST_CIRCLES || inCircles + people.length > MOST_IN_CIRCLES) continue;
-      if (!isOut && count + more > MOST_WALKERS) continue;
-      chosen.add(circle);
-      inCircles += people.length;
-      count += more;
+      if (out.has(circle.key) || count + more <= MOST_WALKERS) {
+        meets.set(circle, allOf(one));
+        count += more;
+        coming += more;
+      } else if (coming + kept + more <= most + mostYield) kept += more;
     }
-    return chosen;
+    const goHome = new Set(this.walks.filter((walk) => walk.isOver));
+    // Those who are still far from home make no room before the evening is over.
+    const isSoonIn = (walk: Walk): boolean => !stays(walk) && metersHome(walk, seconds) < SOON_IN;
+    const left = this.walks.filter((walk) => !isSoonIn(walk));
+    let lacks = coming + kept + rare + countOf(left) - MOST_WALKERS;
+    for (const { walk } of kept > 0 ? canYield : []) {
+      if (lacks <= 0) break;
+      goHome.add(walk);
+      lacks -= walk.figures.length;
+    }
+    const going = new Set(
+      [...goHome].flatMap(({ figures }) => figures.map(({ person }) => person)),
+    );
+    return {
+      ...{ meets, kept },
+      yields: ({ errand: { kind, people } }) =>
+        kept > 0 && kind === 'work' && people.some((person) => going.has(person)),
+    };
   }
 
   /** Lets a new group come out of a door, or puts it somewhere along its way. */
@@ -770,13 +904,18 @@ export class Traffic {
     return true;
   }
 
+  /** The room that somebody has to leave free for a circle that waits until all of it can come. */
+  private keptFrom({ errand: { kind, to } }: Wanted): number {
+    return RARE.has(kind) || 'circle' in to ? 0 : this.kept;
+  }
+
   /** Lets those set out who have come in from their last errand. */
   private startPending(seconds: number): void {
     const outside = this.people;
     this.pending = this.pending.filter((one) => {
       const { people } = one.errand;
       const isIn = !people.some((person) => outside.has(person));
-      if (!isIn || this.count + people.length > MOST_WALKERS) return true;
+      if (!isIn || this.count + people.length + this.keptFrom(one) > MOST_WALKERS) return true;
       this.start(one, seconds, false, RARE.has(one.errand.kind) ? 1 : START_SECONDS);
       return false;
     });
@@ -1116,6 +1255,35 @@ interface From {
   stood?: Spot[] | null | undefined;
   /** Whether they go to the very spot that they have found before. */
   keepsSpot?: boolean;
+}
+
+/** A circle that could be seen, and how far away it is, in meters. The nearest ones come first. */
+interface Gathering extends Coming {
+  readonly away: number;
+}
+
+/** How far a walk is from home in a straight line. Whoever is behind a door is as good as there. */
+function metersHome(walk: Walk, seconds: number): number {
+  const stage = stageOf(walk, seconds);
+  const [[x, z]] = spotsOf(walk, seconds) as [Spot];
+  const [homeX, homeZ] = [walk.home.path[0]!, walk.home.path[1]!];
+  return stage === 'waiting' || stage === 'inside' ? 0 : Math.hypot(x - homeX, z - homeZ);
+}
+
+const flat = (): number => 0;
+
+/** The circles that are shown: those that are out already, and then the nearest ones. */
+function nearestOf(coming: readonly Gathering[], out: ReadonlySet<string>): Gathering[] {
+  const isOut = ({ circle }: Gathering): number => Number(out.has(circle.key));
+  let [count, inCircles] = [0, 0];
+  return [...coming]
+    .sort((a, b) => isOut(b) - isOut(a) || a.away - b.away)
+    .filter(({ people }) => {
+      if (count >= MOST_CIRCLES || inCircles + people.length > MOST_IN_CIRCLES) return false;
+      count += 1;
+      inCircles += people.length;
+      return true;
+    });
 }
 
 /** An errand whose places are known. */

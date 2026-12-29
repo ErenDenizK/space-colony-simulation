@@ -27,23 +27,52 @@ export interface Circle {
   readonly at: Outside | { readonly inside: number };
   /** From when to when, as shares of the day. */
   readonly hours: { readonly from: number; readonly to: number };
-  /** Where no star tells the hour, the one of `SHIFTS` shifts after which they meet. */
-  readonly shift: number;
+  /** Where no star tells the hour, the one of `TURNS` turns of 24 hours in which they meet. */
+  readonly turn: number;
 }
-/** All circles of a day. Those that have been there for longer come first. */
-export type CirclesOn = (day: number) => readonly Circle[];
-
-/** Shifts that people keep where no star tells the hour, so that somebody is always up. */
-const SHIFTS = 3;
+/**
+ * All circles of a day. Those that have been there for longer come first. `clock` is null where no
+ * star tells the hour. There they take turns, so there are more of them.
+ */
+export type CirclesOn = (day: number, clock: number | null) => readonly Circle[];
 
 /**
- * Whether a circle is together at this hour. Without days it is always the same hour. One shift has
- * just ended then, and whoever kept it is free.
+ * Where no star tells the hour, 24 hours have so many turns in which circles meet. The record holds
+ * no shifts, so this is invented, as are the hours of an evening.
  */
-export const isMeeting = (
-  { hours: { from, to }, shift }: Pick<Circle, 'hours' | 'shift'>,
+const TURNS = 3;
+/** They stay for so long after their turn, in days, until the next ones have come from far away. */
+const STAYS_ON = 0.2;
+
+/** Whether a circle is together at this hour of a world with days. */
+export const isEveningOf = (
+  { hours: { from, to } }: Pick<Circle, 'hours'>,
+  clock: number,
+): boolean => clock > from && clock < to;
+
+/**
+ * The circles of a day that are together at a moment, if `canCome` says that they can. `day` has its
+ * fraction. Where no star tells the hour, they take turns around the clock. If nobody can come after
+ * them, they stay for a second turn, but never for a third one: everybody goes home some time.
+ */
+export function meetingAt(
+  circles: readonly Circle[],
+  day: number,
   clock: number | null,
-): boolean => (clock === null ? shift === 0 : clock > from && clock < to);
+  canCome: (circle: Circle) => boolean,
+): readonly Circle[] {
+  if (clock !== null) return circles.filter((one) => isEveningOf(one, clock) && canCome(one));
+  const able = circles.filter(canCome);
+  const inTurn = (at: number): readonly Circle[] => {
+    const own = (count: number): readonly Circle[] =>
+      able.filter(({ turn }) => turn === ((count % TURNS) + TURNS) % TURNS);
+    const count = Math.floor(at * TURNS);
+    const now = own(count);
+    return now.length > 0 ? now : own(count - 1);
+  };
+  const now = new Set([...inTurn(day), ...inTurn(day - STAYS_ON)]);
+  return able.filter((one) => now.has(one));
+}
 
 /** As few as this show that they belong together. A smaller table has to be whole. */
 export const enoughOf = ({ members }: Pick<Circle, 'members'>): number =>
@@ -55,7 +84,7 @@ const MOST = 5;
 /**
  * In most towns, nearly everybody is in some circle. If all of them met on every evening, no window
  * would be lit. So there is one circle for so many people who live here, and nobody says anything
- * about the evenings of the others (invented).
+ * about the evenings of the others (invented). Where they take turns, as many are out at one time.
  */
 const LIVING_FOR_EACH = 30;
 /**
@@ -76,9 +105,11 @@ interface Known {
 
 /** Reads the circles of any day from who matters to whom. Each day is worked out only once. */
 export function circlesOf(state: ColonyState): CirclesOn {
-  let last: { day: number; circles: readonly Circle[] } | null = null;
-  return (day) => {
-    if (last?.day !== day) last = { day, circles: readCircles(state, day) };
+  let last: { day: number; turns: number; circles: readonly Circle[] } | null = null;
+  return (day, clock) => {
+    const turns = clock === null ? TURNS : 1;
+    if (last?.day !== day || last.turns !== turns)
+      last = { day, turns, circles: readCircles(state, day, turns) };
     return last.circles;
   };
 }
@@ -92,7 +123,7 @@ const isGrown = (person: Person, day: number): boolean =>
  * Grows circles around the oldest friendships, the oldest one first. So a new tie changes nothing
  * about those who have met for years, and somebody who is gone leaves only their own circle smaller.
  */
-function readCircles(state: ColonyState, day: number): Circle[] {
+function readCircles(state: ColonyState, day: number, turns: number): Circle[] {
   const { people } = state;
   const known = new Map<number, Map<number, Known>>();
   /** Those who do not speak to each other, by both. */
@@ -136,7 +167,7 @@ function readCircles(state: ColonyState, day: number): Circle[] {
   const taken = new Set<number>();
   const circles: Circle[] = [];
   for (const { one, other } of friends) {
-    if (circles.length * LIVING_FOR_EACH >= living) break;
+    if (circles.length * LIVING_FOR_EACH >= living * turns) break;
     if (taken.has(one) || taken.has(other)) continue;
     const members = [one, other];
     while (members.length < MOST) {
@@ -152,7 +183,7 @@ function readCircles(state: ColonyState, day: number): Circle[] {
       ...{ key, members: inOrder(members, known), host: luck.chance(0.5) ? one : other },
       at: OUTSIDE[luck.integer(0, OUTSIDE.length - 1)]!,
       hours: { from: luck.between(...BEGINS), to: luck.between(...ENDS) },
-      shift: circles.length % SHIFTS,
+      turn: circles.length % TURNS,
     });
   }
   return circles;

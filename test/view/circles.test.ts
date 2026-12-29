@@ -7,7 +7,13 @@ import { stonesOf } from '../../src/core/colony/stones.ts';
 import { quarrelOf, tiesOf } from '../../src/core/colony/ties.ts';
 import { createExperiment } from '../../src/core/experiment.ts';
 import { findPreset, PRESETS } from '../../src/core/planet/presets.ts';
-import { circlesOf, enoughOf, isMeeting, type Circle } from '../../src/view/circles.ts';
+import {
+  circlesOf,
+  enoughOf,
+  isEveningOf,
+  meetingAt,
+  type Circle,
+} from '../../src/view/circles.ts';
 import { ErrandRecord, type Errand } from '../../src/view/errands.ts';
 import { objectModel } from '../../src/view/objects/catalog.ts';
 import { Places } from '../../src/view/places.ts';
@@ -46,7 +52,8 @@ const metersFrom = (a: { x: number; z: number }, b: { x: number; z: number }): n
 
 describe.each(towns)('circles $name', (town) => {
   const { state } = town;
-  const on = circlesOf(state);
+  const circlesOn = circlesOf(state);
+  const on = (day: number): readonly Circle[] => circlesOn(day, 0.77);
 
   it('are three to five people who are grown up, speak, and mostly know each other', () => {
     let count = 0;
@@ -79,7 +86,7 @@ describe.each(towns)('circles $name', (town) => {
     let [stays, all] = [0, 0];
     for (const day of daysOf(town).toReversed()) {
       const circles = on(day);
-      expect(circlesOf(state)(day)).toEqual(circles);
+      expect(circlesOf(state)(day, 0.77)).toEqual(circles);
       const later = on(day + YEAR);
       for (const { key, members, at, hours, host } of circles) {
         all += 1;
@@ -95,23 +102,25 @@ describe.each(towns)('circles $name', (town) => {
 
   it('go on without somebody who dies, and part two who quarrel', () => {
     const day = daysOf(town).at(-2)!;
-    const circles = on(day);
-    const [{ key, members }] = circles as [Circle];
+    // Three are left of a circle of four, and they still meet.
+    const large = on(day).find(({ members: { length } }) => length > 3)!;
+    const { key, members } = large;
     const founders = key.split(' ').map(Number);
     const other = members.find((id) => !founders.includes(id))!;
     const dead = structuredClone(state);
     dead.people[other]!.end = { ...dead.people[other]!.end!, day };
-    const left = circlesOf(dead)(day).find((one) => one.key === key);
-    if (left) expect(left.members).not.toContain(other);
-    const after = circlesOf(dead)(day).flatMap((one) => one.members);
-    expect(after).not.toContain(other);
+    const after = circlesOf(dead)(day, 0.77);
+    const left = after.find((one) => one.key === key)!;
+    expect([left.at, left.hours, left.host]).toEqual([large.at, large.hours, large.host]);
+    expect(left.members.filter((id) => members.includes(id)).length).toBeGreaterThanOrEqual(3);
+    expect(after.flatMap((one) => one.members)).not.toContain(other);
 
     const angry = structuredClone(state);
     const [a, b] = [founders[0]!, other];
     const number = angry.ties.quarrels.length;
     angry.ties.quarrels.push({ a, b, since: day - 1, until: null, event: 0, over: 0 });
     for (const id of [a, b]) angry.people[id]!.quarrels.push(number);
-    for (const one of circlesOf(angry)(day))
+    for (const one of circlesOf(angry)(day, 0.77))
       expect(one.members.includes(a) && one.members.includes(b)).toBe(false);
   });
 
@@ -197,15 +206,113 @@ describe('an evening', () => {
     expect(count).toBeGreaterThan(daysOf(town).length);
   });
 
-  it('begins and ends with the hours of a circle, and never where no star tells the hour', () => {
-    const circle = { hours: { from: 0.67, to: 0.88 }, shift: 0 };
-    expect([0.6, 0.68, 0.77, 0.87, 0.9].map((clock) => isMeeting(circle, clock))).toEqual([
+  it('begins and ends with the hours of a circle', () => {
+    const circle = { hours: { from: 0.67, to: 0.88 } };
+    expect([0.6, 0.68, 0.77, 0.87, 0.9].map((clock) => isEveningOf(circle, clock))).toEqual([
       ...[false, true, true, true, false],
     ]);
-    expect(isMeeting(circle, null)).toBe(true);
-    let some = 0;
-    for (const day of daysOf(town)) if (together(day, null).length > 0) some += 1;
-    expect(some / daysOf(town).length).toBeGreaterThan(0.8);
+  });
+
+  it('names only those who come, and nobody who is needed elsewhere', () => {
+    const firstName = (id: number): string => land.people[id]!.name.split(' ')[0]!;
+    let missing = 0;
+    for (let day = 700; day < land.clock.day; day += 97) {
+      const { errands } = record.on(day, 0.77);
+      const elsewhere = new Set(
+        errands.filter(({ kind }) => kind !== 'together').flatMap(({ people }) => people),
+      );
+      for (const errand of errands) {
+        if (!('circle' in errand.to)) continue;
+        const { circle } = errand.to;
+        const together = errands.filter(({ to }) => 'circle' in to && to.circle === circle);
+        const all = together.flatMap(({ people }) => people);
+        expect([...errand.comers!].sort()).toEqual([...all].sort());
+        const absent = circle.members.filter((id) => !all.includes(id));
+        for (const id of absent) expect(elsewhere.has(id)).toBe(true);
+        missing += absent.length;
+        const [person] = errand.people as [number];
+        for (const homeward of [false, true]) {
+          const { text } = answerTo(land, { kind: 'walker', person, errand, homeward }, day)!;
+          // Two people may have the same first name.
+          for (const id of absent)
+            if (!all.some((other) => firstName(other) === firstName(id)))
+              expect(text).not.toContain(firstName(id));
+          for (const id of all) expect(text).toContain(firstName(id));
+        }
+      }
+    }
+    expect(missing).toBeGreaterThan(10);
+  });
+
+  it('leaves everybody their usual errands whose circle is not seen', () => {
+    const none = new ErrandRecord(land, stones, () => []);
+    let [others, some] = [0, 0];
+    for (const day of daysOf(town)) {
+      const seen = record.on(day, 0.77, 1, new Set(), (coming) => {
+        others += coming.length - 1;
+        return new Set(coming.slice(0, 1).map(({ circle }) => circle));
+      });
+      some += seen.errands.filter(({ kind }) => kind === 'together').length;
+      const left = record.on(day, 0.77, 1, new Set(), () => new Set());
+      const usual = none.on(day, 0.77);
+      expect(left.errands).toEqual(usual.errands);
+      expect(left.idle).toEqual(usual.idle);
+    }
+    expect(others).toBeGreaterThan(10);
+    expect(some).toBeGreaterThan(10);
+  });
+});
+
+describe.each([
+  { world: 'trappist-1e', seed: 1 },
+  { world: 'trappist-1e', seed: 3 },
+  { world: 'starless', seed: 5 },
+])('where no star tells the hour, on $world $seed', ({ world, seed }) => {
+  const { state } = runColony(createExperiment(findPreset(world), seed, {}, 60));
+  const record = new ErrandRecord(state, stonesOf(state));
+  const circlesOn = circlesOf(state);
+  const HOURS = 24;
+
+  it('is somebody together at nearly any time, and nobody without end', () => {
+    let [asked, empty, longest] = [0, 0, 0];
+    for (let start = 1200; start + 4 < state.clock.day; start += 501) {
+      const since = new Map<number, number>();
+      for (let hour = 0; hour < 4 * HOURS; hour += 1) {
+        const day = start + hour / HOURS;
+        const out = new Set(
+          record
+            .on(day, null)
+            .errands.filter(({ kind }) => kind === 'together')
+            .flatMap(({ people }) => people),
+        );
+        for (const id of since.keys()) if (!out.has(id)) since.delete(id);
+        for (const id of out) {
+          if (!since.has(id)) since.set(id, day);
+          longest = Math.max(longest, day - since.get(id)!);
+        }
+        if (circlesOn(day, null).length < 3) continue;
+        asked += 1;
+        if (out.size === 0) empty += 1;
+      }
+    }
+    expect(asked).toBeGreaterThan(500);
+    expect(longest).toBeGreaterThan(0.3);
+    expect(longest).toBeLessThan(0.95);
+    expect(empty / asked).toBeLessThan(0.02);
+  });
+
+  it('do circles take turns, and stay until the next ones have come', () => {
+    const turns = [0, 1, 2].map((turn) => ({ turn }) as Circle);
+    const at = (day: number, able = turns): number[] =>
+      meetingAt(turns, day, null, (one) => able.includes(one)).map(({ turn }) => turn);
+    expect([5.2, 5.4, 5.6, 5.7, 5.9, 6.05].map((day) => at(day))).toEqual([
+      ...[[0], [0, 1], [1], [1, 2], [2], [0, 2]],
+    ]);
+    // Somebody whom nobody follows stays for one more turn, and then goes home.
+    const [first] = turns as [Circle];
+    expect([5.2, 5.5, 5.7, 5.9, 6.05].map((day) => at(day, [first]))).toEqual([
+      ...[[0], [0], [0], [], [0]],
+    ]);
   });
 });
 
@@ -221,7 +328,7 @@ function invented(day: number, count: number, at: Circle['at'], outOf?: number):
     .map(([id]) => id);
   expect(members).toHaveLength(count);
   const hours = { from: 0.67, to: 0.88 };
-  return { key: `invented ${count}`, members, host: members[0]!, at, hours, shift: 0 };
+  return { key: `invented ${count}`, members, host: members[0]!, at, hours, turn: 0 };
 }
 
 /** Plays what the record says about invented circles. `at` plans anew, and then looks. */
@@ -377,7 +484,7 @@ describe('a circle of any size', () => {
     const days = [8000, 10_000, 12_000, 14_000, 16_000];
     let shown = 0;
     for (const one of days) {
-      const { planAt, look } = evening(circlesOf(land)(one), one);
+      const { planAt, look } = evening(circlesOf(land)(one, 0.77), one);
       planAt(0.77, 100, true);
       const byCircle = new Map<string, number>();
       for (const { errand } of look(100)) {
@@ -390,7 +497,7 @@ describe('a circle of any size', () => {
     expect(shown).toBeGreaterThan(days.length);
 
     const day = 12_000;
-    const all = circlesOf(land)(day);
+    const all = circlesOf(land)(day, 0.77);
     const { homes } = evening(all, day);
     // Now others who come first leave room for two people only, so no circle comes.
     const members = new Set(all.flatMap((circle) => circle.members));
@@ -407,11 +514,45 @@ describe('a circle of any size', () => {
     expect(full.look(100).filter(({ errand }) => errand?.kind === 'together')).toEqual([]);
   });
 
+  it('gets room in a full town, where those at work go home for it', () => {
+    const one = 12_000;
+    const circle = invented(one, 5, 'square');
+    const bench = land.structures.find(
+      ({ kind, id }) => kind === 'workshop' && statusAt(land.structures[id]!, one) === 'working',
+    )!.id;
+    const { homes } = evening([], one);
+    const crowd = [...homes]
+      .filter(([id, home]) => home >= 0 && !circle.members.includes(id))
+      .slice(0, MOST_WALKERS)
+      .map(([id, home]): Errand => ({
+        ...{ kind: 'work', people: [id], home, to: { structure: bench } },
+      }));
+    expect(crowd).toHaveLength(MOST_WALKERS);
+    const { planAt, look, traffic } = evening([circle], one, crowd);
+    planAt(0.6, 0, true);
+    expect(traffic.people.size).toBe(MOST_WALKERS);
+    let [begun, whole] = [Infinity, Infinity];
+    for (let seconds = 0.1; seconds < 240; seconds += 0.1) {
+      if (Math.round(seconds * 10) % 40 === 0) planAt(0.77, seconds);
+      const out = look(seconds);
+      expect(traffic.people.size).toBeLessThanOrEqual(MOST_WALKERS);
+      const members = out.filter(({ errand }) => errand?.kind === 'together');
+      if (members.length === 5) begun = Math.min(begun, seconds);
+      if (members.length === 5 && members.every(({ there }) => there)) {
+        whole = seconds;
+        break;
+      }
+    }
+    // One of them has a long way.
+    expect(begun).toBeLessThan(60);
+    expect(whole).toBeLessThan(200);
+  });
+
   it('leaves no couple on the square in a wall because of its seats', () => {
     let couples = 0;
     const { places } = towns[0];
     for (const one of daysOf(towns[0]).filter((_, i) => i > 3)) {
-      const circles = circlesOf(land)(one);
+      const circles = circlesOf(land)(one, 0.77);
       const { homes } = evening(circles, one);
       const members = new Set(circles.flatMap((circle) => circle.members));
       const pairs = [...homes]
@@ -442,7 +583,7 @@ describe('a circle of any size', () => {
       const errand: Errand = { kind: 'together', people: [person], home: 0, to: { circle } };
       return answerTo(land, { kind: 'walker', person, errand, homeward }, day)!.text;
     };
-    const [circle] = circlesOf(land)(day) as [Circle];
+    const [circle] = circlesOf(land)(day, 0.77) as [Circle];
     const text = told(circle, false);
     const [first, ...others] = circle.members.map((id) => land.people[id]!.name);
     expect(text.startsWith(`${first}, `)).toBe(true);
