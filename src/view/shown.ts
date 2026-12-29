@@ -1544,6 +1544,7 @@ export class ShownColony {
   /** Turns only the rotors, for an eye from which people are too small to be seen. */
   spin(walked: number): boolean {
     if (this.rotors.length === 0) return false;
+    this.town.livingSeconds = walked;
     this.town.act(new Map(turned(this.spinning.at(this.rotors, walked), walked)), false);
     return true;
   }
@@ -1724,6 +1725,7 @@ export class ShownColony {
   private move(walked: number, shadows: boolean, anew = false): void {
     this.walkedTo = walked;
     const { lookout, aloft } = this.plan;
+    this.town.livingSeconds = walked;
     this.town.act(
       new Map([
         ...this.traffic.doorsAt(walked),

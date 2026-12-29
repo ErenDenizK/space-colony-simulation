@@ -56,6 +56,7 @@ import { CRATES } from './objects/homes.ts';
 import { meshesOnTheWay, type Arrival } from './objects/library.ts';
 import { MAX_LAMPS, type ObjectModel, type Opening } from './objects/model.ts';
 import type { Movement } from './objects/motions.ts';
+import { livingMoves } from './living.tmp.ts';
 import type { WornPath } from './paths.ts';
 import { ownerOrSpot } from './names.ts';
 import { Streets } from './streets.ts';
@@ -332,6 +333,7 @@ export class Town {
   private marks: number[] = [];
   private aprons: number[] = [];
   /** How buildings move, by their row. */
+  livingSeconds = 0;
   private acts: ReadonlyMap<number, Movement> = new Map();
   /** The number of each row among the copies. */
   private copyOf = new Map<number, number>();
@@ -850,6 +852,7 @@ export class Town {
    */
   act(acts: ReadonlyMap<number, Movement>, shadows = true): void {
     const before = this.acts;
+    acts = new Map([...acts, ...livingMoves(this.placements, this.livingSeconds)]);
     this.acts = acts;
     if (this.copiesStale) return;
     for (const row of new Set([...before.keys(), ...acts.keys()])) {
