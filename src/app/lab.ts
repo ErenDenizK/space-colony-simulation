@@ -74,6 +74,10 @@ interface LabRequest {
 }
 
 export interface LabShot {
+  /** Knobs of a sketch. */
+  tune?: number[];
+  /** Pictures over which the time of one is taken. */
+  loops?: number;
   /**
    * The first picture of this planet, as the page opens with it, but of this part of the view: how far it
    * reaches from the middle of the lens, as tangents. Needs `empty` in the call of `load`.
@@ -401,6 +405,7 @@ export const lab = {
     }
   },
   shoot(shot: LabShot): Record<string, unknown> {
+    (globalThis as { tune?: number[] | undefined }).tune = shot.tune;
     if (!view || !planet) throw new Error('Load a planet first.');
     const facts = derivePlanet(planet.parameters);
     const clock = shot.lives
@@ -551,6 +556,15 @@ export const lab = {
     view.render(aspect, pose);
     const gl = view.stage.renderer.getContext();
     gl.finish();
+    const took: number[] = [];
+    const dot = new Uint8Array(4);
+    for (let i = 0; i < (shot.loops ?? 0); i += 1) {
+      const from = performance.now();
+      view.render(aspect, pose);
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, dot);
+      took.push(performance.now() - from);
+    }
+    took.sort((a, b) => a - b);
     const own = view.pose(aspect);
     const textures = view.stage.mostTextures();
     if (textures > 16) console.error(`A program reads ${textures} textures. Many cards allow 16.`);
@@ -558,6 +572,7 @@ export const lab = {
     if (broken > 0) console.error(`${broken} pixels are darker than black or not a number.`);
     return {
       ms: Math.round(performance.now() - t0),
+      each: took.length ? +took[took.length >> 1]!.toFixed(2) : undefined,
       eye: own ? own.position.toArray().map(Math.round) : null,
       ...(shot.first && own && { lens: { fieldOfView: own.fieldOfView, shift: own.shift } }),
       ...(own?.hand && { hand: `${view.camera.at.scale}, ${own.hand.size.toFixed(1)} m` }),
