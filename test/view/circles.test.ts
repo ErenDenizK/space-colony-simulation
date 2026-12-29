@@ -4,14 +4,16 @@ import { describe, expect, it } from 'vitest';
 import { answerTo } from '../../src/app/answers.ts';
 import { runColony } from '../../src/core/colony/engine.ts';
 import { stonesOf } from '../../src/core/colony/stones.ts';
-import { quarrelOf, tiesOf } from '../../src/core/colony/ties.ts';
+import { quarrelOf } from '../../src/core/colony/ties.ts';
 import { createExperiment } from '../../src/core/experiment.ts';
 import { findPreset, PRESETS } from '../../src/core/planet/presets.ts';
 import {
   circlesOf,
   enoughOf,
+  GAP_DAYS,
   isEveningOf,
   meetingAt,
+  stillIn,
   type Circle,
 } from '../../src/view/circles.ts';
 import { ErrandRecord, type Errand } from '../../src/view/errands.ts';
@@ -63,7 +65,8 @@ describe.each(towns)('circles $name', (town) => {
       const all = circles.flatMap(({ members }) => members);
       expect(new Set(all).size).toBe(all.length);
       expect(new Set(circles.map(({ key }) => key)).size).toBe(circles.length);
-      for (const { members, host } of circles) {
+      const bondOf = bondsOn(state, day);
+      for (const { members, missing = [], host } of circles) {
         expect(members.length).toBeGreaterThanOrEqual(3);
         expect(members.length).toBeLessThanOrEqual(5);
         expect(members).toContain(host);
@@ -71,10 +74,15 @@ describe.each(towns)('circles $name', (town) => {
           const { bornDay, arrivedDay, end } = state.people[id]!;
           expect(day - bornDay).toBeGreaterThanOrEqual(GROWN * YEAR);
           expect(arrivedDay).toBeLessThanOrEqual(day);
-          expect(!end || end.day > day).toBe(true);
+          // Whoever is gone leaves a gap for a while. See `empty-place.test.ts`.
+          const isGone = !!end && end.day <= day;
+          expect(isGone).toBe(missing.includes(id));
+          if (isGone) expect(day - end.day).toBeLessThan(GAP_DAYS);
           const others = members.filter((other) => other !== id);
           for (const other of others) expect(quarrelOf(state, id, other, day)).toBeFalsy();
-          const known = tiesOf(state, id, day).filter(({ person }) => others.includes(person));
+          const known = others.filter(
+            (other) => !['stranger', 'silent'].includes(bondOf(id, other).kind),
+          );
           expect(known.length * 2).toBeGreaterThanOrEqual(others.length);
         }
       }
@@ -112,8 +120,11 @@ describe.each(towns)('circles $name', (town) => {
     const after = circlesOf(dead)(day, 0.77);
     const left = after.find((one) => one.key === key)!;
     expect([left.at, left.hours, left.host]).toEqual([large.at, large.hours, large.host]);
-    expect(left.members.filter((id) => members.includes(id)).length).toBeGreaterThanOrEqual(3);
-    expect(after.flatMap((one) => one.members)).not.toContain(other);
+    expect(stillIn(left).filter((id) => members.includes(id)).length).toBeGreaterThanOrEqual(3);
+    expect(after.flatMap(stillIn)).not.toContain(other);
+    // Later, nobody leaves a place free any more.
+    const later = circlesOf(dead)(day + GAP_DAYS + 1, 0.77);
+    expect(later.flatMap((one) => one.members)).not.toContain(other);
 
     const angry = structuredClone(state);
     const [a, b] = [founders[0]!, other];
@@ -227,7 +238,7 @@ describe('an evening', () => {
         const together = errands.filter(({ to }) => 'circle' in to && to.circle === circle);
         const all = together.flatMap(({ people }) => people);
         expect([...errand.comers!].sort()).toEqual([...all].sort());
-        const absent = circle.members.filter((id) => !all.includes(id));
+        const absent = stillIn(circle).filter((id) => !all.includes(id));
         for (const id of absent) expect(elsewhere.has(id)).toBe(true);
         missing += absent.length;
         const [person] = errand.people as [number];
@@ -486,12 +497,13 @@ describe('a circle of any size', () => {
     for (const one of days) {
       const { planAt, look } = evening(circlesOf(land)(one, 0.77), one);
       planAt(0.77, 100, true);
-      const byCircle = new Map<string, number>();
+      const byCircle = new Map<Circle, number>();
       for (const { errand } of look(100)) {
         const { circle } = errand!.to as { circle: Circle };
-        byCircle.set(circle.key, (byCircle.get(circle.key) ?? 0) + 1);
+        byCircle.set(circle, (byCircle.get(circle) ?? 0) + 1);
       }
-      for (const count of byCircle.values()) expect(count).toBeGreaterThanOrEqual(3);
+      for (const [circle, count] of byCircle)
+        expect(count).toBeGreaterThanOrEqual(circle.missing ? enoughOf(circle) : 3);
       shown += byCircle.size;
     }
     expect(shown).toBeGreaterThan(days.length);

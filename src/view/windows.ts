@@ -41,6 +41,9 @@ export const HOME_LAMPS = 5;
 /** Share of the power for the homes at which their entrance lamps are off, and the rooms still lit. */
 const ENTRANCES_OFF = 0.7;
 
+/** The ship in which people live until they have a house, where otherwise a house is named. */
+export const ABOARD = -1;
+
 /** One person's stay in one room. */
 export interface Stay {
   person: number;

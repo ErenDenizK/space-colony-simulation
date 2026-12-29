@@ -163,6 +163,10 @@ class Squares<T> {
 /** Nothing looks farther than this for what is near it, in meters. */
 const REACH = 7;
 
+/** Before whose door a circle meets that meets before a door. */
+const houseOf = ({ host, house }: Circle, homes: ReadonlyMap<number, number>): number | null =>
+  homes.get(host) ?? house ?? null;
+
 /** The arc of a circle around the place at which all look, which is open ahead. */
 export function arcOf(
   { members }: Pick<Circle, 'members'>,
@@ -228,7 +232,7 @@ export class Meetings {
           circle.key,
           at,
           circle.host,
-          homes.get(circle.host),
+          houseOf(circle, homes),
           ...circle.members,
           arc.radius,
           ...turns,
@@ -320,7 +324,7 @@ export class Meetings {
   ): readonly Candidate[] {
     const { plan, yard, pathFrom } = this.grounds;
     const wide = Math.ceil(radius * 10) / 10;
-    const house = at === 'door' ? (homes.get(circle.host) ?? null) : null;
+    const house = at === 'door' ? houseOf(circle, homes) : null;
     const key = `${at} ${house} ${wide} ${circle.key}`;
     const known = this.free.get(key);
     if (known) return known;

@@ -79,24 +79,31 @@ export function apartAt(stance: Stance, bond: Bond): number {
   return stance === 'stone' ? Math.min(apartBy(bond), AT_STONE) : apartBy(bond);
 }
 
-/** Finds what people are to each other on one day. Each of them is looked up only once. */
+/**
+ * Finds what people are to each other on one day. Each of them is looked up only once. Whoever has
+ * died or left is to the others what they were on their last day, so the place that they leave free
+ * is as wide as they were close.
+ */
 export function bondsOn(state: ColonyState, day: number): BondOf {
-  const known = new Map<number, Map<number, Tie>>();
-  const tiesFor = (person: number): Map<number, Tie> => {
-    let ties = known.get(person);
+  const known = new Map<string, Map<number, Tie>>();
+  const tiesFor = (person: number, on: number): Map<number, Tie> => {
+    const key = `${person} ${on}`;
+    let ties = known.get(key);
     if (!ties)
-      known.set(
-        person,
-        (ties = new Map(tiesOf(state, person, day).map((tie) => [tie.person, tie]))),
-      );
+      known.set(key, (ties = new Map(tiesOf(state, person, on).map((tie) => [tie.person, tie]))));
     return ties;
   };
-  const isSmall = (person: number): boolean =>
-    day - state.people[person]!.bornDay < SMALL * DAYS_PER_YEAR;
+  const lastDayOf = (person: number): number => {
+    const { end } = state.people[person]!;
+    return end && end.day <= day ? end.day - 1 : day;
+  };
   return (one, other) => {
-    const tie = tiesFor(one).get(other);
+    const on = Math.min(lastDayOf(one), lastDayOf(other));
+    const isSmall = (person: number): boolean =>
+      on - state.people[person]!.bornDay < SMALL * DAYS_PER_YEAR;
+    const tie = tiesFor(one, on).get(other);
     // Two may stop speaking who were never close.
-    if (!tie) return quarrelOf(state, one, other, day) ? SILENT : STRANGERS;
+    if (!tie) return quarrelOf(state, one, other, on) ? SILENT : STRANGERS;
     const { relation, strength, speaking } = tie;
     if (!speaking) return SILENT;
     if (relation === 'partner' || relation === 'friend') return { kind: relation, strength };
