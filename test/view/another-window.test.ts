@@ -64,6 +64,8 @@ const LONGEST = 15;
 /** What a visitor sees who asks for another window many times. */
 interface Turn {
   house: number;
+  /** The homes with a lit window that they had not been to yet in this round through the town. */
+  unseen: readonly number[];
   seconds: number;
   /** The fastest that the look turned, in radians per second. */
   turning: number;
@@ -132,7 +134,22 @@ function turnsOf(
         hill * smoothstep(far(first!, farthest) / 3, 0, Math.hypot(atX - x, atZ - z)),
     );
   }
+  const lit = (): number[] =>
+    colony!.plan.placements.flatMap(({ structure }) =>
+      structure !== null && colony!.hasNew(new Set(), (house) => house === structure)
+        ? [structure]
+        : [],
+    );
+  const seen = new Set<number>();
   return Array.from({ length: count }, () => {
+    seen.add(colony!.house!);
+    let unseen = lit().filter((house) => !seen.has(house));
+    if (unseen.length === 0) {
+      // Whoever has seen every home starts over.
+      seen.clear();
+      seen.add(colony!.house!);
+      unseen = lit().filter((house) => !seen.has(house));
+    }
     if (hill > 0) {
       for (const { structure } of homes) visited.add(structure!);
       visited.delete((colony!.house === first!.structure ? farthest : first!).structure!);
@@ -158,7 +175,7 @@ function turnsOf(
       if (turn.answered === 0 && position.distanceTo(from) > 0.02) turn.answered = turn.seconds;
       [before, lifted, last] = [look, lift, position];
     } while (view.isTurning && turn.seconds < LONGEST);
-    return { ...turn, house: colony!.house! };
+    return { ...turn, unseen, house: colony!.house! };
   });
 }
 
@@ -252,7 +269,9 @@ describe('a turn to another window', () => {
   }, 240_000);
 
   it('always leads to a home that the visitor has not seen, while there is one', () => {
-    expect(new Set(streets!.map(({ house }) => house)).size).toBeGreaterThan(10);
+    // How many windows are lit depends on who is out, so the first round tells how long it is.
+    expect(streets![0]!.unseen.length).toBeGreaterThan(7);
+    for (const { house, unseen } of streets!) expect(unseen).toContain(house);
     streets!.forEach(({ house }, i) => expect(house).not.toBe(streets![i - 1]?.house));
   });
 
