@@ -240,3 +240,58 @@ describe('whoever is followed', () => {
     }
   }, 120_000);
 });
+
+describe('an evening that does not end', () => {
+  /** Lets some seconds pass at a pace and an hour of its own. */
+  const pass = (
+    living: Living,
+    seconds: number,
+    momentAt: (share: number) => { day: number; clock: number },
+    { playing = false, look = (): void => undefined } = {},
+  ): void => {
+    const count = Math.round(seconds / PICTURE_SECONDS);
+    for (let i = 1; i <= count; i += 1) {
+      living.passed += PICTURE_SECONDS;
+      const { day, clock } = momentAt(i / count);
+      living.colony.moveTo(day, clock, living.passed, playing);
+      living.colony.appear(true, {
+        ...{ walked: living.passed, seen: true, exact: false, playing, calm: false },
+      });
+      living.colony.walk(living.passed, true);
+      look();
+    }
+  };
+  it('keeps the lamp of the watched room lit while time plays slowly', () => {
+    const { dayHours } = place.facts.site;
+    for (const house of [48, 12, 50]) {
+      const living = new Living(place, state, START, 1 / 86_400);
+      living.skipTo(0.655);
+      goTo(living, house);
+      const { colony } = living;
+      const { resident } = colony;
+      colony.follow(resident);
+      colony.host = resident;
+      const { day, clock } = living;
+      const evening = 0.24;
+      let [dark, isOut] = [0, 0];
+      pass(
+        living,
+        150,
+        (share) => ({
+          day: day + (share * evening * dayHours) / 24,
+          clock: clock + share * evening,
+        }),
+        {
+          playing: true,
+          look: () => {
+            if (outside(living, resident!)) isOut += 1;
+            if (living.inRoom(house).length > 0 && lampOf(living) < 0.05) dark += 1;
+          },
+        },
+      );
+      expect(isOut, `house ${house}`).toBeGreaterThan(100);
+      // It is dark for a moment whenever the people in the room change.
+      expect(dark * PICTURE_SECONDS, `house ${house}`).toBeLessThan(5);
+    }
+  }, 240_000);
+});

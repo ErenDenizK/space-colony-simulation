@@ -297,6 +297,8 @@ export class ShownColony {
   private readonly atHome = new AtHome();
   /** By house, who stays there so that the room does not become empty. */
   private keepers: ReadonlyMap<number, number> = new Map();
+  /** Whether so many days pass between two plans that each evening is another one. */
+  private isFlight = false;
   /** Those who had left home in the last picture, or null if that has nothing to do with this one. */
   private gone: ReadonlyMap<number, Gone> | null = null;
   /** By house, who has the lamp at the front while its owner is not there. */
@@ -1246,7 +1248,7 @@ export class ShownColony {
    */
   private findStandIns(away: ReadonlySet<number>): ReadonlyMap<number, Stay> {
     const found = new Map<number, Stay>();
-    if (this.isPlaying) return found;
+    if (this.isPlaying && this.isFlight) return found;
     const { leaving, plan, house, standIns } = this;
     const left = leaving && plan.placements[leaving.placement]!.structure;
     for (const one of new Set([house, left])) {
@@ -1279,7 +1281,7 @@ export class ShownColony {
   private noteArrivals(): void {
     const { gone: before, traffic, walkedTo } = this;
     this.gone = traffic.gone(walkedTo);
-    if (!before || !this.watched.closeUp || this.isPlaying) return;
+    if (!before || !this.watched.closeUp || this.isFlight) return;
     for (const { person } of this.residentsOf(this.house)) {
       const was = before.get(person);
       if (was?.homeward && !this.gone.has(person)) this.atHome.comes(person, was.errand.kind);
@@ -1460,6 +1462,7 @@ export class ShownColony {
       this.movingOut.jump();
     }
     const fast = playing && planned !== null && Math.abs(day - planned.day) > FAST_DAYS;
+    this.isFlight = fast;
     const { dayHours } = this.place.facts.site;
     this.atHome.begin(fast ? null : nightOf(day, hour, dayHours, TURNS));
     const gone: ReadonlyMap<number, Gone> = anew ? new Map() : this.traffic.gone(walked);
