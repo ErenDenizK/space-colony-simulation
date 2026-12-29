@@ -1272,9 +1272,17 @@ export class ShownColony {
     return `${house} ${out.join()} ${guests.get(house)?.join() ?? ''}`;
   }
 
-  /** What somebody has left home for, or null while they are at home or years fly by. */
-  goneOut(person: number): Gone | null {
-    return this.traffic.gone(this.walkedTo).get(person) ?? null;
+  /**
+   * Whether somebody has left home, for an errand or for the bench, and if they are on the way back.
+   * Null while they are at home or years fly by.
+   */
+  goneOut(person: number): Pick<Gone, 'homeward'> | null {
+    if (this.isFlight) return null;
+    const gone = this.traffic.gone(this.walkedTo).get(person);
+    if (gone) return gone;
+    if (!this.atBench.some((one) => one.person === person)) return null;
+    // The visit to the bench knows the last steps to it and away from it.
+    return { homeward: this.outside.some((one) => one.person === person && one.homeward) };
   }
 
   /** Notes who of the watched house has just gone in at the door. */

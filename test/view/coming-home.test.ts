@@ -8,6 +8,7 @@ import { stonesOf } from '../../src/core/colony/stones.ts';
 import { DAYS_PER_YEAR } from '../../src/core/colony/types.ts';
 import { createExperiment } from '../../src/core/experiment.ts';
 import { PRESETS } from '../../src/core/planet/presets.ts';
+import type { BenchVisit } from '../../src/view/bench-visit.ts';
 import { passageOf } from '../../src/view/doors.ts';
 import { ErrandRecord } from '../../src/view/errands.ts';
 import { MAX_LAMPS } from '../../src/view/objects/model.ts';
@@ -294,4 +295,25 @@ describe('an evening that does not end', () => {
       expect(dark * PICTURE_SECONDS, `house ${house}`).toBeLessThan(5);
     }
   }, 240_000);
+});
+
+describe('whoever sits on the bench', () => {
+  it('is out for the page as well', () => {
+    const living = new Living(place, state, START, 1 / 86_400);
+    const { colony } = living;
+    living.skipTo(0.77);
+    goTo(living, 23);
+    colony.follow(22);
+    colony.host = 22;
+    const { visit } = colony as unknown as { visit: BenchVisit };
+    let seated = 0;
+    living.watch(60, () => {
+      const isSeated = visit.seated.some(({ person }) => person === 22);
+      if (!isSeated) return;
+      seated += 1;
+      expect(living.inRoom(23)).not.toContain(22);
+      expect(colony.goneOut(22)).toEqual({ homeward: false });
+    });
+    expect(seated).toBeGreaterThan(0);
+  }, 120_000);
 });

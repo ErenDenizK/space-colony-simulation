@@ -645,8 +645,8 @@ export class ColonyView {
     return camera.isAtRest && this.isAtWindow && camera.at.size <= SEES_HOMES;
   }
 
-  /** What somebody has left home for just now, or null. See `ShownColony.goneOut`. */
-  goneOut(person: number): Gone | null {
+  /** Whether somebody has left home, or null. See `ShownColony.goneOut`. */
+  goneOut(person: number): Pick<Gone, 'homeward'> | null {
     return this.colonies[0]?.goneOut(person) ?? null;
   }
 
