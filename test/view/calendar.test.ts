@@ -72,6 +72,11 @@ describe('a step of the calendar', () => {
     // One picture before the errors, so that it is known what is open and who is outside.
     living.watch(20);
     const { told } = living;
+    // Doors that are all shut look the same as those of others, so somebody has to stand in one.
+    const isOpen = (): boolean =>
+      [...told.acts.values()].some((act) => 'share' in act && act.share > 0.5);
+    for (let i = 0; i < 60 && !isOpen(); i += 1) living.watch(1);
+    expect(isOpen()).toBe(true);
     const { placements, growth, acts, moving, wear, lights, settling } = told;
     const first = growth.findIndex(
       (share, row) => share === 1 && placements[row]!.kind === 'house',

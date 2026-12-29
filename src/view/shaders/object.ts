@@ -244,7 +244,7 @@ ${SETTLED_MAP}
 #endif
 /**
  * The cloth of a suit in its dye. Canvas is the only thing on it that is light and a little yellow.
- * \`luck\` tells who wears it: one in four prefers the other dye, and no two are equally faded.
+ * \`luck\` tells who wears it: one household in four prefers the other dye, and its suits are faded alike.
  */
 vec3 dyed(vec3 paint, float luck) {
   float yellow = paint.b / max(paint.r, 1e-3);

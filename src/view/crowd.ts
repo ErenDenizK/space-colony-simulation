@@ -27,6 +27,8 @@ export interface Body {
   leadsAround?: (thing: Body) => boolean;
   /** Whether they are on open ground and on their way, so that they can give way. */
   isFree: boolean;
+  /** Meters to the place where they stop. Nobody goes around somebody who stands beyond it. */
+  stopsIn?: number;
   /**
    * The line in which they stand, and their ticket. Whoever has a higher one waits behind them, and
    * everybody else walks around. See `doorways.ts`.
@@ -46,6 +48,8 @@ export interface Advice {
   inFile: boolean;
   /** Whether they have to go around something wide. */
   isWide: boolean;
+  /** The sides on which a thing stands that only their own way leads around, so they keep to it. */
+  isShut?: { left?: boolean; right?: boolean };
 }
 
 /** People see each other from this far away, in meters. */
@@ -54,6 +58,8 @@ const SEES = 6;
 const SEES_CART = 10;
 /** Between the middles of two bodies who pass each other, in meters. */
 const PASSES = 0.8;
+/** From the middle of a cart to whoever walks past its end, in meters. */
+const CART_REACHES = 1.9;
 /** Between two who walk one behind the other, in meters. */
 const FOLLOWS = 1.15;
 /** Two who walk beside each other this far apart are in nobody's way, in meters. */
@@ -85,16 +91,22 @@ export function makeRoom(bodies: readonly Body[]): Advice[] {
       const [dx, dz] = [other.x - one.x, other.z - one.z];
       const sees = other.wide && other.speed > STANDS ? SEES_CART : SEES;
       if (Math.abs(dx) > sees || Math.abs(dz) > sees) return;
-      if (other.isThing && one.leadsAround?.(other)) return;
       const ahead = dx * sin + dz * cos;
       // Positive to the right of whoever looks ahead.
       const beside = dz * sin - dx * cos;
+      if (other.isThing && one.leadsAround?.(other)) {
+        // Only their own way does. Somebody else may have sent them to the side, and into it.
+        if (Math.abs(beside) < CART_REACHES && Math.abs(ahead) < 0.6 * SEES)
+          own.isShut = { ...own.isShut, [beside > 0 ? 'right' : 'left']: true };
+        return;
+      }
       const along = Math.cos(other.heading - one.heading);
       const passes = PASSES + (other.wide ?? 0);
       const isInLine = one.line !== null && one.line === other.line;
       const waits = isInLine && other.ticket < one.ticket;
-      if (other.speed < STANDS && !waits) walkAround(own, ahead, beside, passes);
-      else if (along < AGAINST && !waits) pass(own, ahead, beside, passes);
+      if (other.speed < STANDS && !waits) {
+        if (ahead - passes < (one.stopsIn ?? Infinity)) walkAround(own, ahead, beside, passes);
+      } else if (along < AGAINST && !waits) pass(own, ahead, beside, passes);
       else if (along > ALONG || waits)
         follow(own, one, {
           ...{ ahead, beside, speed: other.speed * along },

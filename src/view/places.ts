@@ -2,12 +2,18 @@
 
 import type { Stone } from '../core/colony/stones.ts';
 import { RandomStream } from '../core/random.ts';
+import type { AtRail } from './deck-ways.ts';
+import type { Circle } from './circles.ts';
 import { passageOf, type Passage } from './doors.ts';
 import { ABOARD, type Goal } from './errands.ts';
 import { ROW_METERS, SLAB_METERS } from './graves.ts';
+import { Meetings, pathOf, type Meeting, type Playground } from './meeting.ts';
 import type { ObjectKind } from './objects/catalog.ts';
+import type { Playing } from './play.ts';
 import type { Placement, SettlementPlan } from './settlement.ts';
+import type { BondOf, Stance } from './stance.ts';
 import type { Spot } from './together.ts';
+import type { Stand } from './walk.ts';
 import { Net, waysOf } from './ways.ts';
 import { spotsOf, Yards } from './yards.ts';
 
@@ -19,11 +25,27 @@ export interface Place {
   readonly key: string;
   /** x and z of every corner of the path from here to the square. */
   readonly path: ArrayLike<number>;
+  /** The same path from another spot here. Without it, the rest stays as it is. */
+  readonly pathFrom?: (x: number, z: number) => ArrayLike<number>;
   /** The door that they go through, or null where they stay outside. */
   readonly passage: Passage | null;
   /** Direction in which they look while they stand here, as an angle around y. */
   readonly heading: number;
-  /** Seconds that they spend here. */
+  /** What people do here with each other, or `work` where nothing is told. */
+  readonly stance?: Stance;
+  /** The one thing that everybody here looks at, as x and z, wherever they stand. */
+  readonly looksAt?: Spot;
+  /** Direction across which they stand in a row, where they do not look straight ahead. */
+  readonly across?: number;
+  /** Meters that are free to the left and to the right of here. Without it, there is enough. */
+  readonly room?: readonly [left: number, right: number];
+  /** The same ahead of here and behind. Without it, all stand in one row. */
+  readonly depth?: readonly [ahead: number, behind: number];
+  /** The same place on another side, for whoever finds no room here. */
+  readonly elsewhere?: Place;
+  /** Where each person stands, by person, if everybody has a place of their own here. */
+  readonly seats?: ReadonlyMap<number, Stand>;
+  /** Seconds that they spend here. It is `Infinity` where they stay until their errand is over. */
   readonly staySeconds: number;
   /** Whether they stand right there for just that long, because of what they do. See `works.ts`. */
   readonly isExact?: true;
@@ -42,6 +64,8 @@ export interface Place {
 
 /** Seconds that people spend behind a door, at a stone, at work on something, and anywhere else. */
 const STAY = { inside: 60, stone: 40, work: 60, site: 80, crates: 14, rail: 90, other: 20 };
+/** How long a child who plays stands at one spot, in seconds, and how fast they run to the next. */
+const PLAY = { least: 0.2, most: 3, pace: 1.4 };
 /** Foot and top of the stair of a ship, and a place behind its door, in the space of the ship. */
 const SHIP_STAIR = [
   [1.84, 0.1, 3.7],
@@ -56,6 +80,8 @@ const STOCKS: Partial<Record<ObjectKind, 'hold' | 'yard' | 'shelves'>> = {
 };
 /** How far in front of a slab people stand, in meters. */
 const BEFORE_STONE = 0.9;
+/** A second row of people fits between the slabs, so many meters behind the first one. */
+const SECOND_ROW = 0.85;
 /** Free ground at the edge of the field of stones, in meters. */
 const FIELD_EDGE = 3;
 /** How far from the middle of the square people stop, in meters. */
@@ -70,6 +96,14 @@ const MOST_CUT = 3;
  * nothing stands in such a corner.
  */
 const SHARP = { turn: -0.3, before: 2.8 };
+
+/**
+ * On a deck, two ways may meet a few steps past the place where somebody goes over from one to the
+ * other, and on land two ways may meet in a sharp corner. Where a way comes back like this within so
+ * many meters of itself, they leave that part out. Ways on land keep farther from every wall than
+ * that, and those on a deck have more than half as much room beside them, so nothing is in between.
+ */
+const SPIKE = { turn: -0.2, wide: 1.2 };
 
 /** Knows every place of a town. The plan of a town never changes, so each is worked out once. */
 export class Places {
@@ -86,6 +120,12 @@ export class Places {
   /** Made when somebody first sets out. */
   private net: Net | null = null;
   private readonly yards: Yards | null;
+  /** Made when circles first meet, or children first play. */
+  private meetings: Meetings | null = null;
+  /** Where the circles of the day stand, by their keys. */
+  private grounds: ReadonlyMap<string, Meeting> = new Map();
+  /** Where the children of the day play, by the keys of their groups. */
+  private playgrounds: ReadonlyMap<string, Playground> = new Map();
 
   constructor(plan: SettlementPlan, stones: readonly Stone[], height: HeightProbe) {
     this.plan = plan;
@@ -108,8 +148,117 @@ export class Places {
     }
   }
 
-  /** The place of a goal. `mends` is set for whoever works on a building from outside. */
-  of(goal: Goal, person: number, mends = false): Place | null {
+  /**
+   * Finds the ground of every circle of a day, and of the children who play on it. `homes` tells who
+   * lives in which house. Before that, none of them has a place outside.
+   */
+  gather(
+    circles: readonly Circle[],
+    homes: ReadonlyMap<number, number>,
+    bondOf: BondOf,
+    playing: readonly Playing[] = [],
+  ): void {
+    this.grounds = this.free.on(circles, homes, bondOf);
+    this.playgrounds = this.free.toPlay(playing, this.grounds);
+  }
+
+  private get free(): Meetings {
+    return (this.meetings ??= new Meetings({
+      ...{ plan: this.plan, height: this.height },
+      isTaken: (at) => this.isTaken(at),
+      pathFrom: (structure) => this.paths.get(structure)?.path ?? null,
+      yard: this.stocks.get('yard') ?? null,
+    }));
+  }
+
+  /** Whether there is room for children to play near their school. */
+  hasGround({ school }: Playing): boolean {
+    return this.free.hasPlayground(school);
+  }
+
+  /** Whether a place belongs to a building, or to a scaffold around one. */
+  isTaken(at: Spot): boolean {
+    return this.yards?.holds(at) ?? false;
+  }
+
+  /** Every place at which somebody of a circle stands on this day, whether they are there or not. */
+  get seats(): readonly Stand[] {
+    const inCircles = [...this.grounds.values()].flatMap(({ stands }) => [...stands.values()]);
+    const atPlay = [...this.playgrounds.values()].flatMap(({ spots }) =>
+      spots.map(([x, z]): Stand => ({ x, z, heading: 0 })),
+    );
+    return [...inCircles, ...atPlay];
+  }
+
+  /** One of the spots between which children run. Each begins at another one. */
+  private atPlay({ key, members }: Playing, child: number): Place | null {
+    const ground = this.playgrounds.get(key);
+    return ground ? this.spotToPlay(key, ground, members.indexOf(child), PLAY.least) : null;
+  }
+
+  private spotToPlay(
+    key: string,
+    { middle, spots, away }: Playground,
+    nth: number,
+    staySeconds: number,
+  ): Place {
+    const [x, z] = spots[nth % spots.length]!;
+    return {
+      key: `play ${key} ${nth} at ${middle.map((one) => one.toFixed(1)).join(' ')}`,
+      ...{ path: [x, z, ...away.flat()], passage: null, isExact: true, staySeconds },
+      heading: Math.atan2(middle[0] - x, middle[1] - z),
+    };
+  }
+
+  /**
+   * Where a child runs next, from the spot at which they are. Nobody else is at that spot or on the
+   * way there, as `isTaken` tells by its key. `luck` is that of this child at this moment.
+   */
+  playOn(
+    { key }: Playing,
+    at: Place,
+    isTaken: (key: string) => boolean,
+    luck: RandomStream,
+  ): Place | null {
+    const ground = this.playgrounds.get(key);
+    if (!ground) return null;
+    const next = ground.spots
+      .map((_, nth) => this.spotToPlay(key, ground, nth, luck.between(PLAY.least, PLAY.most)))
+      .filter((place) => place.key !== at.key && !isTaken(place.key));
+    const place = next[luck.integer(0, next.length - 1)];
+    // Nobody keeps to the right on open ground.
+    return place ? { ...place, pace: PLAY.pace, narrow: [Infinity, 0] } : null;
+  }
+
+  /** The place of some members of a circle, who come together. */
+  private ofCircle(circle: Circle, people: readonly number[]): Place | null {
+    const { at, key, members } = circle;
+    if (typeof at !== 'string') {
+      const place = this.of({ structure: at.inside }, people[0]!);
+      return place?.passage ? { ...place, staySeconds: Infinity } : null;
+    }
+    const ground = this.grounds.get(key);
+    if (!ground) return null;
+    const { middle, stands, rafts } = ground;
+    const path = pathOf(ground, people);
+    return {
+      // If the circle moves or its people change, everybody gets another place in it.
+      key: `circle ${key}: ${members.join(' ')} at ${middle.map((one) => one.toFixed(1)).join(' ')}`,
+      ...{ path, passage: null, stance: 'meet', seats: stands, staySeconds: Infinity },
+      heading: Math.atan2(middle[0] - path[0]!, middle[1] - path[1]!),
+      ...(rafts && { rafts }),
+    };
+  }
+
+  /** The place of a goal for some people who go there together. `mends` is set for whoever works on a building from outside. */
+  of(
+    goal: Goal,
+    person: number,
+    mends = false,
+    people: readonly number[] = [person],
+  ): Place | null {
+    if ('circle' in goal) return this.ofCircle(goal.circle, people);
+    if ('play' in goal) return this.atPlay(goal.play, person);
     // At sea, the evening and the dead lead to the same place: the rail before the open water.
     if (this.plan.rail && 'stone' in goal) return this.atRail(goal.stone);
     if (this.plan.rail && 'place' in goal && goal.place === 'square') return this.atRail(person);
@@ -150,10 +299,12 @@ export class Places {
     isThere: (row: number) => boolean,
   ): number[] {
     this.net ??= new Net(waysOf(this.plan.placements, this.plan.paths));
-    const line = this.net.between(from, to, isThere) ?? wayBetween(from, to);
-    const way = this.yards ? this.yards.lead(spotsOf(line)) : null;
+    const line = withoutSpikes(
+      spotsOf(this.net.between(from, to, isThere) ?? wayBetween(from, to)),
+    );
+    const way = this.yards ? this.yards.lead(line) : null;
     // Only towns on a survey have a gate of a yard, and all others keep the ways that they had.
-    return (way && this.plan.gate ? cutCorners(way) : way)?.flat() ?? line;
+    return (way && this.plan.gate ? cutCorners(way) : (way ?? line)).flat();
   }
 
   /**
@@ -172,8 +323,13 @@ export class Places {
     const key = `rail ${row}`;
     const known = this.known.get(key);
     if (known) return known;
-    const { path, heading, rafts } = rail[row]!;
-    const place = { key, path, passage: null, heading, staySeconds: STAY.rail, rafts };
+    const placeAt = ({ rafts, ...at }: AtRail): Place => ({
+      ...{ key, passage: null, staySeconds: STAY.rail, rafts, stance: 'rail' },
+      ...{ path: at.path, pathFrom: at.pathFrom, heading: at.heading, across: at.across },
+      room: at.room,
+    });
+    const other = rail.find(({ across }) => across !== rail[row]!.across);
+    const place = { ...placeAt(rail[row]!), ...(other && { elsewhere: placeAt(other) }) };
     this.known.set(key, place);
     return place;
   }
@@ -219,9 +375,22 @@ export class Places {
     if (!stone || !this.field) return null;
     const heading = this.plan.lookout?.heading ?? stone.heading;
     const path = amongStones(this.field.path, this.field.stones, stone, heading);
-    return { key, path, passage: null, heading: heading + Math.PI, staySeconds: STAY.stone };
+    return {
+      ...{ key, path, passage: null, heading: heading + Math.PI, staySeconds: STAY.stone },
+      ...{ stance: 'stone', looksAt: [stone.x, stone.z], depth: [0, SECOND_ROW] },
+    };
   }
 }
+
+/**
+ * The same place for a group that stands at another spot of it, because others have taken the usual
+ * one. The path begins there, so that they walk to where they stand instead of gliding there.
+ */
+export const movedTo = (place: Place, [x, z]: Spot): Place => ({
+  ...place,
+  // Nobody walks to the usual spot first. They leave the path at the corner before it.
+  path: place.pathFrom?.(x, z) ?? [x, z, ...Array.from(place.path).slice(2)],
+});
 
 /** Where people come to the site on a plot, at the end of the way from it. */
 export const siteAt = (plot: number, way: ArrayLike<number> | undefined): Place | null =>
@@ -238,12 +407,17 @@ function before(
   return { key, path, passage: null, heading: Math.atan2(x - nextX, z - nextZ), staySeconds };
 }
 
+/** Somewhere on the square, where people look at each other and at its middle. */
 function square(key: string, person: number): Place {
   const luck = new RandomStream('square', person);
   const angle = luck.between(0, 2 * Math.PI);
   const away = luck.between(...SQUARE);
   const [x, z] = [Math.sin(angle) * away, Math.cos(angle) * away];
-  return { key, path: [x, z, 0, 0], passage: null, heading: angle, staySeconds: STAY.other };
+  return {
+    ...{ key, path: [x, z, 0, 0], passage: null, heading: angle + Math.PI },
+    ...{ stance: 'meet', staySeconds: STAY.other },
+    depth: [away - SQUARE[0], SQUARE[1] - away],
+  };
 }
 
 /**
@@ -302,10 +476,30 @@ function amongStones(
   return points;
 }
 
-/**
- * The way from one path to another where the net does not reach. Both lead to the square, and where
- * they meet or come close, it goes over from one to the other.
- */
+/** A way that nowhere turns back along itself. Its ends stay where they are. */
+function withoutSpikes(way: readonly Spot[]): Spot[] {
+  const line: Spot[] = [];
+  /** Whether somebody would go to `at` only to turn around there. */
+  const isSpike = (before: Spot, at: Spot, after: Spot): boolean => {
+    const [ax, az, bx, bz] = [
+      before[0] - at[0],
+      before[1] - at[1],
+      after[0] - at[0],
+      after[1] - at[1],
+    ];
+    const [a, b] = [Math.hypot(ax, az), Math.hypot(bx, bz)];
+    if (a * b === 0) return true;
+    const isBack = -(ax * bx + az * bz) / (a * b) < SPIKE.turn;
+    // From the end of the shorter piece to the longer one.
+    return isBack && Math.abs(ax * bz - az * bx) / Math.max(a, b) < SPIKE.wide;
+  };
+  for (const at of way) {
+    while (line.length > 1 && isSpike(line.at(-2)!, line.at(-1)!, at)) line.pop();
+    line.push(at);
+  }
+  return line;
+}
+
 /** A way without the points of its sharpest corners. */
 function cutCorners(way: readonly Spot[]): Spot[] {
   return way.flatMap((at, i): Spot[] => {
@@ -328,6 +522,10 @@ function cutCorners(way: readonly Spot[]): Spot[] {
   });
 }
 
+/**
+ * The way from one path to another where the net does not reach. Both lead to the square, and where
+ * they meet or come close, it goes over from one to the other.
+ */
 function wayBetween(from: ArrayLike<number>, to: ArrayLike<number>): number[] {
   const count = from.length / 2;
   const ends = to.length / 2;

@@ -65,8 +65,14 @@ export interface AtRail {
   z: number;
   /** Direction in which they look, as an angle around y. */
   heading: number;
+  /** Direction straight out over the rail, as an angle around y. */
+  across: number;
+  /** Meters that are free along the rail to the left and to the right of here. */
+  room: readonly [left: number, right: number];
   /** x and z of every corner of the way from here to the first raft. */
   path: Float32Array;
+  /** The same from another place along the rail, around whatever stands on the deck. */
+  pathFrom: (x: number, z: number) => Float32Array;
   /** Rows of all rafts that ever lie there. */
   rafts: readonly number[];
 }
@@ -79,6 +85,14 @@ const AT_RAIL: readonly (readonly [side: number, along: number])[] = [
   ...[1.5, 3.1, 4.7, 6.3, 7.9].map((along) => [1, along] as const),
   ...[-5.4, -7, -8.6].map((along) => [2, along] as const),
 ];
+/**
+ * Along each side, people stand between these places. Beyond the first ones are the way through the
+ * gate and the bench, and beyond the others the corner.
+ */
+const RAIL_ENDS: Record<number, readonly [least: number, most: number]> = {
+  1: [1.1, 11],
+  2: [-11, -4.8],
+};
 /** From the middle of the raft to people at the rail, in meters. */
 const RAIL_OUT = RAFT_HALF - 1.15;
 /** They look a little more to where the wind comes from than straight out. */
@@ -191,7 +205,13 @@ export function planDeckWays(
     const x = raft.x + RAIL_OUT * sin + along * cos;
     const z = raft.z + RAIL_OUT * cos - along * sin;
     const heading = angle + (side === 1 ? RAIL_TURN : -RAIL_TURN);
-    return [{ x, z, heading, path: wayFrom(raft, outBy, x, z), rafts: outermost }];
+    const [least, most] = RAIL_ENDS[side]!;
+    const room = [most - along, along - least] as const;
+    const pathFrom = (fromX: number, fromZ: number): Float32Array =>
+      wayFrom(raft, outBy, fromX, fromZ);
+    return [
+      { x, z, heading, across: angle, room, path: pathFrom(x, z), pathFrom, rafts: outermost },
+    ];
   });
   return { paths, rail, crossed };
 }

@@ -202,6 +202,8 @@ interface Job {
   rolls: number;
   /** When somebody was last seen, in seconds. */
   lost: number;
+  /** Leaves to others what they were about to begin, or null once they are at it. */
+  undo: (() => void) | null;
 }
 
 type ActKind = 'scaffold' | 'cloth' | 'porch';
@@ -297,6 +299,9 @@ export interface YardNow {
 /** The way between the ends of two paths. */
 export type WayBetween = (from: ArrayLike<number>, to: ArrayLike<number>) => number[];
 
+/** Whether somebody still has the dolly with which they rolled in a panel. */
+const hasDolly = ({ loads }: Job): boolean => loads.some(({ style }) => style === 'dolly');
+
 const between = (a: Pose, b: Pose, share: number): Pose => {
   const t = share * share * (3 - 2 * share);
   return {
@@ -324,6 +329,11 @@ export class Works {
   private readonly luck = new RandomStream('works');
   /** Counts whatever changes about things that stand still. */
   changes = 0;
+  /**
+   * The sick. They bring to its end what they have begun, because nobody else could take it out of
+   * their hands, and begin nothing more.
+   */
+  inBed: ReadonlySet<number> = new Set();
 
   constructor(floor: (x: number, z: number) => number) {
     this.floor = (x, z) => {
@@ -613,14 +623,14 @@ export class Works {
 
   /**
    * Those who may not go home yet, because they have something in their hands, or because the house
-   * is done and its scaffold is not.
+   * is done and its scaffold is not. The sick leave that scaffold to the others.
    */
   get busy(): ReadonlyMap<number, number> {
     return new Map(
       [...this.jobs.values()]
-        .filter(({ step, next, held, loads, plot }) => {
+        .filter(({ person, step, next, held, loads, plot }) => {
           const site = this.sites.get(plot);
-          const isLate = !!site && site.done >= 1 && !this.isLeft(plot);
+          const isLate = !!site && site.done >= 1 && !this.isLeft(plot) && !this.inBed.has(person);
           return isLate || held !== null || loads.length > 0 || next.length > 0 || step?.task;
         })
         .map(({ person, plot }) => [person, plot]),
@@ -1011,7 +1021,7 @@ export class Works {
     if (!job || job.plot !== site.plot) {
       job = {
         ...{ person, plot: site.plot, next: [], step: null, began: null, held: null },
-        ...{ loads: [], inWork: [], lost: 0, fork: null, rolls: 0 },
+        ...{ loads: [], inWork: [], lost: 0, fork: null, rolls: 0, undo: null },
       };
       this.jobs.set(person, job);
     }
@@ -1022,8 +1032,13 @@ export class Works {
     this.facing = at.heading;
     if (job.next.length === 0) {
       job.fork = null;
-      this.plan(site, job, here);
+      job.undo = () => undefined;
+      if (!this.inBed.has(person)) this.plan(site, job, here);
+      else if (hasDolly(job)) this.returnDolly(site, job, here);
     }
+    // Whoever is sick brings a tool back without the rest of what they wanted to do with it.
+    if (this.inBed.has(person) && (site.raker === person || site.rammer === person))
+      job.next.splice(0, job.next.length - 1);
     const next = job.next.shift();
     job.step = next?.() ?? null;
     job.began = null;
@@ -1035,6 +1050,7 @@ export class Works {
     const { task } = job.step!;
     job.step = { ...job.step!, task: null };
     job.inWork = [];
+    job.undo = null;
     task!.done();
   }
 
@@ -1042,7 +1058,7 @@ export class Works {
   private abandon(job: Job): void {
     if (job.step?.task) this.finish(job);
     while (job.next.length > 0) job.next.shift()!().task?.done();
-    if (job.loads.some(({ style }) => style === 'dolly')) {
+    if (hasDolly(job)) {
       const cart = this.sites.get(job.plot)?.wagon ?? null;
       const empty = cart?.hasDolly === false ? cart : this.carts.all.find((one) => !one.hasDolly);
       if (empty) empty.hasDolly = true;
@@ -1054,7 +1070,7 @@ export class Works {
   private plan(site: Site, job: Job, here: Spot): void {
     const { yard } = this;
     // Whoever has rolled in one panel keeps the dolly for the next one, or hangs it up again.
-    if (job.loads.some(({ style }) => style === 'dolly')) {
+    if (hasDolly(job)) {
       if (site.bearer === null && this.wantsPiece(site)) this.carryIn(site, job, here);
       else this.returnDolly(site, job, here);
       return;
@@ -1204,6 +1220,12 @@ export class Works {
       ...{ hasBegun: isDown, isOver: false },
     };
     for (const stick of doing.sticks) stick.isUp = isDown;
+    const { lamp: lampBefore } = site;
+    job.undo = () => {
+      site.doing.delete(number);
+      site.lamp = lampBefore;
+      this.changes += 1;
+    };
     site.doing.set(number, doing);
     this.changes += 1;
     const end = (): void => {
@@ -1669,6 +1691,7 @@ export class Works {
     Object.assign(wagon, {
       ...{ user: job.person, plot: site.plot, hooks: this.hooksFor(site) },
     });
+    job.undo = () => void Object.assign(wagon, { user: null, plot: null });
     const to = this.parking(site);
     const handle = this.carts.handle(wagon, this.carts.bayOf(wagon.bay).spot);
     job.next.push(
@@ -1691,6 +1714,7 @@ export class Works {
     const { yard } = this;
     if (!wagon || !yard || wagon.user !== null) return;
     wagon.user = job.person;
+    job.undo = () => void (wagon.user = null);
     let at = here;
     if (site.lamp === 'stands') {
       const { take, set } = this.lampTask(site, job, false);
@@ -1739,6 +1763,10 @@ export class Works {
     const takes = (): Planned => to(this.carts.beside(cart, at), this.takeDolly(cart, job));
     const hangs = (): Planned => to(this.carts.beside(cart, at), this.hangDolly(cart, job));
     site.asked += load;
+    job.undo = () => {
+      cart.user = null;
+      site.asked -= load;
+    };
     job.next.push(takes);
     for (let i = 0; i < load; i += 1) {
       const { variant } = this.slot(site.racks, first + i);
@@ -1811,6 +1839,7 @@ export class Works {
   /** Rolls a piece from the pile through the porch into the house. */
   private carryIn(site: Site, job: Job, here: Spot): void {
     site.bearer = job.person;
+    job.undo = () => void (site.bearer = null);
     let at = here;
     const go = (stand: Stand, task: Task, pulls?: Pulls): Planned => {
       const step = this.go(site, at, stand, { task, ...(pulls && { pulls }) });
@@ -2002,6 +2031,7 @@ export class Works {
     { tool, who, stands, ...work }: ToolWork,
   ): void {
     site[who] = job.person;
+    job.undo = () => void (site[who] = null);
     const working = (nth: number): Task => {
       const seconds = work.seconds();
       return {
@@ -2067,6 +2097,11 @@ export class Works {
     for (const one of outside)
       if (!people.has(one.person) || isAtSite(one)) people.set(one.person, one);
     for (const job of [...this.jobs.values()]) {
+      if (job.undo && this.inBed.has(job.person) && !job.held && job.loads.length === 0) {
+        job.undo();
+        this.jobs.delete(job.person);
+        continue;
+      }
       const by = people.get(job.person) ?? null;
       if (by) job.lost = seconds;
       else if (job.lost > 0 && seconds - job.lost > LOST) {
@@ -2089,6 +2124,7 @@ export class Works {
       const { step } = job;
       if (!step?.task || by.there !== step.place.key) continue;
       job.began ??= seconds;
+      job.undo = null;
       const share = clamp((seconds - job.began) / step.task.seconds, 0, 1);
       step.task.show?.(share, by);
       const own = job.held ? this.onPanel(job.held.pose, by) : step.task.hands?.(by, share);

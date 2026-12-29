@@ -6,6 +6,7 @@
  */
 
 import { clamp, smoothstep } from '../core/math.ts';
+import { figureFor, growthOf, type Appearance } from './appearance.ts';
 import type { Advice } from './crowd.ts';
 import { momentOf, TURN_SECONDS, timesOf, type Trip } from './doors.ts';
 import type { InLine } from './doorways.ts';
@@ -13,8 +14,16 @@ import type { Errand } from './errands.ts';
 import { objectModel } from './objects/catalog.ts';
 import type { Movement } from './objects/motions.ts';
 import type { Place } from './places.ts';
-import { COMPANY, inCompany, shortestOrder, SPREADS, type Spot } from './together.ts';
-import { curveAt, lengthOf, pointAt, type Line } from './walk-line.ts';
+import {
+  IN_LINE,
+  middleOf,
+  regrouped,
+  SPREADS,
+  turnOf,
+  type Company,
+  type Spot,
+} from './together.ts';
+import { curveAt, lengthOf, pointAt, turnBetween, type Line } from './walk-line.ts';
 
 /** How far to the right of the middle of a path people walk, and over which way they get there. */
 const ASIDE = 0.45;
@@ -29,6 +38,8 @@ const SINGLE_FILE = 4;
 const DOOR_METERS = 2.5;
 /** Way in which a figure that takes another way gets there, in meters. */
 const EASE_METERS = 3.5;
+/** Way over which a group takes up the places where it will stand, in meters. */
+const TAKES_PLACES = 5;
 /** Seconds in which somebody who stands turns around, and in which one who walks does. */
 const EASE_SECONDS = { standing: TURN_SECONDS, walking: 0.8 };
 /** People begin to turn this far before a corner, in meters. */
@@ -39,7 +50,7 @@ export const BEND = 0.6;
  */
 const BEND_BESIDE = 1.2;
 /** In a sharp bend, people are still this share of the usual distance beside each other. */
-const LEAST_AHEAD = 0.6;
+const LEAST_AHEAD = 0.8;
 /** Where somebody looks follows from two places on their way so far apart, in meters. */
 const LOOKS = 0.1;
 /** Whoever goes aside at less than this many meters per second does not look to that side. */
@@ -50,6 +61,8 @@ const MOST_ASIDE = 0.85;
 const AROUND_CART = 1.7;
 /** A way that comes closer than this to the middle of a cart does not lead around it, in meters. */
 const PAST_CART = 0.75;
+/** The same for a way that knows nothing of carts, so that it may only happen to miss one. */
+const PAST_ITS_END = 1.7;
 /** How fast somebody goes aside for others and comes back, in meters per second. */
 const ASIDE_SPEED = { away: 0.5, back: 0.2 };
 /** How fast that speed changes, in meters per second in a second. */
@@ -63,7 +76,10 @@ const PATIENCE = 7;
 /** Whoever waits in a line stops within this way, in meters. */
 const STOPS_WITHIN = 1.2;
 
-/** How far a figure stood beside its place when it went over to another way. */
+/**
+ * Where a figure was when it went over to another way, from where the middle of its group would be
+ * on that way.
+ */
 interface Shift {
   x: number;
   z: number;
@@ -86,15 +102,28 @@ export const NO_SHIFT: Shift = {
 export interface Figure {
   readonly id: number;
   person: number;
-  scale: number;
+  /** What its person looks like. The figure comes to that while somebody sees it. */
+  wanted: Appearance;
+  /** How tall it is, and how far it has grown up. See `appearance.ts`. */
+  height: number;
+  growth: number;
+  /** The suit that it wears. Nobody changes that in sight, whoever they become. */
+  shade: number;
   shift: Shift;
-  /** Meters that it had walked before this way. */
+  /** Meters that it had walked before this way, as its legs count them. See `growTo`. */
   walked: number;
   /** How far it goes to the right for others, in meters, and how fast that changes. */
   aside: number;
   drift: number;
   /** Where it looked in the last picture, as an angle around y, or null if nobody saw it. */
   facing: number | null;
+}
+
+/** Where somebody stands, and where they look, as an angle around y. */
+export interface Stand {
+  readonly x: number;
+  readonly z: number;
+  readonly heading: number;
 }
 
 /** Some people who go out together. */
@@ -113,8 +142,10 @@ export interface Walk {
   trip: Trip;
   /** When this way began, in seconds. */
   began: number;
-  /** Where each of them stands at the end, as x and z, or null behind a door. */
-  spots: readonly Spot[] | null;
+  /** How each of them walks beside the first one on this way. */
+  company: readonly Company[];
+  /** Where each of them stands at the end, or null behind a door. */
+  stands: readonly Stand[] | null;
   /** How fast they go because of others, as a share of their speed. */
   pace: number;
   /** Seconds for which they have stood because of others. Below 0, they go on in any case. */
@@ -145,6 +176,25 @@ export function gait(walkedMeters: number, pace: number, variant: number): Movem
     share: walkedMeters / walk!.meters!,
     from: { name: 'stand', share: 0, kept: 1 - smoothstep(0, 1, pace) },
   };
+}
+
+/**
+ * Lets a figure grow by so much, or at once where nobody sees it. `total` is what it has walked, as
+ * `Drawn` tells. Shorter legs take more steps for the same way, so that is counted anew. Otherwise
+ * the legs of somebody who has come far would whirl while they grow by a finger's breadth.
+ */
+export function growTo(figure: Figure, most: number, total: number): void {
+  const strideOf = ({ growth, height }: Figure): number => {
+    const { variant, size } = figureFor(growth, height);
+    return size * objectModel('walker', variant).joints!.motions.walk!.meters!;
+  };
+  const { wanted, height, growth } = figure;
+  const grown = growthOf(wanted);
+  if (height === wanted.height && growth === grown) return;
+  const before = strideOf(figure);
+  figure.height += clamp(wanted.height - height, -most, most);
+  figure.growth += clamp(grown - growth, -most, most);
+  figure.walked += total * (strideOf(figure) / before - 1);
 }
 
 interface Drawn {
@@ -188,70 +238,163 @@ function aheadAt(line: Line, at: number): Spot {
   return [(bx - ax) * by, (bz - az) * by];
 }
 
-/** Where one of a group is at some meters of their way, apart from everybody else outside. */
-function spotAt(walk: Walk, index: number, at: number): [x: number, z: number, right: number] {
-  const { trip, line, spots, file, to } = walk;
+/** How far those who walk along a line turn from one place of it to a later one. */
+function turnAlong(line: Line, from: number, to: number): number {
+  const [[ax, az], [bx, bz]] = [aheadAt(line, from), aheadAt(line, to)];
+  const least = Math.atan2(ax * bz - az * bx, ax * bx + az * bz);
+  const whole = 2 * Math.PI;
+  return least + whole * Math.round((turnBetween(line, from, to) - least) / whole);
+}
+
+/**
+ * How far a group that walks around some place of its line has to turn to stand at `goals`, as an
+ * angle from x to z. See `turnOf`. Nobody counts here who goes aside or falls behind for a moment.
+ */
+function turnFrom({ line, company }: Walk, at: number, goals: readonly Spot[]): number {
+  const [dx, dz] = aheadAt(line, at);
+  const usual = company.map(({ left, behind }): Spot => [
+    dz * left - dx * behind,
+    -dx * left - dz * behind,
+  ]);
+  return turnOf(usual, goals);
+}
+
+/** How much of a group walks one behind the other because of a door, from 0 to 1. */
+function lineAt({ outMeters, wayMeters, inMeters }: Trip, at: number): number {
+  const front = outMeters + wayMeters;
+  return Math.max(
+    outMeters > 0 ? smoothstep(DOOR_METERS, 0, at - outMeters - SINGLE_FILE) : 0,
+    inMeters > 0 ? smoothstep(DOOR_METERS, 0, front - SINGLE_FILE - at) : 0,
+  );
+}
+
+/** How much of a group walks side by side, from 0 to 1. */
+const besideAt = ({ trip, file }: Walk, at: number): number => (1 - lineAt(trip, at)) * (1 - file);
+
+/**
+ * Where one of a group walks beside the line, and how far to the right. `walked` are the meters that
+ * each of them has come. Side by side, they turn as one around a corner: whoever is half a step
+ * behind is that far behind the first one, and not farther back on the line. Otherwise the first
+ * one would come back from a sharp corner right through the others.
+ */
+function besideLine(
+  walk: Walk,
+  index: number,
+  walked: readonly number[],
+): { spot: Spot; right: number } {
+  const { trip, line, to } = walk;
   const { outMeters, wayMeters, inMeters, moving } = trip;
   const front = outMeters + wayMeters;
+  const own = walked[index]!;
+  const behind = (1 - lineAt(trip, own)) ** 2 * Math.max(0, walked[0]! - own);
+  const at = own + behind;
   const [x, z] = onCurve(line, at);
   const [dx, dz] = aheadAt(line, at);
   const [after, before] = to.narrow ?? [walk.from.leaves ?? 0, 0];
   const fromStart = moving ? ASIDE_WITHIN : at - outMeters - after;
   const fromEnd = Math.min(fromStart, front - at - before);
   // In front of a door they fall in behind each other, in the middle of the way.
-  const { left } = COMPANY[index]!;
-  const inLine = Math.max(
-    outMeters > 0 ? smoothstep(DOOR_METERS, 0, at - outMeters - SINGLE_FILE) : 0,
-    inMeters > 0 ? smoothstep(DOOR_METERS, 0, front - SINGLE_FILE - at) : 0,
-  );
+  const { left } = walk.company[index]!;
   const middle = Math.max(0, fromEnd - (outMeters + inMeters > 0 ? SINGLE_FILE : 0));
-  const right = ASIDE * smoothstep(0, ASIDE_WITHIN, middle) - left * (1 - inLine) * (1 - file);
-  const { shift, aside } = walk.figures[index]!;
+  const right = ASIDE * smoothstep(0, ASIDE_WITHIN, middle) - left * besideAt(walk, own);
+  const { aside } = walk.figures[index]!;
   const beside = right + aside * smoothstep(0, DOOR_METERS, doorAway(trip, at));
-  const spot: [number, number] = [x - dz * beside, z + dx * beside];
-  if (spots) {
-    const share = smoothstep(front - SPREADS, front, at);
-    const [sx, sz] = spots[index]!;
-    spot[0] += (sx - spot[0]) * share;
-    spot[1] += (sz - spot[1]) * share;
-  }
-  const kept = keptOf(shift, trip, at);
-  return [spot[0] + shift.x * kept, spot[1] + shift.z * kept, right];
+  return { spot: [x - dz * beside - dx * behind, z + dx * beside - dz * behind], right };
 }
 
-/** How much is left of a shift. It gets smaller only as they walk, so nobody glides on the spot. */
-function keptOf({ from, x, z }: Shift, trip: Trip, at: number): number {
-  if (x === 0 && z === 0) return 0;
-  const gone = 1 - smoothstep(0, EASE_METERS, at - from);
+/**
+ * Where all of a group are, apart from everybody else outside, once each of them has come so many
+ * meters of their way.
+ */
+function placesAt(walk: Walk, walked: readonly number[]): readonly Spot[] {
+  const { trip, line, stands, figures } = walk;
+  const front = trip.outMeters + trip.wayMeters;
+  let spots: readonly Spot[] = walked.map((_, i) => besideLine(walk, i, walked).spot);
+  // All of them turn together, so they have one share of the way to where they stand.
+  const within = walked.length > 1 ? TAKES_PLACES : SPREADS;
+  const share =
+    walked.reduce((sum, at) => sum + smoothstep(front - within, front, at), 0) / walked.length;
+  if (stands && share > 0) {
+    const goals = stands.map(({ x, z }): Spot => [x, z]);
+    const turn = turnFrom(walk, front, goals) + turnAlong(line, walked[0]!, front);
+    spots = regrouped(spots, goals, share, turn);
+  }
+  const shifted = figures.map(({ shift }) => shift !== NO_SHIFT);
+  const kept = Math.min(
+    ...figures.map(({ shift }, i) => (shifted[i] ? keptOf(shift, trip, walked[i]!) : 1)),
+  );
+  const first = shifted.indexOf(true);
+  if (kept === 0 || first < 0) return spots;
+  const [x, z] = middleOf(spots);
+  const were = figures.map(({ shift }, i): Spot =>
+    shifted[i] ? [x + shift.x, z + shift.z] : spots[i]!,
+  );
+  const { from } = figures[first]!.shift;
+  const turn = turnFrom(walk, from, were) - turnAlong(line, from, walked[first]!);
+  return regrouped(spots, were, kept, turn);
+}
+
+/**
+ * How much is left of a shift. It gets smaller only as they walk, so nobody glides on the spot. On a
+ * way of a step or two, it is gone at the end, or they would do their work from beside their place.
+ */
+function keptOf({ x, z, from }: Shift, trip: Trip, at: number): number {
+  const left = trip.outMeters + trip.wayMeters + trip.inMeters - from;
+  const within = Math.min(EASE_METERS, Math.max(left, Math.hypot(x, z)));
+  const gone = 1 - smoothstep(0, within, at - from);
   // A doorway is as wide as one person.
   const room = (meters: number): number => smoothstep(0, DOOR_METERS, doorAway(trip, meters));
   const before = room(from);
   return before > 0.02 ? gone * Math.min(1, room(at) / before) : gone;
 }
 
+/** How far each of a group has come along the line at `t` seconds of their way. */
+function walkedBy(walk: Walk, t: number): number[] {
+  const { trip, company, file } = walk;
+  const { outMeters, wayMeters, gaps } = trip;
+  const front = outMeters + wayMeters;
+  const first = momentOf(trip, t).atMeters;
+  return company.map(({ behind }, i) => {
+    const { atMeters: at } = i === 0 ? { atMeters: first } : momentOf(trip, t, i);
+    if (at <= outMeters || at >= front || i === 0) return at;
+    // They are behind each other before they lose the room beside each other.
+    const beside = besideAt(walk, at) ** 2;
+    // Where they set out and where they stop, nobody is behind the others.
+    const falls = clamp((first - at) / gaps[i]!, 0, 1);
+    // Nobody is anywhere but on the line in front of a door, and all come to one place at the end.
+    const isApart = clamp(Math.min(doorAway(trip, at), front - at) / DOOR_METERS, 0, 1);
+    const back = file * i * (IN_FILE - IN_LINE) * isApart - (gaps[i]! - behind) * falls * beside;
+    return Math.max(outMeters, at - back);
+  });
+}
+
 /** Where one figure of a group is. */
 export function drawn(walk: Walk, index: number, seconds: number): Drawn {
-  const { trip, line, figures, to, file, pace: share } = walk;
-  const { outMeters, wayMeters, inMeters, speed } = trip;
+  const { trip, line, figures, to, stands, pace: share } = walk;
+  const { outMeters, inMeters, speed } = trip;
   const t = seconds - walk.began;
   const now = momentOf(trip, t, index);
-  const front = outMeters + wayMeters;
+  const front = outMeters + trip.wayMeters;
   const isOut = now.atMeters > outMeters && now.atMeters < front;
-  // Nobody is anywhere but on the line in front of a door, and all come to one place at the end.
-  const fromDoor = doorAway(trip, now.atMeters) / DOOR_METERS;
-  const atEnd = (front - now.atMeters) / DOOR_METERS;
-  const gap = file * Math.max(0, index * IN_FILE - COMPANY[index]!.behind);
-  const back = gap * clamp(Math.min(fromDoor, atEnd), 0, 1);
-  const at = isOut ? Math.max(outMeters, now.atMeters - back) : now.atMeters;
-  const [x, z, right] = spotAt(walk, index, at);
-  const [ax, az] = spotAt(walk, index, Math.max(0, at - LOOKS));
-  const [bx, bz] = spotAt(walk, index, Math.min(lengthOf(line), at + LOOKS));
+  const walked = walkedBy(walk, t);
+  const at = walked[index]!;
+  const [x, z] = placesAt(walk, walked)[index]!;
+  const { right } = besideLine(walk, index, walked);
+  /** Where they are a little before or after this moment. */
+  const near = (meters: number): Spot =>
+    placesAt(
+      walk,
+      walked.map((one) => clamp(one + meters, 0, lengthOf(line))),
+    )[index]!;
+  const [[ax, az], [bx, bz]] = [near(-LOOKS), near(LOOKS)];
   const ahead = Math.atan2(bx - ax, bz - az);
   let heading = ahead;
   // Whoever has arrived turns to what they came for.
-  if (inMeters === 0)
-    heading += turnTo(heading, to.heading) * smoothstep(0, TURN_SECONDS, t - timesOf(trip).there);
-  const { shift, drift, walked } = figures[index]!;
+  if (inMeters === 0) {
+    const looks = stands?.[index]!.heading ?? to.heading;
+    heading += turnTo(heading, looks) * smoothstep(0, TURN_SECONDS, t - timesOf(trip).there);
+  }
+  const { shift, drift, walked: before } = figures[index]!;
   const turns = shift.isStanding ? EASE_SECONDS.standing : EASE_SECONDS.walking;
   heading += shift.heading * (1 - smoothstep(0, turns, seconds - shift.since));
   const goes = now.pace * share * speed;
@@ -262,10 +405,24 @@ export function drawn(walk: Walk, index: number, seconds: number): Drawn {
     heading:
       heading - Math.atan((drift * Math.min(1, goes / LOOKS_ASIDE)) / Math.max(LOOKS_ASIDE, goes)),
     pace: now.pace * share,
-    walked: walked + at,
+    walked: before + at,
     hidden: now.hidden,
     ahead,
     right,
+  };
+}
+
+/** Some of a group that has arrived, as a walk of their own. Each of them stays where they stand. */
+export function onlyThose(walk: Walk, isOne: (figure: Figure) => boolean): Walk {
+  const rows = [...walk.figures.keys()].filter((row) => isOne(walk.figures[row]!));
+  const those = <T>(all: readonly T[]): T[] => rows.map((row) => all[row]!);
+  const trip = { ...walk.trip, gaps: those(walk.trip.gaps) };
+  return {
+    ...walk,
+    ...{ figures: those(walk.figures), company: those(walk.company), trip },
+    stands: walk.stands && those(walk.stands),
+    // Fewer people come out of a door sooner, and nobody has stood there for longer because of it.
+    began: walk.began + timesOf(walk.trip).settled - timesOf(trip).settled,
   };
 }
 
@@ -279,13 +436,12 @@ export const spotsOf = (walk: Walk, seconds: number): Spot[] =>
 /** Where somebody is on their way, as far as it matters for where they could go instead. */
 export type Stage = 'waiting' | 'door' | 'from' | 'to' | 'there' | 'inside';
 
-export function stageOf({ trip, from, to, line, began }: Walk, seconds: number): Stage {
+export function stageOf(walk: Walk, seconds: number): Stage {
+  const { trip, from, to, line, began } = walk;
   const t = seconds - began;
-  const { out, gathered, there, settled } = timesOf(trip);
-  if (trip.outMeters > 0) {
-    if (t <= 0) return 'waiting';
-    if (t < Math.max(out, gathered)) return 'door';
-  }
+  const { there, settled } = timesOf(trip);
+  if (trip.outMeters > 0 && t <= 0) return 'waiting';
+  if (isComingOut(walk, seconds)) return 'door';
   const isIn = trip.inMeters > 0;
   if (t >= there) return !isIn ? 'there' : t >= settled ? 'inside' : 'door';
   const { atMeters } = momentOf(trip, t);
@@ -294,13 +450,24 @@ export function stageOf({ trip, from, to, line, began }: Walk, seconds: number):
   return nearnessTo(from.path, x, z) <= nearnessTo(to.path, x, z) ? 'from' : 'to';
 }
 
+/** Whether some of a group are still behind the door that they come out of, or in it. */
+export function isComingOut({ trip, began }: Walk, seconds: number): boolean {
+  const { out, gathered } = timesOf(trip);
+  const t = seconds - began;
+  return trip.outMeters > 0 && t > 0 && t < Math.max(out, gathered);
+}
+
 /** Whether the line of a walk leads past a place at some distance, in meters. */
-export function leadsPast({ line: { points } }: Walk, { x, z }: { x: number; z: number }): boolean {
+export function leadsPast(
+  { to, line: { points } }: Walk,
+  { x, z }: { x: number; z: number },
+): boolean {
+  const apart = to.isExact ? PAST_CART : PAST_ITS_END;
   for (let i = 0; i + 5 < points.length; i += 3) {
     const [ax, az] = [points[i]!, points[i + 2]!];
     const [bx, bz] = [points[i + 3]! - ax, points[i + 5]! - az];
     const t = clamp(((x - ax) * bx + (z - az) * bz) / Math.max(1e-6, bx * bx + bz * bz), 0, 1);
-    if (Math.hypot(ax + bx * t - x, az + bz * t - z) < PAST_CART) return false;
+    if (Math.hypot(ax + bx * t - x, az + bz * t - z) < apart) return false;
   }
   return true;
 }
@@ -336,7 +503,8 @@ export function slowDown(
   // Whoever has stood for long goes on, or two could wait for each other all day.
   if (walk.stood > PATIENCE) walk.stood = -PATIENCE;
   if (walk.stood < 0) wanted = 1;
-  if (walk.turn) wanted = 0;
+  // The door shuts behind them first. It would stay open for as long as they stand.
+  if (walk.turn && !isComingOut(walk, seconds)) wanted = 0;
   if (isInLine)
     wanted = Math.min(wanted, clamp((metersLeft(walk, seconds) - place) / STOPS_WITHIN, 0, 1));
   walk.pace = clamp(wanted, walk.pace - PACE_GAIN * passed, walk.pace + PACE_GAIN * passed);
@@ -357,7 +525,7 @@ export function metersLeft({ trip, began }: Walk, seconds: number): number {
 /** Moves a figure to the side as others need it, and back again, while it walks. */
 export function stepAside(
   figure: Figure,
-  { left, right: most, isWide }: Advice,
+  { left, right: most, isWide, isShut }: Advice,
   {
     right,
     speed,
@@ -370,7 +538,8 @@ export function stepAside(
   const low = Math.min(aside - left, farthest - right);
   const high = Math.max(aside + most, -farthest - right);
   // Nobody makes room by going into a wall. Their own way is always free.
-  const wished = Math.max(low, Math.min(0, high));
+  const sides = [isShut?.left ? 0 : -Infinity, isShut?.right ? 0 : Infinity] as const;
+  const wished = clamp(Math.max(low, Math.min(0, high)), ...sides);
   const target = clamp(wished, Math.min(0, aside - room.left), Math.max(0, aside + room.right));
   const { away, back } = ASIDE_SPEED;
   const isPressed = target !== wished;
@@ -381,10 +550,4 @@ export function stepAside(
   figure.drift = clamp(wanted, drift - ASIDE_GAIN * passed, drift + ASIDE_GAIN * passed);
   if (share === 0) figure.drift = 0;
   figure.aside += figure.drift * passed;
-}
-
-/** Lets somebody else lead where a group turns around, so that nobody walks through the others. */
-export function regroup(walk: Walk, stood: readonly Spot[]): void {
-  const leaving = inCompany(walk.line, 0, stood.length);
-  walk.figures = shortestOrder(leaving, stood).map((i) => walk.figures[i]!);
 }
