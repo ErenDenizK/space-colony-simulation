@@ -75,6 +75,7 @@ Read together, nearly every praise and every complaint asks for the same thing, 
 
 ## How the bar is used
 
+- **First the vibe:** talk with Eren, put the feeling into one sentence, and sketch. The only question to a sketch is whether it holds that feeling ([the scale](vibes.md)). The rest of this list comes after his yes.
 - **Before work:** one sentence says what cause becomes visible and what it acts on. Without such a sentence, it waits.
 - **While working:** first the largest thing that light, air, and place can do, then models and textures. This is where the great leaps came from.
 - **Before he sees it:** two pictures at the size of a stamp. If one cannot tell in a second which is better, it is not shown and not polished further.
