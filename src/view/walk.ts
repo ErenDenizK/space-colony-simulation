@@ -412,6 +412,20 @@ export function drawn(walk: Walk, index: number, seconds: number): Drawn {
   };
 }
 
+/** Some of a group that has arrived, as a walk of their own. Each of them stays where they stand. */
+export function onlyThose(walk: Walk, isOne: (figure: Figure) => boolean): Walk {
+  const rows = [...walk.figures.keys()].filter((row) => isOne(walk.figures[row]!));
+  const those = <T>(all: readonly T[]): T[] => rows.map((row) => all[row]!);
+  const trip = { ...walk.trip, gaps: those(walk.trip.gaps) };
+  return {
+    ...walk,
+    ...{ figures: those(walk.figures), company: those(walk.company), trip },
+    stands: walk.stands && those(walk.stands),
+    // Fewer people come out of a door sooner, and nobody has stood there for longer because of it.
+    began: walk.began + timesOf(walk.trip).settled - timesOf(trip).settled,
+  };
+}
+
 /** Where all of a group are. */
 export const spotsOf = (walk: Walk, seconds: number): Spot[] =>
   walk.figures.map((_, i) => {

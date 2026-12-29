@@ -325,27 +325,12 @@ describe('an empty place', () => {
     expect(farOff).toBeGreaterThan(0);
   });
 
-  it('opens and stays without anybody closing up, while somebody looks', () => {
-    const { state, plan, stones, dayHours } = mars;
+  /** Plays one circle of a town whose hour stands still, and tells where everybody is. */
+  function playing(key: string) {
+    const { plan, stones, dayHours } = mars;
     const places = new Places(plan, stones, flat);
-    // Whoever came with somebody of the same house goes home with them, as every group does.
-    const [found] = Array.from({ length: 60 }, (_, i) => 6000 + 100 * i).flatMap((one) => {
-      const { homes, errands } = new ErrandRecord(state, stones).on(one, 0.77);
-      return circlesOf(state, dayHours)(one, 0.77).flatMap(({ key, members, missing }) => {
-        const comers = errands.flatMap(({ to, people }) =>
-          'circle' in to && to.circle.key === key ? people : [],
-        );
-        const alone = members.find((id) =>
-          members.every((other) => other === id || homes.get(other) !== homes.get(id)),
-        );
-        const isWhole = members.length > 3 && !missing && comers.length === members.length;
-        return isWhole && alone !== undefined ? [{ day: one, key, dead: alone }] : [];
-      });
-    });
-    const { day, key, dead } = found!;
-    const changed = endedOn(state, dead, day);
     const traffic = new Traffic(plan, places, flat, () => 1.2);
-    const planAt = (of: ColonyState, seconds: number, anew: boolean): void => {
+    const planAt = (of: ColonyState, day: number, seconds: number, anew: boolean): void => {
       const outings = new ErrandRecord(of, stonesOf(of), circlesOf(of, dayHours)).on(day, 0.77);
       const isAsked = ({ to }: Errand): boolean => 'circle' in to && to.circle.key === key;
       traffic.plan(
@@ -367,20 +352,56 @@ describe('an empty place', () => {
           .filter(({ kind }) => kind === 'walker')
           .map((one) => [one.person, one]),
       );
-    planAt(state, 100, true);
-    const stood = look(101);
-    expect(stood.has(dead)).toBe(true);
-    expect(stood.size).toBeGreaterThan(3);
-    for (let seconds = 102; seconds < 400; seconds += 0.1) {
-      if (Math.round(seconds * 10) % 100 === 20) planAt(changed, seconds, false);
-      const now = look(seconds);
-      for (const [person, { x, z }] of stood) {
-        if (person === dead) continue;
-        const { x: nowX, z: nowZ } = now.get(person)!;
-        expect(Math.hypot(nowX - x, nowZ - z)).toBeLessThan(0.01);
+    return { planAt, look };
+  }
+
+  it.each([
+    { who: 'somebody who came alone', withOthers: false },
+    { who: 'somebody who came with others of their house', withOthers: true },
+  ])('opens for $who without anybody moving, while somebody looks', ({ withOthers }) => {
+    const { state, stones, dayHours } = mars;
+    const found = Array.from({ length: 60 }, (_, i) => 6000 + 100 * i).flatMap((one) => {
+      const { errands } = new ErrandRecord(state, stones, circlesOf(state, dayHours)).on(one, 0.77);
+      return circlesOf(state, dayHours)(one, 0.77).flatMap(({ key, members, missing }) => {
+        const groups = errands.flatMap(({ to, people }) =>
+          'circle' in to && to.circle.key === key ? [people] : [],
+        );
+        const group = groups.find(({ length }) => length > 1 === withOthers);
+        const isWhole = members.length > 3 && !missing && groups.flat().length === members.length;
+        // The first of a group leads it, and the last one does not.
+        return isWhole && group ? [{ day: one, key, ends: [group[0]!, group.at(-1)!] }] : [];
+      });
+    });
+    expect(found.length).toBeGreaterThan(1);
+    for (const { day, key, dead } of found
+      .slice(0, 3)
+      .flatMap(({ ends, ...one }) => [...new Set(ends)].map((dead) => ({ ...one, dead })))) {
+      const changed = endedOn(state, dead, day);
+      const { planAt, look } = playing(key);
+      planAt(state, day, 100, true);
+      const stood = look(101);
+      expect(stood.has(dead)).toBe(true);
+      expect(stood.size).toBeGreaterThan(3);
+      let last = stood;
+      for (let seconds = 101.1; seconds < 400; seconds += 0.1) {
+        if (Math.round(seconds * 10) % 100 === 20) planAt(changed, day, seconds, false);
+        const now = look(seconds);
+        for (const [person, { x, z, heading }] of stood) {
+          const { x: nowX, z: nowZ, heading: nowHeading } = now.get(person) ?? {};
+          if (person === dead) {
+            // Whoever is gone walks off and does not vanish from among the others.
+            const before = last.get(person);
+            if (nowX !== undefined && before)
+              expect(Math.hypot(nowX - before.x, nowZ! - before.z)).toBeLessThan(0.5);
+            continue;
+          }
+          expect(Math.hypot(nowX! - x, nowZ! - z)).toBeLessThan(0.01);
+          expect(Math.abs(nowHeading! - heading)).toBeLessThan(0.01);
+        }
+        last = now;
       }
+      expect(look(400).has(dead)).toBe(false);
     }
-    expect(look(400).has(dead)).toBe(false);
   });
 
   it('is named by whoever stands beside it, with the day and nothing else', () => {

@@ -45,6 +45,7 @@ import {
   leadsPast,
   metersLeft,
   NO_SHIFT,
+  onlyThose,
   slowDown,
   spotsOf,
   stageOf,
@@ -537,6 +538,7 @@ export class Traffic {
       this.handOver(waiting, free, plan, sameShape);
       this.letGo(free, plan, isUsed, looksOf);
     } else {
+      this.leaveGaps(waiting, free, plan);
       const strangers = this.tellApart(free, outings, looksOf);
       this.handOver(
         waiting,
@@ -923,6 +925,37 @@ export class Traffic {
       this.take(walk, same.errand, same, same.looks);
       waiting.delete(same);
       free.delete(walk);
+    }
+  }
+
+  /**
+   * If somebody dies or leaves while their circle stands there, only they go home. Those of the same
+   * house who came with them stay where they are, or whoever was closest would walk off and come
+   * back. They have arrived, and each has a place of their own, so nobody sees the group part. On
+   * the way, a group still goes home as a whole.
+   */
+  private leaveGaps(
+    waiting: Set<Wanted>,
+    free: Set<Walk>,
+    { outings: { homes }, seconds }: Plan,
+  ): void {
+    for (const walk of [...free]) {
+      const isMet = !!walk.errand && 'circle' in walk.errand.to && !walk.isOver;
+      if (!isMet || !walk.stands || stageOf(walk, seconds) !== 'there') continue;
+      const here = walk.figures.map(({ person }) => person).filter((person) => homes.has(person));
+      if (here.length === walk.figures.length) continue;
+      for (const one of waiting) {
+        const { errand, goal, looks } = one;
+        if (goal.key !== walk.to.key || !errand.people.every((id) => here.includes(id))) continue;
+        const staying = onlyThose(walk, ({ person }) => errand.people.includes(person));
+        Object.assign(
+          walk,
+          onlyThose(walk, ({ person }) => !errand.people.includes(person)),
+        );
+        this.take(staying, errand, one, looks);
+        this.walks.push(staying);
+        waiting.delete(one);
+      }
     }
   }
 
