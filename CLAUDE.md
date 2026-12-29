@@ -34,7 +34,7 @@ Unsure which it is? If he would notice the difference on the page and could love
 
 1. **Merge before you begin.** While two finished pieces wait beside the main line, no new one starts. At most three run at once, and on the Mac two.
 2. **Say first what should be better in the end:** one picture, film, minute, or number, with the same one from before, and the number that would stop the work.
-3. **Try it small.** For a picture, first [the vibe in words](docs/look/vibes.md) with Eren, and then a sketch that only has to hold it. One world and one evening. Only what survives gets built in full.
+3. **Try it small.** For a picture, first tell [the scene](docs/look/vibes.md) and talk about it with Eren, and then make a sketch that only has to show it. No slogans. One world and one evening. Only what survives gets built in full.
 4. **Somebody who did not build it judges it,** early and at the end, and tries to break it.
 5. **A round has to win a whole point.** Two rounds with less: stop, or change the direction. Repair what is plainly wrong without asking.
 6. **It is finished** when it is merged, stands on the normal page, all checks passed, and Eren has seen the pair.

@@ -63,7 +63,7 @@ The direction is a colony of one's own that lives on while its owner is away ([d
 **The three large leaps** are R2, R50, and R7, in this order. Eren asked on 29 December for rises in quality that nobody can overlook, on every planet, and at half the cost. He names a rise of at least 3, which the lead reads as three points of ten. So these rules hold for them:
 
 - **The same views before and after.** The [48 views drawn by lot](look/lots-1226.md) are drawn anew before the work begins, some for every kind of world. A judge who does not know which picture is new scores both. The rise is counted for each kind of world, and Eren's eye decides.
-- **The vibe first.** Eren and the lead agree in words on what it should feel like. A rough sketch then has to hold that feeling in his eyes, and small faults do not count there ([the scale of vibes](look/vibes.md)).
+- **The scene first.** It is told like a story, and Eren and the lead talk about it. A rough sketch then has to show that scene in his eyes, and small faults do not count there ([three scenes, one for each leap](look/vibes.md)).
 - **No leap, no building.** The same sketch is tried on three worlds. If it does not gain three points there, the direction is dropped or changed, and nothing is built on it. So far, one whole round over all pictures has gained about one point. Only a new light, or the ground lit from above, has gained more.
 - **No small repairs in between,** except for plain faults.
 
@@ -169,6 +169,7 @@ Named in conversation, and nobody has designed them. They wait here so that they
 - **R63.** One or two new mechanics that came to Eren on 28 December. He has not told them yet.
 - **R64.** Homes under the ground, a colony that changes its planet, a mild world, a station in orbit ([what to find out first](opportunities.md#raised-and-not-worked-out-yet)).
 - **R65.** Before the landing, one may ask how many of twenty colonies lived, after a guess of one's own.
+- **R67.** A name for the project. "No Land", or "Noland" in one word, appeals to Eren: nobody is there, and it is not Earth. Not decided. A band from Istanbul that he loves has that name ([No Land](https://en.wikipedia.org/wiki/No_Land)), so the exact same name would have to be thought about.
 - **R66.** The ship of the first people stays for ever, flies home, or is eaten by a town without metal.
 
 ### Tried and dropped
