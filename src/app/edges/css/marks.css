@@ -1,0 +1,64 @@
+/* Marks in the world */
+
+.marks-layer {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.finder {
+  position: absolute;
+  left: 0;
+  top: 0;
+  opacity: 0;
+}
+
+.finder i {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  border: solid var(--lit);
+  border-width: 1.5px 0 0 1.5px;
+  border-top-left-radius: 3px;
+  /* A thin dark rim, so that light corners are seen on white clouds as well. */
+  filter: drop-shadow(0 0 0.8px #000) drop-shadow(0 0 1.5px rgb(0 0 0 / 0.7));
+  transition: border-color 0.2s;
+}
+
+.finder .b {
+  right: 0;
+  transform: scaleX(-1);
+}
+
+.finder .c {
+  bottom: 0;
+  transform: scaleY(-1);
+}
+
+.finder .d {
+  right: 0;
+  bottom: 0;
+  transform: scale(-1);
+}
+
+/* What a click would choose is only hinted at, unless a tool in the hand means it. */
+.finder.faint:not(.for-tool) i {
+  border-color: rgb(255 255 255 / 0.72);
+}
+
+.light-over {
+  position: absolute;
+  width: 5px;
+  height: 5px;
+  margin: -2.5px;
+  border-radius: 50%;
+  background: var(--lit);
+  box-shadow: 0 0 0 1.5px rgb(0 0 0 / 0.5);
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+
+.light-over.on {
+  opacity: 1;
+}

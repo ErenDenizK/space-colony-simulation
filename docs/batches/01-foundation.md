@@ -1,5 +1,7 @@
 # Batch 1: the working foundation
 
+> This batch is finished. The page stays as a record. The [board](../working/board.md#what-holds-today) says what still holds.
+
 One long autonomous run. Do not wait for Eren during it; make the best reversible choice and note it. Eren reviews the result afterwards.
 
 First read `CLAUDE.md`, `CONTRIBUTING.md`, the [working guide](../working/guide.md), the [brief](../brief.md), and the [visual direction](../visual-direction/README.md) with its images. Where they disagree, this page wins, then the visual direction, then the brief. Correct the brief and the art directions where they contradict this page.

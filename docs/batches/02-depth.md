@@ -1,5 +1,7 @@
 # Batch 2: find what is missing, then build the best of it
 
+> This batch is finished. The page stays as a record. The [board](../working/board.md#what-holds-today) says what still holds.
+
 For the lead session that built [batch 1](01-foundation.md). Continue on the same branch and pull request. Work until about 06:30 on Saturday, 26 December, Turkish time (UTC+3), without waiting for Eren. There is a lot of usage left until then, so do not save effort where it buys quality. **Quality must not drop because there is more of it.**
 
 Eren wants a search for everything the simulation lacks: parameters, processes, flows, features, optimization, and everything visual, artistic, and aesthetic. Eren also likes the look of the new objects.

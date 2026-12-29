@@ -1,0 +1,1797 @@
+[
+  {
+    "load": {
+      "planet": "maren",
+      "seed": 1,
+      "years": 5,
+      "quality": "medium",
+      "width": 1440,
+      "height": 900
+    },
+    "shots": [
+      {
+        "name": "maren-first",
+        "year": 3,
+        "clock": 0.45,
+        "s": 0
+      },
+      {
+        "name": "maren-space-near",
+        "year": 3,
+        "clock": 0.45,
+        "space": {
+          "radii": 2,
+          "height": 60,
+          "fromStar": 60,
+          "toMiddle": 0.35,
+          "fov": 10,
+          "shift": [0, 0]
+        }
+      },
+      {
+        "name": "maren-space-low",
+        "year": 3,
+        "clock": 0.68,
+        "space": {
+          "radii": 2,
+          "height": 60,
+          "fromStar": 60,
+          "toMiddle": 0.55,
+          "fov": 10,
+          "shift": [0, 0]
+        }
+      },
+      {
+        "name": "maren-space-whole",
+        "year": 3,
+        "clock": 0.45,
+        "space": {
+          "radii": 2.4,
+          "height": 35,
+          "fromStar": 70,
+          "toMiddle": 0.9,
+          "fov": 48,
+          "shift": [0, 0]
+        }
+      },
+      {
+        "name": "maren-60-high",
+        "year": 3,
+        "clock": 0.5525,
+        "space": {
+          "radii": 1.6478,
+          "height": 65.3,
+          "fromStar": 88.26,
+          "toMiddle": 1.002,
+          "fov": 36,
+          "shift": [0, 0]
+        }
+      },
+      {
+        "name": "maren-22-high",
+        "year": 3,
+        "clock": 0.5525,
+        "space": {
+          "radii": 0.6727,
+          "height": 51.29,
+          "fromStar": 88.26,
+          "toMiddle": 1.002,
+          "fov": 36,
+          "shift": [0, 0]
+        }
+      },
+      {
+        "name": "maren-9-high",
+        "year": 3,
+        "clock": 0.5525,
+        "space": {
+          "radii": 0.3811,
+          "height": 30.31,
+          "fromStar": 88.26,
+          "toMiddle": 1.002,
+          "fov": 36,
+          "shift": [0, 0]
+        }
+      },
+      {
+        "name": "maren-4-high",
+        "year": 3,
+        "clock": 0.5525,
+        "space": {
+          "radii": 0.3008,
+          "height": 12.36,
+          "fromStar": 88.26,
+          "toMiddle": 1.002,
+          "fov": 36,
+          "shift": [0, 0]
+        }
+      },
+      {
+        "name": "maren-60-low",
+        "year": 3,
+        "clock": 0.6875,
+        "space": {
+          "radii": 1.6478,
+          "height": 65.3,
+          "fromStar": 127.01,
+          "toMiddle": 1.002,
+          "fov": 36,
+          "shift": [0, 0]
+        }
+      },
+      {
+        "name": "maren-22-low",
+        "year": 3,
+        "clock": 0.6875,
+        "space": {
+          "radii": 0.6727,
+          "height": 51.29,
+          "fromStar": 127.01,
+          "toMiddle": 1.002,
+          "fov": 36,
+          "shift": [0, 0]
+        }
+      },
+      {
+        "name": "maren-9-low",
+        "year": 3,
+        "clock": 0.6875,
+        "space": {
+          "radii": 0.3811,
+          "height": 30.31,
+          "fromStar": 127.01,
+          "toMiddle": 1.002,
+          "fov": 36,
+          "shift": [0, 0]
+        }
+      },
+      {
+        "name": "maren-4-low",
+        "year": 3,
+        "clock": 0.6875,
+        "space": {
+          "radii": 0.3008,
+          "height": 12.36,
+          "fromStar": 127.01,
+          "toMiddle": 1.002,
+          "fov": 36,
+          "shift": [0, 0]
+        }
+      },
+      {
+        "name": "maren-hill",
+        "year": 3,
+        "sine": 0.5,
+        "rest": true
+      }
+    ]
+  },
+  {
+    "load": {
+      "planet": "trappist-1e",
+      "seed": 1,
+      "years": 5,
+      "quality": "medium",
+      "width": 1440,
+      "height": 900
+    },
+    "shots": [
+      {
+        "name": "trappist-1e-space-whole",
+        "year": 3,
+        "clock": 0.45,
+        "space": {
+          "radii": 2.4,
+          "height": 35,
+          "fromStar": 70,
+          "toMiddle": 0.9,
+          "fov": 48,
+          "shift": [0, 0]
+        }
+      },
+      {
+        "name": "trappist-1e-60-low",
+        "year": 3,
+        "clock": 0.45,
+        "space": {
+          "radii": 1.4151,
+          "height": 65.26,
+          "fromStar": -73.98,
+          "toMiddle": 1.0024,
+          "fov": 36,
+          "shift": [0, 0]
+        }
+      },
+      {
+        "name": "trappist-1e-22-low",
+        "year": 3,
+        "clock": 0.45,
+        "space": {
+          "radii": 0.586,
+          "height": 50.1,
+          "fromStar": -73.98,
+          "toMiddle": 1.0024,
+          "fov": 36,
+          "shift": [0, 0]
+        }
+      },
+      {
+        "name": "trappist-1e-9-low",
+        "year": 3,
+        "clock": 0.45,
+        "space": {
+          "radii": 0.3434,
+          "height": 28.46,
+          "fromStar": -73.98,
+          "toMiddle": 1.0024,
+          "fov": 36,
+          "shift": [0, 0]
+        }
+      },
+      {
+        "name": "trappist-1e-4-low",
+        "year": 3,
+        "clock": 0.45,
+        "space": {
+          "radii": 0.2786,
+          "height": 11.1,
+          "fromStar": -73.98,
+          "toMiddle": 1.0024,
+          "fov": 36,
+          "shift": [0, 0]
+        }
+      },
+      {
+        "name": "trappist-1e-hill",
+        "year": 3,
+        "sine": 0.5,
+        "rest": true
+      }
+    ]
+  },
+  {
+    "load": {
+      "planet": "trappist-1e",
+      "seed": 1,
+      "years": 5,
+      "quality": "medium",
+      "width": 1440,
+      "height": 900,
+      "changes": {
+        "siteAngleDegrees": 32
+      }
+    },
+    "shots": [
+      {
+        "name": "trappist-1e-60-high",
+        "year": 3,
+        "clock": 0.45,
+        "space": {
+          "radii": 1.4523,
+          "height": 58.03,
+          "fromStar": 82.47,
+          "toMiddle": 1.0025,
+          "fov": 36,
+          "shift": [0, 0]
+        }
+      },
+      {
+        "name": "trappist-1e-22-high",
+        "year": 3,
+        "clock": 0.45,
+        "space": {
+          "radii": 0.6411,
+          "height": 40.43,
+          "fromStar": 82.47,
+          "toMiddle": 1.0025,
+          "fov": 36,
+          "shift": [0, 0]
+        }
+      },
+      {
+        "name": "trappist-1e-9-high",
+        "year": 3,
+        "clock": 0.45,
+        "space": {
+          "radii": 0.415,
+          "height": 19.2,
+          "fromStar": 82.47,
+          "toMiddle": 1.0025,
+          "fov": 36,
+          "shift": [0, 0]
+        }
+      },
+      {
+        "name": "trappist-1e-4-high",
+        "year": 3,
+        "clock": 0.45,
+        "space": {
+          "radii": 0.3561,
+          "height": 4.68,
+          "fromStar": 82.47,
+          "toMiddle": 1.0025,
+          "fov": 36,
+          "shift": [0, 0]
+        }
+      }
+    ]
+  },
+  {
+    "load": {
+      "planet": "undine",
+      "seed": 1,
+      "years": 5,
+      "quality": "medium",
+      "width": 1440,
+      "height": 900
+    },
+    "shots": [
+      {
+        "name": "undine-space-whole",
+        "year": 3,
+        "clock": 0.45,
+        "space": {
+          "radii": 2.4,
+          "height": 35,
+          "fromStar": 70,
+          "toMiddle": 0.9,
+          "fov": 48,
+          "shift": [0, 0]
+        }
+      },
+      {
+        "name": "undine-60-high",
+        "year": 3,
+        "clock": 0.55,
+        "space": {
+          "radii": 1.3853,
+          "height": 67.02,
+          "fromStar": 87.38,
+          "toMiddle": 1.0154,
+          "fov": 36,
+          "shift": [0, 0]
+        }
+      },
+      {
+        "name": "undine-22-high",
+        "year": 3,
+        "clock": 0.55,
+        "space": {
+          "radii": 0.5592,
+          "height": 52.06,
+          "fromStar": 87.38,
+          "toMiddle": 1.0154,
+          "fov": 36,
+          "shift": [0, 0]
+        }
+      },
+      {
+        "name": "undine-9-high",
+        "year": 3,
+        "clock": 0.55,
+        "space": {
+          "radii": 0.3172,
+          "height": 29.37,
+          "fromStar": 87.38,
+          "toMiddle": 1.0154,
+          "fov": 36,
+          "shift": [0, 0]
+        }
+      },
+      {
+        "name": "undine-4-high",
+        "year": 3,
+        "clock": 0.55,
+        "space": {
+          "radii": 0.2546,
+          "height": 10.35,
+          "fromStar": 87.38,
+          "toMiddle": 1.0154,
+          "fov": 36,
+          "shift": [0, 0]
+        }
+      },
+      {
+        "name": "undine-60-low",
+        "year": 3,
+        "clock": 0.6875,
+        "space": {
+          "radii": 1.3853,
+          "height": 67.02,
+          "fromStar": 129.2,
+          "toMiddle": 1.0154,
+          "fov": 36,
+          "shift": [0, 0]
+        }
+      },
+      {
+        "name": "undine-22-low",
+        "year": 3,
+        "clock": 0.6875,
+        "space": {
+          "radii": 0.5592,
+          "height": 52.06,
+          "fromStar": 129.2,
+          "toMiddle": 1.0154,
+          "fov": 36,
+          "shift": [0, 0]
+        }
+      },
+      {
+        "name": "undine-9-low",
+        "year": 3,
+        "clock": 0.6875,
+        "space": {
+          "radii": 0.3172,
+          "height": 29.37,
+          "fromStar": 129.2,
+          "toMiddle": 1.0154,
+          "fov": 36,
+          "shift": [0, 0]
+        }
+      },
+      {
+        "name": "undine-4-low",
+        "year": 3,
+        "clock": 0.6875,
+        "space": {
+          "radii": 0.2546,
+          "height": 10.35,
+          "fromStar": 129.2,
+          "toMiddle": 1.0154,
+          "fov": 36,
+          "shift": [0, 0]
+        }
+      },
+      {
+        "name": "undine-hill",
+        "year": 3,
+        "sine": 0.5,
+        "rest": true
+      }
+    ]
+  },
+  {
+    "load": {
+      "planet": "mars",
+      "seed": 1,
+      "years": 5,
+      "quality": "medium",
+      "width": 1440,
+      "height": 900
+    },
+    "shots": [
+      {
+        "name": "mars-space-whole",
+        "year": 3,
+        "clock": 0.45,
+        "space": {
+          "radii": 2.4,
+          "height": 35,
+          "fromStar": 70,
+          "toMiddle": 0.9,
+          "fov": 48,
+          "shift": [0, 0]
+        }
+      },
+      {
+        "name": "mars-60-high",
+        "year": 3,
+        "clock": 0.5,
+        "space": {
+          "radii": 1.84,
+          "height": 67.5,
+          "fromStar": 53.5,
+          "toMiddle": 0.9976,
+          "fov": 36,
+          "shift": [0, 0]
+        }
+      },
+      {
+        "name": "mars-22-high",
+        "year": 3,
+        "clock": 0.5,
+        "space": {
+          "radii": 0.7349,
+          "height": 55.32,
+          "fromStar": 53.5,
+          "toMiddle": 0.9976,
+          "fov": 36,
+          "shift": [0, 0]
+        }
+      },
+      {
+        "name": "mars-9-high",
+        "year": 3,
+        "clock": 0.5,
+        "space": {
+          "radii": 0.394,
+          "height": 35.62,
+          "fromStar": 53.5,
+          "toMiddle": 0.9976,
+          "fov": 36,
+          "shift": [0, 0]
+        }
+      },
+      {
+        "name": "mars-4-high",
+        "year": 3,
+        "clock": 0.5,
+        "space": {
+          "radii": 0.2953,
+          "height": 16.8,
+          "fromStar": 53.5,
+          "toMiddle": 0.9976,
+          "fov": 36,
+          "shift": [0, 0]
+        }
+      },
+      {
+        "name": "mars-60-low",
+        "year": 3,
+        "clock": 0.675,
+        "space": {
+          "radii": 1.84,
+          "height": 67.5,
+          "fromStar": 125.36,
+          "toMiddle": 0.9976,
+          "fov": 36,
+          "shift": [0, 0]
+        }
+      },
+      {
+        "name": "mars-22-low",
+        "year": 3,
+        "clock": 0.675,
+        "space": {
+          "radii": 0.7349,
+          "height": 55.32,
+          "fromStar": 125.36,
+          "toMiddle": 0.9976,
+          "fov": 36,
+          "shift": [0, 0]
+        }
+      },
+      {
+        "name": "mars-9-low",
+        "year": 3,
+        "clock": 0.675,
+        "space": {
+          "radii": 0.394,
+          "height": 35.62,
+          "fromStar": 125.36,
+          "toMiddle": 0.9976,
+          "fov": 36,
+          "shift": [0, 0]
+        }
+      },
+      {
+        "name": "mars-4-low",
+        "year": 3,
+        "clock": 0.675,
+        "space": {
+          "radii": 0.2953,
+          "height": 16.8,
+          "fromStar": 125.36,
+          "toMiddle": 0.9976,
+          "fov": 36,
+          "shift": [0, 0]
+        }
+      },
+      {
+        "name": "mars-hill",
+        "year": 3,
+        "sine": 0.5,
+        "rest": true
+      }
+    ]
+  },
+  {
+    "load": {
+      "planet": "titan",
+      "seed": 1,
+      "years": 5,
+      "quality": "medium",
+      "width": 1440,
+      "height": 900
+    },
+    "shots": [
+      {
+        "name": "titan-space-whole",
+        "year": 3,
+        "clock": 0.45,
+        "space": {
+          "radii": 2.4,
+          "height": 35,
+          "fromStar": 70,
+          "toMiddle": 0.9,
+          "fov": 48,
+          "shift": [0, 0]
+        }
+      },
+      {
+        "name": "titan-60-low",
+        "year": 3,
+        "clock": 0.5775,
+        "space": {
+          "radii": 2.132,
+          "height": 62.47,
+          "fromStar": -100.88,
+          "toMiddle": 0.9975,
+          "fov": 36,
+          "shift": [0, 0]
+        }
+      },
+      {
+        "name": "titan-22-low",
+        "year": 3,
+        "clock": 0.5775,
+        "space": {
+          "radii": 0.87,
+          "height": 49.43,
+          "fromStar": -100.88,
+          "toMiddle": 0.9975,
+          "fov": 36,
+          "shift": [0, 0]
+        }
+      },
+      {
+        "name": "titan-9-low",
+        "year": 3,
+        "clock": 0.5775,
+        "space": {
+          "radii": 0.4859,
+          "height": 29.63,
+          "fromStar": -100.88,
+          "toMiddle": 0.9975,
+          "fov": 36,
+          "shift": [0, 0]
+        }
+      },
+      {
+        "name": "titan-4-low",
+        "year": 3,
+        "clock": 0.5775,
+        "space": {
+          "radii": 0.3754,
+          "height": 12.05,
+          "fromStar": -100.88,
+          "toMiddle": 0.9975,
+          "fov": 36,
+          "shift": [0, 0]
+        }
+      },
+      {
+        "name": "titan-hill",
+        "year": 3,
+        "sine": 0.5,
+        "rest": true
+      }
+    ]
+  },
+  {
+    "load": {
+      "planet": "titan",
+      "seed": 1,
+      "years": 5,
+      "quality": "medium",
+      "width": 1440,
+      "height": 900,
+      "changes": {
+        "siteAngleDegrees": 25
+      }
+    },
+    "shots": [
+      {
+        "name": "titan-60-high",
+        "year": 3,
+        "clock": 0.515,
+        "space": {
+          "radii": 2.1156,
+          "height": 65.44,
+          "fromStar": 95.64,
+          "toMiddle": 0.9979,
+          "fov": 36,
+          "shift": [0, 0]
+        }
+      },
+      {
+        "name": "titan-22-high",
+        "year": 3,
+        "clock": 0.515,
+        "space": {
+          "radii": 0.847,
+          "height": 53.41,
+          "fromStar": 95.64,
+          "toMiddle": 0.9979,
+          "fov": 36,
+          "shift": [0, 0]
+        }
+      },
+      {
+        "name": "titan-9-high",
+        "year": 3,
+        "clock": 0.515,
+        "space": {
+          "radii": 0.4547,
+          "height": 34.02,
+          "fromStar": 95.64,
+          "toMiddle": 0.9979,
+          "fov": 36,
+          "shift": [0, 0]
+        }
+      },
+      {
+        "name": "titan-4-high",
+        "year": 3,
+        "clock": 0.515,
+        "space": {
+          "radii": 0.3399,
+          "height": 15.48,
+          "fromStar": 95.64,
+          "toMiddle": 0.9979,
+          "fov": 36,
+          "shift": [0, 0]
+        }
+      }
+    ]
+  },
+  {
+    "load": {
+      "planet": "venus",
+      "seed": 1,
+      "years": 5,
+      "quality": "medium",
+      "width": 1440,
+      "height": 900
+    },
+    "shots": [
+      {
+        "name": "venus-space-whole",
+        "year": 3,
+        "clock": 0.45,
+        "space": {
+          "radii": 2.4,
+          "height": 35,
+          "fromStar": 70,
+          "toMiddle": 0.9,
+          "fov": 48,
+          "shift": [0, 0]
+        }
+      },
+      {
+        "name": "venus-60-high",
+        "year": 3,
+        "clock": 0.5475,
+        "space": {
+          "radii": 1.3571,
+          "height": 69.22,
+          "fromStar": -170.43,
+          "toMiddle": 1.0201,
+          "fov": 36,
+          "shift": [0, 0]
+        }
+      },
+      {
+        "name": "venus-22-high",
+        "year": 3,
+        "clock": 0.5475,
+        "space": {
+          "radii": 0.5356,
+          "height": 55.04,
+          "fromStar": -170.43,
+          "toMiddle": 1.0201,
+          "fov": 36,
+          "shift": [0, 0]
+        }
+      },
+      {
+        "name": "venus-9-high",
+        "year": 3,
+        "clock": 0.5475,
+        "space": {
+          "radii": 0.2918,
+          "height": 32.1,
+          "fromStar": -170.43,
+          "toMiddle": 1.0201,
+          "fov": 36,
+          "shift": [0, 0]
+        }
+      },
+      {
+        "name": "venus-4-high",
+        "year": 3,
+        "clock": 0.5475,
+        "space": {
+          "radii": 0.2289,
+          "height": 11.56,
+          "fromStar": -170.43,
+          "toMiddle": 1.0201,
+          "fov": 36,
+          "shift": [0, 0]
+        }
+      },
+      {
+        "name": "venus-60-low",
+        "year": 3,
+        "clock": 0.69,
+        "space": {
+          "radii": 1.3571,
+          "height": 69.22,
+          "fromStar": -144.93,
+          "toMiddle": 1.0201,
+          "fov": 36,
+          "shift": [0, 0]
+        }
+      },
+      {
+        "name": "venus-22-low",
+        "year": 3,
+        "clock": 0.69,
+        "space": {
+          "radii": 0.5356,
+          "height": 55.04,
+          "fromStar": -144.93,
+          "toMiddle": 1.0201,
+          "fov": 36,
+          "shift": [0, 0]
+        }
+      },
+      {
+        "name": "venus-9-low",
+        "year": 3,
+        "clock": 0.69,
+        "space": {
+          "radii": 0.2918,
+          "height": 32.1,
+          "fromStar": -144.93,
+          "toMiddle": 1.0201,
+          "fov": 36,
+          "shift": [0, 0]
+        }
+      },
+      {
+        "name": "venus-4-low",
+        "year": 3,
+        "clock": 0.69,
+        "space": {
+          "radii": 0.2289,
+          "height": 11.56,
+          "fromStar": -144.93,
+          "toMiddle": 1.0201,
+          "fov": 36,
+          "shift": [0, 0]
+        }
+      },
+      {
+        "name": "venus-hill",
+        "year": 3,
+        "sine": 0.5,
+        "rest": true
+      }
+    ]
+  },
+  {
+    "load": {
+      "planet": "starless",
+      "seed": 1,
+      "years": 5,
+      "quality": "medium",
+      "width": 1440,
+      "height": 900
+    },
+    "shots": [
+      {
+        "name": "starless-space-whole",
+        "year": 3,
+        "clock": 0.45,
+        "space": {
+          "radii": 2.4,
+          "height": 35,
+          "fromStar": 70,
+          "toMiddle": 0.9,
+          "fov": 48,
+          "shift": [0, 0]
+        }
+      },
+      {
+        "name": "starless-60-dark",
+        "year": 3,
+        "clock": 0.45,
+        "space": {
+          "radii": 1.2224,
+          "height": 62.49,
+          "fromStar": -71.61,
+          "toMiddle": 1.0009,
+          "fov": 36,
+          "shift": [0, 0]
+        }
+      },
+      {
+        "name": "starless-22-dark",
+        "year": 3,
+        "clock": 0.45,
+        "space": {
+          "radii": 0.5285,
+          "height": 45.19,
+          "fromStar": -71.61,
+          "toMiddle": 1.0009,
+          "fov": 36,
+          "shift": [0, 0]
+        }
+      },
+      {
+        "name": "starless-9-dark",
+        "year": 3,
+        "clock": 0.45,
+        "space": {
+          "radii": 0.3341,
+          "height": 23.33,
+          "fromStar": -71.61,
+          "toMiddle": 1.0009,
+          "fov": 36,
+          "shift": [0, 0]
+        }
+      },
+      {
+        "name": "starless-4-dark",
+        "year": 3,
+        "clock": 0.45,
+        "space": {
+          "radii": 0.2842,
+          "height": 7.88,
+          "fromStar": -71.61,
+          "toMiddle": 1.0009,
+          "fov": 36,
+          "shift": [0, 0]
+        }
+      },
+      {
+        "name": "starless-hill",
+        "year": 3,
+        "sine": 0.5,
+        "rest": true
+      }
+    ]
+  },
+  {
+    "load": {
+      "planet": "r2",
+      "seed": 1,
+      "years": 5,
+      "quality": "medium",
+      "width": 1440,
+      "height": 900
+    },
+    "shots": [
+      {
+        "name": "r2-space-whole",
+        "year": 3,
+        "clock": 0.45,
+        "space": {
+          "radii": 2.4,
+          "height": 35,
+          "fromStar": 70,
+          "toMiddle": 0.9,
+          "fov": 48,
+          "shift": [0, 0]
+        }
+      },
+      {
+        "name": "r2-60-high",
+        "year": 3,
+        "clock": 0.5475,
+        "space": {
+          "radii": 2.3597,
+          "height": 69.43,
+          "fromStar": -166.35,
+          "toMiddle": 0.9928,
+          "fov": 36,
+          "shift": [0, 0]
+        }
+      },
+      {
+        "name": "r2-22-high",
+        "year": 3,
+        "clock": 0.5475,
+        "space": {
+          "radii": 0.9194,
+          "height": 59.78,
+          "fromStar": -166.35,
+          "toMiddle": 0.9928,
+          "fov": 36,
+          "shift": [0, 0]
+        }
+      },
+      {
+        "name": "r2-9-high",
+        "year": 3,
+        "clock": 0.5475,
+        "space": {
+          "radii": 0.4584,
+          "height": 42.61,
+          "fromStar": -166.35,
+          "toMiddle": 0.9928,
+          "fov": 36,
+          "shift": [0, 0]
+        }
+      },
+      {
+        "name": "r2-4-high",
+        "year": 3,
+        "clock": 0.5475,
+        "space": {
+          "radii": 0.3147,
+          "height": 23.25,
+          "fromStar": -166.35,
+          "toMiddle": 0.9928,
+          "fov": 36,
+          "shift": [0, 0]
+        }
+      },
+      {
+        "name": "r2-60-low",
+        "year": 3,
+        "clock": 0.68,
+        "space": {
+          "radii": 2.3597,
+          "height": 69.43,
+          "fromStar": -164.32,
+          "toMiddle": 0.9928,
+          "fov": 36,
+          "shift": [0, 0]
+        }
+      },
+      {
+        "name": "r2-22-low",
+        "year": 3,
+        "clock": 0.68,
+        "space": {
+          "radii": 0.9194,
+          "height": 59.78,
+          "fromStar": -164.32,
+          "toMiddle": 0.9928,
+          "fov": 36,
+          "shift": [0, 0]
+        }
+      },
+      {
+        "name": "r2-9-low",
+        "year": 3,
+        "clock": 0.68,
+        "space": {
+          "radii": 0.4584,
+          "height": 42.61,
+          "fromStar": -164.32,
+          "toMiddle": 0.9928,
+          "fov": 36,
+          "shift": [0, 0]
+        }
+      },
+      {
+        "name": "r2-4-low",
+        "year": 3,
+        "clock": 0.68,
+        "space": {
+          "radii": 0.3147,
+          "height": 23.25,
+          "fromStar": -164.32,
+          "toMiddle": 0.9928,
+          "fov": 36,
+          "shift": [0, 0]
+        }
+      },
+      {
+        "name": "r2-hill",
+        "year": 3,
+        "sine": 0.5,
+        "rest": true
+      }
+    ]
+  },
+  {
+    "load": {
+      "planet": "r4",
+      "seed": 1,
+      "years": 5,
+      "quality": "medium",
+      "width": 1440,
+      "height": 900
+    },
+    "shots": [
+      {
+        "name": "r4-space-whole",
+        "year": 3,
+        "clock": 0.45,
+        "space": {
+          "radii": 2.4,
+          "height": 35,
+          "fromStar": 70,
+          "toMiddle": 0.9,
+          "fov": 48,
+          "shift": [0, 0]
+        }
+      },
+      {
+        "name": "r4-60-high",
+        "year": 3,
+        "clock": 0.5575,
+        "space": {
+          "radii": 2.2047,
+          "height": 69.07,
+          "fromStar": -123.59,
+          "toMiddle": 1.0082,
+          "fov": 36,
+          "shift": [0, 0]
+        }
+      },
+      {
+        "name": "r4-22-high",
+        "year": 3,
+        "clock": 0.5575,
+        "space": {
+          "radii": 0.8556,
+          "height": 58.56,
+          "fromStar": -123.59,
+          "toMiddle": 1.0082,
+          "fov": 36,
+          "shift": [0, 0]
+        }
+      },
+      {
+        "name": "r4-9-high",
+        "year": 3,
+        "clock": 0.5575,
+        "space": {
+          "radii": 0.4293,
+          "height": 39.87,
+          "fromStar": -123.59,
+          "toMiddle": 1.0082,
+          "fov": 36,
+          "shift": [0, 0]
+        }
+      },
+      {
+        "name": "r4-4-high",
+        "year": 3,
+        "clock": 0.5575,
+        "space": {
+          "radii": 0.3018,
+          "height": 19.42,
+          "fromStar": -123.59,
+          "toMiddle": 1.0082,
+          "fov": 36,
+          "shift": [0, 0]
+        }
+      },
+      {
+        "name": "r4-60-low",
+        "year": 3,
+        "clock": 0.7,
+        "space": {
+          "radii": 2.2047,
+          "height": 69.07,
+          "fromStar": -112.97,
+          "toMiddle": 1.0082,
+          "fov": 36,
+          "shift": [0, 0]
+        }
+      },
+      {
+        "name": "r4-22-low",
+        "year": 3,
+        "clock": 0.7,
+        "space": {
+          "radii": 0.8556,
+          "height": 58.56,
+          "fromStar": -112.97,
+          "toMiddle": 1.0082,
+          "fov": 36,
+          "shift": [0, 0]
+        }
+      },
+      {
+        "name": "r4-9-low",
+        "year": 3,
+        "clock": 0.7,
+        "space": {
+          "radii": 0.4293,
+          "height": 39.87,
+          "fromStar": -112.97,
+          "toMiddle": 1.0082,
+          "fov": 36,
+          "shift": [0, 0]
+        }
+      },
+      {
+        "name": "r4-4-low",
+        "year": 3,
+        "clock": 0.7,
+        "space": {
+          "radii": 0.3018,
+          "height": 19.42,
+          "fromStar": -112.97,
+          "toMiddle": 1.0082,
+          "fov": 36,
+          "shift": [0, 0]
+        }
+      },
+      {
+        "name": "r4-hill",
+        "year": 3,
+        "sine": 0.5,
+        "rest": true
+      }
+    ]
+  },
+  {
+    "load": {
+      "planet": "r18",
+      "seed": 1,
+      "years": 5,
+      "quality": "medium",
+      "width": 1440,
+      "height": 900
+    },
+    "shots": [
+      {
+        "name": "r18-space-whole",
+        "year": 3,
+        "clock": 0.45,
+        "space": {
+          "radii": 2.4,
+          "height": 35,
+          "fromStar": 70,
+          "toMiddle": 0.9,
+          "fov": 48,
+          "shift": [0, 0]
+        }
+      },
+      {
+        "name": "r18-60-high",
+        "year": 3,
+        "clock": 0.555,
+        "space": {
+          "radii": 1.4372,
+          "height": 59.75,
+          "fromStar": -113.4,
+          "toMiddle": 0.9996,
+          "fov": 36,
+          "shift": [0, 0]
+        }
+      },
+      {
+        "name": "r18-22-high",
+        "year": 3,
+        "clock": 0.555,
+        "space": {
+          "radii": 0.6263,
+          "height": 42.71,
+          "fromStar": -113.4,
+          "toMiddle": 0.9996,
+          "fov": 36,
+          "shift": [0, 0]
+        }
+      },
+      {
+        "name": "r18-9-high",
+        "year": 3,
+        "clock": 0.555,
+        "space": {
+          "radii": 0.3974,
+          "height": 21.46,
+          "fromStar": -113.4,
+          "toMiddle": 0.9996,
+          "fov": 36,
+          "shift": [0, 0]
+        }
+      },
+      {
+        "name": "r18-4-high",
+        "year": 3,
+        "clock": 0.555,
+        "space": {
+          "radii": 0.3373,
+          "height": 6.46,
+          "fromStar": -113.4,
+          "toMiddle": 0.9996,
+          "fov": 36,
+          "shift": [0, 0]
+        }
+      },
+      {
+        "name": "r18-60-low",
+        "year": 3,
+        "clock": 0.7075,
+        "space": {
+          "radii": 1.4372,
+          "height": 59.75,
+          "fromStar": -98.88,
+          "toMiddle": 0.9996,
+          "fov": 36,
+          "shift": [0, 0]
+        }
+      },
+      {
+        "name": "r18-22-low",
+        "year": 3,
+        "clock": 0.7075,
+        "space": {
+          "radii": 0.6263,
+          "height": 42.71,
+          "fromStar": -98.88,
+          "toMiddle": 0.9996,
+          "fov": 36,
+          "shift": [0, 0]
+        }
+      },
+      {
+        "name": "r18-9-low",
+        "year": 3,
+        "clock": 0.7075,
+        "space": {
+          "radii": 0.3974,
+          "height": 21.46,
+          "fromStar": -98.88,
+          "toMiddle": 0.9996,
+          "fov": 36,
+          "shift": [0, 0]
+        }
+      },
+      {
+        "name": "r18-4-low",
+        "year": 3,
+        "clock": 0.7075,
+        "space": {
+          "radii": 0.3373,
+          "height": 6.46,
+          "fromStar": -98.88,
+          "toMiddle": 0.9996,
+          "fov": 36,
+          "shift": [0, 0]
+        }
+      },
+      {
+        "name": "r18-hill",
+        "year": 3,
+        "sine": 0.5,
+        "rest": true
+      }
+    ]
+  },
+  {
+    "load": {
+      "planet": "r19",
+      "seed": 1,
+      "years": 5,
+      "quality": "medium",
+      "width": 1440,
+      "height": 900
+    },
+    "shots": [
+      {
+        "name": "r19-space-whole",
+        "year": 3,
+        "clock": 0.45,
+        "space": {
+          "radii": 2.4,
+          "height": 35,
+          "fromStar": 70,
+          "toMiddle": 0.9,
+          "fov": 48,
+          "shift": [0, 0]
+        }
+      },
+      {
+        "name": "r19-60-low",
+        "year": 3,
+        "clock": 0.45,
+        "space": {
+          "radii": 1.1578,
+          "height": 61.53,
+          "fromStar": -81.64,
+          "toMiddle": 1.0008,
+          "fov": 36,
+          "shift": [0, 0]
+        }
+      },
+      {
+        "name": "r19-22-low",
+        "year": 3,
+        "clock": 0.45,
+        "space": {
+          "radii": 0.5091,
+          "height": 43.47,
+          "fromStar": -81.64,
+          "toMiddle": 1.0008,
+          "fov": 36,
+          "shift": [0, 0]
+        }
+      },
+      {
+        "name": "r19-9-low",
+        "year": 3,
+        "clock": 0.45,
+        "space": {
+          "radii": 0.3303,
+          "height": 21.65,
+          "fromStar": -81.64,
+          "toMiddle": 1.0008,
+          "fov": 36,
+          "shift": [0, 0]
+        }
+      },
+      {
+        "name": "r19-4-low",
+        "year": 3,
+        "clock": 0.45,
+        "space": {
+          "radii": 0.285,
+          "height": 6.86,
+          "fromStar": -81.64,
+          "toMiddle": 1.0008,
+          "fov": 36,
+          "shift": [0, 0]
+        }
+      },
+      {
+        "name": "r19-hill",
+        "year": 3,
+        "sine": 0.5,
+        "rest": true
+      }
+    ]
+  },
+  {
+    "load": {
+      "planet": "r19",
+      "seed": 1,
+      "years": 5,
+      "quality": "medium",
+      "width": 1440,
+      "height": 900,
+      "changes": {
+        "siteAngleDegrees": 32
+      }
+    },
+    "shots": [
+      {
+        "name": "r19-60-high",
+        "year": 3,
+        "clock": 0.45,
+        "space": {
+          "radii": 1.1719,
+          "height": 58.7,
+          "fromStar": -64.51,
+          "toMiddle": 1.0008,
+          "fov": 36,
+          "shift": [0, 0]
+        }
+      },
+      {
+        "name": "r19-22-high",
+        "year": 3,
+        "clock": 0.45,
+        "space": {
+          "radii": 0.5302,
+          "height": 39.78,
+          "fromStar": -64.51,
+          "toMiddle": 1.0008,
+          "fov": 36,
+          "shift": [0, 0]
+        }
+      },
+      {
+        "name": "r19-9-high",
+        "year": 3,
+        "clock": 0.45,
+        "space": {
+          "radii": 0.3569,
+          "height": 18.42,
+          "fromStar": -64.51,
+          "toMiddle": 1.0008,
+          "fov": 36,
+          "shift": [0, 0]
+        }
+      },
+      {
+        "name": "r19-4-high",
+        "year": 3,
+        "clock": 0.45,
+        "space": {
+          "radii": 0.3132,
+          "height": 4.7,
+          "fromStar": -64.51,
+          "toMiddle": 1.0008,
+          "fov": 36,
+          "shift": [0, 0]
+        }
+      }
+    ]
+  },
+  {
+    "load": {
+      "planet": "r29",
+      "seed": 1,
+      "years": 5,
+      "quality": "medium",
+      "width": 1440,
+      "height": 900
+    },
+    "shots": [
+      {
+        "name": "r29-space-whole",
+        "year": 3,
+        "clock": 0.45,
+        "space": {
+          "radii": 2.4,
+          "height": 35,
+          "fromStar": 70,
+          "toMiddle": 0.9,
+          "fov": 48,
+          "shift": [0, 0]
+        }
+      },
+      {
+        "name": "r29-60-high",
+        "year": 3,
+        "clock": 0.45,
+        "space": {
+          "radii": 1.6106,
+          "height": 66.63,
+          "fromStar": 63.53,
+          "toMiddle": 0.9962,
+          "fov": 36,
+          "shift": [0, 0]
+        }
+      },
+      {
+        "name": "r29-22-high",
+        "year": 3,
+        "clock": 0.45,
+        "space": {
+          "radii": 0.6551,
+          "height": 53.18,
+          "fromStar": 63.53,
+          "toMiddle": 0.9962,
+          "fov": 36,
+          "shift": [0, 0]
+        }
+      },
+      {
+        "name": "r29-9-high",
+        "year": 3,
+        "clock": 0.45,
+        "space": {
+          "radii": 0.3664,
+          "height": 32.71,
+          "fromStar": 63.53,
+          "toMiddle": 0.9962,
+          "fov": 36,
+          "shift": [0, 0]
+        }
+      },
+      {
+        "name": "r29-4-high",
+        "year": 3,
+        "clock": 0.45,
+        "space": {
+          "radii": 0.2853,
+          "height": 14.72,
+          "fromStar": 63.53,
+          "toMiddle": 0.9962,
+          "fov": 36,
+          "shift": [0, 0]
+        }
+      },
+      {
+        "name": "r29-hill",
+        "year": 3,
+        "sine": 0.5,
+        "rest": true
+      }
+    ]
+  },
+  {
+    "load": {
+      "planet": "r29",
+      "seed": 1,
+      "years": 5,
+      "quality": "medium",
+      "width": 1440,
+      "height": 900,
+      "changes": {
+        "siteAngleDegrees": 78
+      }
+    },
+    "shots": [
+      {
+        "name": "r29-60-low",
+        "year": 3,
+        "clock": 0.45,
+        "space": {
+          "radii": 1.614,
+          "height": 66.36,
+          "fromStar": 95.99,
+          "toMiddle": 0.994,
+          "fov": 36,
+          "shift": [0, 0]
+        }
+      },
+      {
+        "name": "r29-22-low",
+        "year": 3,
+        "clock": 0.45,
+        "space": {
+          "radii": 0.6589,
+          "height": 52.88,
+          "fromStar": 95.99,
+          "toMiddle": 0.994,
+          "fov": 36,
+          "shift": [0, 0]
+        }
+      },
+      {
+        "name": "r29-9-low",
+        "year": 3,
+        "clock": 0.45,
+        "space": {
+          "radii": 0.3704,
+          "height": 32.54,
+          "fromStar": 95.99,
+          "toMiddle": 0.994,
+          "fov": 36,
+          "shift": [0, 0]
+        }
+      },
+      {
+        "name": "r29-4-low",
+        "year": 3,
+        "clock": 0.45,
+        "space": {
+          "radii": 0.289,
+          "height": 14.79,
+          "fromStar": 95.99,
+          "toMiddle": 0.994,
+          "fov": 36,
+          "shift": [0, 0]
+        }
+      }
+    ]
+  },
+  {
+    "load": {
+      "planet": "r244",
+      "seed": 1,
+      "years": 5,
+      "quality": "medium",
+      "width": 1440,
+      "height": 900
+    },
+    "shots": [
+      {
+        "name": "r244-space-whole",
+        "year": 3,
+        "clock": 0.45,
+        "space": {
+          "radii": 2.4,
+          "height": 35,
+          "fromStar": 70,
+          "toMiddle": 0.9,
+          "fov": 48,
+          "shift": [0, 0]
+        }
+      },
+      {
+        "name": "r244-60-high",
+        "year": 3,
+        "clock": 0.545,
+        "space": {
+          "radii": 1.3806,
+          "height": 61.94,
+          "fromStar": 152.88,
+          "toMiddle": 1.0008,
+          "fov": 36,
+          "shift": [0, 0]
+        }
+      },
+      {
+        "name": "r244-22-high",
+        "year": 3,
+        "clock": 0.545,
+        "space": {
+          "radii": 0.5917,
+          "height": 45.32,
+          "fromStar": 152.88,
+          "toMiddle": 1.0008,
+          "fov": 36,
+          "shift": [0, 0]
+        }
+      },
+      {
+        "name": "r244-9-high",
+        "year": 3,
+        "clock": 0.545,
+        "space": {
+          "radii": 0.3672,
+          "height": 23.74,
+          "fromStar": 152.88,
+          "toMiddle": 1.0008,
+          "fov": 36,
+          "shift": [0, 0]
+        }
+      },
+      {
+        "name": "r244-4-high",
+        "year": 3,
+        "clock": 0.545,
+        "space": {
+          "radii": 0.3084,
+          "height": 7.99,
+          "fromStar": 152.88,
+          "toMiddle": 1.0008,
+          "fov": 36,
+          "shift": [0, 0]
+        }
+      },
+      {
+        "name": "r244-60-low",
+        "year": 3,
+        "clock": 0.675,
+        "space": {
+          "radii": 1.3806,
+          "height": 61.94,
+          "fromStar": 159.48,
+          "toMiddle": 1.0008,
+          "fov": 36,
+          "shift": [0, 0]
+        }
+      },
+      {
+        "name": "r244-22-low",
+        "year": 3,
+        "clock": 0.675,
+        "space": {
+          "radii": 0.5917,
+          "height": 45.32,
+          "fromStar": 159.48,
+          "toMiddle": 1.0008,
+          "fov": 36,
+          "shift": [0, 0]
+        }
+      },
+      {
+        "name": "r244-9-low",
+        "year": 3,
+        "clock": 0.675,
+        "space": {
+          "radii": 0.3672,
+          "height": 23.74,
+          "fromStar": 159.48,
+          "toMiddle": 1.0008,
+          "fov": 36,
+          "shift": [0, 0]
+        }
+      },
+      {
+        "name": "r244-4-low",
+        "year": 3,
+        "clock": 0.675,
+        "space": {
+          "radii": 0.3084,
+          "height": 7.99,
+          "fromStar": 159.48,
+          "toMiddle": 1.0008,
+          "fov": 36,
+          "shift": [0, 0]
+        }
+      },
+      {
+        "name": "r244-hill",
+        "year": 3,
+        "sine": 0.5,
+        "rest": true
+      }
+    ]
+  }
+]

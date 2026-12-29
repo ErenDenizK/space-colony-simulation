@@ -1,0 +1,7 @@
+dist
+node_modules
+package-lock.json
+docs
+objects
+*.md
+shared/founding-trial.json
