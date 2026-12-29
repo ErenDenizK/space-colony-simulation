@@ -138,6 +138,9 @@ function runIn(slot: string, words: string[], log: string): Promise<number> {
   });
 }
 
+/** Every file and folder that `tools/shoot.ts` needs, except what makes the objects, which belongs to the code. */
+export const DRAWERS = ['shoot.ts', 'turns.ts', 'look/drawn.ts', 'publish/sources.ts', 'workshop'];
+
 /** Does a job as the project does it. The workshop draws with its own tool, so that older code can use the card too. */
 export const workFrom =
   (home: string, testers: number): Work =>
@@ -153,10 +156,8 @@ export const workFrom =
       return runIn(slot, ['node', 'tools/flow.ts', out, ...wordsOf(job.walk ?? {})], log);
     const shots = join(slot, '.workshop', 'shots.json');
     writeFileSync(shots, JSON.stringify(job.shots));
-    for (const tool of ['shoot.ts', 'turns.ts'])
-      copyFileSync(join(home, 'tools', tool), join(slot, 'tools', tool));
-    for (const tools of ['look/drawn.ts', 'workshop'])
-      cpSync(join(home, 'tools', tools), join(slot, 'tools', tools), { recursive: true });
+    for (const tool of DRAWERS)
+      cpSync(join(home, 'tools', tool), join(slot, 'tools', tool), { recursive: true });
     return runIn(slot, ['node', 'tools/shoot.ts', out, shots, job.pictures ?? 'jpg'], log);
   };
 

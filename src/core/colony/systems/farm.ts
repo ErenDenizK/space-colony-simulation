@@ -144,7 +144,7 @@ export const farmSystem: ColonySystem = {
     }
     if (farm.blight) turnBlight(state, farm.blight);
     if (farm.spores && state.clock.day >= farm.spores.endDay) farm.spores = null;
-    if (farm.blight || isSpared(context)) return;
+    if (farm.blight || isSpared(context, 'blight')) return;
     const beds = structuresOf(state, 'greenhouse').length;
     if (beds === 0) return;
     const random = luck(context, 'blight');

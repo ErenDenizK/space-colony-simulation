@@ -17,7 +17,7 @@ Five readers measured, two rival plans followed ("the machine first" and "the co
 
 ![Six worlds as entered today: Mars and five extreme ones](../look/six-worlds-one-frame.jpg)
 
-Six very different sets of numbers, one bench, one pole, and one town behind them. 78% of all drawn worlds are first seen from the heap of soil, two thirds of these from 160 to 175 m away. The search for a site likes the same place on each planet: flat, sheltered, water in front. In eight words of a stranger, the worlds themselves share fewer than three. So this began as a help while building, and it hides what we already have. More parameters would not cure it.
+Six very different sets of numbers, one bench, one pole, and one town behind them. Most drawn worlds seem to be first seen from the heap of soil, but nobody has counted it in a way that can be repeated. The search for a site likes the same place on each planet: flat, sheltered, water in front. In eight words of a stranger, the worlds themselves share fewer than three. So this began as a help while building, and it hides what we already have. More parameters would not cure it.
 
 ### Bad values do not kill, and a lock hides it
 
@@ -99,7 +99,7 @@ The doubter would leave out step 3 and give rain and wall a stand each. The lead
 | Safe ranges that depend on each other | Right, and possible. As an edge with its reason, never as a green zone, which would lead everybody to the same planet. Step 2 |
 | Unfamiliar conditions by parameters | Land, matter, and moons are the three widest gaps. Land in step 5, one of the others after the halt |
 | Cause and effect, with variables under control | Every step ends in a pair with the same luck |
-| A settlement whose culture comes from its land | Neither plan had it. The lead's answer is houses that remember: a town builds differently after its own flood or quake, and keeps or forgets the rule. It enters with steps 4 and 5 |
+| A settlement whose culture comes from its land | Neither plan had it. The lead's answer is houses that remember: a town builds differently after its own flood or quake, and keeps or forgets the rule. Step 5 has been replaced since, so it goes to the [second leg](agreed.md#scenes-and-what-comes-later), the society |
 | Care in small interactions | Step 2 is mostly this: the dial in the hand, the guess, the twenty dots |
 | Not to know the end | [0074](../decisions/0074-nobody-knows-the-end.md). It is also why twenty colonies are asked only on request |
 | Water answers to what it touches, and things get wet and dry | One account of water in step 4 for the land, C25 on the [board](board.md) for the sea |
