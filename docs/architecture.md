@@ -267,7 +267,7 @@ A visitor can follow one person. The way down then ends at their window: when th
 
 ### Errands
 
-Nobody walks outside without a reason, and the record holds it. `errands.ts` finds the reasons of any day in the finished run, so a day has the same errands whether a visitor plays, plays back, or jumps. Each person follows the first reason that they have: a new stone, a stone on the day of the year, the ship, something broken, a newborn, a game with other children, school, the circle in which they meet, somebody close in another house, a partner to walk with, and work.
+Nobody walks outside without a reason, and the record holds it ([decision 0087](decisions/0087-people-in-company.md)). `errands.ts` finds the reasons of any day in the finished run, so a day has the same errands whether a visitor plays, plays back, or jumps. Each person follows the first reason that they have: a new stone, a stone on the day of the year, the ship, something broken, a newborn, a game with other children, school, the circle in which they meet, somebody close in another house, a partner to walk with, and work.
 
 - **What is true and what is read into it.** That somebody lost a brother 26 days ago is in the record. That they are on the way at this very hour is how the picture reads it, as for the lamps in the rooms. No event may follow from it.
 - **Who mourns and who is visited** comes from `ties.ts`. Family and friends who still spoke with the dead go to the new stone. On the day of every later year it is one person, the closest who is left. Nobody visits a person whom they don't speak to.
