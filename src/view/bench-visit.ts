@@ -7,9 +7,9 @@
  */
 
 import { smoothstep } from '../core/math.ts';
+import { figureFor, growthOf, type Appearance } from './appearance.ts';
 import type { Sitter } from './bench.ts';
 import type { Placement } from './settlement.ts';
-import { outlineFor } from '../../objects/src/body/stature.ts';
 import type { Outsider } from './traffic.ts';
 import { gait } from './walk.ts';
 
@@ -29,14 +29,24 @@ export const FIRST_FIGURE = -10;
 
 const WAY = Math.hypot(ASIDE, BACK);
 
+/** Somebody on the bench, in the shade of their suit. */
+export interface Guest extends Sitter {
+  readonly shade: number;
+}
+
 export class BenchVisit {
-  /** Whoever sits there, comes, or leaves. */
-  private company: readonly Sitter[] = [];
+  /** Whoever sits there, comes, or leaves. They keep the suit in which they came. */
+  private company: readonly Guest[] = [];
   private doing: 'sit' | 'come' | 'leave' = 'sit';
   private since = 0;
 
+  /** Everybody who sits there, comes, or leaves. */
+  get people(): readonly Guest[] {
+    return this.company;
+  }
+
   /** People who sit there now. */
-  get seated(): readonly Sitter[] {
+  get seated(): readonly Guest[] {
     return this.doing === 'sit' ? this.company : [];
   }
 
@@ -44,7 +54,7 @@ export class BenchVisit {
    * Fits the visit to the moment. `wanted` is who should sit there. With `atOnce`, they do, as in
    * the first picture and after a jump.
    */
-  fit(wanted: readonly Sitter[], seconds: number, atOnce: boolean): void {
+  fit(wanted: readonly Guest[], seconds: number, atOnce: boolean): void {
     if (atOnce) {
       this.company = wanted;
       this.doing = 'sit';
@@ -66,13 +76,13 @@ export class BenchVisit {
   }
 
   /**
-   * Those who are on their way. `seatOf` tells where somebody would sit, `scaleOf` how tall they
-   * are, and `height` how high the heap is.
+   * Those who are on their way. `seatOf` tells where somebody would sit, `looksOf` what they look
+   * like, and `height` how high the heap is.
    */
   walking(
     seconds: number,
     seatOf: (look: number) => Placement | undefined,
-    scaleOf: (person: number) => number,
+    looksOf: (person: number) => Appearance,
     height: (x: number, z: number) => number,
   ): Outsider[] {
     if (this.doing === 'sit') return [];
@@ -84,7 +94,7 @@ export class BenchVisit {
     });
     const turnOf = (i: number): number =>
       outward.filter((one) => (isComing ? one < outward[i]! : one > outward[i]!)).length;
-    return this.company.flatMap(({ person, look }, i): Outsider[] => {
+    return this.company.flatMap(({ person, look, shade }, i): Outsider[] => {
       const seat = seatOf(look);
       if (!seat) return [];
       const waited = seconds - this.since - turnOf(i) * LATER;
@@ -97,12 +107,13 @@ export class BenchVisit {
       const x = seat.x + cos * left + sin * ahead;
       const z = seat.z - sin * left + cos * ahead;
       const way = Math.atan2(cos * ASIDE - sin * BACK, -sin * ASIDE - cos * BACK);
-      const { stature, size } = outlineFor(scaleOf(person));
+      const looks = looksOf(person);
+      const { variant, size } = figureFor(growthOf(looks), looks.height);
       return [
         {
-          ...{ kind: 'walker', variant: stature.version, structure: null },
+          ...{ kind: 'walker', variant, structure: null, shade },
           ...{ x, y: height(x, z), z, heading: isComing ? way + Math.PI : way, scale: size },
-          motion: gait(gone / size, smoothstep(0, SETS_OFF, away), stature.version),
+          motion: gait(gone / size, smoothstep(0, SETS_OFF, away), variant),
           ...{ figure: FIRST_FIGURE - i, person, errand: null, homeward: !isComing, there: null },
         },
       ];

@@ -12,7 +12,7 @@ import {
   WEATHER_MAP_FRAGMENT,
 } from '../../src/view/shaders/weather-map.ts';
 import { deckOf, evenness, normalOf, rankOf, shareAt } from '../../src/view/weather-ranks.ts';
-import { buildNoiseBlock } from '../../src/view/world.ts';
+import { buildNoiseBlock } from '../../src/view/noise.ts';
 import { planetNamed } from '../../tools/look/from-orbit.ts';
 
 /** Texels along each side of the block of noise that the graphics card gets. */

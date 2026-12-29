@@ -4,16 +4,23 @@ import { PRESETS } from '../../src/core/planet/presets.ts';
 import { climateAt } from '../../src/view/look.ts';
 import { NearGround } from '../../src/view/near-ground.ts';
 import { OPEN_SEA_FRAGMENT, OPEN_SEA_VERTEX } from '../../src/view/shaders/open-sea.ts';
-import { SHORE, standsOnShore } from '../../src/view/open-sea.ts';
-import { buildWorld } from '../../src/view/world.ts';
+import { icesNear, SHORE, standsOnShore } from '../../src/view/open-sea.ts';
+import { highestMark } from '../../src/view/sea-marks.ts';
+import { buildWorld, type WorldData } from '../../src/view/world.ts';
 
 const SEAS = PRESETS.filter(({ id }) => ['maren', 'trappist-1e'].includes(id));
+
+/** No wave has changed the ground above this height, in meters. */
+const markOf = ({ sea, lay, ice, look, frame }: WorldData): number =>
+  highestMark(sea!, lay!, ice, icesNear(look.climate, frame.up[1]));
 
 describe('the ground, sorted by what the sea does to it', () => {
   it.each(SEAS.map((planet) => [planet.id, planet] as const))(
     'keeps every triangle of %s, and puts only deep water without ice into the open sea',
     (_, planet) => {
-      const { mesh, look, frame } = buildWorld(planet, 160);
+      const world = buildWorld(planet, 160);
+      const { mesh, look, frame } = world;
+      const mark = markOf(world);
       let water = 0;
       let until = 0;
       for (const { start, count, kinds } of mesh.patches) {
@@ -22,7 +29,7 @@ describe('the ground, sorted by what the sea does to it', () => {
         expect(start).toBe(until);
         until = start + count;
         for (let at = start; at < start + land; at += 1)
-          expect(mesh.sea[mesh.indices[at]!]!).toBeGreaterThan(4);
+          expect(mesh.sea[mesh.indices[at]!]!).toBeGreaterThan(mark);
         for (let at = start + land + shore; at < start + count; at += 1) {
           const corner = mesh.indices[at]!;
           expect(mesh.sea[corner]!).toBeLessThan(-2);
@@ -54,10 +61,12 @@ describe('a town so low that waves reach its ground', () => {
 
 describe('the finer ground around the eye', () => {
   it('is sorted the same way, tile by tile, and loses no triangle', () => {
-    const { mesh } = buildWorld(
+    const world = buildWorld(
       PRESETS.find(({ id }) => id === 'maren')!,
       160,
     );
+    const { mesh } = world;
+    const mark = markOf(world);
     const near = new NearGround(31.25, 1.25);
     const materials = [new Material(), new Material(), new Material()];
     near.setGround(mesh, materials);
@@ -83,7 +92,7 @@ describe('the finer ground around the eye', () => {
         const { array } = geometry.getAttribute('sea');
         for (let at = start; at < until; at += 1) {
           const height = array[geometry.index!.array[at]!]!;
-          if (materialIndex === 0) expect(height).toBeGreaterThan(4);
+          if (materialIndex === 0) expect(height).toBeGreaterThan(mark);
           if (materialIndex === 2) expect(height).toBeLessThan(-2);
         }
       }

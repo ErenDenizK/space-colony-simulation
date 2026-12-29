@@ -140,6 +140,7 @@ export class Floor {
   private readonly own: Record<string, IUniform> = {
     uTile: { value: new Vector3() },
     uTexel: { value: 1 },
+    uUnprinted: { value: 0 },
   };
   private stale = true;
   /** Pictures in a row that have not read the maps. */
@@ -386,6 +387,7 @@ export class Floor {
     const tile = this.tiles[layer]!;
     (this.own.uTile!.value as Vector3).copy(tile);
     this.own.uTexel!.value = texel;
+    this.own.uUnprinted!.value = layer < PRINTED && texel < PRINT_TEXEL ? 0 : 1;
     const hasPrints =
       layer < PRINTED && texel < PRINT_TEXEL && this.layPrints(this.printed[layer]!.squares);
     const steps = [this.scene];
@@ -418,6 +420,7 @@ export class Floor {
   ): void {
     (this.own.uTile!.value as Vector3).copy(place);
     this.own.uTexel!.value = texel;
+    this.own.uUnprinted!.value = texel <= SKETCHED_PRINTS ? 0 : 1;
     const steps = [this.scene];
     if (texel <= SKETCHED_STONES && this.contacts.visible) steps.push(this.contactScene);
     if (texel <= SKETCHED_PRINTS) {

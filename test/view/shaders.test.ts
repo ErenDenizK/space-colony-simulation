@@ -1,6 +1,9 @@
 import { readdirSync, readFileSync } from 'node:fs';
+import type { WebGLRenderer } from 'three';
 import { describe, expect, it } from 'vitest';
+import { GroundPages } from '../../src/view/ground-pages.ts';
 import * as bodies from '../../src/view/shaders/bodies.ts';
+import { TERRAIN_FRAGMENT } from '../../src/view/shaders/terrain.ts';
 import { filled, links, PROGRAMS, variantsOf } from '../../tools/cost/programs.ts';
 import { preprocessed } from '../../tools/cost/shader-text.ts';
 
@@ -88,7 +91,7 @@ describe('programs for the graphics card', () => {
   it('are all looked at', () => {
     expect(programs.length).toBeGreaterThan(12);
     const known = new Set(
-      'BAR FILM TORN HOSTED CLOUD_DECK SEA DRY DEEP NEAR FAR FINE WAYS SWEPT THAWED PAD HEAPED EVER CLEARS SOILED BOWL CONTACT PRESSED VISITED CLOSE WORN SILL LIMITS INDOORS PAGE LAID BLOCK CRATERS VENTS CUT_AT AFAR ALL_AFAR WETTED METHANE defined'.split(
+      'BAR FILM TORN HOSTED CLOUD_DECK SEA DRY DEEP NEAR FAR FINE WAYS SWEPT THAWED PAD HEAPED EVER CLEARS SOILED BOWL CONTACT PRESSED VISITED CLOSE WORN SILL LIMITS INDOORS PAGE LAID BLOCK CRATERS VENTS CUT_AT AFAR ALL_AFAR WETTED BARED METHANE MILD defined'.split(
         ' ',
       ),
     );
@@ -118,6 +121,20 @@ describe('programs for the graphics card', () => {
         linked.some((one) => one.includes(name)),
         `${name} is linked nowhere`,
       ).toBe(true);
+  });
+
+  it('are looked at in each way in which pages of the land are drawn', () => {
+    const shared = { uPageTable: {}, uPageColor: {}, uPageShape: {} } as never;
+    const gl = { getParameter: () => 1 };
+    const renderer = { getContext: () => gl } as unknown as WebGLRenderer;
+    const { materials } = new GroundPages(renderer, shared, 1);
+    const linked = links().map(({ name }) => name);
+    for (const { defines, fragmentShader } of Object.values(materials)) {
+      const words = Object.keys(defines as object);
+      const tried = variantsOf(fragmentShader).map((one) => Object.keys(one).join());
+      expect(tried).toContain(words.join());
+      expect(linked).toContain(['PAGE_VERTEX', 'TERRAIN_FRAGMENT', ...words].join(', '));
+    }
   });
 
   it.each(programs)('%s asks for no more than every browser offers', (name, source) => {
@@ -151,6 +168,30 @@ describe('programs for the graphics card', () => {
       );
       if (isVertex)
         expect(sum(declared(text, 'out')), `outputs of ${what}`).toBeLessThanOrEqual(LEAST.passed);
+    }
+  });
+
+  it('hold the water of the sea once, because a card pays for every line at every pixel', () => {
+    const shores = variantsOf(TERRAIN_FRAGMENT).filter((one) => 'SEA' in one && !('PAGE' in one));
+    expect(shores.length).toBeGreaterThan(20);
+    for (const defines of shores) {
+      const text = preprocessed(filled(TERRAIN_FRAGMENT), defines);
+      const main = text.slice(text.indexOf('void main()'));
+      expect(main.match(/\bwaterAt\(/g), JSON.stringify(defines)).toHaveLength(1);
+      // Open water still leaves out the light on the land below it.
+      const land = main.indexOf('if (!isOpen) {');
+      expect(land).toBeGreaterThan(0);
+      expect(main.indexOf('answered(')).toBeGreaterThan(land);
+    }
+  });
+
+  it('hold the light on the ground and on water once', () => {
+    const grounds = variantsOf(TERRAIN_FRAGMENT).filter((one) => !('PAGE' in one));
+    for (const defines of grounds) {
+      const text = preprocessed(filled(TERRAIN_FRAGMENT), defines);
+      const main = text.slice(text.indexOf('void main()'));
+      expect(main.match(/\blightAt\(/g), JSON.stringify(defines)).toHaveLength(1);
+      expect(main).not.toMatch(/\blightIn\(/);
     }
   });
 

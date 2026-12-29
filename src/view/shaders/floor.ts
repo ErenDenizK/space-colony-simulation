@@ -115,6 +115,7 @@ vec3 hash3(vec2 p) {
 }
 /** 1 for what this map can show, 0 for what is finer than its texels. */
 float shows(float size) { return smoothstep(2.0, 4.5, size / uTexel); }
+uniform float uUnprinted; // 1 in a map whose texels are too wide for prints
 
 vec2 withWind(vec2 at) { return vec2(dot(at, uWind), dot(at, vec2(-uWind.y, uWind.x))); }
 
@@ -373,6 +374,9 @@ void main() {
     lying = smoothstep(0.1, 1.5, full) * there;
     // The bank begins outside of the water. On a slope nothing stands, see skinOf.
     height -= 0.06 * there * (1.0 - smoothstep(0.035, 0.08, length(land.xy))) * smoothstep(0.0, 1.1, full);
+    // Water has seeped into the prints along a way, see PRINT_FRAGMENT. A map too coarse for prints
+    // has their mean, or a way would turn pale where such a map takes over.
+    lying = max(lying, uUnprinted * 0.55 * wet * smoothstep(0.35, 0.75, wet) * smoothstep(0.02, 0.3, shape.packed));
   } else if (snow > 0.0 && snow < 0.98) {
     // The wind has dug long hollows and leaves snow in them, up to one level. So its edge follows
     // the relief: first it fills the troughs between the ripples, and farther in it covers them.

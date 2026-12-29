@@ -93,12 +93,15 @@ export function likeness(
   // Open water has a program of its own, but an eye looks at it as at any other coast.
   const isOpenSea = light.vertexShader === OPEN_SEA_VERTEX;
   const { side, transparent, depthWrite, blending, blendSrc, blendDst } = light;
+  const defines = isOpenSea ? { SEA: 1 } : { ...light.defines };
+  // No eye draws ice as the light does, so the shore without any would only be the same program twice.
+  delete (defines as Record<string, unknown>).MILD;
   const material = new RawShaderMaterial({
     glslVersion: GLSL3,
     vertexShader: vertexShader ?? (isOpenSea ? TERRAIN_VERTEX : light.vertexShader),
     fragmentShader,
     uniforms: { ...light.uniforms, ...uniforms },
-    defines: isOpenSea ? { SEA: 1 } : { ...light.defines },
+    defines,
     side,
     transparent,
     depthWrite,

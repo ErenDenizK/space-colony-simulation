@@ -8,6 +8,7 @@ import { findPreset } from '../../src/core/planet/presets.ts';
 import { benchOn, feelLikeSitting, isEvening, pennantAt, sittersOn } from '../../src/view/bench.ts';
 import { objectModel } from '../../src/view/objects/catalog.ts';
 import { chooseLookout, heightWithHeap, standOn } from '../../src/view/lookout.ts';
+import { Living, placeOn } from './living.ts';
 
 const TOWN = [-60, 0, 60].map((x) => ({ x, y: 0, z: 0, radius: 9, home: true }));
 const lookout = chooseLookout(TOWN, 0, null, () => ({ y: 0, firm: true }))!;
@@ -71,6 +72,35 @@ describe('the bench', () => {
   it('is used in the evening, and at any time where no evening comes', () => {
     expect([0.1, 0.5, 0.78, 0.95, null].map(isEvening)).toEqual([false, false, true, false, true]);
   });
+});
+
+describe('whoever sits on the bench', () => {
+  it('comes in from their errand first, and is nowhere else until they have left', () => {
+    const { planet } = createExperiment(findPreset('mars'), 7, {}, 12);
+    const { state } = runColony(createExperiment(findPreset('mars'), 7, {}, 12));
+    let [seated, walkedBefore] = [0, 0];
+    for (const day of [900, 1500, 2100]) {
+      // A day is as long as five minutes here.
+      const living = new Living(placeOn(planet), state, day, 1 / 300);
+      living.skipTo(0.55);
+      const walked = new Set<number>();
+      const sat = new Set<number>();
+      living.watch(125, () => {
+        const outside = living.people.map(({ person }) => person);
+        for (const { person, figure } of living.people) if (figure >= 0) walked.add(person);
+        const sitters = living.colony
+          .answering()
+          .flatMap(({ asked }) => (asked.kind === 'sitters' ? asked.people.slice(0, 1) : []));
+        for (const id of sitters) sat.add(id);
+        const all = [...outside, ...sitters];
+        expect(new Set(all).size, `twice on day ${living.day}`).toBe(all.length);
+      });
+      seated += sat.size;
+      walkedBefore += [...sat].filter((id) => walked.has(id)).length;
+    }
+    expect(seated).toBeGreaterThan(2);
+    expect(walkedBefore).toBeGreaterThan(0);
+  }, 120_000);
 });
 
 describe('the pennant', () => {

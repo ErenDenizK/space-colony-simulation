@@ -15,7 +15,10 @@ import {
   type Structure,
 } from '../core/colony/types.ts';
 import type { Asked } from '../view/asking.ts';
-import { ABOARD, GROWN, type Errand, type Goal } from '../view/errands.ts';
+import { stillIn, type Circle } from '../view/circles.ts';
+import { ABOARD, type Errand, type Goal } from '../view/errands.ts';
+import type { Playing } from '../view/play.ts';
+import { GROWN } from '../view/stance.ts';
 import { cracksOf } from '../view/marks.ts';
 import { statusAt } from '../view/windows.ts';
 import { howItBegan, sleepsAboard } from './building-words.ts';
@@ -129,10 +132,18 @@ class Words {
     return `${what} from ${source} to ${goal}`;
   }
 
+  /** Whose place in a circle is empty, and since when. " His friend Mei died 12 days ago." */
+  private whoIsMissing(person: Person, other: Person): string {
+    const { day, kind } = other.end!;
+    const who = this.relative(person, other);
+    const went = kind === 'died' ? 'died' : 'went home by ship';
+    return ` ${who[0]!.toUpperCase()}${who.slice(1)} ${went} ${ago(this.day - day)}.`;
+  }
+
   /** Why one of the people on an errand is outside. */
   walker(
     id: number,
-    { kind, people, to, from: source, about, home }: Errand,
+    { kind, people, to, from: source, about, home, ...errand }: Errand,
     homeward: boolean,
   ): string {
     const { day } = this;
@@ -194,6 +205,42 @@ class Words {
         const [host] = others;
         return `${name} ${goes} ${where}${company}. ${firstName(host!)}’s ${wordOn(this.state, host!, target!, day) ?? 'family'} ${firstName(target!)} lives there.`;
       }
+      case 'play': {
+        const { play } = to as { play: Playing };
+        const mates = (errand.comers ?? play.members)
+          .filter((one) => one !== id)
+          .map((one) => this.relative(person, this.person(one)));
+        return `${name} ${homeward ? 'has played' : 'plays'} with ${listOf(mates)} near the school.`;
+      }
+      case 'together': {
+        const { circle } = to as { circle: Circle };
+        const { at, missing = [] } = circle;
+        // Nobody meets those who are ill this evening, or needed elsewhere.
+        const comers = errand.comers ?? stillIn(circle);
+        const mates = comers.filter((one) => one !== id).map((one) => this.person(one));
+        // Whether they stand before a door or on the square is for the picture to show.
+        const where = typeof at === 'string' ? '' : ` in ${this.place(at.inside)}`;
+        if (mates.length === 0) {
+          const does = where ? (homeward ? 'has eaten' : 'eats') : homeward ? 'was out' : 'is out';
+          return `${name} ${does} alone${where}.`;
+        }
+        // Whoever comes along knows some of the others only through their friends.
+        const known = mates.filter((one) => wordOn(this.state, person, one, day) !== null);
+        const strange = mates.filter((one) => !known.includes(one));
+        const named = [
+          ...known.map((one) => this.relative(person, one)),
+          ...strange.map(({ name: other }) => other),
+        ];
+        const ties = tiesOf(this.state, id, day);
+        const [oldest] = ties
+          .filter(({ person: one, relation }) => relation === 'friend' && comers.includes(one))
+          .sort((a, b) => a.since - b.since);
+        const since = oldest
+          ? ` ${firstName(person)} and ${firstName(this.person(oldest.person))} have been friends for ${span(day - oldest.since)}.`
+          : '';
+        const gone = missing.map((one) => this.whoIsMissing(person, this.person(one))).join('');
+        return `${name} ${homeward ? 'was with' : 'meets'} ${listOf(named)}${where}.${since}${gone}`;
+      }
       case 'square': {
         const [mate] = others;
         const { from } = person.partners.findLast((bond) => bond.id === mate?.id)!;
@@ -205,12 +252,16 @@ class Words {
         const trade = occupation ? TRADES[occupation] : 'works';
         return `${name} ${trade}, and ${goes} ${where}${company}.`;
       }
-      case 'home':
-        return `${name} goes home to ${this.place(home)}${company}.${
+      case 'home': {
+        // Those who were out together part behind one door, and some of them live elsewhere.
+        const goesHome = (house ?? ABOARD) === home;
+        const where = this.place(home);
+        return `${name} ${goesHome ? `goes home to ${where}${company}.` : `goes to ${where}${company}.${lives}`}${
           ageOn(person, day) >= GROWN && tiesOf(this.state, id, day).length === 0
             ? ` ${person.female ? 'She' : 'He'} has no family here, and no friend.`
             : ''
         }`;
+      }
     }
   }
 
@@ -278,6 +329,10 @@ class Words {
     return `${name}. ${built} ${count}${residents > 1 && residents < SMALL.length ? ' people' : ''} ${residents > 1 ? 'live' : 'lives'} here.${cracked}`;
   }
 }
+
+/** What the page adds about somebody whose window it shows while they are not behind it. */
+export const awayWords = (homeward: boolean): string =>
+  homeward ? 'On the way home now.' : 'Out just now.';
 
 /** One or two sentences about what a visitor points at, or null if the record holds none. */
 export function answerTo(state: ColonyState, asked: Asked, day: number): Reply | null {

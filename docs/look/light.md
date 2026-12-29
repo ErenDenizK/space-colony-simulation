@@ -1,6 +1,6 @@
 # Every minute has its light
 
-A plan for the light of every moment, 28 December 2026. Nothing in it is built. "You" is Eren. Sketches of the first two moments, the evening and the gray day, are running.
+A plan for the light of every moment, 28 December 2026. Nothing in it is built. "You" is Eren. The first two moments, the evening and the gray day, have been sketched.
 Marked: [M] measured, [E] estimate, [J] my judgment, [G] only a guess. The notes, counts, and scripts behind it are not kept here.
 Corrected the same day by a doubter who counted again on 320 other worlds and tried the rule on pictures that nobody had used.
 
@@ -19,6 +19,23 @@ That is the main thing I learned from the storm: **we do not lack beautiful ligh
 So the plan has one sentence: **give every world its own hour, give every hour its own light, and spend the great effort on the minutes that people really meet.**
 
 Five moments come next. Four of them are ordinary hours: the evening, the gray day, the black sky, and noon. The fifth is a wall of dust that swallows the star. You asked for that one as well.
+
+## What Eren said to the first sketches
+
+28 December, late. He saw six pairs, today above and the sketch below.
+
+| Moment | His word | What follows |
+| --- | --- | --- |
+| Lamps at noon, Maren | "This is the kind of thing I want": a small change of settings, and house, fog, and light on the ground all gain | It becomes a law |
+| The same on an icy world and on Titan, and the line of light on TRAPPIST-1e | All three are wonderful | They come with the law |
+| Line of light, Maren | The way from dark cloud to bright horizon is unbelievably good. But the source no longer shines, and one looks into nothing | Keep the clouds, and give the star its shine back |
+| Blue evening, Mars | Both are beautiful, the new one a little more, because its light spreads into the sky and over the land | Keep it, with more shine |
+| Rising shadow, Undine | The sky is beautiful, but he takes the old one: its sky colors the houses and a little of the sea | Dropped. A sky that does not reach the ground is only a backdrop |
+| Last fire, Undine | Neither is beautiful. The clouds have no volume, and one cannot tell where the light falls on the sea, and from where | Dropped. Clouds need volume first |
+
+**The rule he gave: light comes from somewhere, shines, and arrives.** Dark is not better by itself. His measure for it is the night of GTA 6: black is really black, a lamp really dazzles, and what it hits is lit and mirrors it. We learn the principle and copy nothing.
+
+**Measured on one frame that he sent, against our sketches** (brightness 0 to 255): there, half of the picture lies below 15, and its lamps reach 246. In our Mars evening, half lies below 63 and the brightest reaches 182, so we have neither the black nor the shine. In the dropped shadow, the star stood deeper at the same hour, so the red light on the houses was most likely gone for that reason (not checked).
 
 ## 1. What made the storm so good
 

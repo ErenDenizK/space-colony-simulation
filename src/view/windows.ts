@@ -41,6 +41,9 @@ export const HOME_LAMPS = 5;
 /** Share of the power for the homes at which their entrance lamps are off, and the rooms still lit. */
 const ENTRANCES_OFF = 0.7;
 
+/** The ship in which people live until they have a house, where otherwise a house is named. */
+export const ABOARD = -1;
+
 /** One person's stay in one room. */
 export interface Stay {
   person: number;
@@ -100,6 +103,8 @@ export interface LightInputs {
   day: number;
   /** Position within the day, from 0 at midnight to 1. Null where no star sets the rhythm. */
   clock: number | null;
+  /** People who sit at a table in a structure where they do not live. */
+  guests?: ReadonlyMap<number, readonly number[]>;
 }
 
 /** The rhythm that somebody lives by, the same from day to day. */
@@ -167,7 +172,7 @@ export function atWork(clock: number | null): boolean {
 
 /** Brightness of every lamp, `MAX_LAMPS` per placement. */
 export function windowLights(inputs: LightInputs): Float32Array {
-  const { placements, structures, stays, signs, populated, day, clock } = inputs;
+  const { placements, structures, stays, signs, populated, day, clock, guests } = inputs;
   const lights = new Float32Array(placements.length * MAX_LAMPS);
   const byStructure = new Map<number, number>();
   placements.forEach((placement, row) => {
@@ -229,5 +234,16 @@ export function windowLights(inputs: LightInputs): Float32Array {
       lights[row * MAX_LAMPS + slot] = level;
     }
   });
+  // Whoever sits at a table away from home lights a lamp there.
+  for (const [structure, people] of guests ?? []) {
+    const row = byStructure.get(structure);
+    if (row === undefined) continue;
+    const lamps = lights.subarray(row * MAX_LAMPS, row * MAX_LAMPS + HOME_LAMPS);
+    for (const person of people) {
+      const dark = lamps.indexOf(0);
+      if (dark < 0) break;
+      lamps[dark] = new RandomStream('lamp', person).between(0.72, 1.12) * rooms;
+    }
+  }
   return lights;
 }

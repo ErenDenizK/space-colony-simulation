@@ -16,6 +16,9 @@ export interface SuitedModel extends ObjectModel {
   suited: true;
 }
 
+/** The shade of somebody whom nobody knows, from 0 to 1. See `shades.ts`. */
+export const PLAIN_SHADE = 0.5;
+
 /** Meters from the hem of a hood to its top. */
 const HOOD_METERS = 0.34;
 
