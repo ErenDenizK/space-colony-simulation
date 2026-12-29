@@ -56,9 +56,14 @@ export interface Sitter {
 /**
  * Who sits on the bench on the evenings around a day. A parent with a child comes first, then a
  * couple, then somebody alone. The same people come back for years, until something changes. Two who
- * do not speak do not sit there side by side, and the sick stay in bed.
+ * do not speak do not sit there side by side, and the sick stay in bed. `canSpare` tells whether the
+ * others can do without some people on that evening.
  */
-export function sittersOn(state: ColonyState, day: number): Sitter[] {
+export function sittersOn(
+  state: ColonyState,
+  day: number,
+  canSpare: (people: readonly number[]) => boolean = () => true,
+): Sitter[] {
   const { people } = state;
   const inBed = inBedOn(state, day);
   const mayCome = (person: Person | undefined): person is Person =>
@@ -68,7 +73,9 @@ export function sittersOn(state: ColonyState, day: number): Sitter[] {
   const here = people.filter(mayCome);
   for (const child of here) {
     if (age(child) < 5 || age(child) >= 10) continue;
-    const parent = child.parents?.find((id) => mayCome(people[id]) && speak(id, child.id));
+    const parent = child.parents?.find(
+      (id) => mayCome(people[id]) && speak(id, child.id) && canSpare([id]),
+    );
     if (parent !== undefined)
       return [
         { person: parent, look: RESTING },
@@ -78,13 +85,13 @@ export function sittersOn(state: ColonyState, day: number): Sitter[] {
   const grown = here.filter((person) => age(person) >= 18);
   for (const { id, partners } of grown) {
     const bond = partners.find(({ from, until }) => from <= day && (until === null || until > day));
-    if (bond && mayCome(people[bond.id]) && speak(id, bond.id))
+    if (bond && mayCome(people[bond.id]) && speak(id, bond.id) && canSpare([id, bond.id]))
       return [
         { person: id, look: RESTING },
         { person: bond.id, look: TURNED },
       ];
   }
-  const [first] = grown;
+  const first = grown.find(({ id }) => canSpare([id]));
   return first ? [{ person: first.id, look: LEANING }] : [];
 }
 

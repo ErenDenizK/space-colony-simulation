@@ -974,7 +974,9 @@ export class ShownColony {
     if (this.isJump) this.movingOut.jump();
     this.unfold(seconds);
     const areUpToIt = feelLikeSitting(this.reading.signs.morale(day), this.outdoors);
-    this.sitters = areUpToIt ? sittersOn(state, day) : [];
+    this.sitters = areUpToIt
+      ? sittersOn(state, day, this.reading.errands.canSpare(day, this.hour))
+      : [];
     this.light(seconds);
   }
 

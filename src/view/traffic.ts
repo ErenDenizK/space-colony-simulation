@@ -1483,12 +1483,17 @@ const isGuestAt = (walk: Walk, seconds: number): boolean =>
 
 const flat = (): number => 0;
 
-/** The circles that are shown: those that are out already, and then the nearest ones. */
+/**
+ * The circles that are shown: those that are out already, then those in which somebody is missing,
+ * and then the nearest ones. If a circle were not seen just when somebody has died, it would look as
+ * if the others stayed away.
+ */
 function nearestOf(coming: readonly Gathering[], out: ReadonlySet<string>): Gathering[] {
   const isOut = ({ circle }: Gathering): number => Number(out.has(circle.key));
+  const hasGap = ({ circle }: Gathering): number => Number(circle.missing !== undefined);
   let [count, inCircles] = [0, 0];
   return [...coming]
-    .sort((a, b) => isOut(b) - isOut(a) || a.away - b.away)
+    .sort((a, b) => isOut(b) - isOut(a) || hasGap(b) - hasGap(a) || a.away - b.away)
     .filter(({ people }) => {
       if (count >= MOST_CIRCLES || inCircles + people.length > MOST_IN_CIRCLES) return false;
       count += 1;

@@ -12,6 +12,7 @@ import type { Stone } from '../core/colony/stones.ts';
 import { quarrelOf, tiesOf, type Tie } from '../core/colony/ties.ts';
 import {
   DAYS_PER_YEAR,
+  STEP_DAYS,
   type ColonyState,
   type Occupation,
   type Person,
@@ -343,6 +344,8 @@ export class ErrandRecord {
   /** By the dead, who mattered to them on their last day. */
   private readonly mourners = new Map<number, Tie[]>();
   private readonly circlesOn: CirclesOn;
+  /** The circles of one step, for whoever wants to sit on the bench. */
+  private inCircles: { key: string; circles: readonly Circle[] } = { key: '', circles: [] };
   private readonly visitsOn: VisitsOn;
   private readonly playingOn: PlayingOn;
 
@@ -718,6 +721,24 @@ export class ErrandRecord {
         });
       }
     }
+  }
+
+  /**
+   * Whether every circle of an evening is still enough people if some sit on the bench instead. It
+   * is asked for every picture, also in a flight. The record moves in steps, so one answer holds for
+   * all days of a step.
+   */
+  canSpare(day: number, clock: number | null): (people: readonly number[]) => boolean {
+    const step = Math.floor(day / STEP_DAYS) * STEP_DAYS;
+    const key = `${step} ${clock === null}`;
+    if (this.inCircles.key !== key)
+      this.inCircles = { key, circles: this.circlesOn(step, clock === null ? null : 0.5) };
+    const { circles } = this.inCircles;
+    return (people) =>
+      circles.every((circle) => {
+        const left = stillIn(circle).filter((id) => !people.includes(id));
+        return left.length >= enoughOf(circle) || left.length === stillIn(circle).length;
+      });
   }
 
   /** Those of a circle who could come to it now. */

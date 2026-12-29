@@ -12,6 +12,7 @@ import type { ColonyState, Person } from '../../src/core/colony/types.ts';
 import { createExperiment } from '../../src/core/experiment.ts';
 import { derivePlanet } from '../../src/core/planet/physics.ts';
 import { findPreset, PRESETS } from '../../src/core/planet/presets.ts';
+import { sittersOn, type Sitter } from '../../src/view/bench.ts';
 import { circlesOf, enoughOf, GAP_DAYS, stillIn, type Circle } from '../../src/view/circles.ts';
 import { ErrandRecord, type Errand } from '../../src/view/errands.ts';
 import { Places } from '../../src/view/places.ts';
@@ -278,6 +279,46 @@ describe('an empty place', () => {
     expect(atStone).toBeGreaterThan(20);
   });
 
+  it('is seen on the same evening, also in a town with more circles than are shown', () => {
+    const { state, plan, stones, dayHours } = mars;
+    const record = new ErrandRecord(state, stones, circlesOf(state, dayHours));
+    const places = new Places(plan, stones, flat);
+    const traffic = new Traffic(plan, places, flat, () => 1.2);
+    let [asked, seen, crowded] = [0, 0, 0];
+    for (const { day, after } of losses) {
+      let isAsked = false;
+      record.on(day, 0.77, 1, new Set(), (coming, circles, homes) => {
+        const chosen = traffic.choose(coming, {
+          ...{ circles, homes, near: { x: 0, z: 0 }, anew: true, bondOf: bondsOn(state, day) },
+          stands: (row) => {
+            const { structure } = plan.placements[row]!;
+            return structure === null || statusAt(state.structures[structure]!, day) === 'working';
+          },
+          secondsLeft: () => Infinity,
+        });
+        const own = coming.find(({ circle }) => circle.key === after!.key);
+        const place = own && places.of({ circle: own.circle }, own.people[0]!, false, own.people);
+        // Nobody comes out of a house that is broken.
+        const isWell = own?.people.every((id) => {
+          const house = state.structures[homes.get(id)!];
+          return house && statusAt(house, day) === 'working';
+        });
+        if (!isWell || !place) return chosen;
+        isAsked = true;
+        // Only others with a gap may come first, after many have died.
+        const isIn = [...chosen].some(({ key }) => key === after!.key);
+        expect(isIn || [...chosen].every(({ missing }) => missing), `day ${day}`).toBe(true);
+        seen += Number(isIn);
+        if (coming.length > chosen.size + 2) crowded += 1;
+        return chosen;
+      });
+      asked += Number(isAsked);
+    }
+    expect(asked).toBeGreaterThan(20);
+    expect(seen / asked).toBeGreaterThan(0.9);
+    expect(crowded).toBeGreaterThan(5);
+  });
+
   it('opens and stays without anybody closing up, while somebody looks', () => {
     const { state, plan, stones, dayHours } = mars;
     const places = new Places(plan, stones, flat);
@@ -357,6 +398,32 @@ describe('an empty place', () => {
     }
     expect(died).toBeGreaterThan(20);
     expect(left).toBeGreaterThan(0);
+  });
+});
+
+describe('the bench', () => {
+  it('takes nobody without whom too few would come to a circle', () => {
+    let [seated, days, wouldMiss] = [0, 0, 0];
+    for (const { state, dayHours, clock } of towns) {
+      const on = circlesOf(state, dayHours);
+      const record = new ErrandRecord(state, [], on);
+      for (let day = 20; day < state.clock.day; day += 170) {
+        const isShort = (sitters: readonly Sitter[]): boolean =>
+          on(day, clock).some((circle) => {
+            const all = stillIn(circle);
+            const left = all.filter((id) => !sitters.some(({ person }) => person === id));
+            return left.length < all.length && left.length < enoughOf(circle);
+          });
+        const sitters = sittersOn(state, day, record.canSpare(day, clock));
+        expect(isShort(sitters)).toBe(false);
+        days += 1;
+        seated += Number(sitters.length > 0);
+        wouldMiss += Number(isShort(sittersOn(state, day)));
+      }
+    }
+    expect(wouldMiss).toBeGreaterThan(5);
+    // The bench is hardly ever empty because of it.
+    expect(seated / days).toBeGreaterThan(0.9);
   });
 });
 
