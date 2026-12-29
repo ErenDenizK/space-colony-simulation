@@ -21,14 +21,14 @@ The measure for the picture: "Her açıdan, her uzaklıktan, her mesafeden her �
 
 | Session | Branch | Owns | Now |
 |---|---|---|---|
-| Lead | `claude/clever-keller-fah63r` | Everything but the files below | Works through [what remains](#what-remains) |
+| Lead | `claude/clever-keller-fah63r` | Everything but the files below | Works through [the roadmap](../plan.md#now) from the top |
 | Mac | `claude/mac` | `tools/film.ts`, `docs/look/film/`, and light, clouds, air, and exposure in `src/view`. | [Work for the Mac](#work-for-the-mac) |
 
 The objects, interface, and eyes sessions have ended. All of their work is merged: `claude/youthful-sagan-fspb3n` up to `6e3d56d`, `claude/interface` up to `a1d2a9a`, and `claude/eyes` up to `0708f8a`. What was left on branches that nobody could merge is listed in [kept work](kept-work.md).
 
 ## Finished and not joined
 
-Checked with Git on the evening of 28 December. Joined from the top, one at a time, before any new piece begins. After each: `npm run shaders`, and the loved frames.
+This is row R1 of [the roadmap](../plan.md#now). One weather, the shore, people in company, and the grid on the seas went in on 29 December. The rest is joined from the top, one at a time, before any new piece begins. After each: `npm run shaders`, and the loved frames.
 
 | Branch | What it is | Before it goes in |
 |---|---|---|
@@ -167,7 +167,7 @@ On `838b24c` against `30907bc`, taken in turns, while the MacBook was also busy 
 
 ## What remains
 
-In this order. Each step is small, somebody looks at the result, and only then the next one grows.
+**The order stands in [the roadmap](../plan.md#what-comes-next), and wins over this list and the table below.** Both stay for their details.
 
 1. **Gather what the sessions made.** Done on 2026-12-26: the objects are merged and in the page, a search for losses found nine, all are repaired or listed, and [kept work](kept-work.md) names the branches that are not in. The table below says what is built and still out of reach.
 2. **The quiet colony in a small window**, scene 1: one week in an hour on Maren, no words, one place to stand, and the last two days as a film. The rules stay as they are. Built as `?ui=window` ([decision 0064](../decisions/0064-a-small-window-beside-the-work.md)), and waiting for a real computer and for Eren's verdict.
@@ -255,7 +255,6 @@ Somebody who knew nothing looked at still pictures of the first build on 28 Dece
 | A brown half-disk with a clear edge lies under the glow of the town | r2718 (starless) from orbit, year 0 | A guess: the pool of light ends where its map ends |
 | Ruined houses are all cut off at one height and stand there as black slabs | r417, year 20, in the street | A guess: a ruin has one shape for all |
 | Late at night, almost the whole picture is black | Mars and Maren, window at clock 0.98 | Everybody sleeps and no lamp burns, so the eye has nothing to hold on to |
-| Faint level stripes lie on the sea | Maren from orbit | Not looked into |
 
 ### Open on the way to a window
 
@@ -311,7 +310,7 @@ Some pages were written for a stage that is over. Where they disagree with this 
 
 - [Batch 1](../batches/01-foundation.md), [batch 1b](../batches/01b-objects.md), and [batch 2](../batches/02-depth.md) tell the story of finished tasks. Their hours, their numbers of helpers, and "no ultracode" no longer apply. Their limits do: nothing goes to `main`, nothing is published, no money is spent, nothing personal is written down, and nobody claims what was not run.
 - The look is settled: [docs/look/choice.md](../look/choice.md) wins over [the art directions](../art-directions.md) and the three directions in [visual-direction](../visual-direction/README.md).
-- The numbers of decisions 0001 to 0039 and 0060 to 0062 are taken. The interface uses 0040 to 0049, the camera and the eyes use 0050 to 0059. 0063 to 0082 and 0084 are taken as well. `work/places` gets 0086, and people in company on the Mac 0087. The next free one is 0088.
+- The numbers of decisions 0001 to 0039 and 0060 to 0062 are taken. The interface uses 0040 to 0049, the camera and the eyes use 0050 to 0059. 0063 to 0085 and 0087 are taken as well. `work/places` gets 0086. The next free one is 0088.
 
 ## For Eren
 
