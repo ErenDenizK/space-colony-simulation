@@ -133,6 +133,9 @@ function sinceWhen(day: number, clock: number | null, turn: number, dayHours: nu
   return (count - ((((count - turn) % TURNS) + TURNS) % TURNS)) / TURNS;
 }
 
+/** So many days of circles are kept. A plan asks for its moment, and for the evening of its day. */
+const KEPT = 4;
+
 /** Two who matter to each other, seen from one of them. */
 interface Known {
   readonly other: number;
@@ -147,7 +150,7 @@ interface Known {
  * is how long a day lasts there.
  */
 export function circlesOf(state: ColonyState, dayHours = 24): CirclesOn {
-  let last: { key: string; circles: readonly Circle[] } | null = null;
+  const last = new Map<string, readonly Circle[]>();
   /** By whoever is gone and the number of turns, the key of their circle on their last day. */
   const lastCircles = new Map<string, string | null>();
 
@@ -194,9 +197,16 @@ export function circlesOf(state: ColonyState, dayHours = 24): CirclesOn {
     const turns = clock === null ? TURNS : 1;
     const since = (turn: number): number => sinceWhen(day, clock, turn, dayHours);
     const gone = goneOn(state, day, earliest(turns, since));
-    const key = [day, turns, ...gone.map(({ id }) => id)].join(' ');
-    if (last?.key !== key) last = { key, circles: withGaps(day, turns, since, gone).filter(isMet) };
-    return last.circles;
+    // The record tells of whole days, so within one of them only a gap can close.
+    const part = clock === null ? Math.floor(day * TURNS) : 0;
+    const key = [Math.floor(day), part, turns, ...gone.map(({ id }) => id)].join(' ');
+    let circles = last.get(key);
+    if (!circles) {
+      circles = withGaps(day, turns, since, gone).filter(isMet);
+      if (last.size >= KEPT) last.clear();
+      last.set(key, circles);
+    }
+    return circles;
   };
 }
 
