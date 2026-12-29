@@ -542,7 +542,9 @@ export class Traffic {
         waiting,
         free,
         plan,
-        (walk, _, { people }) => !strangers.has(walk) && areSame(walk, people),
+        (walk, _, one) =>
+          !strangers.has(walk) &&
+          areSame(walk, one.errand.people),
       );
       this.walks = this.walks.filter(
         (walk) => !free.has(walk) || this.goHome(walk, plan, isUsed, looksOf, strangers.has(walk)),
@@ -932,7 +934,7 @@ export class Traffic {
     waiting: Set<Wanted>,
     free: Set<Walk>,
     { seconds, fast }: Plan,
-    mayBe: (walk: Walk, looks: readonly Appearance[], errand: Errand) => boolean,
+    mayBe: (walk: Walk, looks: readonly Appearance[], one: Wanted) => boolean,
   ): void {
     const stages = new Map([...free].map((walk) => [walk, stageOf(walk, seconds)]));
     for (const one of waiting) {
@@ -941,7 +943,7 @@ export class Traffic {
       let best: Walk | null = null;
       let most = 0;
       for (const walk of free) {
-        if (!mayBe(walk, looks, errand)) continue;
+        if (!mayBe(walk, looks, one)) continue;
         const stage = stages.get(walk)!;
         let fits = 0;
         if (stage === 'waiting') continue;
@@ -1484,16 +1486,14 @@ const isGuestAt = (walk: Walk, seconds: number): boolean =>
 const flat = (): number => 0;
 
 /**
- * The circles that are shown: those that are out already, then those in which somebody is missing,
- * and then the nearest ones. If a circle were not seen just when somebody has died, it would look as
- * if the others stayed away.
+ * The circles that are shown: those that are out already, and then the nearest ones. One in which
+ * somebody is missing keeps its place, so it is as near as before and needs no turn of its own.
  */
 function nearestOf(coming: readonly Gathering[], out: ReadonlySet<string>): Gathering[] {
   const isOut = ({ circle }: Gathering): number => Number(out.has(circle.key));
-  const hasGap = ({ circle }: Gathering): number => Number(circle.missing !== undefined);
   let [count, inCircles] = [0, 0];
   return [...coming]
-    .sort((a, b) => isOut(b) - isOut(a) || hasGap(b) - hasGap(a) || a.away - b.away)
+    .sort((a, b) => isOut(b) - isOut(a) || a.away - b.away)
     .filter(({ people }) => {
       if (count >= MOST_CIRCLES || inCircles + people.length > MOST_IN_CIRCLES) return false;
       count += 1;

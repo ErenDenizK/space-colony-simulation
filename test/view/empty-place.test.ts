@@ -14,7 +14,7 @@ import { derivePlanet } from '../../src/core/planet/physics.ts';
 import { findPreset, PRESETS } from '../../src/core/planet/presets.ts';
 import { sittersOn, type Sitter } from '../../src/view/bench.ts';
 import { circlesOf, enoughOf, GAP_DAYS, stillIn, type Circle } from '../../src/view/circles.ts';
-import { ErrandRecord, type Errand } from '../../src/view/errands.ts';
+import { ErrandRecord, type Coming, type Errand } from '../../src/view/errands.ts';
 import { Places } from '../../src/view/places.ts';
 import { planSettlement } from '../../src/view/settlement.ts';
 import { apartBy, bondsOn } from '../../src/view/stance.ts';
@@ -279,14 +279,13 @@ describe('an empty place', () => {
     expect(atStone).toBeGreaterThan(20);
   });
 
-  it('is seen on the same evening, also in a town with more circles than are shown', () => {
+  it('is seen if it is one of the nearest, and no nearer circle makes way for it', () => {
     const { state, plan, stones, dayHours } = mars;
     const record = new ErrandRecord(state, stones, circlesOf(state, dayHours));
     const places = new Places(plan, stones, flat);
     const traffic = new Traffic(plan, places, flat, () => 1.2);
-    let [asked, seen, crowded] = [0, 0, 0];
+    let [seen, crowded, farOff] = [0, 0, 0];
     for (const { day, after } of losses) {
-      let isAsked = false;
       record.on(day, 0.77, 1, new Set(), (coming, circles, homes) => {
         const chosen = traffic.choose(coming, {
           ...{ circles, homes, near: { x: 0, z: 0 }, anew: true, bondOf: bondsOn(state, day) },
@@ -296,27 +295,34 @@ describe('an empty place', () => {
           },
           secondsLeft: () => Infinity,
         });
-        const own = coming.find(({ circle }) => circle.key === after!.key);
-        const place = own && places.of({ circle: own.circle }, own.people[0]!, false, own.people);
+        const awayOf = ({ circle, people }: Coming): number => {
+          const path = places.of({ circle }, people[0]!, false, people)?.path;
+          return path ? Math.hypot(path[0]!, path[1]!) : Infinity;
+        };
+        const isWell = ({ people }: Coming): boolean =>
+          people.every((id) => {
+            const house = state.structures[homes.get(id)!];
+            return house && statusAt(house, day) === 'working';
+          });
         // Nobody comes out of a house that is broken.
-        const isWell = own?.people.every((id) => {
-          const house = state.structures[homes.get(id)!];
-          return house && statusAt(house, day) === 'working';
-        });
-        if (!isWell || !place) return chosen;
-        isAsked = true;
-        // Only others with a gap may come first, after many have died.
-        const isIn = [...chosen].some(({ key }) => key === after!.key);
-        expect(isIn || [...chosen].every(({ missing }) => missing), `day ${day}`).toBe(true);
+        const able = coming.filter((one) => isWell(one) && awayOf(one) < Infinity);
+        const own = able.find(({ circle }) => circle.key === after!.key);
+        if (!own) return chosen;
+        const isIn = chosen.has(own.circle);
+        const left = able.filter(({ circle }) => !chosen.has(circle));
+        const shown = able.filter(({ circle }) => chosen.has(circle));
+        // Whoever is shown is nearer than whoever is not.
+        const farthest = Math.max(...shown.map(awayOf));
+        for (const one of left) expect(awayOf(one), `day ${day}`).toBeGreaterThanOrEqual(farthest);
         seen += Number(isIn);
-        if (coming.length > chosen.size + 2) crowded += 1;
+        farOff += Number(!isIn);
+        if (left.length > 2) crowded += 1;
         return chosen;
       });
-      asked += Number(isAsked);
     }
-    expect(asked).toBeGreaterThan(20);
-    expect(seen / asked).toBeGreaterThan(0.9);
+    expect(seen).toBeGreaterThan(10);
     expect(crowded).toBeGreaterThan(5);
+    expect(farOff).toBeGreaterThan(0);
   });
 
   it('opens and stays without anybody closing up, while somebody looks', () => {
