@@ -50,6 +50,11 @@ export class Rooms {
     return house !== null && this.waiting.has(house);
   }
 
+  /** Whether somebody is drawn in a house now, whether they should be there or not. */
+  has(house: number, person: number): boolean {
+    return !!this.rooms.get(house)?.people.some(({ key }) => key === `person ${person}`);
+  }
+
   get isSettled(): boolean {
     return this.waiting.size === 0 && !this.isRelit;
   }

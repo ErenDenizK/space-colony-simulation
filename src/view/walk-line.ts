@@ -88,6 +88,22 @@ export function pointAt(line: Line, at: number): [x: number, y: number, z: numbe
   return [value(0), value(1), value(2)];
 }
 
+/**
+ * How far a way turns from some meters along it to others, as an angle from x to z. Two corners to
+ * one side add up, so this can be more than half a turn.
+ */
+export function turnBetween({ points, along }: Line, from: number, to: number): number {
+  let turn = 0;
+  for (let i = 1; i < along.length - 1; i += 1) {
+    if (along[i]! <= from || along[i]! >= to) continue;
+    const step = (k: number, axis: 0 | 2): number =>
+      points[3 * k + 3 + axis]! - points[3 * k + axis]!;
+    const [ax, az, bx, bz] = [step(i - 1, 0), step(i - 1, 2), step(i, 0), step(i, 2)];
+    turn += Math.atan2(ax * bz - az * bx, ax * bx + az * bz);
+  }
+  return turn;
+}
+
 /** The corners of a line from some meters along it to others, with both ends, as x and z. */
 export function spotsAlong(line: Line, from: number, to: number): Spot[] {
   const { points, along } = line;

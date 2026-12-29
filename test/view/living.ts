@@ -133,6 +133,8 @@ export class Living {
   readonly colony: ShownColony;
   /** Seconds for which somebody has been looking. */
   passed = 0;
+  /** Whether the eye is close enough for the people in the rooms. */
+  closeUp = false;
   /** The day there, with its fraction. */
   day: number;
   private readonly daysPerSecond: number;
@@ -198,7 +200,7 @@ export class Living {
       this.shown = { day: this.day, clock: this.clock };
     const { day, clock } = this.shown;
     this.colony.moveTo(day, clock, this.passed, false);
-    this.colony.appear(false, {
+    this.colony.appear(this.closeUp, {
       walked: this.passed,
       ...{ seen: true, exact: false, playing: false, calm: false },
     });
@@ -207,6 +209,15 @@ export class Living {
   /** How far the work on a thing has come, from 0 to 1, also where a cloth hides it. */
   risenAt(row: number): number {
     return (this.colony as unknown as { risen: { at: (row: number) => number } }).risen.at(row);
+  }
+
+  /** Who is drawn in the rooms of a house, in the order in which they found a place. */
+  inRoom(house: number): number[] {
+    const { rooms } = this.colony as unknown as {
+      rooms: { rooms: ReadonlyMap<number, { people: readonly { key: string }[] }> };
+    };
+    const people = rooms.rooms.get(house)?.people ?? [];
+    return people.map(({ key }) => Number(key.replace('person ', '')));
   }
 
   /** Everybody on foot. */

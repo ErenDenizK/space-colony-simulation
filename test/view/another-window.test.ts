@@ -66,6 +66,8 @@ const LONGEST = 15;
 /** What a visitor sees who asks for another window many times. */
 interface Turn {
   house: number;
+  /** The homes with a lit window that they had not been to yet in this round through the town. */
+  unseen: readonly number[];
   seconds: number;
   /** The fastest that the look turned, in radians per second. */
   turning: number;
@@ -134,7 +136,22 @@ function turnsOf(
         hill * smoothstep(far(first!, farthest) / 3, 0, Math.hypot(atX - x, atZ - z)),
     );
   }
+  const lit = (): number[] =>
+    colony!.plan.placements.flatMap(({ structure }) =>
+      structure !== null && colony!.hasNew(new Set(), (house) => house === structure)
+        ? [structure]
+        : [],
+    );
+  const seen = new Set<number>();
   return Array.from({ length: count }, () => {
+    seen.add(colony!.house!);
+    let unseen = lit().filter((house) => !seen.has(house));
+    if (unseen.length === 0) {
+      // Whoever has seen every home starts over.
+      seen.clear();
+      seen.add(colony!.house!);
+      unseen = lit().filter((house) => !seen.has(house));
+    }
     if (hill > 0) {
       for (const { structure } of homes) visited.add(structure!);
       visited.delete((colony!.house === first!.structure ? farthest : first!).structure!);
@@ -160,7 +177,7 @@ function turnsOf(
       if (turn.answered === 0 && position.distanceTo(from) > 0.02) turn.answered = turn.seconds;
       [before, lifted, last] = [look, lift, position];
     } while (view.isTurning && turn.seconds < LONGEST);
-    return { ...turn, house: colony!.house! };
+    return { ...turn, unseen, house: colony!.house! };
   });
 }
 
@@ -236,9 +253,16 @@ function roomLeft({ planetId, years }: { planetId: string; years: number }, seco
   const shown = (): string =>
     `${inside.rooms.rooms.get(house)?.key} with a lamp of ${lamp().toFixed(2)}`;
   const before = shown();
+  // A guest is out of their own house, and rightly in the room of somebody else.
+  const homeOf = (id: number): number | undefined =>
+    inside.staysNow.find(({ person, from, to }) => person === id && from <= day && day < to)?.house;
   const twice = [...inside.rooms.rooms.values()]
-    .flatMap((room) => room.people.map(({ key }) => key))
-    .filter((key) => inside.traffic.people.has(Number(key.replace('person ', ''))));
+    .flatMap(({ people }) => people)
+    .filter(({ key, house: room }) => {
+      const id = Number(key.replace('person ', ''));
+      return inside.traffic.people.has(id) && homeOf(id) === room;
+    })
+    .map(({ key }) => key);
   const during = new Set<string>();
   visited.clear();
   visited.add(house);
@@ -306,7 +330,8 @@ describe('the room that the eye leaves', () => {
   });
 
   it('changes like all others once the eye has come to the next window', () => {
-    expect(left.after).toMatch(/^ with a lamp of 1/);
+    // Each person has their own lamp, from 0.72 to 1.12.
+    expect(left.after).toMatch(/^ with a lamp of (0\.[7-9]|1)/);
   });
 });
 
@@ -321,7 +346,9 @@ describe('a turn to another window', () => {
   }, 240_000);
 
   it('always leads to a home that the visitor has not seen, while there is one', () => {
-    expect(new Set(streets!.map(({ house }) => house)).size).toBeGreaterThan(10);
+    // How many windows are lit depends on who is out, so the first round tells how long it is.
+    expect(streets![0]!.unseen.length).toBeGreaterThan(7);
+    for (const { house, unseen } of streets!) expect(unseen).toContain(house);
     streets!.forEach(({ house }, i) => expect(house).not.toBe(streets![i - 1]?.house));
   });
 

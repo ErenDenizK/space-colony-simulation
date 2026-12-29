@@ -10,7 +10,7 @@ import { Matrix4, Vector3 } from 'three';
 import { FLESH } from '../../objects/src/body/bones.ts';
 import { habitsOf } from '../../objects/src/body/gait.ts';
 import { windOn } from '../../objects/src/body/gusts.ts';
-import { girthOf, GROWN, outlineOf, STATURES } from '../../objects/src/body/stature.ts';
+import { girthOf, GROWN, heightOf, outlineOf, STATURES } from '../../objects/src/body/stature.ts';
 import { tiredness, type BodySelf, type BodyWorld } from '../../objects/src/body/traits.ts';
 import { treadOf } from '../../objects/src/body/walk.ts';
 import { BONES, type Pose, solvePose } from '../../objects/src/objects/person/rig.ts';
@@ -82,6 +82,8 @@ export class Walkers {
   /** How many people may still learn to walk in this picture. */
   private lessons = 0;
   private day = 0;
+  /** How the colony was on that day, if somebody wrote it down. */
+  private sample: ColonyState['history'][number] | undefined;
   private hour: number | null = null;
   /** Milliseconds that the last call took, for tools. */
   tookMs = 0;
@@ -112,6 +114,7 @@ export class Walkers {
   live(day: number, hour: number | null): void {
     this.day = day;
     this.hour = hour;
+    this.sample = this.state.history.findLast((line) => line.day <= day);
     const { storms } = this.state.environment;
     this.world.storm = storms.reduce(
       (most, { startDay, endDay, force }) =>
@@ -121,9 +124,8 @@ export class Walkers {
   }
 
   private selfOf(id: number): BodySelf {
-    const { state, day, hour } = this;
+    const { state, day, hour, sample } = this;
     const person = state.people[id]!;
-    const sample = state.history.findLast((line) => line.day <= day);
     const done = hour === null ? 0.5 : smoothstep(SHIFT[0], SHIFT[1], hour);
     const ageYears = (day - person.bornDay) / DAYS_PER_YEAR;
     return {
@@ -138,6 +140,11 @@ export class Walkers {
       tired: tiredness(1, sample?.foodDays ?? Infinity, 1, done),
       suitKilograms: suitOf(ageYears),
     };
+  }
+
+  /** How tall somebody is on this day, compared with the 1.75 m of the grown figure. */
+  heightOf(person: number): number {
+    return heightOf(this.selfOf(person), this.world.gravity);
   }
 
   /** Meters per second at which somebody walks here. */

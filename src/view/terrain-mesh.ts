@@ -38,10 +38,21 @@ export interface TerrainMeshData {
   holes: Float32Array<ArrayBuffer>;
   indices: Uint32Array<ArrayBuffer>;
   patches: TerrainPatch[];
+  /** The triangles for an eye far from the surf, over the same corners. See `shore-mesh.ts`. */
+  farIndices?: Uint32Array<ArrayBuffer>;
+  /** Where the surf has been cut: x, y, and z of places all over it. */
+  surfPlaces?: Float32Array<ArrayBuffer>;
   /** What the sea can do to each corner. See `open-sea.ts`. */
   kinds?: Uint8Array;
   /** The fallen blocks that are part of the mesh. */
   blocks: readonly FallenBlock[];
+}
+
+/** A run of indices, and how many of them belong to each kind. */
+export interface PatchCut {
+  start: number;
+  count: number;
+  kinds: readonly [land: number, shore: number, surf: number, deep: number];
 }
 
 /** Neighboring triangles that are drawn or left out together. */
@@ -54,6 +65,10 @@ export interface TerrainPatch {
   radius: number;
   /** How many of the indices belong to each kind, in the order of `open-sea.ts`. */
   kinds?: readonly [land: number, shore: number, surf: number, deep: number];
+  /** Whether ice can show on its shore. See `ice-border.ts`. */
+  freezes?: boolean;
+  /** The same ground in fewer triangles, as a part of `farIndices`. Only where the surf has been cut. */
+  far?: PatchCut;
 }
 
 /** Loose ground is stored from as far below 0 as above it, in meters. Below 0, rock stands out. */

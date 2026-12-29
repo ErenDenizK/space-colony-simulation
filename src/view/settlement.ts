@@ -71,8 +71,8 @@ export interface Placement {
   /** For what moves outside: whether its lamps are off, and how neglected it looks, packed. */
   dark?: boolean;
   neglect?: number;
-  /** Who it is, for people outside. It chooses their suit. */
-  person?: number;
+  /** Shade of the suit, for people outside. See `shades.ts`. */
+  shade?: number;
   /** It stands on the heap of soil, so what is heaped around it has that color too. */
   dug?: boolean;
   /** For what moves outside: how much of it is there, from 0 to 1. Without it, that is all. */

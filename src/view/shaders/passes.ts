@@ -1269,6 +1269,30 @@ Cloud underShower(vec3 from, vec3 ray, float t1) {
   return cloud;
 }
 
+/**
+ * How far the ground is, for a pixel of this smaller picture, whose middle lies between texels of the
+ * depth. Which of them a lookup takes there is a matter of rounding. From space, a texel more or less
+ * is kilometers, and drew a grid of fine lines on every sea. So on one smooth surface, all four count.
+ */
+float axisAmong(vec2 spot, float depth) {
+  vec2 size = vec2(textureSize(uDepth, 0));
+  vec2 q = spot * size - 0.5;
+  vec2 base = floor(q);
+  vec2 f = q - base;
+  float sum = 0.0;
+  float least = 1e9;
+  float most = 0.0;
+  for (int i = 0; i < 4; i++) {
+    vec2 o = vec2(i & 1, i >> 1);
+    float one = texelFetch(uDepth, ivec2(clamp(base + o, vec2(0.0), size - 1.0)), 0).r;
+    float away = one >= 1.0 ? 1e9 : axisDistance(one);
+    sum += away * mix(1.0 - f.x, f.x, o.x) * mix(1.0 - f.y, f.y, o.y);
+    least = min(least, away);
+    most = max(most, away);
+  }
+  return most - least < 0.05 * least ? sum : axisDistance(depth);
+}
+
 void main() {
   vec3 ray = rayAt(vUv);
   float depth = texture(uDepth, vUv).r;
@@ -1276,7 +1300,7 @@ void main() {
   float skipped = airless(ray);
   airEye = uEye + ray * skipped;
   // From here on, all distances count from there, also those that are stored.
-  float reach = open ? 1e7 : max(axisDistance(depth) / dot(ray, uForward) - skipped, 0.0);
+  float reach = open ? 1e7 : max((uFar > 0.0 ? axisAmong(vUv, depth) : axisDistance(depth)) / dot(ray, uForward) - skipped, 0.0);
   vec3 from = airEye - uCenter;
   vec2 shell = sphere(from, ray, uRadius + shownHeight(uAirShape.x));
   float t0 = max(shell.x, 0.0);

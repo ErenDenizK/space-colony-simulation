@@ -16,6 +16,7 @@ import type { PlanetFacts } from '../core/planet/physics.ts';
 import { outcropAt } from './cover.ts';
 import type { Answering } from './asking.ts';
 import { drawnGround } from './drawn-ground.ts';
+import { circlesOf } from './circles.ts';
 import { ErrandRecord } from './errands.ts';
 import type { Bend } from './descent.ts';
 import { Flotilla } from './flotilla.ts';
@@ -479,7 +480,7 @@ export class Reading {
     );
     this.signs = new SignRecord(state, placements);
     this.ages = new AgeRecord(state);
-    this.errands = new ErrandRecord(state, this.stones);
+    this.errands = new ErrandRecord(state, this.stones, circlesOf(state, facts.site.dayHours));
     this.touchdowns = touchdownsOf(state);
     this.openGround = isFirm(world)
       ? drawnGround(world.mesh, FARTHEST_BLOCK)

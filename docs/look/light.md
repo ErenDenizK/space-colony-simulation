@@ -37,6 +37,21 @@ Five moments come next. Four of them are ordinary hours: the evening, the gray d
 
 **Measured on one frame that he sent, against our sketches** (brightness 0 to 255): there, half of the picture lies below 15, and its lamps reach 246. In our Mars evening, half lies below 63 and the brightest reaches 182, so we have neither the black nor the shine. In the dropped shadow, the star stood deeper at the same hour, so the red light on the houses was most likely gone for that reason (not checked).
 
+## What the night drive measures
+
+Eren's measure for light is a night drive in GTA 6. The session on the Mac read a copy of it on 29 December: every second of 24 minutes by a program, nine short clips watched twice by another model, and 16 large frames by eye. It is a 720p copy, so the deepest blacks and the halos are only as true as that. No frame is kept here, and we copy nothing.
+
+| | What was found | What it asks of our nights |
+| --- | --- | --- |
+| Black | Half of the pixels lie below 16 of 255, four fifths below 32, and 0.2 % above 200 [M] | A town at night may be mostly black |
+| Reach | A street lamp lights a few lanes, and between two lamps the mean of the frame falls from 84 to about 20 [M] | Light is a pool with a border, and beside it stays dark |
+| Glow | It belongs to the lamp and shrinks with it: half as bright at 1.5 to 1.8 radii of the white core, a tenth at 6 [M] | The halo follows the size of the lamp in the picture, not a fixed width |
+| Color | Asphalt and pale paint take the color of the lamp wholly. The same car is yellow under one lamp and ice blue in another light | Walls and ground near a window turn to its color |
+| Far | Lamps are small dots with a small round halo, and a faint glow lies above the city. Sharpness hardly falls with distance | A town seen from the hill is sharp points and not a smear |
+| The eye | It hardly follows. A lamp may be too bright and the dark too dark | Do not lift the dark when a lamp comes near |
+
+The strongest frames show a dark shape before lit ground, and not a bright lamp. Fog and wet ground did not occur, so it says nothing about our haze and our rain.
+
 ## 1. What made the storm so good
 
 1. One strong light fell off over the whole picture, and most of the picture was quiet.

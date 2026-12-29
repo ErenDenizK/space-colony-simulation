@@ -86,6 +86,7 @@ export function variantsOf(source: string): Defines[] {
   if (asks('DRY')) shapes.push({ DRY: '1' });
   if (asks('DEEP')) shapes.push({ DEEP: '1' });
   if (asks('FINE')) shapes.push({ FINE: '1' }, { FINE: '1', SEA: '1' });
+  if (asks('MILD')) shapes.push({ SEA: '1', MILD: '1' }, { FINE: '1', SEA: '1', MILD: '1' });
   if (asks('DRY') && asks('FINE')) shapes.push({ DRY: '1', FINE: '1' });
   if (asks('BLOCK')) shapes.push({ BLOCK: '1' });
   // Whoever reads pages is never drawn into one, and neither is what an eye sees.
@@ -94,7 +95,7 @@ export function variantsOf(source: string): Defines[] {
     !source.includes('uPageTable') &&
     !BORROWED.some(([, text]) => text === source)
   )
-    shapes.push({ PAGE: '1' }, { PAGE: '1', SEA: '1' });
+    shapes.push({ PAGE: '1' }, { PAGE: '1', DRY: '1' }, { PAGE: '1', SEA: '1' });
   for (const layer of ['WAYS', 'SWEPT', 'THAWED', 'PAD', 'HEAPED', 'BOWL', 'CONTACT', 'SILL'])
     if (asks(layer)) shapes.push({ [layer]: '1' }, { [layer]: '1', CLEARS: '1' });
   if (asks('CONTACT'))
@@ -115,6 +116,11 @@ export function variantsOf(source: string): Defines[] {
     !BORROWED.some(([, text]) => text === source)
   )
     planets.push(...planets.map((planet) => ({ ...planet, WETTED: '1' })));
+  // The tide can bare a bed on each of them.
+  if (asks('BARED'))
+    planets.push(
+      ...planets.filter((one) => 'WETTED' in one).map((planet) => ({ ...planet, BARED: '1' })),
+    );
   // Blocks and pages are never drawn as from orbit, and neither is what an eye sees.
   if (asks('AFAR') && !BORROWED.some(([, text]) => text === source))
     shapes.push(
@@ -129,10 +135,12 @@ export function variantsOf(source: string): Defines[] {
   const all: Defines[] = shapes.flatMap((shape) =>
     planets
       .filter((planet) => !('PAGE' in shape && 'WETTED' in planet))
+      // Only a shore has a bed that a tide could bare.
+      .filter((planet) => 'SEA' in shape || !('BARED' in planet))
       .flatMap((planet) => hosts.map((host) => ({ ...shape, ...planet, ...host }))),
   );
   // Methane only changes two numbers of the water, so one program for it is enough.
-  if (asks('METHANE')) all.push({ ...planets.at(-1), METHANE: '1' });
+  if (asks('METHANE')) all.push({ ...planets.findLast((one) => !('BARED' in one)), METHANE: '1' });
   return all;
 }
 

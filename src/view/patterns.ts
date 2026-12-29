@@ -5,8 +5,8 @@
  */
 
 import { DataUtils } from 'three';
+import { buildNoiseBlock } from './noise.ts';
 import { buildChop } from './sea.ts';
-import { buildNoiseBlock } from './world.ts';
 
 /** One size of the short waves, in the half numbers that the graphics card wants. */
 export interface ChopImage {

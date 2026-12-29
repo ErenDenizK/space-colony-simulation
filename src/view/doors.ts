@@ -347,7 +347,7 @@ export function momentOf(trip: Trip, seconds: number, rank = 0): TripMoment {
       moving,
     );
     const falls = start > 0 ? 1 : smoothstep(0, FALLS_BEHIND * Math.max(gap, 0.1), gone);
-    const closes = inMeters > 0 ? 1 : 1 - smoothstep(front - CLOSES_UP, front, gone);
+    const closes = inMeters > 0 ? 1 : 1 - smoothstep(front - CLOSES_UP, front, start + gone);
     const isIn = inMeters > 0 && start + gone >= front + inMeters;
     return at(start + gone - gap * Math.min(falls, closes), pace, isIn);
   }

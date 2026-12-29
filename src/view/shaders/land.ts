@@ -8,6 +8,7 @@ import { AIR, LIGHT } from './air.ts';
 import { CRATERS } from './craters.ts';
 import { FIND_KEY } from './night-light.ts';
 import { LEVELED, ON_MAP, PAGES } from './pages.ts';
+import { BESIDE_SEA, SURF } from './sea.ts';
 import { GROUND, MOLTEN } from './terrain.ts';
 
 /** Goes with `TERRAIN_VERTEX`. */
@@ -21,12 +22,17 @@ ${CRATERS}
 ${LEVELED}
 ${ON_MAP}
 ${PAGES}
+#ifdef DRY
+${SURF}
+${BESIDE_SEA}
+#endif
 uniform float uPixelsPerRadian;
 ${LAND_AFAR}
 uniform vec4 uShadeFrom; // the lamp that the pages are shaded from in place of the star, and whether there is one
 in vec3 vPosition;
 in vec3 vNormal;
 in float vRaise;
+in float vSea;
 centroid in vec4 vGround;
 centroid in vec4 vCover;
 centroid in float vHole;
@@ -73,6 +79,16 @@ void main() {
   vec2 dx = dFdx(at);
   vec2 dy = dFdy(at);
   Page page = landOf(at, dx, dy);
+  vec3 held = broad; // the same with what the sea takes from it
+#ifdef DRY
+  // A page has the slopes beside the sea evened out as for an eye close by. From farther away the shore
+  // evens them less, so they rise again here. The triangles tell by how much.
+  float still = aboveSea(vPosition, vSea);
+  held = normalize(mix(broad, up, evenedBySea(still, away)));
+  vec3 seen = leveled(held, up);
+  vec3 kept = leveled(mix(broad, up, evenedBySea(still, 0.0)), up);
+  page.rises += kept.xz / max(kept.y, 0.05) - seen.xz / max(seen.y, 0.05);
+#endif
   // Halfway down, hills are too gentle to read. Drawn steeper, as on a map, they give the land its shape.
   float region = smoothstep(700.0, 2400.0, away) * (1.0 - smoothstep(9000.0, 24000.0, away));
   vec2 rises = page.rises * (1.0 + 1.5 * region);
@@ -92,11 +108,12 @@ void main() {
   skin.film = page.film;
   skin.snow = page.snow;
   skin.foot = sqrt(max(min(dot(dx, dx), dot(dy, dy)), 1e-8));
-  vec3 even = broad;
+  // By the slope of the triangles alone, snow beside the sea would go dark on this side of the border only.
+  vec3 even = held;
   if (page.snow > 0.0) {
     // Snow glows only where the star reaches it, and that is not the far side of a drift.
     vec2 drift = driftSlope(vPosition.xz, away / uPixelsPerRadian / sqrt(max(dot(eye, broad), 0.03)));
-    even = normalize(broad - vec3(drift.x, 0.0, drift.y));
+    even = normalize(held - vec3(drift.x, 0.0, drift.y));
   }
   skin.day = smoothstep(-0.02, 0.14, dot(even, key.to));
   // Dust does not stay on walls.
@@ -127,6 +144,12 @@ void main() {
     n = normalize(mix(n, land.n, afar));
     seenAfar(skin, land, afar);
   }
+#ifdef DRY
+  // The rim of the coast goes by the distance of the eye, which no page knows. Soil that is damp in
+  // the page already gets darker than beside the water. Dry soil gets as dark.
+  float rim = rimOnLand(vPosition, planet, still, away * uFree.x, away / uPixelsPerRadian);
+  color *= mix(1.0, mix(0.4, 0.58, uCaps.z), rim * (1.0 - afar));
+#endif
 #ifdef VENTS
   vec2 fresh = molten(planet, away);
   layFlows(color, n);

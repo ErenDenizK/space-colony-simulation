@@ -8,13 +8,10 @@
 
 import { timesOf, type TripTimes } from './doors.ts';
 import type { Place } from './places.ts';
-import { COMPANY } from './together.ts';
 import { IN_FILE, metersLeft, type Walk } from './walk.ts';
 
 /** The first of a line stands this far from the ground in front of the door, in meters. */
 const LETS_OUT = 4;
-/** From the last of a group to the first of the next one, in meters. */
-const APART = 1.2;
 /** Whoever comes this close to the end of a line is in it, in meters. */
 const JOINS = 3;
 /** The last of a group has gone so long when the next ones are out of the door, in seconds. */
@@ -54,15 +51,22 @@ const goesIn = ({ walk, t, settled }: Timed, { key }: Place): boolean =>
   walk.trip.inMeters > 0 && walk.to.key === key && t > 0 && t < settled;
 
 /** Meters from the first to the last of a group in a line. */
-const depthOf = ({ figures }: Walk): number =>
-  Math.max((figures.length - 1) * IN_FILE, COMPANY[figures.length - 1]!.behind);
+const depthOf = ({ figures, trip }: Walk): number =>
+  Math.max((figures.length - 1) * IN_FILE, ...trip.gaps);
 
 /** Keeps the lines before the doors of one town. */
 export class Doorways {
   private tickets = 0;
 
-  /** Gives everybody a place who comes to a door, and lets those who wait move up. */
-  lineUp(walks: readonly Walk[], seconds: number): void {
+  /**
+   * Gives everybody a place who comes to a door, and lets those who wait move up. `apart` tells the
+   * meters from the last of a group to the first of the next one.
+   */
+  lineUp(
+    walks: readonly Walk[],
+    seconds: number,
+    apart: (ahead: Walk, behind: Walk) => number,
+  ): void {
     const all = walks.map((walk) => timed(walk, seconds));
     const lines = new Map<string, Timed[]>();
     const coming: { one: Timed; left: number }[] = [];
@@ -79,7 +83,10 @@ export class Doorways {
       const { walk } = one;
       const line = lines.get(walk.to.key) ?? [];
       const last = line.at(-1)?.walk;
-      const end = Math.max(LETS_OUT, last ? last.waits!.meters + depthOf(last) + APART : 0);
+      const end = Math.max(
+        LETS_OUT,
+        last ? last.waits!.meters + depthOf(last) + apart(last, walk) : 0,
+      );
       if (left > end + JOINS) continue;
       walk.waits = { ticket: (this.tickets += 1), meters: end };
       lines.set(walk.to.key, [...line, one]);
@@ -88,7 +95,8 @@ export class Doorways {
       const [{ walk: first }] = line as [Timed];
       const isBlocked = all.some((one) => comesOut(one, first.to));
       let next = isBlocked ? LETS_OUT : 0;
-      for (const { walk, t, there, settled } of line) {
+      for (const [i, { walk, t, there, settled }] of line.entries()) {
+        const behind = line[i + 1]?.walk;
         if (t >= there) {
           // Whoever comes next arrives when the door has shut behind this one.
           walk.waits!.meters = 0;
@@ -96,7 +104,7 @@ export class Doorways {
           continue;
         }
         walk.waits!.meters = next;
-        next = next < LETS_OUT ? LETS_OUT : next + depthOf(walk) + APART;
+        next = next < LETS_OUT || !behind ? LETS_OUT : next + depthOf(walk) + apart(walk, behind);
       }
     }
   }

@@ -43,6 +43,13 @@ const SPRING = 1300;
 const CHANNEL_WIDTH = 0.02;
 /** Channels in loose sand are far wider than deep. */
 const CHANNEL_DEPTH = 0.085;
+/**
+ * The map tells heights up to here, in meters above high water. The shore draws the marks of the last
+ * high water by them, so this lies above the highest mark of any sea (see `sea-marks.ts`). With a
+ * lower end, all higher land would count as a beach that a storm has washed. The heights do end,
+ * because beside a high cliff the small images of the map would lose the mud at its foot.
+ */
+export const KNOWN_ABOVE = 5;
 
 export interface SeaBed {
   size: number;
@@ -54,7 +61,8 @@ export interface SeaBed {
   /**
    * Four numbers for each cell: how deep the water stands there, or below 0 how far the ground
    * reaches above the water in it; how the bed rises along x and along z; and how much of it is mud.
-   * From half a meter below high water, where no mud stays, the last one is that height, below 0.
+   * From half a meter below high water, where no mud stays, the last one is that height, below 0,
+   * up to `KNOWN_ABOVE`.
    */
   values: Float32Array;
   /** How far the sea stands below high water now. See `lower`. */
@@ -544,7 +552,7 @@ export function layBed(
       const [x, z] = placeOf(i, k);
       values[at * 4 + 3] =
         own > -0.5
-          ? -clamp(own + 0.5, 0, 1.6)
+          ? -clamp(own + 0.5, 0, KNOWN_ABOVE + 0.5)
           : calm[at]! * smoothstep(-0.25, 0.35, value(x, z, 64, 31) + 0.4 * value(x, z, 17, 32));
     }
   return {

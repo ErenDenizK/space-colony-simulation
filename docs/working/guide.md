@@ -75,9 +75,40 @@ All **ours**, from the records of five days.
 - **Try it small.** Five trials of rules ran side by side in full size, and none was taken as it was.
 - **Judge early.** The first outside look at the night came after twelve hours, and found that its plan with a single lamp could not work. The repair took five more. The judge sees pairs from two worlds and three heights within the first two hours, and a short flight if anything moves.
 - **A whole point, or stop.** The second round on water moved sixteen pictures from 5.4 to 5.8, and three rounds on Mars ended at 6. What lifted the best frames of the same evening to 7.5 was one strong light, one color, air with depth, and a small warm sign of life. (Counted later on 29 loved and 37 weak pictures: "one color" alone tells nothing, 34 of the weak ones have it too. What counts is one light that falls off over the whole frame, quiet, and something small that stands against the color of the air. See [the plan for light](../look/light.md).) The step from 6 to 8 is a question of art, and Eren wants to work it out together.
-- **Hand over early.** On 28 December, three quarters of all spending went to helpers whose conversation had grown past 180,000 tokens, because every further call reads all of it again. The same work with a fresh helper at 160,000 comes out about 30% cheaper (worked out from the records, not tried yet). We had written the opposite here before.
+- **Hand over early,** because every further call reads the whole conversation again. The same work with a fresh helper at 160,000 tokens comes out about 30% cheaper (worked out from the records, not tried yet). We had written the opposite here before.
 - **Do not wait.** On the same day, 60% of the hours that helpers lived went by in calls that waited. One that waits for more than five minutes pays for its whole conversation again, which was 17% of the spending. The guide had said twice that nobody waits, and it changed nothing. So the shape of the work has to do it: a builder leaves a job and ends, a small helper waits, and the next builder begins.
 - **At most three at once.** With up to five helpers this machine stood at twice its load, and with twelve at more than ten times.
+
+### What a round is worth, and what costs
+
+Eren asked on 28 December how many rounds of quality really pay. Counted from our own pages and records.
+
+| Work | First pass and first repair | What came after |
+|---|---|---|
+| Light of the storm | Three bold directions, then one repair: ten of ten from Eren | No further round, and none was needed |
+| Night | A judge found the plan with one lamp unworkable. What was built instead took 24 views from 3.9 to 5.0, and those from above from 1.7 to 6.7 | The near ground stayed at 2 to 4, and polish would not change that |
+| Water | The first round carried the gain | The second moved sixteen pictures from 5.4 to 5.8 |
+| Mars | A new view and other homes | Three rounds ended at 6. What lifted other pictures that evening was light |
+| One weather | Built and moving | The second round paid: a stranger and a doubter found showers that flashed and clouds that leaped. These were faults and not polish |
+| A place for the eye, found by a score | Failed its gate | Dropped at once, which was right |
+
+- **One look by somebody who did not build it, and one repair. Always.** The largest gains and nearly all real faults lie there.
+- **A second round only for faults that one can name.** Never for "a little better". If the picture is good and does not strike, a new direction helps and a round does not.
+- **There is no third round.** It goes back to the [roadmap](../plan.md) as a row, with what was learned.
+
+Where the effort of 28 December went, in shares of what 119 helpers used, weighted by list prices (**ours**, measured):
+
+- **Only 14% was thinking and writing.** The other 86% was reading: 41% the same conversation again at each step, 46% keeping it ready, in part anew after a wait. So the level of effort moves a small part directly. It also changes how many steps are taken, and we have not measured that.
+- **76% went to helpers past 180,000 tokens.** Length is the largest cost by far.
+- **About a fifth went into making a first build smooth** that nobody has entered yet, and 11% into five trials side by side, none of which was taken as it was. The light of the storm took 7%.
+
+What follows, from 29 December on:
+
+- **One builder at a time for a row, and small.** Not a chain of designers, doubters, builders, and judges. A design stage only for rows that change rules or files that everybody reads.
+- **A fresh helper after 100,000 tokens or one finished step,** and a handover of at most 60 lines.
+- **Medium effort is the usual level** for building, and high for a hard design and the last look. Compare two like tasks, and write the result here.
+- **Pictures and logs stay out of the conversation.** Print the last lines, and look at one sheet and not at twelve files.
+- **Nothing is studied that the first three rows of the roadmap do not need.**
 
 **What a handover holds,** in at most 60 lines: what stands and at which commit, what was measured, what was tried and failed, the next step, and the files and lines that matter.
 

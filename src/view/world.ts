@@ -10,14 +10,15 @@ import { buildCloudMap, type CloudMap } from './clouds.ts';
 import { ADAPTATION, adaptedBy, exposureInSpace, lightOnWalls, WHITE_SINE } from './exposure.ts';
 import { createLook, type Look, type Rgb } from './look.ts';
 import { lerp, smoothstep } from '../core/math.ts';
-import { Noise } from './noise.ts';
 import { pageMapOf, type PageMap } from './page-map.ts';
 import { tonesOf, type LandTones } from './afar.ts';
 import { buildTerrainMesh, type TerrainMeshData } from './terrain-mesh.ts';
 import { seaIce, type SeaIce } from './sea-ice.ts';
 import { seaCauses, seaScale, seaState, surfPeriod, type SeaCauses } from './sea.ts';
 import { layOf, type Lay } from './shore.ts';
-import { kindsOf, sortByWater } from './open-sea.ts';
+import { shoreFreezes } from './ice-border.ts';
+import { icesNear, kindsOf, sortByWater, type SeaWork } from './open-sea.ts';
+import { highestMark } from './sea-marks.ts';
 import { surfDepth } from './water.ts';
 import { refineSurf } from './shore-mesh.ts';
 import { placesAround, surfaceHeights, type SurfaceHeights } from './rim.ts';
@@ -155,10 +156,18 @@ export function buildWorld(
   const reach = bed
     ? { ebb, reach: Math.hypot(...bed.middle) + bed.half, at: baredAt(terrain, frame, bed) }
     : undefined;
-  const mesh = breaks ? refineSurf(rings, lay, reach) : rings;
+  const surf = breaks ? refineSurf(rings, lay, reach) : undefined;
+  const mesh = surf?.mesh ?? rings;
+  const ice = seaIce(look.key, facts, look.grain.pits);
   const sorted = sea
-    ? sortByWater(mesh, kindsOf(mesh, look, frame, lay, lay ? surfDepth(sea, lay) : 0, ebb))
+    ? sortByWater(
+        mesh,
+        kindsOf(mesh, look, frame, lay, workOf(sea, lay, ice, look, frame, bed)),
+        surf,
+      )
     : mesh;
+  for (const patch of sorted.patches)
+    patch.freezes = shoreFreezes(sorted, patch, look.climate, frame);
   tell('clouds');
   const clouds = buildCloudMap(look, planet.parameters, facts, frame, surface.wind);
   return {
@@ -181,7 +190,7 @@ export function buildWorld(
     surface,
     tones: tonesOf(look, rings, frame),
     sea,
-    ice: seaIce(look.key, facts, look.grain.pits),
+    ice,
     seaRadius: look.radius + terrain.seaLevel - ebb,
     bed,
     front,
@@ -189,6 +198,24 @@ export function buildWorld(
     soil: soilAround(terrain, frame),
     lay,
     layHalves: lay && Uint16Array.from(lay.values, (value) => DataUtils.toHalfFloat(value)),
+  };
+}
+
+/** What the sea at a town can do to the ground, in any weather. */
+function workOf(
+  sea: SeaCauses,
+  lay: Lay | null,
+  ice: SeaIce,
+  { climate }: Look,
+  { up }: SiteFrame,
+  bed: SeaBed | null,
+): SeaWork {
+  return {
+    surfDepth: lay ? surfDepth(sea, lay) : 0,
+    highestMark: lay
+      ? highestMark(sea, lay, ice, icesNear(climate, up[1]), bed !== null)
+      : Infinity,
+    ebb: bed?.ebb ?? 0,
   };
 }
 
@@ -457,45 +484,4 @@ function baredAt(
     const height = terrain.seaLevel + Math.max(own, -bed.ebb);
     return { y: inFrame(terrain, frame, x, z, height), sea: own + bed.ebb };
   };
-}
-
-/** Four kinds of smooth noise in one repeating block, from 0 to 1 with an even spread. */
-export function buildNoiseBlock(size: number): Uint8Array<ArrayBuffer> {
-  const a = new Noise('block', 1);
-  const b = new Noise('block', 2);
-  const values = [0, 1, 2, 3].map(() => new Float32Array(size * size * size));
-  let at = 0;
-  for (let z = 0; z < size; z += 1)
-    for (let y = 0; y < size; y += 1)
-      for (let x = 0; x < size; x += 1) {
-        const u = x / size;
-        const v = y / size;
-        const w = z / size;
-        const n = (noise: Noise, f: number, shift: number): number =>
-          noise.value(u * f + shift, v * f, w * f, f);
-        values[0]![at] = n(a, 4, 0) + 0.5 * n(b, 8, 0) + 0.28 * n(a, 16, 0) + 0.12 * n(b, 32, 0);
-        values[1]![at] = n(b, 5, 0) + 0.55 * n(a, 10, 0) + 0.3 * n(b, 20, 0);
-        values[2]![at] =
-          Math.abs(n(a, 6, 0)) + 0.5 * Math.abs(n(b, 12, 0)) + 0.25 * Math.abs(n(a, 24, 0));
-        values[3]![at] = n(a, 9, 0) + 0.5 * n(b, 18, 0);
-        at += 1;
-      }
-  const block = new Uint8Array(size * size * size * 4);
-  values.forEach((channel, c) => {
-    // Ranks instead of raw values, so that a threshold of 0.3 always covers 30 percent.
-    const order = Float32Array.from(channel).sort();
-    const last = order.length - 1;
-    for (let i = 0; i < channel.length; i += 1) {
-      const value = channel[i]!;
-      let low = 0;
-      let high = last;
-      while (low < high) {
-        const middle = (low + high) >> 1;
-        if (order[middle]! < value) low = middle + 1;
-        else high = middle;
-      }
-      block[i * 4 + c] = Math.round((low / last) * 255);
-    }
-  });
-  return block;
 }
