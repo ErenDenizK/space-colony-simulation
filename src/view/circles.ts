@@ -124,7 +124,8 @@ const BEFORE_EVENING = 0.6;
 
 /**
  * When whoever is out at a moment may have come at the earliest, as a day. A gap closes between two
- * evenings or two turns, so nobody ever sees people close up.
+ * evenings or two turns, while nobody stands there. Only where days pass and the hour is held, no
+ * evening ends. There, whoever stands beside the gap goes home first. See `closesGap` in traffic.ts.
  */
 function sinceWhen(day: number, clock: number | null, turn: number, dayHours: number): number {
   if (clock !== null) return day - (((clock - BEFORE_EVENING + 1) % 1) * dayHours) / 24;

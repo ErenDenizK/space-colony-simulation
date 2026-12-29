@@ -404,6 +404,43 @@ describe('an empty place', () => {
     }
   });
 
+  it('closes only after the others have gone home, where the hour stands still', () => {
+    const { state, dayHours } = mars;
+    const on = circlesOf(state, dayHours);
+    const closings = losses.flatMap(({ person, day, after }) => {
+      const [with_, without] = [day + GAP_DAYS - 2, day + GAP_DAYS + 3];
+      const [gap, closed] = [with_, without].map((one) =>
+        on(one, 0.77).find(({ key }) => key === after!.key),
+      );
+      const isAsked = gap?.missing?.includes(person.id) && closed && !closed.missing;
+      return isAsked ? [{ from: with_, until: without, key: after!.key }] : [];
+    });
+    let came = 0;
+    for (const { from, until, key } of closings.slice(0, 8)) {
+      const { planAt, look } = playing(key);
+      planAt(state, from, 100, true);
+      const stood = look(101);
+      if (stood.size === 0) continue;
+      const hasBeenIn = new Set<number>();
+      let now = stood;
+      for (let seconds = 102; seconds < 700; seconds += 0.1) {
+        if (Math.round(seconds * 10) % 40 === 20) planAt(state, until, seconds, false);
+        now = look(seconds);
+        for (const person of stood.keys()) if (!now.has(person)) hasBeenIn.add(person);
+        for (const [person, { there }] of now) {
+          const before = stood.get(person);
+          if (!before || !there || hasBeenIn.has(person)) continue;
+          const moved = Math.hypot(now.get(person)!.x - before.x, now.get(person)!.z - before.z);
+          expect(moved, `${person} of ${key}`).toBeLessThan(0.01);
+        }
+      }
+      for (const person of stood.keys())
+        came += Number(hasBeenIn.has(person) && !!now.get(person)?.there);
+    }
+    // They do come back, and stand there without the gap.
+    expect(came).toBeGreaterThan(3);
+  });
+
   it('is named by whoever stands beside it, with the day and nothing else', () => {
     const { state } = mars;
     const firstName = ({ name }: Person): string => name.split(' ')[0]!;

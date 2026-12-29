@@ -546,7 +546,8 @@ export class Traffic {
         plan,
         (walk, _, one) =>
           !strangers.has(walk) &&
-          areSame(walk, one.errand.people),
+          areSame(walk, one.errand.people) &&
+          !(closesGap(walk, one) && (walk.isOver || stageOf(walk, seconds) === 'there')),
       );
       this.walks = this.walks.filter(
         (walk) => !free.has(walk) || this.goHome(walk, plan, isUsed, looksOf, strangers.has(walk)),
@@ -1575,6 +1576,21 @@ function sameShape({ figures }: Walk, looks: readonly Appearance[]): boolean {
 /** Whether a walk is that of these people and nobody else. */
 const areSame = ({ figures }: Walk, people: readonly number[]): boolean =>
   figures.length === people.length && figures.every(({ person }) => people.includes(person));
+
+/**
+ * Whether people of a circle would close up in it where somebody is missing. While days pass and the
+ * hour stands still, no evening ends. So they go home first, and nobody sees a gap close.
+ */
+function closesGap({ errand, to }: Walk, { errand: next, goal }: Wanted): boolean {
+  if (!errand || !('circle' in errand.to) || !('circle' in next.to)) return false;
+  const [before, after] = [errand.to.circle, next.to.circle];
+  const isClosed = before.missing?.some((id) => !after.missing?.includes(id)) ?? false;
+  const isThere = after.key === before.key || isBeside(to, goal);
+  return isClosed && isThere;
+}
+
+const isBeside = ({ path: a }: Place, { path: b }: Place): boolean =>
+  Math.hypot(b[0]! - a[0]!, b[1]! - a[1]!) < CLOSES_UP;
 
 /** Those among some people who could be the figures of a walk, or null where there are too few. */
 function standIns(
