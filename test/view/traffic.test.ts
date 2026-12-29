@@ -284,8 +284,13 @@ describe('a slow day', () => {
           !start.errand &&
           fromDoor(start) < 4 &&
           Math.hypot(start.x - stop.x, start.z - stop.z) < 5;
-        if (way.length < 60 || (goesIn && way.length < 160)) continue;
+        if (way.length < 60) continue;
         const text = `${person} on day ${now}`;
+        if (goesIn && way.length < 160) {
+          expect(fromDoor(stop), text).toBeLessThan(0.5);
+          expect(way.filter(({ errand, there }) => errand || there).length, text).toBe(0);
+          continue;
+        }
         expect(way.filter(({ errand }) => errand?.kind !== 'home').length, text).toBe(0);
         expect(way.filter(({ there }) => there !== null).length, text).toBe(0);
         const end = way.at(-1)!;
