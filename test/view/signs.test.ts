@@ -372,3 +372,25 @@ describe('the workshop beside the homes', () => {
     expect(evening(0.6)).toBe(0);
   });
 });
+
+describe('a dark day', () => {
+  it('leaves a lamp in every home for whoever is out, by day only and only with people', () => {
+    const { state, placements } = real(0);
+    const day = 3000;
+    const { structures } = state;
+    const signs = new SignRecord(state, placements);
+    const stays = assignWindows(state.people, state.clock.day);
+    const inputs = { placements, structures, stays, signs, populated: true, day };
+    const homes = placements.flatMap(({ kind }, row) => (kind === 'house' ? [row] : []));
+    const lit = (clock: number, gloom: number): number => {
+      const lights = windowLights({ ...inputs, clock, gloom });
+      return homes.filter((row) => lights[row * MAX_LAMPS]! > 0).length;
+    };
+    const lived = new Set(
+      stays.filter(({ from, to }) => day >= from && day < to).map(({ house }) => house),
+    );
+    expect(lit(0.5, 1)).toBeGreaterThan(lit(0.5, 0));
+    expect(lit(0.5, 1)).toBeLessThanOrEqual(lived.size);
+    expect(lit(0.95, 1)).toBe(lit(0.95, 0));
+  });
+});

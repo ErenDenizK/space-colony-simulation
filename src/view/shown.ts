@@ -889,6 +889,9 @@ export class ShownColony {
     return this.target && this.town.windowPosition(this.target);
   }
 
+  /** How far people have switched on their lamps by day. The next `moveTo` lights them. */
+  gloom = 0;
+
   /** The hour, or null where it makes no difference to people. */
   private get hour(): number | null {
     const { planet, facts } = this.place;
@@ -930,6 +933,7 @@ export class ShownColony {
       populated: this.day < this.reading.neglect.endedDay,
       day: this.day,
       clock: this.hour,
+      gloom: this.gloom,
     });
     lightShip(lights, plan.placements, state, this.day, this.hour, this.movingOut.aboard);
     plan.placements.forEach((_, row) => {
