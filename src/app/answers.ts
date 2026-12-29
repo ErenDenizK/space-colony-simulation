@@ -15,7 +15,7 @@ import {
   type Structure,
 } from '../core/colony/types.ts';
 import type { Asked } from '../view/asking.ts';
-import type { Circle } from '../view/circles.ts';
+import { stillIn, type Circle } from '../view/circles.ts';
 import { ABOARD, type Errand, type Goal } from '../view/errands.ts';
 import type { Playing } from '../view/play.ts';
 import { GROWN } from '../view/stance.ts';
@@ -132,6 +132,14 @@ class Words {
     return `${what} from ${source} to ${goal}`;
   }
 
+  /** Whose place in a circle is empty, and since when. " His friend Mei died 12 days ago." */
+  private whoIsMissing(person: Person, other: Person): string {
+    const { day, kind } = other.end!;
+    const who = this.relative(person, other);
+    const went = kind === 'died' ? 'died' : 'went home by ship';
+    return ` ${who[0]!.toUpperCase()}${who.slice(1)} ${went} ${ago(this.day - day)}.`;
+  }
+
   /** Why one of the people on an errand is outside. */
   walker(
     id: number,
@@ -206,9 +214,9 @@ class Words {
       }
       case 'together': {
         const { circle } = to as { circle: Circle };
-        const { members, at } = circle;
+        const { at, missing = [] } = circle;
         // Nobody meets those who are ill this evening, or needed elsewhere.
-        const comers = errand.comers ?? members;
+        const comers = errand.comers ?? stillIn(circle);
         const mates = comers.filter((one) => one !== id).map((one) => this.person(one));
         // Whether they stand before a door or on the square is for the picture to show.
         const where = typeof at === 'string' ? '' : ` in ${this.place(at.inside)}`;
@@ -230,7 +238,8 @@ class Words {
         const since = oldest
           ? ` ${firstName(person)} and ${firstName(this.person(oldest.person))} have been friends for ${span(day - oldest.since)}.`
           : '';
-        return `${name} ${homeward ? 'was with' : 'meets'} ${listOf(named)}${where}.${since}`;
+        const gone = missing.map((one) => this.whoIsMissing(person, this.person(one))).join('');
+        return `${name} ${homeward ? 'was with' : 'meets'} ${listOf(named)}${where}.${since}${gone}`;
       }
       case 'square': {
         const [mate] = others;

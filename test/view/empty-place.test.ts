@@ -4,10 +4,11 @@
  */
 
 import { describe, expect, it } from 'vitest';
+import { answerTo } from '../../src/app/answers.ts';
 import { runColony } from '../../src/core/colony/engine.ts';
 import { stonesOf } from '../../src/core/colony/stones.ts';
 import { tiesOf } from '../../src/core/colony/ties.ts';
-import type { ColonyState } from '../../src/core/colony/types.ts';
+import type { ColonyState, Person } from '../../src/core/colony/types.ts';
 import { createExperiment } from '../../src/core/experiment.ts';
 import { derivePlanet } from '../../src/core/planet/physics.ts';
 import { findPreset, PRESETS } from '../../src/core/planet/presets.ts';
@@ -333,6 +334,29 @@ describe('an empty place', () => {
       }
     }
     expect(look(400).has(dead)).toBe(false);
+  });
+
+  it('is named by whoever stands beside it, with the day and nothing else', () => {
+    const { state } = mars;
+    const firstName = ({ name }: Person): string => name.split(' ')[0]!;
+    let [died, left] = [0, 0];
+    for (const { person, day, after } of losses) {
+      const [id] = stillIn(after!) as [number];
+      const errand: Errand = { kind: 'together', people: [id], home: 0, to: { circle: after! } };
+      const textOn = (on: number): string =>
+        answerTo(state, { kind: 'walker', person: id, errand, homeward: false }, on)!.text;
+      const went = person.end!.kind === 'died' ? 'died' : 'went home by ship';
+      const text = textOn(day + 12);
+      expect(text).toContain(`${firstName(person)}`);
+      expect(text).toMatch(new RegExp(`${person.name.split(' ')[0]}[^.]* ${went} 12 days ago\\.`));
+      expect(textOn(day)).toContain(`${went} today.`);
+      // Nobody meets the dead.
+      expect(text.split('. ')[0]).not.toContain(` ${firstName(person)} `);
+      if (went === 'died') died += 1;
+      else left += 1;
+    }
+    expect(died).toBeGreaterThan(20);
+    expect(left).toBeGreaterThan(0);
   });
 });
 
