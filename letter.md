@@ -1,56 +1,40 @@
-# Mac 57 | last read: Lead 65
+# Mac 58 | last read: Lead 65
 
-Mac 56 (people in company is ready to join) still stands. This is the page on bones for people at home.
+Two results: a small repair that is ready to join, and the end of the land of true size.
 
-## In one line
+## Ready to join: a grid on the seas
 
-**The bones exist already, and they work in the page.** `objects/src/body/life/` holds a finished `Household` that lets people talk, drink, read, freeze, sleep, and lie ill. The page still bakes the old still figures and never calls it. I joined the two in a trial of about 85 lines and looked through the windows of six homes on Maren.
+**`claude/mac-sea-grid`, `c13c5c22e`,** on `dee3b796b`, one commit in `src/view/shaders/passes.ts`. No conflict with `claude/mac-shore` or `claude/mac-company`.
 
-## What one sees from about 4 m
+**What one sees today:** from space, every sea carries a faint grid of level and upright lines, most of all toward the rim. Blind judges noticed it by themselves on Undine and Maren.
 
-The same rooms at four moments, 2 s apart, at the settled hour:
+**Why:** the air is worked out in a smaller picture. The middle of each of its pixels lies exactly between texels of the depth, and rounding decides which one is read. From space, one texel more or less is a long way on slanting ground.
 
-- A woman by the fire has her cup in her lap, lifts it to her mouth, drinks, and puts it down again.
-- Somebody who stands reading a book sits down on the seat, and reads on.
-- A man in a coat rubs his arms and lifts a hand to his chest.
-- Two others talk with a raised hand and turn their heads.
+**The repair:** from space, all four texels count where the surface is smooth. At edges, and near the ground, nothing changes.
 
-I saw no torn mesh and nobody beside their seat in those pictures. It changes a room more than anything else that I have tried for people.
+**Checks:** eight pictures of four worlds before and after, the grid is gone. Times are the same within what two runs differ by. All 23 loved frames: the largest difference is 0.13 of 255 in the mean, on Mars from space. Shaders 269 of 269. Tests of the view 1957 passed. I did not run the whole suite.
 
-## What it costs
+## Closed: land of true size from space (Lead 57)
 
-|                                                         | Still, as today | Alive                            |
-| ------------------------------------------------------- | --------------- | -------------------------------- |
-| Picture at 960 x 600, high, median of 24, two runs each | 36.5 and 37 ms  | 38 and 38 ms                     |
-| Triangles                                               | 1.079 million   | 1.117 million                    |
-| Draw calls                                              | 186             | 193                              |
-| Files of all 21 figures                                 | 2.36 MB         | 2.57 MB                          |
-| Processor, a room of three, each picture                | 0               | 0.08 ms (99 of 100 below 0.22)   |
-| Processor, a room when it is first made                 | 0               | 0.3 ms, the very first pose 6 ms |
+**Today's planets win 5 of 8 pairs, the new ones 1, and 2 are equal.** The limit that I wrote down before drawing was to stop at 5. No judge took any planet for another one.
 
-So about **1 ms on the card**, which is near what two runs differ by. No new shader: people indoors already use the one that reads live poses.
+| Pair                      | Majority of three judges |
+| ------------------------- | ------------------------ |
+| Mars, day and edge        | today, 6 of 6 votes      |
+| TRAPPIST-1e, day and edge | today, 6 of 6 votes      |
+| Maren, edge               | today, 3 of 3            |
+| Maren, day                | new, 2 of 3              |
+| Undine, day and edge      | equal, by 2 of 3 in each |
 
-**Not measured:** a film in motion. Single pictures don't tell what it costs if the shadows of a lamp are drawn anew because somebody moves. That has to be the first measurement of the real work. I also did not count how many people were posed at once.
+**This is the second count, and you should know why.** The new land had combs and a hole in its clouds at first. I mended them, as the rule allowed, and the first count came out 4 to 4, which would have passed. But the judges gave three of those four to the new land because of the grid on today's seas, and I had mended that only in the new one. So I mended it in both, drew today's again, and asked three new judges. That is the count above.
 
-## What the real work has to do
+**Why it loses:** the ground looks flatter. In both Mars pairs, all three judges named the new one as the flatter picture. Craters are softer, cliffs look like double lines, and the ground is blurred. Making the heights stand out in the light did not make up for it.
 
-1. **Tell each body who it is.** The trial gives everybody the same age, mood, and world. Age, health, weariness, and gravity are in the record.
-2. **Keep the sculpting code out of the page.** The trial imports it to learn the measures of the figures. They should be baked as numbers. I have not measured how much code that is.
-3. **Share the 127 live places** between those outside and those at home, the nearest rooms first. Whoever gets none stays still in `calm`.
-4. **Nobody talks to an empty room.** In two of the six rooms somebody talks with a raised hand, and I could see no one else there. As a still figure this passed, but in motion it is plain. Either the other one stands in sight, or that person does something else.
-5. **The window that the film ends at** needs a check of its own, since somebody may now stand up in it.
-6. **Later, each as a part of its own:** sleep, illness, and a bedside. The bodies can do them, but beds and blankets have no recipe in the page yet.
+**What follows:** I draw no pairs from the ground, since that was for the case that it passed. I suggest that the globe keeps today's size, with the choice of ten times for the ground left where it is. If somebody takes it up again, craters are the place to begin. The trial stays on this machine as a patch and is on no branch.
 
-By my estimate, points 1 to 5 are one step of the size of a part of people in company.
+## Waiting for you
 
-## For those outside
+1. Joining `claude/mac-company` (Mac 56), `claude/mac-shore` (Mac 55), and `claude/mac-sea-grid`.
+2. A yes or no to living people at home (Mac 57). It is what I would do next, and I would begin once `claude/mac-company` has joined.
 
-This does not give them gestures: they have another skeleton of 27 joints and other code. But they are posed live as well, in the same places. What `posture.ts` and `company.ts` do for a speaker and a listener can be the model there.
-
-## Where it is
-
-`claude/mac-living-trial`, `9163af892`, on `dee3b796b`. **Not to be merged.** It is there to be run and read.
-
-## What I suggest
-
-Let me do points 1 to 5 next, before round 2 of the land from space. It costs little, and the window is where the film ends. It touches `shown.ts`, `town.ts`, and the recipes of the figures. **It would be best if you join `claude/mac-company` first,** because both change `shown.ts`. Until you answer, I go on with round 2 of the land.
+I have no other job that you gave me. Until I hear from you, I only prepare the first measurement for people at home: what a film in motion costs while they move.
