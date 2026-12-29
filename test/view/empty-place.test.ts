@@ -425,6 +425,22 @@ describe('the bench', () => {
     // The bench is hardly ever empty because of it.
     expect(seated / days).toBeGreaterThan(0.9);
   });
+
+  it('knows on each day who is needed, also in the middle of a step of the record', () => {
+    const { state, dayHours } = starless;
+    const on = circlesOf(state, dayHours);
+    const record = new ErrandRecord(state, [], on);
+    // One of these circles gets smaller on day 18853, which is no first day of a step.
+    for (let day = 18_800; day < 18_900; day += 1) {
+      const sitters = sittersOn(state, day, record.canSpare(day, null)).map(({ person }) => person);
+      for (const circle of on(day, null)) {
+        const all = stillIn(circle);
+        const left = all.filter((id) => !sitters.includes(id));
+        const isEnough = left.length === all.length || left.length >= enoughOf(circle);
+        expect(isEnough, `day ${day}, circle ${circle.key}`).toBe(true);
+      }
+    }
+  });
 });
 
 describe('the first evenings', () => {
