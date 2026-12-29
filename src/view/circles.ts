@@ -93,6 +93,9 @@ export const stillIn = ({ members, missing = [] }: Pick<Circle, 'members' | 'mis
 export const enoughOf = (circle: Pick<Circle, 'members' | 'missing'>): number =>
   Math.min(LEAST, stillIn(circle).length);
 
+/** Two who are left of a circle still meet, and one alone does not. */
+const isMet = (circle: Circle): boolean => stillIn(circle).length > 1;
+
 /** People in a circle that is read from friendships. */
 const LEAST = 3;
 const MOST = 5;
@@ -159,7 +162,9 @@ export function circlesOf(state: ColonyState, dayHours = 24): CirclesOn {
   };
   /**
    * Nobody leaves a gap where they never stood, or where the others have closed up by now. So this
-   * reads the circles again until every gap in them is one that somebody has left.
+   * reads the circles again until every gap in them is one that somebody has left. Circles in which
+   * one is left alone are among them, because that one does not join others at once: it would part
+   * a circle that has nothing to do with it.
    */
   const withGaps = (
     day: number,
@@ -179,9 +184,7 @@ export function circlesOf(state: ColonyState, dayHours = 24): CirclesOn {
           }),
         ),
       );
-      // Two who are left still meet, and one alone does not. Nor does that one join others at once:
-      // that would part a circle that has nothing to do with it.
-      if (none.size === 0) return circles.filter((one) => stillIn(one).length > 1);
+      if (none.size === 0) return circles;
       gone = gone.filter(({ id }) => !none.has(id));
     }
   };
@@ -191,7 +194,7 @@ export function circlesOf(state: ColonyState, dayHours = 24): CirclesOn {
     const since = (turn: number): number => sinceWhen(day, clock, turn, dayHours);
     const gone = goneOn(state, day, earliest(turns, since));
     const key = [day, turns, ...gone.map(({ id }) => id)].join(' ');
-    if (last?.key !== key) last = { key, circles: withGaps(day, turns, since, gone) };
+    if (last?.key !== key) last = { key, circles: withGaps(day, turns, since, gone).filter(isMet) };
     return last.circles;
   };
 }
@@ -269,7 +272,9 @@ function readCircles(
   const taken = new Set<number>();
   const circles: Circle[] = [];
   for (const { one, other } of friends) {
-    if (circles.length * LIVING_FOR_EACH >= count * turns) break;
+    // One who is left alone does not meet, so somebody else may.
+    const meet = circles.filter(isMet).length;
+    if (meet * LIVING_FOR_EACH >= count * turns) break;
     if (taken.has(one) || taken.has(other)) continue;
     const members = [one, other];
     while (members.length < MOST) {
