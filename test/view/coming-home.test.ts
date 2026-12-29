@@ -1,0 +1,242 @@
+/** Those who live behind the watched window go out, come home on foot, and never leave it empty. */
+
+import { Vector3 } from 'three';
+import { describe, expect, it } from 'vitest';
+import { answerTo } from '../../src/app/answers.ts';
+import { runColony } from '../../src/core/colony/engine.ts';
+import { stonesOf } from '../../src/core/colony/stones.ts';
+import { DAYS_PER_YEAR } from '../../src/core/colony/types.ts';
+import { createExperiment } from '../../src/core/experiment.ts';
+import { PRESETS } from '../../src/core/planet/presets.ts';
+import { passageOf } from '../../src/view/doors.ts';
+import { ErrandRecord } from '../../src/view/errands.ts';
+import { MAX_LAMPS } from '../../src/view/objects/model.ts';
+import type { Outsider } from '../../src/view/traffic.ts';
+import { awakeAtHome, statusAt } from '../../src/view/windows.ts';
+import { Living, PICTURE_SECONDS, placeOn } from './living.ts';
+
+const planet = PRESETS[0]!;
+const { state } = runColony(createExperiment(planet, 3, {}, 12));
+const place = placeOn(planet);
+const record = new ErrandRecord(state, stonesOf(state));
+const START = 4080;
+
+/** Puts the eye at the window of a house, without anybody being followed. */
+function goTo(living: Living, house: number): void {
+  living.closeUp = true;
+  living.colony.near = null;
+  living.colony.target = { placement: living.colony.rowOf(house)!, slot: 0 };
+}
+const isGrown = (person: number, day: number): boolean =>
+  day - state.people[person]!.bornDay >= 16 * DAYS_PER_YEAR;
+const lampOf = (living: Living): number =>
+  living.told.lights[living.colony.target!.placement * MAX_LAMPS]!;
+const outside = (living: Living, person: number): Outsider | undefined =>
+  living.people.find((one) => one.person === person);
+
+describe('the watched window', () => {
+  /** An evening on which somebody is still at work, and the house to which they belong. */
+  const findEvening = (): { living: Living; house: number; able: number[] } => {
+    const living = new Living(place, state, START, 1 / 86_400);
+    for (let tries = 0; tries < 30; tries += 1) {
+      living.skip(3);
+      living.skipTo(0.77);
+      const { errands } = record.on(living.day, living.clock);
+      const busy = new Set(errands.flatMap(({ people, about = -1 }) => [...people, about]));
+      const { placements } = living.colony.plan;
+      for (const [row, { kind, structure }] of placements.entries()) {
+        if (kind !== 'house' || living.colony.rowOf(structure!) !== row) continue;
+        if (!(living.told.lights[row * MAX_LAMPS]! > 0)) continue;
+        // Nobody goes in or out while a house is broken.
+        if (statusAt(state.structures[structure!]!, living.day) !== 'working') continue;
+        const home = errands.some((one) => one.home === structure);
+        const able = record.backFromWork(living.day, living.clock, 1, structure!, busy);
+        if (!home && able.length > 0)
+          return { living, house: structure!, able: able.map(({ people }) => people[0]!) };
+      }
+    }
+    throw new Error('Nobody is at work in the evening.');
+  };
+
+  it('sees somebody come home from work on foot, once, and has them in the room', () => {
+    const { living, house, able } = findEvening();
+    const { colony } = living;
+    goTo(living, house);
+    living.watch(10);
+    // Until the eye has come to rest, nobody is on the way.
+    for (const person of able) {
+      expect(outside(living, person)).toBeUndefined();
+      expect(living.inRoom(house)).not.toContain(person);
+    }
+    const home = colony.plan.placements[colony.target!.placement]!;
+    const [sin, cos] = [Math.sin(home.heading), Math.cos(home.heading)];
+    const eye = new Vector3(home.x + 7 * sin, home.y + 2, home.z + 7 * cos);
+    colony.seenFrom(eye);
+    colony.isWatched = true;
+    const start = living.passed;
+    const ways: { person: number; first: Outsider; last: Outsider; from: number; to: number }[] =
+      [];
+    let longest = 0;
+    const before = new Map<number, Outsider>();
+    living.watch(150, () => {
+      for (const person of able) {
+        const now = outside(living, person);
+        const was = before.get(person);
+        if (now && !was)
+          ways.push({ person, first: now, last: now, from: living.passed, to: living.passed });
+        if (now) {
+          const way = ways.at(-1)!;
+          if (was) longest = Math.max(longest, Math.hypot(now.x - was.x, now.z - was.z));
+          Object.assign(way, { last: now, to: living.passed });
+          before.set(person, now);
+          expect(living.inRoom(house)).not.toContain(person);
+        } else before.delete(person);
+      }
+    });
+    expect(ways).toHaveLength(1);
+    const [{ person, first, last, from, to }] = ways as [(typeof ways)[number]];
+    // Where they began to be there, the eye could not see them. They were beside the picture or
+    // behind it, or the house itself was before them.
+    const [dx, dz] = [first.x - eye.x, first.z - eye.z];
+    const share = (dx * -sin + dz * -cos) / Math.hypot(dx, dz);
+    const isBehindHouse = share > 0.9 && Math.hypot(dx, dz) > 12;
+    expect(isBehindHouse || share < Math.cos(Math.PI / 3) + 0.02, `${share}`).toBe(true);
+    // The eye has not long to wait.
+    expect(to - start).toBeGreaterThan(15);
+    expect(to - start).toBeLessThan(62);
+    expect(longest / PICTURE_SECONDS).toBeLessThan(4);
+    const door = passageOf(home, colony.target!.placement, () => home.y)!.points;
+    expect(Math.min(...door.map(([x, , z]) => Math.hypot(x - last.x, z - last.z)))).toBeLessThan(1);
+    expect(to - from).toBeGreaterThan(5);
+    expect(first).toMatchObject({ homeward: true, errand: { kind: 'work', home: house } });
+    expect(answerTo(state, { ...first, kind: 'walker' }, living.day)!.text).toContain('comes from');
+    // By their habits, they would not be there, but now they have come in and are up.
+    expect(awakeAtHome({ person, followed: false }, living.clock)).toBe(false);
+    expect(living.inRoom(house)).toContain(person);
+    expect(lampOf(living)).toBeGreaterThan(0);
+  }, 120_000);
+
+  it('is never empty because somebody goes out, and nobody is in it and outside at once', () => {
+    let [left, windows] = [0, 0];
+    // An evening of three minutes, so that all who have a reason set out while somebody looks.
+    const pace = (0.31 * place.facts.site.dayHours) / 24 / 180;
+    const { errands } = record.on(START, 0.77);
+    const houses = [...new Set(errands.map(({ home }) => home))].filter((one) => one >= 0);
+    for (const house of houses.slice(0, 5)) {
+      const living = new Living(place, state, START, pace);
+      living.skipTo(0.655);
+      goTo(living, house);
+      living.watch(5);
+      if (living.inRoom(house).length === 0) continue;
+      windows += 1;
+      const seen = new Set(living.inRoom(house));
+      const gone = new Set<number>();
+      living.watch(90, () => {
+        const inside = living.inRoom(house);
+        expect(inside.length, `${house} at ${living.clock.toFixed(3)}`).toBeGreaterThan(0);
+        for (const person of inside) {
+          expect(outside(living, person), `${person} is in two places`).toBeUndefined();
+          seen.add(person);
+        }
+        for (const person of seen) if (outside(living, person)) gone.add(person);
+      });
+      left += gone.size;
+    }
+    expect(windows).toBeGreaterThan(2);
+    expect(left).toBeGreaterThan(0);
+  }, 240_000);
+
+  it('changes its room also on a page on which the hour stands still', () => {
+    const { living, house, able } = findEvening();
+    const { colony } = living;
+    const { day, clock } = living;
+    goTo(living, house);
+    let seconds = living.passed;
+    const refresh = (): void => {
+      colony.moveTo(day, clock, seconds, false);
+      colony.appear(true, {
+        ...{ walked: seconds, seen: true, exact: false, playing: false, calm: false },
+      });
+    };
+    refresh();
+    colony.isWatched = true;
+    let refreshed = 0;
+    for (let i = 0; i < 200 / PICTURE_SECONDS; i += 1) {
+      seconds += PICTURE_SECONDS;
+      if (colony.isUnfolding) {
+        refresh();
+        refreshed += 1;
+      }
+      colony.walk(seconds, true);
+    }
+    expect(living.inRoom(house).some((person) => able.includes(person))).toBe(true);
+    // And then it rests again.
+    expect(colony.isUnfolding).toBe(false);
+    expect(refreshed).toBeLessThan(300);
+  }, 120_000);
+});
+
+describe('whoever is followed', () => {
+  /** Somebody who goes to their circle in the evening while others of the house are at home. */
+  const { errands, homes } = record.on(START, 0.77);
+  const able = errands
+    .filter(({ kind, home }) => kind === 'together' && home >= 0)
+    .flatMap(({ people }) => people)
+    .filter((person) =>
+      [...homes].some(
+        ([other, house]) =>
+          house === homes.get(person) &&
+          other !== person &&
+          isGrown(other, START) &&
+          awakeAtHome({ person: other, followed: false }, 0.77) &&
+          !errands.some(({ people }) => people.includes(other)),
+      ),
+    );
+
+  it('goes out as their day says, leaves the lamp to somebody else, and comes back', () => {
+    const [person] = able as [number];
+    const house = homes.get(person)!;
+    const pace = (0.31 * place.facts.site.dayHours) / 24 / 420;
+    const living = new Living(place, state, START, pace);
+    const { colony } = living;
+    colony.follow(person);
+    colony.host = person;
+    living.skipTo(0.63);
+    goTo(living, house);
+    living.watch(5);
+    expect(living.inRoom(house)[0]).toBe(person);
+    const reasons: string[] = [];
+    let isOut = false;
+    living.watch(430, () => {
+      const now = outside(living, person);
+      if (now && !isOut) reasons.push(`${now.errand!.kind} ${now.homeward}`);
+      isOut = now !== undefined;
+      if (!isOut) return;
+      expect(colony.goneOut(person)).not.toBeNull();
+      expect(living.inRoom(house)).not.toContain(person);
+      expect(living.inRoom(house).length).toBeGreaterThan(0);
+    });
+    expect(reasons.length).toBeGreaterThan(0);
+    expect(reasons.some((one) => one.startsWith('together'))).toBe(true);
+    expect(isOut).toBe(false);
+    expect(colony.goneOut(person)).toBeNull();
+  }, 240_000);
+
+  it('stays in while the years fly by', () => {
+    const [person] = able as [number];
+    const living = new Living(place, state, START, 1);
+    const { colony } = living;
+    goTo(living, homes.get(person)!);
+    colony.follow(person);
+    let seconds = 0;
+    for (let i = 0; i < 160; i += 1) {
+      seconds += 0.25;
+      colony.moveTo(START - 1000 + i * 6, 0.77, seconds, true);
+      colony.appear(true, {
+        ...{ walked: seconds, seen: true, exact: false, playing: true, calm: false },
+      });
+      // A figure that was out before the flight is nobody in it, and has no errand.
+      if (i > 1) expect(outside(living, person)?.errand ?? null, `picture ${i}`).toBeNull();
+    }
+  }, 120_000);
+});

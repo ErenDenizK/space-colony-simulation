@@ -17,6 +17,7 @@ import { lightShip, loadOn, unloadedBy } from './aboard.ts';
 import {
   companyOf,
   lifeAtHome,
+  MOST_BESIDE,
   placeFor,
   poseInCompany,
   poseOf,
@@ -55,8 +56,10 @@ import { figureOf, RESIDENTS } from './objects/people.ts';
 import { PANELS_IN_STACK, withPieces } from './objects/plots.ts';
 import { Reading, type Grounds, type Place } from './reading.ts';
 import { atOnce } from './work.ts';
+import { AtHome, keeperOf, nightOf, type Resident } from './at-home.ts';
+import { TURNS } from './circles.ts';
 import { rotorOf, Spinning, turned, type Rotor } from './rotors.ts';
-import { isSite, rackStep, type Placement, type SettlementPlan } from './settlement.ts';
+import { footprint, isSite, rackStep, type Placement, type SettlementPlan } from './settlement.ts';
 import { CLOSED, shutBy, siteAt, type Cover, type Turn } from './sites.ts';
 import { starDirection } from './sky.ts';
 import {
@@ -75,10 +78,10 @@ import { outdoorsOn } from './signs.ts';
 import { isByHand, panelsAt, panelsInYard, racksInYard, stacked } from './survey/panels.ts';
 import type { TargetWindow, Town } from './town.ts';
 import { shadesOn, type Shades } from './shades.ts';
-import { bondsOn } from './stance.ts';
-import { Traffic, type Outsider } from './traffic.ts';
+import { bondsOn, GROWN } from './stance.ts';
+import { Traffic, type Gone, type Outsider } from './traffic.ts';
 import { bedOf, bundlesOf, MovingOut } from './moving-out.ts';
-import { ABOARD, type Outings } from './errands.ts';
+import { ABOARD, type Errand, type Outings } from './errands.ts';
 import { isAtSite, Works, type SiteNow } from './works.ts';
 import { Walkers, type Rehearsal } from './walkers.ts';
 import { isExact } from './contact.ts';
@@ -105,7 +108,14 @@ import {
   STORES_SECONDS,
   STORES_SPAN,
 } from './unfolding.ts';
-import { assignWindows, atWork, statusAt, windowLights, type Stay } from './windows.ts';
+import {
+  assignWindows,
+  atWork,
+  awakeAtHome,
+  statusAt,
+  windowLights,
+  type Stay,
+} from './windows.ts';
 import { groundAt } from './world.ts';
 
 /** Days that a new structure takes to rise in the picture. */
@@ -163,6 +173,16 @@ const LIVED_IN: ReadonlySet<string> = new Set([
 const SIGHT = 100;
 /** Within this distance, families are drawn together, in meters. */
 const COMPANY_SIGHT = 45;
+/** Seconds after the eye has come to a window within which somebody comes home there. */
+const COMES_WITHIN = [22, 55] as const;
+/** Whoever is outside and farther from home than this is not waited for, in seconds. */
+const LONG_WAY = 60;
+/** Nobody begins to be there closer to the eye than this, in meters. */
+const BEHIND_EYE = 5;
+/** Even a wide picture shows less than this to each side, as an angle in radians. */
+const HALF_SIGHT = Math.PI / 3;
+/** Below this age, nobody is drawn in a room, in years. */
+const DRAWN_FROM = 2;
 /** Score for ending at the home of the last people alive, once nobody is left. */
 const STORY = 10;
 /** Days before the end after which a last resident counts only about a third as much. */
@@ -229,6 +249,17 @@ const OLD_RAFT_YEARS = 40;
 /** After so many broken joints, mended places are all over it. */
 const MENDED_ALL_OVER = 10;
 
+/** A house hides what is behind it only from an eye that is as close to it as this, in meters. */
+const HIDES_FROM = 15;
+/** Share of the shorter side of a house that surely hides whoever is behind it. */
+const HIDES = 0.9;
+
+/** How somebody could come home, and in how many seconds. */
+interface Way {
+  readonly errand: Errand;
+  readonly seconds: number;
+}
+
 export class ShownColony {
   private readonly place: Place;
   readonly town: Town;
@@ -257,10 +288,21 @@ export class ShownColony {
   private followed: number | null = null;
   /**
    * To whose window the way down leads, also while the eye rests far away and nobody is followed.
-   * They stay in. Nobody is taken off the street any more once they are followed, so their room
-   * would be without them until they had walked home.
+   * They only go out while somebody else is up at home. Nobody is taken off the street once they are
+   * followed, so their room would be empty until they had walked home.
    */
   host: number | null = null;
+  /** Whether the eye has come to rest at the window of `target`. */
+  isWatched = false;
+  private readonly atHome = new AtHome();
+  /** By house, who stays there so that the room does not become empty. */
+  private keepers: ReadonlyMap<number, number> = new Map();
+  /** Those who had left home in the last picture, or null if that has nothing to do with this one. */
+  private gone: ReadonlyMap<number, Gone> | null = null;
+  /** By house, who has the lamp at the front while its owner is not there. */
+  private standIns: ReadonlyMap<number, Stay> = new Map();
+  /** Who was away from the watched house, and who was a guest there, when its lamps were lit. */
+  private litFor = '';
   private readonly pace = new Pace();
   /** For each placement, how much of it stands and how far it has fallen in, and how each lamp burns. */
   private readonly risen = new Following();
@@ -744,7 +786,14 @@ export class ShownColony {
   /** Whether everything but the heap is where it should be. */
   private get isStill(): boolean {
     const { away, risen, fallen, burning, stores, rooms } = this;
-    return [away, risen, fallen, burning, stores, rooms].every(({ isSettled }) => isSettled);
+    // A page that stands still lights no lamps by itself when somebody comes home or leaves. While
+    // the eye flies to the next window, that waits, because the town would be laid out anew.
+    const isFlying = this.leaving !== null;
+    const isLitRight = this.isPlaying || isFlying || this.litFor === this.awayFromHouse;
+    return (
+      isLitRight &&
+      [away, risen, fallen, burning, stores, rooms].every(({ isSettled }) => isSettled)
+    );
   }
 
   /** The house that the descent ends at. */
@@ -932,11 +981,15 @@ export class ShownColony {
   private light(seconds: number | null): void {
     const { state, plan } = this;
     const { away, guests } = this.traffic.whereabouts(this.walkedTo);
+    this.litFor = this.awayFromHouse;
+    this.standIns = this.findStandIns(away);
     const lights = windowLights({
       placements: plan.placements,
       structures: state.structures,
       // Whoever is outside has left no lamp burning at home.
-      stays: this.staysNow.filter(({ person }) => !away.has(person)),
+      stays: this.staysNow
+        .filter(({ person }) => !away.has(person))
+        .map((stay) => this.lampOf(stay)),
       guests,
       signs: this.reading.signs,
       populated: this.day < this.reading.neglect.endedDay,
@@ -1167,6 +1220,72 @@ export class ShownColony {
     return this.movingOut.isUnderWay(person) ? ABOARD : bedOf(this.state, person, this.day);
   }
 
+  /** Whether somebody is up at home by their habits, or because they have just come in. */
+  private isUp(stay: Stay): boolean {
+    return awakeAtHome(this.lampOf(stay), this.hour);
+  }
+
+  /** The stay of somebody with the lamp that they light today. */
+  private lampOf(stay: Stay): Stay {
+    const isStandIn = this.standIns.get(stay.house)?.person === stay.person;
+    const isHome = !stay.followed && this.atHome.has(stay.person);
+    if (!isStandIn && !isHome) return stay;
+    return { ...stay, slot: isStandIn ? 0 : stay.slot, followed: stay.followed || isHome };
+  }
+
+  /** Those who live in a house on the shown day. */
+  private residentsOf(house: number | null): Stay[] {
+    const { day } = this;
+    return this.staysNow.filter((one) => one.house === house && one.from <= day && day < one.to);
+  }
+
+  /**
+   * Whoever is up in the watched house takes the lamp at the front while its owner is not there, or
+   * the room would be dark with somebody in it. They keep it until then. The same goes for the house
+   * that the eye is leaving.
+   */
+  private findStandIns(away: ReadonlySet<number>): ReadonlyMap<number, Stay> {
+    const found = new Map<number, Stay>();
+    if (this.isPlaying) return found;
+    const { leaving, plan, house, standIns } = this;
+    const left = leaving && plan.placements[leaving.placement]!.structure;
+    for (const one of new Set([house, left])) {
+      if (one === null) continue;
+      const up = this.residentsOf(one)
+        .filter((stay) => !away.has(stay.person) && this.isUp(stay))
+        .sort((a, b) => a.slot - b.slot);
+      if (up.length === 0 || up[0]!.slot === 0) continue;
+      const before = standIns.get(one)?.person;
+      found.set(one, up.find(({ person }) => person === before) ?? up[0]!);
+    }
+    return found;
+  }
+
+  /** Who is away from the watched house, and who is a guest there, in one word. */
+  private get awayFromHouse(): string {
+    const { house, traffic, walkedTo } = this;
+    if (!this.watched.closeUp || house === null || traffic.isEmpty) return '';
+    const { away, guests } = traffic.whereabouts(walkedTo);
+    const out = this.residentsOf(house).flatMap(({ person }) => (away.has(person) ? [person] : []));
+    return `${house} ${out.join()} ${guests.get(house)?.join() ?? ''}`;
+  }
+
+  /** What somebody has left home for, or null while they are at home or years fly by. */
+  goneOut(person: number): Gone | null {
+    return this.traffic.gone(this.walkedTo).get(person) ?? null;
+  }
+
+  /** Notes who of the watched house has just gone in at the door. */
+  private noteArrivals(): void {
+    const { gone: before, traffic, walkedTo } = this;
+    this.gone = traffic.gone(walkedTo);
+    if (!before || !this.watched.closeUp || this.isPlaying) return;
+    for (const { person } of this.residentsOf(this.house)) {
+      const was = before.get(person);
+      if (was?.homeward && !this.gone.has(person)) this.atHome.comes(person, was.errand.kind);
+    }
+  }
+
   /** Tells those who build act by act what the state says now. */
   private directWorks(covers: readonly Cover[], isSeen: boolean): void {
     const { placements, paths } = this.plan;
@@ -1322,7 +1441,7 @@ export class ShownColony {
     const { state, plan, planned, target, leaving, near, day, hour } = this;
     const shut = this.shutNow();
     this.watched = { closeUp, playing, calm };
-    const key = `${playing} ${day} ${hour?.toFixed(3)} ${closeUp && target?.placement} ${leaving?.placement} ${this.followed} ${this.host} ${near?.x} ${near?.z} ${[...shut].join()}`;
+    const key = `${playing} ${day} ${hour?.toFixed(3)} ${closeUp && target?.placement} ${leaving?.placement} ${this.followed} ${this.host} ${this.isWatched} ${this.atHome.version} ${near?.x} ${near?.z} ${[...shut].join()}`;
     // Each plan takes many milliseconds, so it waits until the eye is low enough to see it.
     const mayWait = !seen && !exact;
     this.isOutdated = planned !== null && planned.key !== key && (this.isOutdated || mayWait);
@@ -1335,20 +1454,31 @@ export class ShownColony {
       walked < planned.seconds ||
       (!playing && Math.abs(day - planned.day) > JUMP_DAYS);
     if (planned?.key === key || (!anew && walked - planned.seconds < PLAN_SECONDS)) return;
-    // Whoever is drawn in the room that the eye looks into is at home.
-    const stayIn = new Set<number>();
-    for (const person of [this.followed, this.host]) if (person !== null) stayIn.add(person);
-    for (const { person } of this.atBench) stayIn.add(person);
-    const left = leaving && plan.placements[leaving.placement]!.structure;
-    if (closeUp && target)
-      for (const { house, from, to, person } of this.stays)
-        if ((house === this.house || house === left) && from <= day && day < to) stayIn.add(person);
     this.walkers.live(day, hour);
     if (anew) {
       this.works.settle();
       this.movingOut.jump();
     }
     const fast = playing && planned !== null && Math.abs(day - planned.day) > FAST_DAYS;
+    const { dayHours } = this.place.facts.site;
+    this.atHome.begin(fast ? null : nightOf(day, hour, dayHours, TURNS));
+    const gone: ReadonlyMap<number, Gone> = anew ? new Map() : this.traffic.gone(walked);
+    if (anew || fast) this.gone = null;
+    const stayIn = new Set<number>();
+    for (const { person } of this.atBench) stayIn.add(person);
+    const left = leaving && plan.placements[leaving.placement]!.structure;
+    if (fast) {
+      // Each evening is another one, so whoever is in the room stays there.
+      for (const person of [this.followed, this.host]) if (person !== null) stayIn.add(person);
+      if (closeUp && target)
+        for (const { person } of this.residentsOf(this.house)) stayIn.add(person);
+    }
+    // Neither that room nor the next one changes until the eye is there, so nobody may leave them.
+    if (closeUp && left !== null)
+      for (const { person } of [...this.residentsOf(left), ...this.residentsOf(this.house)])
+        if (fast || !gone.has(person)) stayIn.add(person);
+    // Whoever is on the way home from work does not turn around.
+    for (const [person, { errand }] of gone) if (errand.isReturn) stayIn.add(person);
     const bondOf = bondsOn(state, day);
     const stands = (row: number): boolean => {
       const { structure, until } = plan.placements[row]!;
@@ -1362,14 +1492,13 @@ export class ShownColony {
       return isThere && !isCutOff && !shut.has(row) && (until === undefined || until > day);
     };
     const middle = this.middleOfInterest;
-    const { dayHours } = this.place.facts.site;
     /** Days that pass in a second. In a still picture, an evening has no end. */
     const pace = planned && !anew ? (day - planned.day) / (walked - planned.seconds) : 0;
     const secondsUntil = (at: number): number =>
       hour !== null && pace > 0 ? ((at - hour) * dayHours) / 24 / pace : Infinity;
-    const outings = this.withWorks(
-      this.reading.errands.on(
-        ...([day, hour, this.outdoors, stayIn] as const),
+    const ask = (): Outings => {
+      const found = this.reading.errands.on(
+        ...([day, hour, this.outdoors, new Set([...stayIn, ...this.keepers.values()])] as const),
         (coming, circles, homes) =>
           // Nobody could see a circle come together while the years fly by.
           fast
@@ -1382,8 +1511,18 @@ export class ShownColony {
           elsewhere: new Set(this.atBench.map(({ person }) => person)),
           hasGround: (playing) => this.reading.layout.places.hasGround(playing),
         },
-      ),
-    );
+      );
+      const errands = found.errands.filter(({ people, kind }) => !this.atHome.isDone(people, kind));
+      return this.withWorks({ ...found, errands });
+    };
+    if (fast) this.keepers = new Map();
+    let outings = ask();
+    if (!fast) {
+      const before = this.keepers;
+      this.keepers = this.findKeepers(outings, gone);
+      if ([...this.keepers].some(([house, person]) => before.get(house) !== person))
+        outings = ask();
+    }
     this.isJump = false;
     // Where nobody walks, people could only appear and vanish while the years pass.
     const isEmpty = calm && playing;
@@ -1405,6 +1544,7 @@ export class ShownColony {
     );
     this.planned = { key, day, seconds: walked };
     this.isOutdated = false;
+    if (!fast && !calm && !playing) this.bringSomebodyHome(outings, walked, anew);
     // Only now it is known who is outside, and nobody has seen their lamps burn.
     if (anew && this.isNewPicture) {
       this.walkedTo = walked;
@@ -1412,6 +1552,144 @@ export class ShownColony {
       this.burnsNow.set(this.lights);
       this.town.setLights(this.burnsNow, this.isBehind ? this.target : (leaving ?? target));
     }
+  }
+
+  /**
+   * Who stays at home so that the watched room does not become empty, by house, and the same where
+   * whoever the page tells of lives, because the eye may go there at any moment.
+   */
+  private findKeepers(
+    { errands }: Outings,
+    gone: ReadonlyMap<number, Gone>,
+  ): ReadonlyMap<number, number> {
+    const { day, state, keepers, followed, host } = this;
+    const told = [followed, host].filter((person) => person !== null);
+    const houses = new Set(told.map((person) => this.homeOf(person)));
+    if (this.watched.closeUp) houses.add(this.house);
+    const goes = new Set(errands.flatMap(({ people }) => people));
+    const away = new Set([...gone.keys(), ...this.atBench.map(({ person }) => person)]);
+    const found = new Map<number, number>();
+    for (const house of houses) {
+      if (house === null || house === ABOARD) continue;
+      const ageOf = (person: number): number =>
+        (day - state.people[person]!.bornDay) / DAYS_PER_YEAR;
+      const residents = this.residentsOf(house)
+        .filter(({ person }) => ageOf(person) >= DRAWN_FROM)
+        .sort(
+          (a, b) =>
+            Number(told.includes(b.person)) - Number(told.includes(a.person)) || a.slot - b.slot,
+        )
+        .map((stay): Resident => {
+          const { person } = stay;
+          // Whoever the page tells of is up as soon as the eye goes to their window.
+          const isUp = told.includes(person)
+            ? awakeAtHome({ person, followed: true }, this.hour)
+            : this.isUp(stay);
+          const isIn = isUp && !away.has(person);
+          return { person, isIn, isGrown: ageOf(person) >= GROWN, goes: goes.has(person) };
+        });
+      const keeper = keeperOf(residents, keepers.get(house) ?? null);
+      if (keeper !== null) found.set(house, keeper);
+    }
+    return found;
+  }
+
+  /**
+   * Once the eye has come to rest at a window in the evening, somebody who lives there comes home
+   * from work, if the record has such a person. It is their usual way back, and they are in the room
+   * from then on. That happens once in an evening, and not if somebody is nearly home anyway.
+   */
+  private bringSomebodyHome({ errands, homes }: Outings, walked: number, anew: boolean): void {
+    const { house, atHome, traffic, day, hour } = this;
+    if (!this.isWatched || !this.watched.closeUp || house === null || atHome.hadSomebody(house))
+      return;
+    if (!isEvening(hour)) return;
+    const gone = traffic.gone(walked);
+    const residents = this.residentsOf(house);
+    const isNear = (errand: Errand): boolean => traffic.secondsBack(errand, homes) <= LONG_WAY;
+    if (
+      residents
+        .map(({ person }) => gone.get(person))
+        .some((one) => one?.homeward && isNear(one.errand))
+    ) {
+      atHome.noteHouse(house);
+      return;
+    }
+    // Guests, their host, and whoever the page tells of can fill the room. Then nobody would see
+    // who has come in.
+    const { guests, hosts } = traffic.whereabouts(walked);
+    const seen = new Set([hosts.get(house) ?? null, ...(guests.get(house) ?? [])]);
+    for (const { person } of residents)
+      if (person === this.followed || person === this.host) seen.add(person);
+    if (seen.size > MOST_BESIDE) return;
+    const busy = new Set([
+      ...errands.flatMap(({ people, about }) =>
+        about === undefined ? people : [...people, about],
+      ),
+      ...traffic.people,
+      ...this.atBench.map(({ person }) => person),
+      ...residents.filter((stay) => this.isUp(stay)).map(({ person }) => person),
+    ]);
+    const { state } = this;
+    const front =
+      this.standIns.get(house)?.person ?? residents.find(({ slot }) => slot === 0)?.person;
+    const ways: Way[] = this.reading.errands
+      .backFromWork(day, hour, this.outdoors, house, busy)
+      .map((errand) => ({ errand, seconds: traffic.secondsBack(errand, homes) }))
+      .filter(({ seconds }) => seconds < Infinity);
+    // Somebody whom the record sees at work outside just now can go home as well.
+    for (const { person } of residents) {
+      const out = gone.get(person);
+      if (out?.errand.kind === 'work')
+        ways.push({ errand: out.errand, seconds: traffic.secondsBack(out.errand, homes) });
+    }
+    const close = new Set(
+      front === undefined
+        ? []
+        : companyOf(
+            state,
+            state.people[front]!,
+            ways.map(({ errand }) => errand.people[0]!),
+            day,
+          ),
+    );
+    const isLate = ({ errand, seconds }: Way): number =>
+      Number(!errand.isReturn && seconds > LONG_WAY);
+    const isStranger = ({ errand }: Way): number => Number(!close.has(errand.people[0]!));
+    const [best] = ways.sort(
+      (a, b) => isLate(a) - isLate(b) || isStranger(a) - isStranger(b) || a.seconds - b.seconds,
+    );
+    if (!best) return;
+    const { errand } = best;
+    const looks = errand.people.map(this.looksOf);
+    const isUnderWay =
+      !errand.isReturn ||
+      traffic.bringHome(errand, looks, walked, COMES_WITHIN, (x, z) => anew || this.isUnseen(x, z));
+    if (!isUnderWay) return;
+    atHome.noteHouse(house);
+    for (const person of errand.people) atHome.comes(person, errand.kind);
+  }
+
+  /**
+   * Whether a place is out of sight while the eye looks at the window: behind it, far to its side, or
+   * behind the house. A free eye tells only where it looks and not where it is, so then nothing is
+   * known to be out of its sight.
+   */
+  private isUnseen(x: number, z: number): boolean {
+    const { eye, target, reach } = this;
+    if (!eye || !target || reach !== undefined) return false;
+    const home = this.plan.placements[target.placement]!;
+    const [aheadX, aheadZ] = [home.x - eye.x, home.z - eye.z];
+    const [dx, dz] = [x - eye.x, z - eye.z];
+    const aside = Math.abs(Math.atan2(dx * aheadZ - dz * aheadX, dx * aheadX + dz * aheadZ));
+    if (aside > HALF_SIGHT) return Math.hypot(dx, dz) > BEHIND_EYE;
+    const away = Math.hypot(aheadX, aheadZ);
+    if (away > HIDES_FROM) return false;
+    const { width, depth } = footprint(home.kind, home.variant);
+    // The largest circle within the walls. Whoever is hidden is beyond it and in its shadow.
+    const radius = (HIDES * Math.min(width, depth)) / 2;
+    const far = Math.hypot(dx, dz) - away;
+    return far > Math.max(width, depth) && aside < Math.asin(Math.min(1, radius / away));
   }
 
   /**
@@ -1799,6 +2077,7 @@ export class ShownColony {
       ...this.traffic.at(walked),
       ...this.visit.walking(walked, this.seatOf, this.looksOf, onHeap),
     ];
+    this.noteArrivals();
     const { carried, hands } = bundlesOf(this.outside);
     if (!this.isPlaying) {
       const works = this.works.at(walked, this.outside);
@@ -2053,9 +2332,13 @@ export class ShownColony {
     for (const { person } of this.atBench) outside.add(person);
     const visits = this.isOutdated ? null : this.traffic.whereabouts(this.walkedTo);
     for (const [house, { row, away, stays }] of homes) {
-      const lit = (stay: Stay): boolean => due[row * MAX_LAMPS + stay.slot]! > 0;
-      const resident = stays.find((stay) => stay.slot === 0);
-      const home = plan.placements[row]!;
+      // Guests may have lit the lamp of somebody who is not there.
+      const lit = (stay: Stay): boolean =>
+        this.isUp(stay) && due[row * MAX_LAMPS + this.lampOf(stay).slot]! > 0;
+      const resident =
+        stays.find(({ person }) => person === this.standIns.get(house)?.person) ??
+        stays.find((stay) => stay.slot === 0);
+      const building = plan.placements[row]!;
       const life = lifeAtHome(sample, resident !== undefined);
       const awake = stays
         .filter((stay) => lit(stay) && !outside.has(stay.person))
@@ -2069,16 +2352,21 @@ export class ShownColony {
       const first = host === null ? usual : (told ?? host);
       const owner = first === undefined ? undefined : state.people[first];
       if (!owner) continue;
-      const family = companyOf(state, owner, awake, this.day);
+      // Whoever has just come in is seen there, also if they are no family.
+      const home = awake.filter((person) => person !== owner.id && this.atHome.has(person));
+      const family = [...new Set([...home, ...companyOf(state, owner, awake, this.day)])].slice(
+        0,
+        MOST_BESIDE,
+      );
       const all =
         host === null
           ? [owner.id, ...family]
           : withGuests({ host, guests: visits!.guests.get(house)! }, told ?? null, family);
       const company = away < COMPANY_SIGHT ? all.slice(1) : [];
       const inCompany = new Set(host === null ? [] : [host, ...visits!.guests.get(house)!]);
-      const { stands } = objectModel(home.kind, home.variant);
-      const sin = Math.sin(home.heading);
-      const cos = Math.cos(home.heading);
+      const { stands } = objectModel(building.kind, building.variant);
+      const sin = Math.sin(building.heading);
+      const cos = Math.cos(building.heading);
       const taken: number[] = [];
       for (const [i, id] of [owner.id, ...company].entries()) {
         const person = state.people[id]!;
@@ -2106,15 +2394,15 @@ export class ShownColony {
         const [dx, dy, dz] = stand.at;
         found.push({
           key: `person ${id}`,
-          house: home.structure!,
+          house: building.structure!,
           placement: {
             kind: 'person',
             variant: figure.variant,
             structure: null,
-            x: home.x + cos * dx + sin * dz,
-            y: home.y + dy,
-            z: home.z - sin * dx + cos * dz,
-            heading: home.heading + stand.heading,
+            x: building.x + cos * dx + sin * dz,
+            y: building.y + dy,
+            z: building.z - sin * dx + cos * dz,
+            heading: building.heading + stand.heading,
             scale: figure.scale,
             dyes: figure.dyes,
           },

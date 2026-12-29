@@ -53,7 +53,7 @@ import { Stage, type EyePose, type Quality } from './stage.ts';
 import type { Survey } from './survey/survey.ts';
 import type { Vector } from './terrain.ts';
 import type { Town } from './town.ts';
-import type { Outsider } from './traffic.ts';
+import type { Gone, Outsider } from './traffic.ts';
 import { lookedAt, poseOn, type Tripod } from './tripod.ts';
 import { WALKERS_REACH } from './walkers.ts';
 import { FlyingStar } from './flying-star.ts';
@@ -122,6 +122,8 @@ const AT_WINDOW = 14;
  * somewhere else gets there first, and then comes down as everybody does.
  */
 const COMES_BACK_AT = 0.7;
+/** From here on, the film has come to its window. */
+const AT_REST_FROM = 0.99;
 /** How far from its place in the film an eye before the window may be to go straight there. */
 const STEPS_BACK = 22;
 
@@ -635,6 +637,19 @@ export class ColonyView {
     return !focus || (!!window && focus.distanceTo(window) < AT_WINDOW);
   }
 
+  /** Whether the eye has come to rest at a window, by itself or by hand, and could see its door. */
+  private get restsAtWindow(): boolean {
+    const { camera } = this;
+    if (!this.closeUp || this.playing || this.isTurning) return false;
+    if (!camera.isFree) return this.position >= AT_REST_FROM;
+    return camera.isAtRest && this.isAtWindow && camera.at.size <= SEES_HOMES;
+  }
+
+  /** What somebody has left home for just now, or null. See `ShownColony.goneOut`. */
+  goneOut(person: number): Gone | null {
+    return this.colonies[0]?.goneOut(person) ?? null;
+  }
+
   /**
    * Lets the home that a visitor has come to be the one that the page tells about, and draws people
    * around it. Returns whether that has changed.
@@ -904,6 +919,7 @@ export class ColonyView {
     const steered = this.camera.advance(seconds);
     if (this.camera.isFree) this.findPlace();
     const elsewhere = this.lookAround(seconds);
+    for (const colony of this.colonies) colony.isWatched = this.restsAtWindow;
     this.room.look(seconds, (model) => this.stage.canShow(model), this.isComing);
     const isFlying = this.flying.advance(this.clock, seconds);
     if (isFlying) this.stage.setShadeBlurred(this.flying.blurred);

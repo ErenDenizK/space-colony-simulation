@@ -78,6 +78,10 @@ const START_SECONDS = 25;
  * at its rooms every 4 s, and the lamp takes one more. See `rooms.ts`.
  */
 const LEAVES_ROOM = 5.5;
+/** About how long somebody takes to come out of one door and to go in at another, in seconds. */
+const AT_DOORS = 9;
+/** So much later somebody comes home whom the eye would see appear, in seconds. */
+const LATER = 2;
 /** Nobody goes aside closer to a door than this, in meters. */
 const ROOM_FROM = 0.8;
 /** Nobody is put somewhere along their way closer to others than this, in meters. */
@@ -120,6 +124,12 @@ export interface Outsider extends Placement {
   homeward: boolean;
   /** The place at which they stand, by its key, or null on the way. */
   there: string | null;
+}
+
+/** What somebody has left home for, and whether they are on the way back. */
+export interface Gone {
+  readonly errand: Errand;
+  readonly homeward: boolean;
 }
 
 /** What the day asks for, and how the picture stands to it. */
@@ -255,6 +265,69 @@ export class Traffic {
       if (walk.errand?.kind === 'visit') hosts.set(table, walk.errand.about!);
     }
     return { away, guests, hosts };
+  }
+
+  /**
+   * Everybody who has left home, with what for. Whoever is still behind their own door has not, or
+   * is in again. While the years fly by, nobody can say so, as in `whereabouts`.
+   */
+  gone(seconds: number): ReadonlyMap<number, Gone> {
+    const gone = new Map<number, Gone>();
+    for (const walk of this.wasFast ? [] : this.walks) {
+      const { from, to, home, figures, errand } = walk;
+      const stage = stageOf(walk, seconds);
+      const behind = stage === 'waiting' ? from : stage === 'inside' ? to : null;
+      if (!errand || behind?.key === home.key) continue;
+      const homeward = to.key === home.key;
+      for (const { person } of figures) gone.set(person, { errand, homeward });
+    }
+    return gone;
+  }
+
+  /** About how many seconds somebody needs from where they are, or from their errand, to be home. */
+  secondsBack({ to, people: [person] }: Errand, homes: Outings['homes']): number {
+    const walk = this.walks.find(({ figures }) => figures.some((one) => one.person === person));
+    if (walk) return AT_DOORS + metersHome(walk, this.seenAt) / this.speedOf(person!);
+    const structure = insideOf(to);
+    if (structure === null || !this.isUsed(this.stands)(structure)) return Infinity;
+    const place = this.places.of(to, person!);
+    return place?.passage ? AT_DOORS + this.secondsTo(place, person!, homes) : Infinity;
+  }
+
+  /**
+   * Lets people come back from their errand so that they are in at home after some seconds, between
+   * the two that `within` names. In a town, that is a longer way, so they have to be on it already.
+   * They may be at any place that `isHidden` from the eye, or else they come out of the door of
+   * where they were, and arrive later. Returns false where there is no way or no room for them.
+   */
+  bringHome(
+    errand: Errand,
+    looks: readonly Appearance[],
+    seconds: number,
+    within: readonly [number, number],
+    isHidden: (x: number, z: number) => boolean,
+  ): boolean {
+    const { people, home: house, to } = errand;
+    const isUsed = this.isUsed(this.stands);
+    const home = isUsed(house) ? this.places.of({ structure: house }, people[0]!) : null;
+    const goal = this.places.of(to, people[0]!);
+    if (!home?.passage || !goal?.passage) return false;
+    if (this.countAt(seconds) + people.length + this.kept > MOST_WALKERS) return false;
+    this.start({ errand, home, goal, fetches: null, looks, away: 0 }, seconds, 'door', 0);
+    const walk = this.walks.pop()!;
+    const soonest = walk.began;
+    const { settled } = timesOf(walk.trip);
+    const canBe = (): boolean =>
+      walk.began >= soonest ||
+      (stageOf(walk, seconds) !== 'door' &&
+        spotsOf(walk, seconds).every(([x, z]) => isHidden(x, z)) &&
+        !this.isInTheWay(walk, seconds));
+    const luck = new RandomStream('comes home', people[0]!, house);
+    walk.began = seconds + luck.between(...within) - settled;
+    // Otherwise a little farther away, where nobody sees them.
+    while (!canBe()) walk.began = Math.min(soonest, walk.began + LATER);
+    this.walks.push(walk);
+    return true;
   }
 
   /** Whom the figures stand for, by person. */
@@ -727,11 +800,11 @@ export class Traffic {
         file: 0,
         turn: null,
       },
-      ...{ isOutdated: false, isOver: false },
+      ...{ isOutdated: false, isOver: errand.isReturn ?? false },
     };
     const luck = new RandomStream('round', errand.people[0]!, goal.key);
     const [from, to] =
-      errand.kind === 'from the ship' || errand.kind === 'move in'
+      errand.isReturn || errand.kind === 'from the ship' || errand.kind === 'move in'
         ? [goal, home]
         : // Whoever carries something has done so for a while when somebody looks.
           [anywhere && fetches ? fetches : (leaves ?? home), goal];
@@ -956,6 +1029,9 @@ export class Traffic {
     isStranger: boolean,
   ): boolean {
     const stage = stageOf(walk, seconds);
+    const { errand: last } = walk;
+    if (last?.isReturn && !isStranger && isUsed(last.home))
+      if (last.people.every((person) => homes.get(person) === last.home)) return true;
     // Whoever is just going in to a host or a table does so, and comes out again.
     const isGoingIn = stage === 'door' && !!walk.to.passage && !isComingOut(walk, seconds);
     const isGuest = (stage === 'inside' || isGoingIn) && walk.to.staySeconds === Infinity;

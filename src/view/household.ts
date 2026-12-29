@@ -27,6 +27,8 @@ const COLD_POWER = 0.72;
 const TASKS: Partial<Record<Pose, Stand['task']>> = { watering: 'plant', working: 'table' };
 /** Most people drawn in one room. */
 const COMPANY = 3;
+/** The same without whoever comes first. */
+export const MOST_BESIDE = COMPANY - 1;
 
 export interface Weather {
   fortune: Fortune;
@@ -61,7 +63,7 @@ export function companyOf(
       return age >= 3 && rank(id) < 3;
     })
     .sort((a, b) => rank(a) - rank(b) || a - b)
-    .slice(0, COMPANY - 1);
+    .slice(0, MOST_BESIDE);
 }
 
 /** The skin of a person, as a place in the list from pale to deep. Children take after both parents. */
