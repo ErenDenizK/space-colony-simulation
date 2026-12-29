@@ -19,6 +19,7 @@ import {
   type StructureKind,
 } from '../core/colony/types.ts';
 import { RandomStream } from '../core/random.ts';
+import { isEvening } from './bench.ts';
 import { choiceOf } from './choice.ts';
 import {
   circlesOf,
@@ -103,6 +104,8 @@ export interface Errand {
   readonly leaves?: number;
   /** The hour at which it is over, as a share of the day. Whoever cannot be there before it stays. */
   readonly until?: number;
+  /** Set for those who come back from it when they are first seen. They go home once. */
+  readonly isReturn?: true;
 }
 
 /** A circle that could meet now, and those of its members who can come. */
@@ -207,6 +210,12 @@ function luckOutside(person: number): number {
 /** Days since something that happens again on the same day of every later year. */
 const sinceDayOfYear = (days: number): number => days % DAYS_PER_YEAR;
 
+/** Nobody goes out in a storm without need. Tells who still does. */
+const daresAt =
+  (outdoors: number) =>
+  ({ id }: Person): boolean =>
+    outdoors >= 1 || (id * 0.618034) % 1 < outdoors;
+
 /** Everybody who is here on a day, and where they live. */
 class Here {
   readonly people: Person[] = [];
@@ -302,6 +311,11 @@ class Here {
       return since <= this.day && (until === null || until > this.day) ? [a === id ? b : a] : [];
     });
   }
+  /** Where the people of a house go who have a trade, or null if no such place is in use. */
+  workplaceOf(trade: Occupation, home: number): number | null {
+    const places = WORKPLACES[trade].map((kind) => this.working.get(kind)).find(Boolean);
+    return places ? choiceOf(home, places) : null;
+  }
   take(people: readonly Person[]): number[] {
     for (const { id } of people) this.busy.add(id);
     return people.map(({ id }) => id);
@@ -376,8 +390,7 @@ export class ErrandRecord {
     this.withShips(here, errands);
     this.toRepairs(here, errands);
     this.toNewborns(here, errands);
-    // Nobody goes out in a storm without need.
-    const dares = ({ id }: Person): boolean => outdoors >= 1 || (id * 0.618034) % 1 < outdoors;
+    const dares = daresAt(outdoors);
     if (outdoors > 0) {
       this.toSites(here, errands);
       if (outdoors >= PLAYS_FROM) playing = this.toPlay(here, errands, hasGround);
@@ -405,6 +418,34 @@ export class ErrandRecord {
     }
     const circles = this.circlesOn(day, clock);
     return { errands, idle, homes: here.homes, living: here.people.length, circles, playing };
+  }
+
+  /**
+   * Those of a house whom their work still keeps away from it in the evening, each on the way back.
+   * By their habits, they are not at home at this hour, and the record holds their trade. Whoever is
+   * `busy` has another reason to be somewhere. Where no star tells the hour, a shift may end at any
+   * time.
+   */
+  backFromWork(
+    day: number,
+    clock: number | null,
+    outdoors: number,
+    house: number,
+    busy: ReadonlySet<number>,
+  ): Errand[] {
+    if (outdoors <= 0 || !isEvening(clock)) return [];
+    const here = new Here(this.state, day, clock, busy, new Set());
+    const dares = daresAt(outdoors);
+    return (here.houses.get(house) ?? []).flatMap((person): Errand[] => {
+      const occupation = tradeOn(person, day);
+      if (!occupation || here.age(person) < GROWN || !here.isFree(person)) return [];
+      if (!here.isOut(person) || !dares(person)) return [];
+      const to = here.workplaceOf(occupation, house);
+      if (to === null) return [];
+      return [
+        { kind: 'work', people: [person.id], home: house, to: { structure: to }, isReturn: true },
+      ];
+    });
   }
 
   /**
@@ -790,20 +831,15 @@ export class ErrandRecord {
       if (!within(here.hour(person), 0.28, 0.8) || !here.isOut(person) || !dares(person)) continue;
       if (luckOutside(person.id) >= (OUTDOOR_TRADES.has(occupation) ? OUTDOOR_WAYS : INDOOR_WAYS))
         continue;
-      const places = WORKPLACES[occupation].map((kind) => here.working.get(kind)).find(Boolean);
-      if (!places) continue;
       const home = here.homeOf(person)!;
+      const to = here.workplaceOf(occupation, home);
+      if (to === null) continue;
       // Whoever shares a house and a trade shares the way.
       const key = `${home} ${occupation}`;
       const group = groups.get(key);
       if (group && group.people.length < 2 && here.speak(group.people[0]!, person))
         group.people.push(person);
-      else
-        groups.set(group ? `${key} ${person.id}` : key, {
-          home,
-          to: choiceOf(home, places),
-          people: [person],
-        });
+      else groups.set(group ? `${key} ${person.id}` : key, { home, to, people: [person] });
     }
     for (const { home, to, people } of groups.values())
       errands.push({ kind: 'work', people: here.take(people), home, to: { structure: to } });
