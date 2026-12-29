@@ -10,9 +10,12 @@ import { findPreset, PRESETS } from '../../src/core/planet/presets.ts';
 import { ErrandRecord, type Errand } from '../../src/view/errands.ts';
 import { withGuests } from '../../src/view/household.ts';
 import { MAX_LAMPS } from '../../src/view/objects/model.ts';
-import { GROWN } from '../../src/view/stance.ts';
+import { Places } from '../../src/view/places.ts';
+import { planSettlement } from '../../src/view/settlement.ts';
+import { bondsOn, GROWN } from '../../src/view/stance.ts';
+import { MOST_WALKERS, Traffic } from '../../src/view/traffic.ts';
 import { visitsOf } from '../../src/view/visits.ts';
-import { awakeAtHome } from '../../src/view/windows.ts';
+import { awakeAtHome, statusAt } from '../../src/view/windows.ts';
 import { Living, placeOn } from './living.ts';
 
 const YEAR = 365;
@@ -141,6 +144,74 @@ describe('visits', () => {
   });
 });
 
+describe('visits in a town where as many are outside as may be', () => {
+  const flat = (): number => 0;
+  const stones = stonesOf(state);
+  const plan = planSettlement(
+    state.structures,
+    () => ({ y: 0, steep: false }),
+    'lanes',
+    0,
+    'mars',
+    {
+      ...{ glow: null, giant: null, scale: 1 },
+      stones: stones.map(({ day }) => ({ day, size: 1 })),
+    },
+  );
+  const day = days.findLast((one) => visitsAt(one, 0.77).length > 3)!;
+  const outings = record.on(day, 0.77);
+  const visits = visitsAt(day, 0.77);
+  const inVisits = new Set(visits.flatMap(({ people, about }) => [...people, about!]));
+  const stands = (row: number): boolean => {
+    const { structure } = plan.placements[row]!;
+    return structure === null || statusAt(state.structures[structure]!, day) === 'working';
+  };
+  const crowd = [...outings.homes]
+    .filter(
+      ([id, home]) =>
+        home >= 0 &&
+        !inVisits.has(id) &&
+        stands(plan.placements.findIndex(({ structure }) => structure === home)),
+    )
+    .slice(0, MOST_WALKERS)
+    .map(([id, home]): Errand => {
+      return { kind: 'newborn', people: [id], home, to: { place: 'square' } };
+    });
+
+  it('are all there in a new picture, and take no place from others', () => {
+    const traffic = new Traffic(plan, new Places(plan, stones, flat), flat, () => 1.1);
+    const planAt = (errands: readonly Errand[], seconds: number, anew = false): void =>
+      traffic.plan(
+        {
+          outings: { ...outings, errands, circles: [], playing: [] },
+          ...{ seconds, anew, fast: false, near: { x: 0, z: 0 }, bondOf: bondsOn(state, day) },
+          stands,
+        },
+        () => ({ ageYears: 30, height: 1, shade: 0.5 }),
+      );
+    expect(crowd).toHaveLength(MOST_WALKERS);
+    planAt([...crowd, ...visits], 0, true);
+    const { guests, hosts } = traffic.whereabouts(0);
+    expect(new Set(hosts.values())).toEqual(new Set(visits.map(({ about }) => about)));
+    const all = visits.flatMap(({ people }) => people);
+    expect([...guests.values()].flat().sort()).toEqual([...all].sort());
+    for (const { people } of crowd) expect(traffic.people.has(people[0]!)).toBe(true);
+
+    // The visits are over while the others stay out, so the guests wait for room.
+    const left = new Set<number>();
+    for (let i = 1; i < 6000; i += 1) {
+      const seconds = i / 10;
+      // Some of the others go home after a while.
+      if (i % 20 === 0) planAt(seconds < 100 ? crowd : crowd.slice(20), seconds);
+      const out = traffic.at(seconds).filter(({ kind }) => kind === 'walker');
+      expect(out.length).toBeLessThanOrEqual(MOST_WALKERS);
+      for (const { person } of out) if (all.includes(person)) left.add(person);
+    }
+    expect(left).toEqual(new Set(all));
+    expect(all.filter((one) => traffic.people.has(one))).toEqual([]);
+  });
+});
+
 describe('a room with guests', () => {
   it('shows host and guests before the others of the house', () => {
     const visit = { host: 5, guests: [8, 9] };
@@ -189,6 +260,30 @@ describe('a room with guests', () => {
     expect(living.told.lights[row * MAX_LAMPS]).toBeGreaterThan(0);
   }, 60_000);
 
+  it('is without those who live there before they come out of the door', () => {
+    const { state: land } = runColony(createExperiment(planet, 3, {}, 60));
+    const start = 5300;
+    // An evening of five minutes, in which somebody of house 48 goes to their circle.
+    const pace = (0.31 * place.facts.site.dayHours) / 24 / 300;
+    const living = new Living(place, land, start, pace);
+    living.closeUp = true;
+    const { x, z } = living.colony.plan.placements[living.colony.rowOf(48)!]!;
+    living.colony.near = { x, z };
+    living.skipTo(0.655);
+    const seen = new Set<number>();
+    let left = 0;
+    living.watch(120, () => {
+      const inside = living.inRoom(48);
+      for (const { person, errand } of living.people) {
+        if (errand?.home !== 48 || !seen.has(person)) continue;
+        left += 1;
+        expect(inside, `${person} at ${living.clock.toFixed(3)}`).not.toContain(person);
+      }
+      for (const person of inside) seen.add(person);
+    });
+    expect(left).toBeGreaterThan(0);
+  }, 60_000);
+
   it('gets its guest on foot, once, and is without them before they come out again', () => {
     // An evening of seven minutes.
     const living = open(1 / 1600);
@@ -213,10 +308,11 @@ describe('a room with guests', () => {
     expect(inside / 12).toBeGreaterThan(60);
     expect(living.clock).toBeGreaterThan(0.95);
     // Until the visit begins, the couple may have been on the square.
-    expect(reasons.filter((one) => !one.startsWith('square'))).toEqual([
-      'visit false',
-      'home true',
-    ]);
+    const [there, back, ...more] = reasons.filter((one) => !one.startsWith('square'));
+    expect(there).toBe('visit false');
+    // Right after the door, they may still be told by whom they were with.
+    expect(['visit true', 'home true']).toContain(back);
+    expect(more).toEqual([]);
     expect(living.inRoom(house)).not.toContain(guest);
   }, 60_000);
 });
