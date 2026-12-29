@@ -1,6 +1,6 @@
 # 0087: People in company
 
-- **Status:** proposed. It is built and tested on the processor, and nothing of it has been drawn yet
+- **Status:** proposed. It is built, tested, and drawn on a real card, but nobody has watched it in motion yet
 - **Date:** 2026-12-29
 - **Belongs to:** all scenes in which people are outside. [The architecture](../architecture.md#errands) explains the parts
 
@@ -49,22 +49,24 @@ All of this was counted without a picture, in eleven towns that were played as t
 - **Over a full day,** the towns with days had 9 to 128 changes of person in sight, apart from Venus, and now have none, and nobody is outside twice any more (up to 56% of the time before).
 - **A group of three or more that has arrived somewhere** is there on a full day in nine of the eleven towns. Before, there was none. In the small town on Undine, they are mourners at a stone. The small town on Mars has none on that day, and on Venus nobody is ever outside.
 
-**A plan costs more.** In milliseconds on an M1 Pro on which other work ran too, in the towns of 600, as the medians of two runs:
+**A plan costs more.** In milliseconds on an M1 Pro on which other work ran too, in the towns of 600. Before is the median of two runs, and after is one run, once the circles of a day were kept:
 
 | Plan of who goes where | Mars before | Mars after | Maren before | Maren after |
 |---|---|---|---|---|
-| The first one, at hour 0.77 | 53 to 56 | 123 to 127 | 109 to 110 | 177 to 181 |
-| A later one on a slow day | 2.1 to 2.3 | 7.6 to 7.9 | 2.1 | 7.7 to 7.8 |
-| A later one in a flight through the years | 6.5 to 6.7 | 16 to 17 | 7.2 to 7.7 | 16 to 17 |
-| Everybody's steps, for each picture | 1.0 | 2.0 | 1.3 | 2.3 |
+| The first one, at hour 0.77 | 53 to 56 | 119 | 109 to 110 | 122 |
+| A later one on a slow day | 2.1 to 2.3 | 6.6 | 2.1 | 5.9 |
+| A later one in a flight through the years | 6.5 to 6.7 | 16 | 7.2 to 7.7 | 13 |
+| Everybody's steps, for each picture | 1.0 | 2.0 | 1.3 | 2.2 |
 
-The slowest later plan took 35 ms before and 51 ms after, and the slowest first one 132 and 218 ms. No single part is to blame. Of a later plan on a slow day, half is finding the errands, and nearly half is the walks. The first plan also looks for free ground for circles and games.
+The slowest later plan took 35 ms before and 42 ms after, and the slowest first one 132 and 144 ms. The rest is spread over finding the errands and the walks. The first plan also looks for free ground for circles and games.
+
+**What a stranger saw.** Somebody who knew nothing of this work looked at 14 pictures of five evenings, 11 with the change and 3 without it. In each of the 10 new ones that showed people, they named the same groups that the record has, although some of those who stood behind others were miscounted. Nobody was said to wait for anything. What they disliked: everybody stands in one pose with hanging arms, partners at 0.7 m merge into one body from some sides, and there is no shadow at anybody's feet.
 
 ## Consequences
 
 - A new reason to stand together only needs a circle, and its place, distances, and headings follow.
 - Whatever changes who is outside changes what happens at every door and site. Some tests looked at one second of one town, and had to say what they wait for.
-- **The plan is over the 4 ms of [decision 0082](0082-nothing-freezes.md),** as the first one was before, and in a large town the first one comes near its limit of 250 ms for a gap. Whoever makes that work go in pieces has to include the search for ground.
+- **The plan is over the 4 ms of [decision 0082](0082-nothing-freezes.md),** as the first one was before, and in a large town the first one takes about half of its limit of 250 ms for a gap. Whoever makes that work go in pieces has to include the search for ground.
 - **The first evening has no circle.** In 35 runs that were read, on all presets and ten drawn worlds, no circle exists on days 0, 1, or 5, and each has one on day 10. While the ship is still a home, almost none of them could be seen in the first 30 days. The core would have to give ties among those who land.
 - Those in suits still come closer than 0.7 m at doors and in bends.
 - In a dying town, too few are left who belong together, so its evenings stay empty.
@@ -72,7 +74,6 @@ The slowest later plan took 35 ms before and 51 ms after, and the slowest first 
 
 ## What was not tested
 
-- **Nothing of it has been drawn.** No browser and no graphics card was used. Nobody has seen yet how an arc, a gap in it, a guest in a room, or a child at play looks, from near or from far, or how people turn around a door. Before a merge, somebody has to look at the evening of a town, at a window to which somebody comes home, and at the pictures that must stay as good as they are.
-- **The shaders were not compiled.** One comment in `shaders/object.ts` changed, and no code.
+- **It was drawn as single pictures, and as eight of one evening, 8 s apart.** Nobody has watched yet how people turn around a door or go home, and nobody has looked at guests in a room or at children at play. In two views of a gap in a circle, one could count that somebody is missing, but not feel it.
 - **What it costs on a page** beside the drawing, and on a tablet, is unknown.
 - **Illness** was always put into a run by hand in the tests.
