@@ -35,8 +35,12 @@ export const LID = {
   },
   /** Brightness of the halo of a lamp in that air, against 60 in a clear night and 3 by day (chosen by eye). */
   halo: 90,
-  /** How much brighter lamps are that are switched on against a dark day, and not for a night (chosen). */
-  lampsBrighter: 2,
+  /**
+   * How much brighter lamps are drawn that burn against a dark day, and not for a night. Daylight drowns the
+   * pool before a door long before it drowns the window, and a real pool could hardly be seen. So it gets help
+   * with this power of the light outside, up to ten times of what lets pools stand out (all chosen by eye).
+   */
+  lampsBrighter: { least: 2, power: 0.25 },
   /** All of these are chosen by eye. */
   eye: {
     /** How bright a day under the deepest deck looks, against what the eye would make of any other. */
@@ -130,6 +134,12 @@ export const shineOf = ({ deep, lux, lamps }: Pick<Lid, 'deep' | 'lux' | 'lamps'
     deep,
     smoothstep(Math.log2(STANDS_OUT.from), Math.log2(STANDS_OUT.to), Math.log2(Math.max(lux, 1))),
   );
+
+/** How much brighter lamps are drawn on such a day than in a night, see `LID.lampsBrighter`. */
+export function brighterOn(lid: Pick<Lid, 'deep' | 'lux' | 'lamps'>): number {
+  const { least, power } = LID.lampsBrighter;
+  return lerp(1, least * clamp(lid.lux / STANDS_OUT.to, 1, 10) ** power, shineOf(lid));
+}
 
 /** Share of the light on top of an ordinary cloud that reaches the ground below, as in `weatherAt`. */
 export const CLOUD_LETS = 0.28;

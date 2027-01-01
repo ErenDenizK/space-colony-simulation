@@ -83,6 +83,7 @@ import {
   WHITE_SINE,
 } from './exposure.ts';
 import {
+  brighterOn,
   dampUnder,
   deepOver,
   lampsByDay,
@@ -3465,7 +3466,10 @@ export class Stage {
     (this.shared.uWindowLight!.value as Vector3).copy(
       vector(
         this.lampsSeen(),
-        0.0073 * Math.pow(open, 0.9) * lerp(1, 1.5, height) * lerp(1, LID.lampsBrighter, shines),
+        0.0073 *
+          Math.pow(open, 0.9) *
+          lerp(1, 1.5, height) *
+          lerp(1, brighterOn(this.lid), 1 - aboveClouds),
       ),
     );
     // Contrast beyond that of clear air is for the land. A lamp of this strength stays as it is.

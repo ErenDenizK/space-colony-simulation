@@ -3,6 +3,7 @@ import { derivePlanet } from '../../src/core/planet/physics.ts';
 import { PRESETS } from '../../src/core/planet/presets.ts';
 import { buildAirTables } from '../../src/view/air.ts';
 import {
+  brighterOn,
   dampUnder,
   deepOver,
   gloomAfter,
@@ -150,6 +151,19 @@ describe('shineOf', () => {
     expect(shineOf({ deep: 1, lux: 300, lamps: 0 })).toBe(0);
     expect(shineOf({ deep: 0, lux: 0, lamps: 1 })).toBe(1);
     expect(shineOf(NO_LID)).toBe(0);
+  });
+});
+
+describe('brighterOn', () => {
+  it('helps lamps against daylight, and leaves them alone where they do not burn for it', () => {
+    const [smog, deck] = [
+      { deep: 0, lux: 60, lamps: 1 },
+      { deep: 1, lux: 3000, lamps: 1 },
+    ].map(brighterOn);
+    expect(smog).toBe(2);
+    expect(deck).toBeGreaterThan(smog!);
+    expect(brighterOn({ deep: 1, lux: 20_000, lamps: 0 })).toBe(1);
+    expect(brighterOn(NO_LID)).toBe(1);
   });
 });
 
