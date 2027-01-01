@@ -46,6 +46,7 @@ export const UPGRADES: Ways = {
   17: noteTrades,
   18: stakeSites,
   19: keepBlows,
+  20: takeTheSeat,
 };
 
 /** Rules 14 write down what the picture needs to show how a colony fares. */
@@ -235,6 +236,15 @@ function keepBlows({ state }: Saved): void {
   farm.lastGreat = great.at(-1)?.day ?? null;
   for (const blight of [farm.blight, farm.lastBlight])
     if (blight) blight.great = great.some(({ day }) => day === blight.startedDay);
+}
+
+/**
+ * Rules 21 know who leads from the landing on, who wanted something else, and what people have not
+ * forgotten. Nobody wrote that down before, so a town begins without old grudges. One that has
+ * never voted asks somebody to lead within one step.
+ */
+function takeTheSeat({ state }: Saved): void {
+  Object.assign(state.society.council, { matters: [], marks: [], heard: state.log.length });
 }
 
 /** Changes a stored colony in place, one version of the rules after the other. */
