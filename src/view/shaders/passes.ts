@@ -415,6 +415,7 @@ struct Spot {
   float grain; // meters between samples around the border
   vec2 weather; // see \`cloudWeather\`
   float large; // size of the lumps here
+  float border; // of a body, as \`cloudBorder\` gives it
   vec2 most; // border and top as \`cloudSides\` gives them, or more, but never less
 };
 
@@ -438,6 +439,7 @@ Spot cloudSpot(vec3 from, float grain) {
   if (bodied) return bodySpot(from, grain);
   Spot spot;
   spot.from = from;
+  spot.border = 0.0;
   spot.height = (length(from) - uRadius - uCloud.z) / (uCloud.w - uCloud.z);
   float sharp = grainAt(from, grain);
   // Waves as short as two steps would come and go from step to step and draw a comb.
@@ -483,6 +485,7 @@ Spot bodySpot(vec3 from, float grain) {
   border += 0.45 * uTune.w;
   spot.most = vec2(border, min(1.0 - spot.height, spot.height + 0.1) / 0.2);
   spot.large = min(spot.most.x, spot.most.y) > 0.0 ? noiseLevel(adrift(from) / BODY_BLOCK, log2(grain / 81.0)).b : 0.5;
+  spot.border = min(spot.most.x, spot.most.y) > 0.0 ? cloudBorder(spot.onSphere, max(grain, 300.0), spot.weather.x).x * stillClosed(from) : -1.0;
   // Now that the largest lump is known, most of what could still hold a cloud turns out to be empty.
   float fullest = border + uTune.w * (0.62 * spot.large - 0.31 + 0.19 - 0.45);
   float highest = 0.2 + 0.8 * smoothstep(0.0, 1.3, fullest) * (0.75 + 0.25 * smoothstep(-1.0, 1.5, spot.weather.y));
@@ -492,7 +495,7 @@ Spot bodySpot(vec3 from, float grain) {
 }
 /** How far a place lies inside of a body: from its outline, its base, and its top. */
 vec3 bodySides(Spot spot, float grain) {
-  float inside = cloudBorder(spot.onSphere, spot.grain, spot.weather.x).x * stillClosed(spot.from);
+  float inside = spot.border;
   // Where samples lie farther apart than these lumps are wide, their mean is all that is left.
   float fine = grain < 750.0 ? noiseLevel(adrift(spot.from) / 1500.0, log2(grain / 23.0)).b : 0.5;
   float finest = grain < uTuneB.w ? noiseLevel(adrift(spot.from) / 460.0, log2(grain / 7.2)).a : 0.5;
@@ -512,6 +515,7 @@ Spot spotBetween(Spot one, Spot other, float share, vec3 from) {
   spot.height = (length(from) - uRadius - uCloud.z) / layerOf();
   spot.weather = mix(one.weather, other.weather, share);
   spot.large = mix(one.large, other.large, share);
+  spot.border = mix(one.border, other.border, share);
   spot.grain = mix(one.grain, other.grain, share);
   return spot;
 }
@@ -734,8 +738,9 @@ float bodyShade(vec3 p) {
   span.z = 1.6 * (away.z - span.x - span.y);
   for (int k = 0; k < (uTuneB.w < 100.0 ? 2 : 3); k++) {
     // A shade is soft, so what is smaller than the way to it is left out.
-    Spot spot = cloudSpot(p + uStarDirection * away[k], away[k]);
-    if (spot.height < 1.0 && min(spot.most.x, spot.most.y) > 0.0) sum += span[k] * smoothstep(0.0, 1.0, least(cloudSides(spot, away[k])));
+    float soft = max(away[k], 240.0);
+    Spot spot = cloudSpot(p + uStarDirection * away[k], soft);
+    if (spot.height < 1.0 && min(spot.most.x, spot.most.y) > 0.0) sum += span[k] * smoothstep(0.0, 1.0, least(cloudSides(spot, soft)));
   }
   return sum * uCloud.y * uTuneB.x;
 }
