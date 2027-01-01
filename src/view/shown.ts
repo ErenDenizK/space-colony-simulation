@@ -1231,7 +1231,6 @@ export class ShownColony {
       ),
     );
     this.burnsNow = allLights;
-    this.town.gloom = this.gloom;
     this.town.setLights(allLights, this.isBehind ? this.target : (this.leaving ?? this.target));
     this.sendOut(closeUp, watch);
     // Only now it is known who is out and who has guests. In a new picture, nobody has seen the

@@ -2,8 +2,11 @@
 
 import { describe, expect, it } from 'vitest';
 import { answerTo } from '../../src/app/answers.ts';
+import { runColony } from '../../src/core/colony/engine.ts';
 import { stonesOf } from '../../src/core/colony/stones.ts';
 import { quarrelOf } from '../../src/core/colony/ties.ts';
+import { createExperiment } from '../../src/core/experiment.ts';
+import { findPreset, PRESETS } from '../../src/core/planet/presets.ts';
 import {
   circlesOf,
   enoughOf,
@@ -22,19 +25,18 @@ import { MOST_WALKERS, Traffic, type Outsider } from '../../src/view/traffic.ts'
 import { statusAt, windowLights } from '../../src/view/windows.ts';
 import { MAX_LAMPS } from '../../src/view/objects/model.ts';
 import { SignRecord } from '../../src/view/signs.ts';
-import { storedTown } from './stored.ts';
 
 const YEAR = 365;
 const flat = (): number => 0;
 const level = (): { y: number; steep: boolean } => ({ y: 0, steep: false });
 
-const land = storedTown('mars', 2, 45);
+const land = runColony(createExperiment(PRESETS[0]!, 2, {}, 45)).state;
 const stones = stonesOf(land);
 const landPlan = planSettlement(land.structures, level, 'lanes', 0, 'mars', {
   ...{ glow: null, giant: null, scale: 1 },
   stones: stones.map(({ day }) => ({ day, size: 1 })),
 });
-const sea = storedTown('undine', 1, 60);
+const sea = runColony(createExperiment(findPreset('undine'), 1, {}, 60)).state;
 const seaPlan = planSettlement(sea.structures, level, 'sea', 0.7, 'undine');
 const towns = [
   { name: 'on land', state: land, plan: landPlan, places: new Places(landPlan, stones, flat) },
@@ -277,7 +279,7 @@ describe.each([
   { world: 'trappist-1e', seed: 3 },
   { world: 'starless', seed: 5 },
 ])('where no star tells the hour, on $world $seed', ({ world, seed }) => {
-  const state = storedTown(world, seed, 60);
+  const { state } = runColony(createExperiment(findPreset(world), seed, {}, 60));
   const record = new ErrandRecord(state, stonesOf(state));
   const circlesOn = circlesOf(state);
   const HOURS = 24;

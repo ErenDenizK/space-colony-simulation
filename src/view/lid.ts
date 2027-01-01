@@ -8,12 +8,11 @@
  */
 
 import { clamp, lerp, smoothstep } from '../core/math.ts';
-import type { Liquid } from '../core/planet/showers.ts';
+import type { Liquid, ShowerClimate } from '../core/planet/showers.ts';
 import { lightAtSite, type AirTables } from './air.ts';
 import { cloudDepthAt, cloudGrowth, openToward } from './clouds.ts';
-import { luminance } from './exposure.ts';
 import type { GroundLook, Look, Rgb } from './look.ts';
-import { CLOUD_DROP, HELD_HOURS, throughWater } from './storm-light.ts';
+import { HELD_HOURS, ORDINARY, throughWater } from './storm-light.ts';
 import type { Vector } from './terrain.ts';
 import { groundAt, terrainOf, type WorldData } from './world.ts';
 
@@ -27,21 +26,21 @@ export const LID = {
   rolls: 1.5,
   /** Damp air that lies on the ground below it. */
   mist: {
-    /**
-     * Loss of light per meter. One sees six to seven kilometers far in it, as on a usual gray day. In thicker
-     * air, hills have the color of the sky and look like ghosts.
-     */
-    extinction: 0.0006,
+    /** Loss of light per meter: one sees about two kilometers far, which weather services call mist. */
+    extinction: 0.0018,
     /** Meters over which it falls to a third (chosen by eye). */
     lies: 90,
+    /** Its light against what the deck sends down on average. It gets some from the open sides (chosen). */
+    pale: 1.35,
   },
   /** Brightness of the halo of a lamp in that air, against 60 in a clear night and 3 by day (chosen by eye). */
   halo: 90,
   /**
-   * How much brighter than by night a pane looks at most. The light that it throws out may be stronger than
-   * that, but whoever looks in should not have to squint (chosen by eye).
+   * How much brighter lamps are drawn that burn against a dark day, and not for a night. Daylight drowns the
+   * pool before a door long before it drowns the window, and a real pool could hardly be seen. So it gets help
+   * with this power of the light outside, up to ten times of what lets pools stand out (all chosen by eye).
    */
-  pane: 3,
+  lampsBrighter: { least: 2, power: 0.25 },
   /** All of these are chosen by eye. */
   eye: {
     /** How bright a day under the deepest deck looks, against what the eye would make of any other. */
@@ -91,7 +90,7 @@ const FULL_LUX = 110_000;
 const INSIDE = 1 / 50;
 /** Lux at a table below which some people switch on a lamp, and below which all do (from memory). */
 const READS_BY = { some: 200, all: 50 } as const;
-/** Sines between which the evening takes over on a world with days. Its lamps follow the habits of people. */
+/** Sines between which the evening takes over, whose lamps follow the habits of people. */
 const BY_DAY = { from: -0.06, to: 0.02 } as const;
 
 /** How far a town has switched on its lamps, for so much light on level ground outside. */
@@ -100,13 +99,9 @@ export function lampsBy(lux: number): number {
   return smoothstep(Math.log2(READS_BY.some), Math.log2(READS_BY.all), inside);
 }
 
-/**
- * The same by day only. After the star has set, everybody lights a lamp for themselves, see `windows.ts`.
- * Where it never sets or never rises, there is no evening that could take over, and only the light counts:
- * the darker the place, the more lamps burn there, also past the edge of the night.
- */
-export const lampsByDay = (lux: number, sine: number, hasEvenings = true): number =>
-  lampsBy(lux) * (hasEvenings ? smoothstep(BY_DAY.from, BY_DAY.to, sine) : 1);
+/** The same by day only. After the star has set, everybody lights a lamp for themselves, see `windows.ts`. */
+export const lampsByDay = (lux: number, sine: number): number =>
+  lampsBy(lux) * smoothstep(BY_DAY.from, BY_DAY.to, sine);
 
 /** Lamps follow a dark day in so many steps, because each one costs new maps of shadows. */
 const STEPS = 8;
@@ -124,8 +119,8 @@ export function gloomAfter(lit: number | null, wanted: number): number {
 }
 
 /**
- * Lux on the ground between which the pool of a lamp begins to show outdoors and stands out. Two meters before
- * a door it is about 30 lux, see `POOL`: a hundredth of the first, which one just sees, and a tenth of the other.
+ * Lux on the ground between which the pool of a lamp begins to show outdoors and stands out. Light from a
+ * door or a window is about 100 lux a few meters away (estimate), and one sees a tenth more or less.
  */
 const STANDS_OUT = { from: 3000, to: 300 } as const;
 
@@ -140,70 +135,18 @@ export const shineOf = ({ deep, lux, lamps }: Pick<Lid, 'deep' | 'lux' | 'lamps'
     smoothstep(Math.log2(STANDS_OUT.from), Math.log2(STANDS_OUT.to), Math.log2(Math.max(lux, 1))),
   );
 
-/**
- * The pool of light two meters before a door. Walls behind it get some 500 lux, so they send out about 110
- * candela per square meter. Two square meters of that give 17 lux there, and with what the lamp itself throws
- * out, it is `lux` (estimate). In units of `uWindowLight`, the same place gets `drawn`. Both follow from
- * h v / d^4, as in `POOL_FRAGMENT`, so it holds for all other windows and distances as well.
- *
- * So by day a real pool adds a few hundredths to what lies there already, and no picture can show that beside a
- * bright window. Eyes and pictures press such a range together. `power` says how much, the same on every
- * world: the darker the day, the more of it a lamp adds. `shown` says how strongly the ground shows it, since
- * a pool as bright as `power` alone makes it was a smudge on snow. Both are chosen by eye, on sand, snow, and wet ground.
- */
-const POOL = { lux: 30, drawn: 0.2, power: 1 / 8, shown: 2 } as const;
-
-/** How much a pool adds to the light of the day before a door, as the picture shows it. */
-export const poolOver = (lux: number): number =>
-  POOL.shown * Math.min(1, POOL.lux / Math.max(lux, 1)) ** POOL.power;
-
-/**
- * How much brighter lamps are drawn on such a day than in a night, so that a pool adds what it should. `day` is
- * the light on level ground, and `lamp` that of a lit window, both as the picture counts them. Where a lamp is
- * stronger than the day, it needs no help.
- */
-export function brighterOn(
-  lid: Pick<Lid, 'deep' | 'lux' | 'lamps'>,
-  day: number,
-  lamp: number,
-): number {
-  const needs = Math.max(1, (poolOver(lid.lux) * day) / (POOL.drawn * lamp));
-  const byDay = smoothstep(
-    Math.log2(POOL.lux / 10),
-    Math.log2(POOL.lux),
-    Math.log2(Math.max(lid.lux, 1)),
-  );
-  return lerp(1, needs, shineOf(lid) * byDay);
+/** How much brighter lamps are drawn on such a day than in a night, see `LID.lampsBrighter`. */
+export function brighterOn(lid: Pick<Lid, 'deep' | 'lux' | 'lamps'>): number {
+  const { least, power } = LID.lampsBrighter;
+  return lerp(1, least * clamp(lid.lux / STANDS_OUT.to, 1, 10) ** power, shineOf(lid));
 }
-
-/** What a pane shows of a lamp that is drawn so much brighter. */
-export const paneOf = (brighter: number): number => Math.min(1, LID.pane / brighter);
 
 /** Share of the light on top of an ordinary cloud that reaches the ground below, as in `weatherAt`. */
-const CLOUD_LETS = 0.28;
-
-/** Share of the clear sky that clouds take from the ground on average, as in `weatherAt`. */
-const coverOf = ({ cloud, floatHeight }: Look): number =>
-  floatHeight > 0 ? 0 : cloud.coverage * (1 - Math.exp((-0.35 * cloud.opticalDepth) / 0.62));
+export const CLOUD_LETS = 0.28;
 
 /**
- * Light that the picture gives level ground below a closed deck, as `weatherAt` has it. It shares out the clear
- * sky and the clouds by the whole planet, so some of the one is left there. `sky` is the light of the clear sky,
- * and `onClouds` what falls on top of the deck.
- */
-export function drawnUnder(look: Look, sky: Rgb, onClouds: Rgb, lets: number): number {
-  const { star } = look;
-  if (!star) return 0;
-  const cover = coverOf(look);
-  const light = star.color.map(
-    (c, i) => c * lerp(sky[i]!, onClouds[i]! * CLOUD_LETS * lets, cover),
-  ) as unknown as Rgb;
-  return star.irradiance * luminance(light);
-}
-
-/**
- * Light on level ground, in lux, whoever looks where. A town that floats has the clouds below it. `closed` says
- * how far the sky over the town is closed, and `lets` what gets through there against an ordinary cloud.
+ * Light on level ground, in lux, whoever looks where. A town that floats has the clouds below it. `closed` says how far the sky over the town is closed,
+ * and `lets` what gets through there against an ordinary cloud.
  */
 export function luxOf(
   look: Look,
@@ -212,9 +155,10 @@ export function luxOf(
   closed: number,
   lets: number,
 ): number {
-  const { star, floatHeight } = look;
+  const { star, cloud, floatHeight } = look;
   if (!star) return 0;
-  const usual = coverOf(look);
+  const usual =
+    floatHeight > 0 ? 0 : cloud.coverage * (1 - Math.exp((-0.35 * cloud.opticalDepth) / 0.62));
   const { direct, sky } = lightAtSite(look, tables, floatHeight, sine);
   const [r, g, b] = star.color.map((c, i) => c * (direct[i]! * Math.max(sine, 0) + sky[i]!));
   const falls = 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
@@ -306,13 +250,19 @@ export function lineAhead(
   return sum / count;
 }
 
+/** How many times as much falls in the middle of a shower as on average over it (estimate). */
+const PEAK = 1.5;
+
 /**
- * Millimeters of water in a deck that lets so little light through, against an ordinary cloud. It is the same
- * water that makes it dark and that colors it: for drops of this size, light gets through a deep cloud as
- * 1 / (1 + 0.75 (1 - g) tau), with tau = 1.5 meters / radius and g = 0.85. Snow in the cloud counts as drops.
+ * Millimeters of water in the deck. It holds what a shower of this world holds, and at least what an ordinary
+ * cloud of rain does, or it would not be so dark. Where nothing is liquid, that is an assumption: air as cold
+ * as that could hardly gather so much ice.
  */
-export const waterBehind = (lets: number): number =>
-  ((1 / (CLOUD_LETS * lets) - 1) / (0.75 * 0.15)) * (CLOUD_DROP / 1.5) * 1000;
+export const waterIn = (climate: Pick<ShowerClimate, 'millimeters' | 'hours'> | null): number =>
+  Math.max(
+    ORDINARY.millimeters,
+    climate ? (HELD_HOURS * PEAK * climate.millimeters) / climate.hours : 0,
+  );
 
 /** Share of the light from the ground that a deck sends down again. */
 const SENDS_BACK = 0.75;
@@ -338,18 +288,6 @@ export function tintOf(
   const most = Math.max(...color);
   return color.map((c) => (c / most) ** share) as unknown as Rgb;
 }
-
-/**
- * Light in the damp air below a deck, as a share of what the deck sends down. It comes half from above, where a
- * deck is dimmer toward the horizon (Moon and Spencer 1942), and half from the ground. So mist is pale over snow and
- * gray over dark rock.
- */
-export const mistGlow = ({
-  plain,
-  frost,
-  frostColor,
-}: Pick<GroundLook, 'plain' | 'frost' | 'frostColor'>): number =>
-  0.5 * (6 / 7 + luminance(plain.map((c, i) => lerp(c, frostColor[i]!, frost)) as unknown as Rgb));
 
 /** What a deck that stands so deep lets through, against an ordinary cloud. */
 export const letsBy = (deep: number): number => lerp(1, LID.lets, deep);
