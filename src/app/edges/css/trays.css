@@ -91,28 +91,3 @@
   padding: 4px 8px;
   white-space: normal;
 }
-
-/* A colony of one's own. Few words, in the width in which they are read well. */
-.own-tray {
-  width: 248px;
-}
-
-.own-tray .deeds {
-  margin-top: 8px;
-}
-
-/* It asks one thing, so its answer is as bright as the key of a landing. */
-.own-tray .key.main {
-  margin-left: 0;
-  background: #fff;
-}
-
-.own-tray .key.main:hover {
-  background: rgb(255 255 255 / 0.88);
-}
-
-.own-tray .instead {
-  margin-top: 12px;
-  padding-top: 9px;
-  border-top: 1px solid var(--line);
-}
