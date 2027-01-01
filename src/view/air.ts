@@ -452,6 +452,17 @@ function aroundStar(sine: number, g: number): { mu: number; angle: number; weigh
   return found;
 }
 
+/**
+ * Light of the clear sky at so many radians above a star, or above the horizon once it has set, per unit of
+ * starlight.
+ */
+export function skyAbove(look: Look, tables: AirTables, sine: number, angle: number): Triple {
+  const model = new AirModel(look);
+  const glance = glancer(model, tables.transmittance, tables.scatter);
+  const height = Math.asin(Math.min(1, Math.max(sine, 0)));
+  return [...glance(model.bottom + 1, sine, Math.sin(height + angle), 0)] as Triple;
+}
+
 /** Light from the whole upper half of the sky on level ground. */
 function skyTable(model: AirModel, transmittance: AirTable, scatter: AirTable): AirTable {
   const data = new Float32Array(K_WIDTH * K_HEIGHT * 4);
