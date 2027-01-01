@@ -159,3 +159,9 @@ export function wordFor(person: Person, other: Person): string {
     return other.female ? 'sister' : 'brother';
   return person.friends.some((id) => other.friends.includes(id)) ? 'friend' : '';
 }
+
+/** Somebody with what they were to a person, such as "her brother Musa Silva". */
+export function named(person: Person, other: Person): string {
+  const word = wordFor(person, other);
+  return word ? `${person.female ? 'her' : 'his'} ${word} ${other.name}` : other.name;
+}

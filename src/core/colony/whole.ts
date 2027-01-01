@@ -10,6 +10,8 @@ import { runColonyUntil } from './engine.ts';
 import type {
   Growth,
   HomeShip,
+  Mark,
+  Matter,
   AfloatState,
   Blight,
   Blow,
@@ -118,6 +120,11 @@ const METAL: MetalState = { told: 0, first: 0, least: 0, scarce: null, halted: n
 const AFLOAT: AfloatState = { waveMeters: 0, stormSeen: null };
 const FRIENDSHIP: Friendship = { a: 0, b: 0, ground: 'ship', strength: 0, from: 0, until: null };
 const QUARREL: Quarrel = { a: 0, b: 0, since: 0, until: null, event: 0, over: 0 };
+const MATTER: Matter = {
+  ...{ event: 0, day: 0, leader: 0, opponent: 0, wanted: 'house', until: null },
+  ...{ ready: 0, sleeper: { person: 0, house: 0 }, broken: 0 },
+};
+const MARK: Mark = { person: 0, isGood: true, day: 0, event: 0, by: [0], isForAll: false };
 const EVENT: ColonyEvent = {
   id: 0,
   day: 0,
@@ -141,7 +148,8 @@ function bookLike<T>(book: object, entry: T): Record<string, T> {
 
 /**
  * A new colony under the rules of today that has everything a colony can have: a shortage of
- * whatever `state` runs short of, a storm, a sick harvest, friends, a quarrel, and a grave.
+ * whatever `state` runs short of, a storm, a sick harvest, friends, a quarrel, a grave, and a wish that
+ * was put off.
  */
 export function exampleFor(experiment: Experiment, state: ColonyState): ColonyState {
   const example = runColonyUntil(experiment, EXAMPLE_DAYS).state;
@@ -164,7 +172,12 @@ export function exampleFor(experiment: Experiment, state: ColonyState): ColonySt
     structures: [{ ...structures[0]!, spells: [SPELL], growth: [GROWTH] }],
     ship: { ...SHIP, plan: state.ship?.plan ?? {} },
     projects: [PROJECT],
-    society: { ...society, strike: { event: 0, endDay: 0 }, outbreak: OUTBREAK },
+    society: {
+      ...society,
+      council: { ...society.council, matters: [MATTER], marks: [MARK] },
+      strike: { event: 0, endDay: 0 },
+      outbreak: OUTBREAK,
+    },
     rules: [RULE],
     metal: METAL,
     afloat: AFLOAT,
