@@ -221,7 +221,10 @@ export class Dock {
     mark(undoKey, 'data-tip', isLeft ? 'Back to the colony' : 'Undo the change');
     mark(undoKey, 'aria-label', undoKey.dataset['tip']!);
     landKey.disabled = !visit.isMainReady;
-    say(this.ownKey.querySelector('span')!, ownKeyWords());
+    const ownWords = ownKeyWords();
+    say(this.ownKey.querySelector('span')!, ownWords);
+    // In a narrow window only its sign is left.
+    mark(this.ownKey, 'aria-label', ownWords);
     show(undoKey, this.offer('undo') !== undefined);
     this.stand(this.landing);
   }
