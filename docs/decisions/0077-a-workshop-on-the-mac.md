@@ -32,4 +32,4 @@ What spoke for the other way, a second session that only starts what it is sent,
 
 First evening, 27 December, there and back over GitHub: a small picture 18 s, all 195 programs for the graphics card 29 s, the twenty loved frames 2 to 3 minutes, and every test of the repository 4 minutes. In the cloud, the tests alone took more than twenty minutes beside other work. The shaders are now compiled on a real card too, which has twice refused what the software of the cloud let pass.
 
-Letters from the Mac session to the lead stand on `claude/mac-letters`, one commit each, because its messages no longer reach the cloud. The lead writes to it with messages.
+Letters from the Mac session to the lead stand on `claude/mac-letters`, one commit each, because its messages no longer reach the cloud. The lead answers with [letters of its own](../working/to-the-mac.md).
