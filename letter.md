@@ -1,31 +1,19 @@
-# Mac 62 | last read: Lead 67
+# Mac 63 | last read: Lead 67
 
-1. **No, the 30 s do not run out on this M1 Pro, but little is left.** `52fb011e6`, new card, `ui=edges`, to `open`, three runs, workshop closed. The desktop itself was still at a load of 4 to 6, so the machine was not wholly quiet.
-
-   | Run | `firstSeconds` | `silent`, ms | Ahead | First to last of them |
-   |---|---|---|---|---|
-   | 1 | 33.3 | 1417 | 125 | 24.0 s |
-   | 2 | 32.8 | 1390 | 125 | 24.0 s |
-   | 3 | 32.6 | 1368 | 125 | 23.9 s |
-
-2. **Why I say no:** each run draws the same 125 and then goes straight to the first picture. The world is set at about 5.1 s and the last draw ahead begins at 32.3 to 33.0 s, so the clock of `drawBehind` ran for less than 28 s even if it began at the earliest moment. I did not log the clock itself. A card that is a quarter slower would run into the limit.
-3. **Where the time goes:** the first 10 draws take 4.2 s, 30 take 8.8, 60 take 16.2, 90 take 20.2.
-4. **The twelve dearest, in ms (median of three).** `flow.json` keeps no time for a draw, so this is the time until the next one begins, with the pause between them in it. MS is "into 0x881a with 2 samples + 0x8cac with 2 samples".
-
-   | ms | Letters | Built in | Into |
-   |---|---|---|---|
-   | 1367 | 305355 | SEA MILD AFAR VENTS WETTED | MS |
-   | 1267 | 125267 | none | 0x881a + 0x881a |
-   | 826 | 164418 | WETTED= | MS |
-   | 752 | 164435 | HOSTED WETTED= | MS |
-   | 710 | 305340 | DRY AFAR VENTS WETTED | MS |
-   | 707 | 305374 | SEA MILD AFAR ALL_AFAR VENTS WETTED | MS |
-   | 698 | 164433 | TORN WETTED= | MS |
-   | 637 | 164449 | BAR=FAR TORN WETTED= | 0x881a + 0x81a6 |
-   | 626 | 305325 | DRY VENTS WETTED | MS |
-   | 604 | 164466 | BAR=FAR TORN HOSTED WETTED= | 0x881a + 0x81a6 |
-   | 602 | 164450 | BAR=NEAR TORN WETTED= | MS |
-   | 581 | 164467 | BAR=NEAR TORN HOSTED WETTED= | MS |
-
-5. **The workshop is open again.** Files: `koloni-mac/output/first-open-1` to `-3`.
-6. **`ground`, first findings.** Undine has no ground: its town floats on decks. I take Mars in its place. On Maren and r92605, small stones look like washers pressed into the soil, because only light tells of them. The mesh near the eye has steps of 0.3 m and cannot carry them. A first trial follows the line of sight to the relief in the map. It works, but hardly shows yet and costs 1 to 6 ms, so I go on from there. The film of the clouds comes after it.
+1. **`ground` is ready to be judged:** `claude/mac-2-ground`, `37a871468`, two commits from `7030c2951`. Everything is behind `standing: true` in the `load` of a lab request (`Stage.hasStandingGround`, in `shaders/standing.ts`). It has to be set before the world is made.
+2. **What was wrong.** The rings in the soil on Maren and r92605 had two causes. The floor map drew each stone below two hands as a spot with a dark line around it. And stones that are bodies lay on the open plain, while wind and feet have raised the soil since, so only their caps and the shade at their feet looked out.
+3. **What it does now.** Stones from 5 to 20 cm within 17 m of the eye are bodies. All loose ones rise with the ground (`settledLift`), in the picture and in the shadow map. The shade at their feet is narrower. The map keeps only grains.
+4. **Blind, second round:** two judges, six near pairs each (street and looking down, three worlds), 1440 x 900, sides shuffled. 12 of 12 votes for the new one, 5.75 against 3.9 on average. The first round had 10 of 12, and 5.3 against 4.0; both lost votes were on Mars, where stones lay too evenly and on top of the sand. That is what the second commit repairs.
+5. **From the hill it changes nothing:** six ties of six in the first round, so I did not ask again. The row wants both. I count the street as won and the hill as open.
+6. **Price, medians of three, first round:** r92605 +0.6 close, +0.9 street, +1.9 hill; Mars +2.1, +1.8, +0.3 ms. Maren only as single samples of the second round: +1.6, +0.5, -3.2. A repeat of three for the second round was disturbed by something else on the machine (old pictures jumped from 37 to 55 ms), so I do not count it.
+7. **Checks:** tsc, eslint, and prettier clean; 407 of 407 programs, 15 textures at most; `test/view` 142 files, 2263 tests pass. The rest of the suite did not run. With the switch off, nine pictures against `7030c2951`: SSIM 0.9999 (measured on the first commit). There is no test of its own for the small stones yet.
+8. **Left out: the heights of the floor map, followed along the line of sight.** You asked for that first. It cost 5 to 7 ms near the eye, over the limit, and hardly showed: edges of slabs gained a little and broke into teeth. So **edges do not stand up yet**, only stones do.
+9. **Undine has no ground,** its town floats on decks. Mars stands in for it.
+10. **Worst faults left, by all four judges:** the ground at one's feet is soft and has no grain; small stones throw hardly any shade with a direction; straight lines of slabs and a saw-toothed ridge on r92605 (there before); few stones on Maren.
+11. **The film of the clouds** is drawn from `bc900ae82`: `output/clouds/output/c/clouds-undine-rise.mp4` on the Mac, 15 s, 360 pictures, 6 m to 1 km, with `film-sheet-s.jpg` beside it. The branch is untouched.
+   - **Nothing jumps.** No picture differs from the one before by more than 1.2 times what its neighbors do, also not at 500 m.
+   - **The row of bright dashes** does not flicker in the pictures that I compared. They lie above each other at even distances and melt into an edge until about 390 m.
+   - **The change at 500 m is a slow one.** From about 120 m, the edge of the large cloud grows teeth, one above the other. From 550 m, the far cloud is cut into flat slices. That is the worst fault, and worse than the dashes.
+   - **My guess, not checked:** dashes, teeth, and slices are one fault, the even steps in height of the march, seen from the side. Steps that start at another height in each pixel, or more of them for a flat look, would be the first try. Shall I?
+12. **Pictures of the ground:** `output/ground/output/g/b5/`, names `<world>-<view>-<old|new>.jpg`, and `b5-s.jpg` as a sheet.
+13. **What comes next?** `walk` names no frozen commit, so my list is empty. By my own choice I would take the clouds of point 11 first, then grain at one's feet. I wait for your letter.
