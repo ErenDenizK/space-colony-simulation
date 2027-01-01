@@ -12,10 +12,12 @@ import { CREW_ROWS } from '../controls.ts';
 import { make } from '../dom.ts';
 import { factRows } from '../facts.ts';
 import { Globe } from '../frost/globe.ts';
+import { ownStore } from '../own.ts';
 import type { Visit } from '../visit.ts';
 import { Choice } from './choice.ts';
 import type { Dial } from './dial.ts';
 import { Flyout } from './flyout.ts';
+import { heldKey } from './held-key.ts';
 import { key, mark, say, show } from './parts.ts';
 import { type Room, edge, underTop } from './room.ts';
 import { GROUPS, dialsOf, familiesOf, type Group } from './values.ts';
@@ -62,6 +64,8 @@ export class World {
   /** The one place for words. A warning takes it from the rest, so that no line ever moves. */
   private readonly words = make('p', { class: 'words', attributes: { role: 'status' } });
   private readonly deeds: HTMLElement;
+  /** What somebody can do with a colony of their own: leave it alone, or let it go. */
+  private readonly ownDeeds: HTMLElement;
   private readonly luckKey: HTMLButtonElement;
   private readonly shelves: Shelf[];
   private shelf: Shelf;
@@ -121,6 +125,26 @@ export class World {
     );
     this.families = new Choice(familiesOf(visit), () => this.isFixed);
     this.deeds = make('div', { class: 'deeds' }, this.luckKey, leaveKey);
+    const leave = (isForGood: boolean): void => {
+      const plan = visit.shared?.ownPlan;
+      this.close();
+      if (plan && isForGood) ownStore().letGo(plan);
+      afterPicture(() => visit.leaveLiving());
+    };
+    this.ownDeeds = make(
+      'div',
+      { class: 'deeds' },
+      key({
+        ...{ words: 'Other worlds', data: { own: 'leave' } },
+        name: 'Back to where all worlds are. Your colony lives on',
+        act: () => leave(false),
+      }),
+      heldKey({
+        ...{ words: 'Let it go', data: { own: 'let go' } },
+        name: 'let this colony go for good',
+        act: () => leave(true),
+      }),
+    );
     this.page = make(
       'section',
       { class: 'sheet world' },
@@ -132,6 +156,7 @@ export class World {
         this.list,
         this.words,
         this.deeds,
+        this.ownDeeds,
       ),
     );
     this.list.addEventListener('pointerover', ({ target }) => this.point(target));
@@ -296,6 +321,7 @@ export class World {
     this.findIssues();
     this.say();
     show(this.deeds, run !== null && !this.visit.shared);
+    show(this.ownDeeds, this.visit.shared?.ownPlan != null);
     this.luckKey.disabled = !this.luck;
   }
 

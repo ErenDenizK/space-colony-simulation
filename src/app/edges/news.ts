@@ -59,13 +59,16 @@ export class News {
     readonly greeting: object;
     readonly tells: StillNew;
   } | null = null;
-  private readonly readAccount = new ReadAccount();
-  private readonly readMoments = new ReadMoments();
+  private readAccount = new ReadAccount();
+  private readMoments = new ReadMoments();
+  /** The living colony that all of this is about. */
+  private living: Visit['shared'];
   /** Seconds for which the land has been seen. */
   private seenFor = 0;
 
   constructor(room: Room, visit: Visit, story: Story, ways: NewsWays) {
     this.visit = visit;
+    this.living = visit.shared;
     this.room = room;
     this.ways = ways;
     this.story = story;
@@ -131,7 +134,7 @@ export class News {
     if (this.account?.greeting === greeting && this.account.tells === tells) return;
     const account =
       tells === 'note' ? onlyNote(note) : accountOf(greeting, run.state, run.report.chain);
-    const hasChanged = account.outcome !== null && !visit.isOver;
+    const hasChanged = account.outcome !== null && visit.lastDay > 0 && !visit.isOver;
     const node = whileAway(account, {
       goTo: ways.goToMoment,
       recall: hasChanged ? ways.recall : null,
@@ -178,6 +181,13 @@ export class News {
   update(beat: Beat | undefined, failure: string): void {
     const { visit, pane } = this;
     this.told = [beat, failure];
+    if (visit.shared !== this.living) {
+      // Nobody has read anything about a colony that has only just been founded or opened.
+      this.living = visit.shared;
+      this.readAccount = new ReadAccount();
+      this.readMoments = new ReadMoments();
+      this.seenFor = 0;
+    }
     if (!visit.run) {
       this.isStory = false;
       this.shown = '';
