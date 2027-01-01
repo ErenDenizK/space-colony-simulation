@@ -1,0 +1,208 @@
+{
+ "commit": "d7de1095c",
+ "sources": "5411f645885a",
+ "at": "2027-01-01T23:02:43.926Z",
+ "machine": "Apple M1 Pro, 10 cores",
+ "wish": {
+  "engine": "chromium",
+  "device": "laptop",
+  "query": "ui=edges",
+  "isBlind": false,
+  "visitor": "new card",
+  "profiles": false,
+  "until": "open"
+ },
+ "card": "ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Pro, Unspecified Version)",
+ "browser": "159.0.8154.113",
+ "steps": [
+  {
+   "name": "open",
+   "firstSeconds": 34.741,
+   "completeSeconds": 34.741,
+   "still": 27.399999991059303,
+   "silent": 1409,
+   "arrives": null,
+   "answer": null,
+   "behind": 108,
+   "longest": 31.5,
+   "gaps": 0,
+   "frozen": 0,
+   "stalls": 0,
+   "rate": 46.23768371214961,
+   "slow": 26.899999991059303,
+   "seconds": 1.8167000000029803,
+   "sharpness": 1.5,
+   "coarsest": 1.5,
+   "megabytes": 1.767371,
+   "requests": 17,
+   "heapMegabytes": 92.221425,
+   "cardMegabytes": 571.6682476666667
+  }
+ ],
+ "freezes": [
+  {
+   "step": "open",
+   "after": 156.79999999701977,
+   "ms": 79.3999999910593,
+   "isBehind": true,
+   "causes": [
+    {
+     "name": "script without a mark: import.then",
+     "ms": 69.29999999701977
+    },
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 10
+    }
+   ]
+  },
+  {
+   "step": "open",
+   "after": 5255.79999999702,
+   "ms": 62.599999994039536,
+   "isBehind": true,
+   "causes": [
+    {
+     "name": "view.setWorld",
+     "ms": 29.900000005960464
+    },
+    {
+     "name": "view.setWorld > stage.setWorld",
+     "ms": 11.499999985098839
+    },
+    {
+     "name": "script without a mark: Worker.onmessage",
+     "ms": 5.500000014901161
+    },
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 4.4000000059604645
+    },
+    {
+     "name": "view.setWorld > stage.setWorld > stage.buildSpray",
+     "ms": 3.7999999970197678
+    },
+    {
+     "name": "unpack a message",
+     "ms": 3.5999999940395355
+    }
+   ]
+  },
+  {
+   "step": "open",
+   "after": 7955.899999991059,
+   "ms": 108,
+   "isBehind": true,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 107.70000000298023
+    }
+   ]
+  },
+  {
+   "step": "open",
+   "after": 8090.0999999940395,
+   "ms": 75.59999999403954,
+   "isBehind": true,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 75.19999998807907
+    }
+   ]
+  },
+  {
+   "step": "open",
+   "after": 8190,
+   "ms": 61.599999994039536,
+   "isBehind": true,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 61.20000000298023
+    }
+   ]
+  },
+  {
+   "step": "open",
+   "after": 8972.79999999702,
+   "ms": 51.70000000298023,
+   "isBehind": true,
+   "causes": [
+    {
+     "name": "stage.askForEyes",
+     "ms": 42.8999999910593
+    },
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 7.700000002980232
+    }
+   ]
+  }
+ ],
+ "answers": [],
+ "largest": [
+  {
+   "name": "140 x 140 x 768 of 0x8058",
+   "count": 2,
+   "bytes": 120422400
+  },
+  {
+   "name": "2268 x 1290 of 0x881a",
+   "count": 5,
+   "bytes": 117028800
+  },
+  {
+   "name": "4096 x 4096 of 0x81a6",
+   "count": 1,
+   "bytes": 67108864
+  },
+  {
+   "name": "2268 x 1290 of 0x881a with 2 samples",
+   "count": 1,
+   "bytes": 46811520
+  },
+  {
+   "name": "4096 x 2048 of 0x8058",
+   "count": 1,
+   "bytes": 44739242.666666664
+  },
+  {
+   "name": "2268 x 1290 of 0x8cac with 2 samples",
+   "count": 1,
+   "bytes": 23405760
+  },
+  {
+   "name": "1134 x 645 of 0x881a",
+   "count": 4,
+   "bytes": 23405760
+  },
+  {
+   "name": "4096 x 4096 of 0x8229",
+   "count": 1,
+   "bytes": 16777216
+  },
+  {
+   "name": "1024 x 512 of 0x8814",
+   "count": 2,
+   "bytes": 16777216
+  },
+  {
+   "name": "1024 x 1024 of 0x881a",
+   "count": 2,
+   "bytes": 16777216
+  },
+  {
+   "name": "2268 x 1290 of 0x8cac",
+   "count": 1,
+   "bytes": 11702880
+  },
+  {
+   "name": "2268 x 1290 of 0x81a6",
+   "count": 1,
+   "bytes": 11702880
+  }
+ ],
+ "troubles": []
+}
