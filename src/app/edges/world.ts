@@ -104,6 +104,10 @@ export class World {
       on: {
         change: () => {
           const { parameters } = visit.planet;
+          if (this.isFixed) {
+            this.locked.checked = parameters.tidallyLocked;
+            return;
+          }
           const next = { ...parameters, tidallyLocked: this.locked.checked };
           visit.changeParameters(settle(next), true);
         },
@@ -115,7 +119,7 @@ export class World {
       make('span', { text: 'One side always faces the star' }),
       this.locked,
     );
-    this.families = new Choice(familiesOf(visit));
+    this.families = new Choice(familiesOf(visit), () => this.isFixed);
     this.deeds = make('div', { class: 'deeds' }, this.luckKey, leaveKey);
     this.page = make(
       'section',
@@ -130,8 +134,6 @@ export class World {
         this.deeds,
       ),
     );
-    // Nobody changes a living colony. Its world can only be read.
-    this.list.inert = visit.shared !== null;
     this.list.addEventListener('pointerover', ({ target }) => this.point(target));
     this.list.addEventListener('pointerleave', () => this.point(null));
     this.list.addEventListener('focusin', ({ target }) => this.choose(target));
@@ -144,6 +146,11 @@ export class World {
       y: 0,
     }));
     this.flyout.onClose = onClose;
+  }
+
+  /** Nobody changes a living colony. Its world can only be read. */
+  private get isFixed(): boolean {
+    return this.visit.shared !== null;
   }
 
   private get luck() {
@@ -221,7 +228,7 @@ export class World {
     for (const dial of shelf.dials!)
       if (isOut(dial) && !dial.isAbsent) list.insertBefore(dial.node, absent);
     const out = shelf.dials!.filter(isOut);
-    show(absent, out.length > 0);
+    show(absent, out.length > 0 && !this.isFixed);
     const names = out.map(({ value }) => value.label).join();
     if (absent.dataset['holds'] === names) return;
     absent.dataset['holds'] = names;
@@ -283,6 +290,8 @@ export class World {
     this.locked.checked = planet.parameters.tidallyLocked;
     this.locked.disabled = hasGiant(planet.parameters);
     this.lockedRow.classList.toggle('idle', this.locked.disabled);
+    mark(this.locked, 'aria-readonly', String(this.isFixed));
+    this.lockedRow.classList.toggle('fixed', this.isFixed);
     this.families.write();
     this.findIssues();
     this.say();
@@ -363,14 +372,14 @@ export class World {
     const issue = dial ? blamed.get(dial) : this.gravest;
     words.classList.toggle('impossible', issue?.severity === 'impossible');
     if (issue || !dial) {
-      say(words, issue?.message ?? (visit.shared ? SHARED : visit.run ? ANEW : HOW));
+      say(words, issue?.message ?? (this.isFixed ? SHARED : visit.run ? ANEW : HOW));
       return;
     }
     const { value } = dial;
     const source = make('span', { class: 'source' });
-    if (dial instanceof Choice && dial.isChanged) source.textContent = 'Your value.';
-    else if (dial.isChanged && value.label !== 'Luck')
-      source.textContent = 'Your value. A double click sets it back.';
+    const isOwn = dial.isChanged && value.label !== 'Luck';
+    if (isOwn && (dial instanceof Choice || this.isFixed)) source.textContent = 'Your value.';
+    else if (isOwn) source.textContent = 'Your value. A double click sets it back.';
     else value.source(source);
     words.replaceChildren(value.idle() ?? value.effect, ' ', source);
   }

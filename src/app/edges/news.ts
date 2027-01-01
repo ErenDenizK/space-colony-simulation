@@ -9,7 +9,7 @@
 
 import { sayUnsolved } from '../../core/colony/cause-words.ts';
 import { DAYS_PER_YEAR } from '../../core/colony/types.ts';
-import { accountOf } from '../account.ts';
+import { accountOf, onlyNote } from '../account.ts';
 import type { Beat } from '../beats.ts';
 import { make } from '../dom.ts';
 import type { Pane } from '../frost/pane.ts';
@@ -19,6 +19,7 @@ import type { Visit } from '../visit.ts';
 import { isNow } from '../watching.ts';
 import { Layers } from './layers.ts';
 import { key, mark } from './parts.ts';
+import { ReadAccount, ReadMoments, type StillNew } from './read-before.ts';
 import { BAR, type Room, edge, isNarrow, newsRow } from './room.ts';
 import { whileAway } from './while-away.ts';
 
@@ -52,10 +53,14 @@ export class News {
   private isRead = false;
   /** At an end, what can be done next stays there, unless the story lies open. */
   private isEnd = false;
-  /** What happened while the visitor was away, and the greeting that it is made of. */
-  private account: { readonly node: HTMLElement; readonly greeting: object } | null = null;
-  /** The absence that somebody has read about already, so that it does not come back by itself. */
-  private readAbout: string | null = null;
+  /** What happened while the visitor was away, the greeting that it is made of, and how much of it. */
+  private account: {
+    readonly node: HTMLElement;
+    readonly greeting: object;
+    readonly tells: StillNew;
+  } | null = null;
+  private readonly readAccount = new ReadAccount();
+  private readonly readMoments = new ReadMoments();
   /** Seconds for which the land has been seen. */
   private seenFor = 0;
 
@@ -99,38 +104,47 @@ export class News {
   // -------------------------------------------------------------------------
   // What happened meanwhile
 
-  /** Which absence is told. A word about the page itself is news even to whoever has read the rest. */
-  private get absence(): string {
+  /** Somebody has had what stands there before their eyes, so that it does not come back by itself. */
+  private markRead(): void {
     const { shared } = this.visit;
-    return `${shared?.since ?? ''} ${shared?.greeting.note ?? ''}`;
+    if (shared) this.readAccount.read(shared.since, shared.greeting.note ?? null);
   }
 
   private updateAccount(): void {
-    const { visit, ways, absence } = this;
+    const { visit, ways } = this;
     const { shared, run, playing, isRecalling, followed } = visit;
     // Years that pass are another story. The last days belong to this one.
-    if (playing && !isRecalling && this.account) this.readAbout = absence;
-    if (!shared || !run || followed || this.seenFor < LAND_FIRST || this.readAbout === absence) {
+    const isElsewhere = followed !== null || (playing && !isRecalling);
+    if (playing && !isRecalling && this.account) this.markRead();
+    // Nobody has read what did not stand there yet. It waits until the years rest.
+    if (!shared || !run || isElsewhere || this.seenFor < LAND_FIRST) {
       this.account = null;
       return;
     }
-    const { greeting } = shared;
-    if (this.account?.greeting === greeting) return;
-    const account = accountOf(greeting, run.state, run.report.chain);
+    const { greeting, since } = shared;
+    const note = greeting.note ?? null;
+    const tells = this.readAccount.stillNew(since, note);
+    if (tells === 'nothing') {
+      this.account = null;
+      return;
+    }
+    if (this.account?.greeting === greeting && this.account.tells === tells) return;
+    const account =
+      tells === 'note' ? onlyNote(note) : accountOf(greeting, run.state, run.report.chain);
     const hasChanged = account.outcome !== null && !visit.isOver;
     const node = whileAway(account, {
       goTo: ways.goToMoment,
       recall: hasChanged ? ways.recall : null,
       close: () => this.closeAccount(),
     });
-    this.account = { node, greeting };
+    this.account = { node, greeting, tells };
   }
 
   /** Lets go of what happened meanwhile. Returns whether it was there. */
   closeAccount(): boolean {
     if (!this.account || this.isStory) return false;
     const isByKeyboard = this.account.node.contains(document.activeElement);
-    this.readAbout = this.absence;
+    this.markRead();
     this.update(...this.told);
     if (isByKeyboard) this.room.afterwards(() => this.storyKey.focus({ preventScroll: true }));
     return true;
@@ -186,7 +200,8 @@ export class News {
       this.isRead = telling.secondsAt(day) > telling.afterReading(beat.day) + 1;
     }
     // Whoever looks at a living colony as it is now is not told what was new years ago.
-    if (beat && !failure && !isEnd && isNow(visit.watching)) this.isRead = true;
+    const isOld = visit.shared !== null && this.readMoments.isOld(beat?.day, isNow(visit.watching));
+    if (isOld && beat && !failure && !isEnd) this.isRead = true;
     this.updateAccount();
     this.draw();
     if (!pane.isOpen) pane.stand(this.place);
