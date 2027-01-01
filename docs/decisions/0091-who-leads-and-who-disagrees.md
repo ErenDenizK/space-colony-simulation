@@ -67,7 +67,7 @@ Half of the towns stand on known worlds, and half on drawn ones. The days are th
 - **In the quiet fifth,** the council already builds what somebody would ask for, or nothing has happened.
 - **The leader's own family** disagrees in about 5 of 100 disputes.
 - **Lives are chance.** Of 200 finished towns, 11 that had lived die out, and 14 that had died out live. On average, a town has 9 people more, give or take 12. In towns that build themselves, it is 15 and 12, and 13 people fewer, give or take 12.
-@@FIFTY@@
+- **The 8% fewer people that a review saw in finished towns after fifty years are chance.** In 300 such towns, rules 20 leave 46,706 people in 212 towns, the rules that were reviewed 46,637 in 219, and these 47,240 in 217. The mean difference of a town is -0.2 and 1.8 people, give or take 3 and 4.
 
 ## What speaks against it
 
