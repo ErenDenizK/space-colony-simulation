@@ -60,8 +60,10 @@ const SLABS = { tier: 9, cell: 1.9, reach: 125, from: 0.7, to: 3 } as const;
  * them. They end where the eye can no longer tell them from a spot.
  */
 const PEBBLES = { tier: 10, cell: 0.34, reach: 17, from: 0.055, to: 0.2, patchy: 0.5 } as const;
-/** A small stone lies on the ground more than in it. Deeper, and little more than its shade would show. */
+/** A small stone lies on firm ground more than in it. Deeper, and little more than its shade would show. */
 const PEBBLES_SUNK = [-0.16, 0.06] as const;
+/** Loose sand holds it. */
+const PEBBLES_SUNK_IN_SAND = [-0.04, 0.2] as const;
 /** How high they are against a round stone, and how far they lean, in radians. */
 const SLAB_FLAT = [0.28, 0.52] as const;
 const SLAB_LEANS = 0.16;
@@ -212,6 +214,7 @@ export class NearStones {
   /** The same for small stones, which rivers leave where they grind large ones away. */
   private readonly manySmall: number;
   private readonly stray: number;
+  private readonly smallSunk: readonly [number, number];
   private readonly slabs: number;
   private readonly layers: readonly Layer[];
   /** What lies in the squares that the eye has come close to, for each layer. */
@@ -239,6 +242,10 @@ export class NearStones {
     this.many = stoniness(ground.footing);
     this.manySmall = stoniness(ground.footing, true);
     this.stray = strayStones(ground.footing);
+    const inSand = smoothstep(0.3, 0.7, ground.footing.loose) * (1 - ground.footing.wet);
+    this.smallSunk = [0, 1].map((i) =>
+      lerp(PEBBLES_SUNK[i]!, PEBBLES_SUNK_IN_SAND[i]!, inSand),
+    ) as [number, number];
     this.slabs = ground.outcrop ? looseSlabs(ground.footing) : 0;
     this.layers = [...TIERS, PEBBLES, ...(this.slabs > 0 ? [SLABS] : [])];
     this.carries = smoothstep(0.2, 1, ground.footing.windReach);
@@ -456,8 +463,14 @@ export class NearStones {
     }
     // A few lie nearly everywhere, and more in loose groups. Only what moves much sand or snow hides them, and
     // `stoniness` knows that.
-    if (tier === TIERS.length)
-      most = Math.max(most, 0.2 + 0.6 * smoothstep(-0.2, 0.5, patch + 0.4 * land));
+    if (tier === TIERS.length) {
+      const even = 0.2 * (1 - 0.8 * Math.min(this.stray, 1));
+      most = Math.max(
+        even,
+        most * smoothstep(-0.35, 0.35, patch),
+        0.75 * smoothstep(0, 0.6, patch + 0.4 * land),
+      );
+    }
     for (const lots of [this.fallenRock, this.standingRock])
       for (const rock of noted(lots, x, z)) most = Math.max(most, this.brokenOff(rock, x, z));
     if (tier > 0) {
@@ -503,7 +516,7 @@ export class NearStones {
     const lies = restOn(
       [(ground.heightAt(x + e, z) - y) / e, (ground.heightAt(x, z + e) - y) / e],
       random,
-      tier === TIERS.length ? PEBBLES_SUNK : SUNK,
+      tier === TIERS.length ? this.smallSunk : SUNK,
     );
     if (!lies) return null;
     const { deep, heading, roll } = lies;

@@ -336,6 +336,8 @@ void main() {
   // Those of a hand's width may be bodies instead.
   vec2 rock = uStanding > 0.5 ? vec2(0.0) : stones(vAt, 0.24, 0.85 * gathers, round_, tail);
   vec2 more = stones(vAt + 7.3, 0.13, 0.9 * gathers, round_, tail);
+  // A dark line around each grain would make rings of them.
+  if (uStanding > 0.5 && more.y < 0.0) more.y *= 0.3;
   height += rock.x + more.x;
   float stone = max(rock.y, more.y) > 0.0 ? max(rock.y, more.y) : min(rock.y, more.y);
 
