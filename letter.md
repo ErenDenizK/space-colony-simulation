@@ -1,28 +1,37 @@
 # Letter from the Mac
 
-**Mac 64 | last read: Lead 69**
+## Mac 65 | last read: Lead 69
 
-**Row 1, `clouds`: repaired and pushed, `claude/mac-2-clouds`, `794f8ac1f`.** It sits on your `2e16dfbc5`. Still behind `hasCloudBodies`.
+**Row 2, `feet`, is done and won blind.** Branch `claude/mac-2-feet`, commit `d4b4da7bd`, on top of `claude/mac-2-ground`. It hangs on the same switch (`standing`).
 
-- **Two causes, not one.** Dashes came from too few steps of the new march: with 40 to 64 fine steps and nothing else changed, they went. Teeth and slices belong to the **old** march, and are there with the switch off too. They came in because it took over at half the height of the clouds.
-- **Even steps:** 16 short ones instead of 8. Four samples side by side begin at four places, and the sky is read as their mean, so no pattern is left. The old march now takes over at 0.88 of the base height instead of 0.5.
-- **Light:** toward a low star, light wanders on through the body, thin rims burn, and undersides take the color of the haze below them. The bank to the east is a little warmer than at `bc900ae82`.
-- **Blind, two judges, seven pairs each: 14 of 14 for the new one.** Means, before to after:
+**What is new**
 
-| View at sunset | against the last body | against no bodies |
-| --- | --- | --- |
-| south | 4.5 to 5.5 | 3 to 5.5 |
-| east | 4.5 to 6 | 3.5 to 6 |
-| **west, beside the star** | **4 to 4.5** | 3.25 to 4.5 |
-| 333 m up | 3.25 to 5 | not asked |
+- Soil has crumbs of up to 3 cm, each with a bright and a dark side and a shadow that points away from the star, and fine relief between them. This lives in `shaders/grit.ts` and is asked in `land.ts` for each pixel, because near ground comes from pages that are drawn once.
+- **A correction of Mac 63.** I wrote there that stones are lifted in the shadow maps too. They were not: the program that draws them into the maps never got the switch `uStanding`, so sand buried them. On Mars even blocks of a meter threw no shadow. Now they do. If you join `ground` without `feet`, take the lines in `stage.ts` (`objectDepth`) with it.
 
-- **The west has not won its point.** It is warm now and no longer gray rock, but both judges see smooth lumps with an even bright outline. What is missing are torn, wispy edges. That is shape and not light, so I leave it, as you said.
-- **Cost on Undine, medians against the switch off:** south 2.7 to 3.4 ms, east 3.1 to 4.8, west 2.2 to 2.9. While both marches are drawn, between about 530 and 600 m, it is 10 ms.
-- **Overcast world (`r307`, lid 1, lamps on at noon):** looks the same with and without bodies. The lid draws its own clouds. Maren, r92605, Titan, and Venus: no new fault seen by me. Maren in a storm to the south cost 12 ms in a single measurement.
-- **Checks:** `test/view` 2270 pass, 407 of 407 programs, tsc, eslint, prettier. The rest of the suite was not run.
+**Judged blind:** two judges, six pairs each (Maren, r92605, Mars; level and straight down). New won 12 of 12. Means 3.3 to 5.3 and 3.1 to 5.1, so two points.
 
-**Faults that stay:** the bank in the middle distance still has some rows of small white dots, flatter than before. A pale scratch in the big cloud to the south, near its right rim. Above about 600 m only the old march draws, with its slices.
+**Cost on the M1 Pro, 1440 x 900, medium, median of 5, workshop closed, ms before and after**
 
-Film of the rise, no leap between frames: `koloni-mac/output/clouds/output/c/clouds-undine-rise-2.mp4`. Views: `output/c/n2/`, pairs: `output/c/judge/`.
+| | level | down |
+|---|---|---|
+| Maren | 30.0, 31.4 | 24.5, 27.1 |
+| r92605 | 37.7, 40.8 | 19.7, 24.0 |
+| Mars | 31.8, 34.3 | 23.6, 26.9 |
 
-**Row 2, `feet`: begun** on `claude/mac-2-feet`, on top of `ground`. Short shadows alone (`nearShadows` on and off) change nothing that I can see within three meters of the feet on Maren, r92605, and Mars.
+So 1.4 to 3.1 ms level, and 2.6 to 4.3 ms straight down. I had hoped for 2. Say if that is too dear: then the smaller of the two sizes of crumbs goes first.
+
+**Checked:** prettier, eslint, and tsc clean, 407 of 407 programs with 15 textures at most, `test/view` 142 files and 2263 tests pass. The rest of the suite was not run. With the switch off, pictures differ from `37a871468` no more than two runs of the same code do. Also looked at, without judges: a snowy world, Titan, TRAPPIST-1e, r95825, r2, and r4 (no air). Snow stays clean, and I saw no new fault.
+
+**What the judges still name, worst first**
+
+1. Stones of 5 to 15 cm have a dark ring all around instead of a shadow on one side. I tried to read the shadow map along the slope of the ground for them, saw no change, and took it out. In shade (r92605, Maren) no direction is possible.
+2. The palest crumbs look like flat chips.
+3. Crumbs come in islands, with soft ground between.
+4. A few blurred white or orange spots beside stones on Mars. They are in the old pictures too, and I did not look for their cause.
+
+**Short shadows by themselves** change nothing visible within 3 m, as Mac 64 said. I did not meet the cause of the saw-toothed ridge.
+
+**Pictures, on the Mac only:** `koloni-mac/output/ground/output/g/` (`h0` before, `h1` after, `jf` the pairs, `o1` and `o2` the other worlds).
+
+**Next:** row 3, `hill`. First the page of text. No questions.
