@@ -180,6 +180,11 @@ export class Dock {
   private updateLanding(): void {
     const { visit, landKey, pane } = this;
     this.closeTray();
+    // Nobody settles in a living colony: its people are there already, or on their way.
+    if (visit.shared) {
+      if (pane.isOpen) pane.vanish();
+      return;
+    }
     pane.node.classList.toggle('choosing', !visit.running);
     if (visit.running) {
       say(this.passingWords, visit.mainWords);
@@ -225,6 +230,9 @@ export class Dock {
     const canAsk = this.offer('what if') !== undefined || visit.asking;
     keys.compare.disabled = !canAsk || visit.running;
     keys.compare.classList.toggle('lit', visit.other !== null);
+    // In a living colony nobody can ever step in, and a key that stays dark only asks why.
+    show(keys.hands, !visit.shared);
+    show(keys.compare, !visit.shared);
     this.updateDrawer();
     // The last day may have come while somebody still looked at what they could do.
     if (this.open === 'hands' && !mayStepIn) this.closeTray();

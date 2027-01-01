@@ -12,9 +12,6 @@ import type { Covered, Face } from '../face.ts';
 import type { Visit } from '../visit.ts';
 import { postOf, type Outlook } from './posts.ts';
 
-/** Real days that pass once more, and the seconds that they take. */
-const RECALLED_DAYS = 2;
-const RECALLED_SECONDS = 20;
 /**
  * Pictures in a second. From this far away, somebody who walks moves by half a pixel from one of the
  * quiet ones to the next, so more of them would only cost power. Days that fly by need more.
@@ -80,9 +77,8 @@ export class SmallWindow implements Face {
   }
 
   private recall(): void {
-    const { shared } = this.visit;
-    if (!shared || this.visit.playing) return;
-    this.visit.recall(RECALLED_DAYS * shared.daysPerDay, RECALLED_SECONDS);
+    if (this.visit.playing) return;
+    this.visit.recallToday();
     this.showActions();
   }
 
