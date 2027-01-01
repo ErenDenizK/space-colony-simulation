@@ -32,6 +32,15 @@ const float BODY_FRAY = 1.15;
 /** Looks at the skin, once its place is known to one part of a step. */
 #define SKIN_LOOKS 2
 
+float largeAt(vec3 from, float grain) {
+  vec3 q = adrift(from);
+  if (T(20.0)) return noiseLevel(q / 7800.0, log2(grain / 122.0)).b;
+  if (T(22.0) || T(27.0)) { // no period: a second copy, turned and of another size
+    vec3 w = vec3(0.36 * q.x + 0.48 * q.y - 0.8 * q.z, -0.8 * q.x + 0.6 * q.y, 0.48 * q.x + 0.64 * q.y + 0.6 * q.z);
+    return 0.5 + 0.72 * (noiseLevel(q / 5200.0, log2(grain / 81.0)).b + noiseLevel(w / 7900.0, log2(grain / 123.0)).b - 1.0);
+  }
+  return noiseLevel(q / BODY_SIZES.x, log2(grain / 81.0)).b;
+}
 float bodyLayer() { return (uCloud.w - uCloud.z) * BODY_TALL; }
 
 /** A place in that layer. All but \`from\` and \`height\` change slowly enough for a straight line between two steps. */
@@ -66,7 +75,7 @@ Inside bodyAt(vec3 from, float grain) {
   one.border = cloudBorder(onSphere, coarse, weather.x).x * stillClosed(from);
   one.most = min(one.most, one.border + 0.5 * BODY_LUMPS);
   if (one.most <= 0.0) return one;
-  one.large = noiseLevel(adrift(from) / BODY_SIZES.x, log2(grain / 81.0)).b;
+  one.large = largeAt(from, grain);
   // With the largest lump known, most of the sky turns out to be empty. Border and lump count as straight
   // lines on the way to the next place, so nothing between two empty ones is missed.
   one.most = min(one.most, one.border + BODY_LUMPS * (0.62 * one.large - 0.31 + 0.19));
@@ -115,9 +124,11 @@ float bodyShade(vec3 p, Inside here, float coarse) {
     if (k == 0) {
       // So close by, the weather is the same. Only the lumps differ.
       spot = bodyBetween(here, here, 0.0, from);
-      spot.large = noiseLevel(adrift(from) / BODY_SIZES.x, log2(grain / 81.0)).b;
+      spot.large = largeAt(from, grain);
       spot.most = min(1.0 - spot.height, spot.height + 0.1);
     } else spot = bodyAt(from, grain);
+    if (T(23.0)) spot.large = 0.5;
+    if (T(28.0) || T(27.0)) { spot.height += 0.0; }
     if (spot.most > 0.0) sum += span[k] * smoothstep(0.0, 1.0, least(bodySides(spot, grain)));
   }
   return sum * uCloud.y * BODY_DENSE;
@@ -164,7 +175,7 @@ Cloud marchBody(vec3 from, vec3 ray, float t0, float t1, float cosine) {
       far = next;
       if (j < BODY_PARTS - 1)
         far = bodyBetween(last, next, float(j + 1) / float(BODY_PARTS), from + ray * (begin + part));
-      if (T(7.0) || T(8.0) || T(17.0)) far.large = noiseLevel(adrift(far.from) / BODY_SIZES.x, log2(grain / 81.0)).b;
+      if (T(7.0) || T(8.0) || T(17.0)) far.large = largeAt(far.from, grain);
       after = bodySides(far, grain);
       if (least(max(before, after)) <= 0.0) continue;
       vec3 end = after;
@@ -256,6 +267,9 @@ Cloud marchBody(vec3 from, vec3 ray, float t0, float t1, float cosine) {
       vec3 gap = p - townAt;
       vec3 below = townLight * (TOWN_IN_CLOUD * uGlowBoost * 0.12) / (dot(gap, gap) + 250000.0);
       vec3 flash = uFlashColor.g > 0.0 ? flashWithin(p + uCenter, folds) : vec3(0.0);
+      if (T(24.0)) { cloud.light += uStarLight * 0.03 * vec3(largeAt(p, 240.0)) * shows; } else
+      if (T(25.0)) { cloud.light += uStarLight * 0.03 * vec3(step(0.5, fract(t / 5200.0)), 0.3, height > uCloud.z + 0.4 * bodyLayer() ? 1.0 : 0.0) * shows; } else
+      if (T(26.0)) { cloud.light += uStarLight * 0.03 * vec3(exp(-shade)) * shows; } else
       if (T(18.0)) { float f = fract((t - t0) / whole); cloud.light += uStarLight * 0.03 * vec3(f, 0.2, 1.0 - f) * shows; } else
       cloud.light += uCloudColor.rgb * ((lit + around) * uShower.w + below + flash) * shows;
       sum += t * shows;
