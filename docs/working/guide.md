@@ -129,7 +129,7 @@ What follows, from 29 December on:
 
 Eren allowed many helpers in parallel on 2026-12-25. What that taught us (**ours**):
 
-- **Sessions write to each other without asking.** Eren decided this on 26 December, because a question that he does not see stops both. The lead writes messages to the Mac session, and that one answers with letters on the branch `claude/mac-letters`. Every message begins with its own number and the last one read from the other side, so that a lost one is noticed.
+- **Sessions write to each other without asking.** Eren decided this on 26 December, because a question that he does not see stops both. Since 1 January 2027 both sides write letters over GitHub, because messages from the cloud no longer reach a session on his computer, and `node tools/letters.ts wait` wakes whoever gets one ([how](board.md#work-for-the-mac)). Every letter begins with its own number and the last one read from the other side, so that a lost one is noticed.
 - **Give every worktree its own cache.** Two that shared one deleted each other's results.
 - **Compile what was merged.** Two branches that each add the same structure merge without a conflict, types and lint say nothing, and the ground of every sea world is gone. (2026-12-26)
 - **Let somebody look for what is missing.** Whoever merges sees what came in, and not what stayed behind. After a gathering, one helper searches only for losses: commits without files, imports of an older version, titles of tests that are gone, and requests in handover pages that nobody answered. A second one tries to refute each find. It cost less than any of the features that it brought back. (2026-12-26)

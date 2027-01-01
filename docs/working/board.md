@@ -22,7 +22,7 @@ The measure for the picture: "Her açıdan, her uzaklıktan, her mesafeden her �
 | Session | Branch | Owns | Now |
 |---|---|---|---|
 | Lead | `claude/clever-gates-t2r33z` | Everything but the files below | Works through [the roadmap](../plan.md#now) from the top |
-| Mac | `claude/mac-<row>` | `tools/film.ts`, `docs/look/film/`, and light, clouds, air, and exposure in `src/view`. | [Work for the Mac](#work-for-the-mac) |
+| Mac | `claude/mac-2-<row>` | `tools/film.ts`, `docs/look/film/`, and light, clouds, air, and exposure in `src/view`. | [Work for the Mac](#work-for-the-mac) |
 
 The objects, interface, and eyes sessions have ended. All of their work is merged: `claude/youthful-sagan-fspb3n` up to `6e3d56d`, `claude/interface` up to `a1d2a9a`, and `claude/eyes` up to `0708f8a`. What was left on branches that nobody could merge is listed in [kept work](kept-work.md).
 
@@ -50,10 +50,10 @@ The Mac has a graphics card, and the lead has none. So it is a leg of its own fo
 
 **How the Mac session works**
 
-1. Fetch `claude/clever-gates-t2r33z` by name, read `CLAUDE.md`, and take the first row of the list below that nobody has finished. Its branch is `claude/mac-<row>`, grown from the main line.
+1. Fetch `claude/clever-gates-t2r33z` by name, read `CLAUDE.md`, and take the first row of the list below that nobody has finished. Its branch is `claude/mac-2-<row>`, grown from the main line. Older branches have names without the 2, such as `claude/mac-clouds`, and stay as they are.
 2. Keep `node tools/workshop.ts serve 1 2` running in the background, so that the lead can draw too. Draw your own pictures as ever.
 3. Commit small steps and push only that branch. Never merge, and never touch the branch of the lead. Never commit a picture: name its place in the letter.
-4. When a row is done or stuck, write a letter to `claude/mac-letters`: what stands, what was seen, what was not tried, and the next step, in at most 40 lines. Then fetch this list again and take the next row. End when it is empty. Do not wait and do not sleep.
+4. **Nobody works without knowing of the other.** Keep `node tools/letters.ts wait lead` running in the background. It ends when a [letter of the lead](to-the-mac.md) comes, which wakes you: read it, act on it, and start it again. Your own letters go to `claude/mac-letters` as `letter.md`, one commit each, numbered, with the number of the last one that you read, in at most 40 lines. Write one when you begin a row, after each step that somebody could judge, and at once when stuck. The lead listens in the same way. After a row, fetch this list again and take the next one. End when it is empty.
 5. Eren speaks with the lead. A question goes into the letter, and the work goes on with the best guess.
 
 **In this order, since 1 January 2027**
