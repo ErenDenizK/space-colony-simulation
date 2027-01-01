@@ -412,6 +412,7 @@ export const lab = {
         : clockOf(shot, planet);
     const t0 = performance.now();
     if (view.camera.isFree) view.camera.leave();
+    view.stage.hasGrayDays = shot.grayDay ?? false;
     view.livesAt = shot.paced && shot.day !== undefined ? () => shot.day! : null;
     // From orbit, the eye is at its next place at once instead of walking there.
     if (!shot.lives) view.position = 0;
@@ -479,7 +480,6 @@ export const lab = {
     const gone = (shot.blown ?? 0) * 3600 * wind.windMetersPerSecond;
     const hand_ = view as unknown as { drift: Vector3 };
     hand_.drift.set(-Math.sin(wind.wind) * gone, 0, -Math.cos(wind.wind) * gone);
-    view.stage.hasGrayDays = shot.grayDay ?? false;
     if (shot.storm !== undefined) view.stage.setStorm(view.stage.town, shot.storm);
     const { liquid } = wind.footing;
     // Long enough for the picture to have gone over from the weather of the one before.
@@ -489,6 +489,7 @@ export const lab = {
         view.stage.town,
         shot.rain && liquid ? showerOf(shot.rain, liquid, rainFactsOf({ facts })) : null,
       );
+    if (!shot.lives) view.settleLamps();
     const aspect = size.width / size.height;
     pose = undefined;
     if (shot.eye) {
