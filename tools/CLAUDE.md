@@ -11,7 +11,6 @@ Scripts that run the same code without a visitor. Each one says at its top how t
 | Every shader program | `node tools/workshop.ts shaders output/shaders`, or `npm run shaders` here, about a minute |
 | A walk through the built page, with its stops | `node tools/workshop.ts flow output/flow --query ui=edges` |
 | What the page tells somebody who comes back to a living colony | `node tools/coming-back.ts` |
-| Found a colony of one's own, come back to it, and let it go | `node tools/own-colony.ts` |
 | Many colonies | `node tools/sweep.ts --presets --seeds 5` |
 | What decided an end, or which kinds of events cost towns | `node tools/causes.ts ends`, or `kinds` |
 | That a change alters no colony | `node tools/same.ts <worktree of the commit before>` |

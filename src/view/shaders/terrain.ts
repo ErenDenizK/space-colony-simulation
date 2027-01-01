@@ -1375,10 +1375,8 @@ void main() {
 #ifdef WETTED
   isWet = isWet || (wetness.under > 0.01 && ruled * max(wetness.under, wetness.gloss) > 0.01);
 #endif
-  vec3 across = cross(dFdx(vPosition), dFdy(vPosition));
   for (int i = isOpen ? 1 : 0; i < (isWet ? 2 : 1); i++) {
     bool onLand = i == 0;
-    facet = onLand ? across : vec3(0.0);
     Light one = lightAt(onLand ? vPosition + up * settled.lift : vPosition, onLand ? n : up, onLand ? open * mix(1.0, craters.open, dug) : openSea, uPlain);
     if (onLand) light = one;
     else calm = one;

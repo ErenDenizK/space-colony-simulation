@@ -192,16 +192,6 @@
   opacity: 0.4;
 }
 
-/* In a living colony, a line can be read and not pulled. */
-.dial.fixed .dial-hand,
-.dial-choice.fixed {
-  cursor: default;
-}
-
-.dial.fixed .dial-hand:hover .needle {
-  transform: none;
-}
-
 /* The keyboard and a screen reader move this one. A hand pulls the line itself. */
 .dial input {
   position: absolute;
