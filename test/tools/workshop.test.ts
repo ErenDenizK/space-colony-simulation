@@ -193,6 +193,10 @@ describe('a workshop on another computer', () => {
     const late = { ...FAST, taken: 1, away: 60 };
     expect(await ask(cloud, { kind: 'draw', shots: [] }, into, late)).toBeNull();
     expect(await isThere(cloud)).toBe(false);
+    // Commits count whole seconds, so the next word has to come in a later one.
+    await new Promise((done) => setTimeout(done, 1100));
+    await append(mac, 'refs/heads/claude/workshop-results', git(mac, 'mktree'), 'workshop: open');
+    expect(await isThere(cloud)).toBe(true);
   }, 60_000);
 
   it('keeps a job in line while it is only closed for a while', async () => {
