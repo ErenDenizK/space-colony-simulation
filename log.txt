@@ -1,6 +1,39 @@
-{"name":"Undine","worldMs":3373,"runMs":321,"outcome":{"kind":"alive","day":21900,"event":1363},"structures":77}
-s21-0 {"ms":69,"eye":[5858,34164,27658],"star":0.06,"error":0,"triangles":1281633,"calls":194,"textures":14,"pages":{"kept":0,"drawn":0}}
-s21-40 {"ms":60,"eye":[5858,34164,27658],"star":0.06,"error":0,"triangles":667625,"calls":81,"textures":14,"pages":{"kept":0,"drawn":0}}
-s21-41 {"ms":68,"eye":[5858,34164,27658],"star":0.06,"error":0,"triangles":667625,"calls":81,"textures":14,"pages":{"kept":0,"drawn":0}}
-s21-42 {"ms":77,"eye":[5858,34164,27658],"star":0.06,"error":0,"triangles":667625,"calls":81,"textures":14,"pages":{"kept":0,"drawn":0}}
-s30-42 {"ms":65,"eye":[5858,34164,27658],"star":0.06,"error":0,"triangles":1462329,"calls":214,"textures":14,"pages":{"kept":0,"drawn":0}}
+
+ RUN  v5.1.2 .
+
+ ❯ test/core/shared.test.ts (46 tests | 1 failed) 8803ms
+   ❯ the past of the shared colony (10)
+     × has an example of everything that a colony comes to have 79ms
+(node:36491) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/core/shared.test.ts > the past of the shared colony > has an example of everything that a colony comes to have
+AssertionError: Add an example of it to src/core/colony/whole.ts: expected 'state.society.council.matters.*.sleep…' to be null
+
+- Expected:
+null
+
++ Received:
+"state.society.council.matters.*.sleeper"
+
+ ❯ test/core/shared.test.ts:429:9
+    427|         strange(state, exampleFor(context.experiment, state), 'state'),
+    428|         'Add an example of it to src/core/colony/whole.ts',
+    429|       ).toBeNull();
+       |         ^
+    430|   });
+    431|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 90 passed (91)
+      Tests  1 failed | 814 passed (815)
+   Start at  02:03:23
+   Duration  126.64s (import 50%, tests 50%, transform 1%)
+
+     Import  586 modules were evaluated 1231 times · 121.64s total, 50% of tracked time
+             ~14.72s faster with isolate: false — shared modules are evaluated once per worker instead of once per file
+             learn more: https://vitest.dev/guide/improving-performance#test-isolation
