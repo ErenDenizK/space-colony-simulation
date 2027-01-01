@@ -432,6 +432,9 @@ function glancer(
   };
 }
 
+/** Without such grains, nobody has to work out their light apart. */
+const bends = ({ look }: AirModel): boolean => (look.haze.bent?.share ?? 0) > 0;
+
 const GLOW_DIRECTIONS = 32;
 
 /** Directions close to the star and above the horizon, as dense as light is there that turns by a lobe. */
@@ -467,7 +470,7 @@ export function skyAbove(look: Look, tables: AirTables, sine: number, angle: num
 function skyTable(model: AirModel, transmittance: AirTable, scatter: AirTable): AirTable {
   const data = new Float32Array(K_WIDTH * K_HEIGHT * 4);
   const { bottom, top } = model;
-  const glance = glancer(model, transmittance, scatter, 'not bent');
+  const glance = glancer(model, transmittance, scatter, bends(model) ? 'not bent' : 'all');
   const glow = glancer(model, transmittance, scatter, 'bent');
   const { bent } = model.look.haze;
   for (let y = 0; y < K_HEIGHT; y += 1) {
@@ -516,7 +519,7 @@ function sideTable(model: AirModel, transmittance: AirTable, scatter: AirTable):
   const directions = 320;
   const rows = Object.keys(SIDES).length;
   const data = new Float32Array(K_WIDTH * rows * 4);
-  const glance = glancer(model, transmittance, scatter, 'not bent');
+  const glance = glancer(model, transmittance, scatter, bends(model) ? 'not bent' : 'all');
   const glow = glancer(model, transmittance, scatter, 'bent');
   const { bent } = model.look.haze;
   const r = model.bottom + 1;
