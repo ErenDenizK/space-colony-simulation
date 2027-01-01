@@ -137,9 +137,9 @@ vec3 goingUp(vec3 p, float flatness, bool isSoil, float built) {
  * there needs that contrast. A window has enough of its own, and would burn out to one white.
  */
 const SEEN = /* glsl */ `
-uniform vec2 uLampSeen; // light that contrast leaves as it is, and how much of the rest to take back
+uniform vec3 uLampSeen; // light that contrast leaves as it is, how much of the rest to take back, and the share of it that a pane shows on a dull day
 /** Share that is left of light from a lamp, by how strong it is in units of \`uWindowLight\`. */
-float lampSeen(float light) { return min(1.0, pow(uLampSeen.x / max(light, 1e-4), uLampSeen.y)); }
+float lampSeen(float light) { return min(1.0, pow(uLampSeen.x / max(light, 1e-4), uLampSeen.y)) * uLampSeen.z; }
 `;
 
 const LAMPS = /* glsl */ `
@@ -690,6 +690,8 @@ vec3 coursed(vec3 color, float pixel) {
 #endif
 
 vec3 shaded() {
+  isThing = true;
+  facet = cross(dFdx(vPosition), dFdy(vPosition));
   int finish = int(vKind.x + 0.5);
   bool deck = finish == ${DECK_FINISH};
   float age = 0.0;
@@ -1032,6 +1034,8 @@ vec3 throughAir(vec3 color, vec3 ray) {
 #ifdef FILM
 /** Clear film and glass: what they mirror, what dust on them scatters, and nothing else. */
 vec4 filmed() {
+  isThing = true;
+  facet = cross(dFdx(vPosition), dFdy(vPosition));
   vec3 n = unit(vNormal);
   vec3 eye = normalize(seenFrom(vPlace[3].xz, cameraPosition) - vPosition);
   if (dot(n, eye) < 0.0) n = -n;
