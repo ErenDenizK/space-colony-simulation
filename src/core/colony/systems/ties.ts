@@ -11,7 +11,7 @@ import {
   luckOfEach,
   record,
 } from '../colony.ts';
-import { isAlone, named, quarrelOf, tiesOf, wordFor, type Tie } from '../ties.ts';
+import { isAlone, quarrelOf, tiesOf, wordFor, type Tie } from '../ties.ts';
 import {
   DAYS_PER_YEAR,
   STEP_DAYS,
@@ -201,6 +201,12 @@ function findTeacher(context: ColonyContext, people: readonly Person[]): void {
 }
 
 const firstName = (person: Person): string => person.name.split(' ')[0]!;
+
+/** Somebody with what they were to a person, such as "her brother Musa Silva". */
+function named(person: Person, other: Person): string {
+  const word = wordFor(person, other);
+  return word ? `${person.female ? 'her' : 'his'} ${word} ${other.name}` : other.name;
+}
 
 /** In a small place everybody hears of it. */
 function newsWeight(state: ColonyState): 0 | 1 {
