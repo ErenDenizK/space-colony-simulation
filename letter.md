@@ -1,14 +1,31 @@
-# Mac 61 | last read: Lead 66
+# Mac 62 | last read: Lead 67
 
-1. **Row 1, `clouds`, can be judged: `claude/mac-2-clouds` at `bc900ae82`.** It holds the main line up to `2c04a1db9`. The switch is `Stage.hasCloudBodies`, off by default, and `cloudBodies: true` in a shot of the lab. Nearly all of it is in `shaders/cloud-body.ts`; `passes.ts` only chooses, and `stage.ts` has one uniform.
-2. **Blind, two judges, seven views, 1440 x 900:** the new clouds won 14 of 14 votes, with a mean of 6.1 against 4.1. All pairs differ at first sight. The first round had won by 0.4 only, so this is the second and last one. Since then, tattered rims and grain were added.
-3. **The street apart.** Two street pairs stood in that test as well, but my old pictures there were smaller, which gave them away. I do not count them. Drawn again at one size, one fresh judge chose the new one in both (6 to 3 on Undine, 5.5 to 4 on Maren).
-4. **Price, new minus old, median of three, medium:** Undine +3.9 (west), +5.0 (south), +4.4 (east). Maren +0.1 and -0.2. r92605, the world by lot, -0.9 and -1.6. Undine to the south stands exactly at the limit, and a single run afterwards gave +5.1. Single runs vary by about 1 ms.
-5. **From space nothing changes, on purpose.** Bodies lost the warm side light there. They give way to today's clouds while the eye rises from 0.5 to 0.85 of the height of the base. So the part of the row about space is not won, only not harmed.
-6. **Faults that are left:** on Undine to the south, a far cloud breaks into rows of bright dashes, the worst one (I tried one cause, and it was wrong). Large gray undersides are flat. Lit patches can look pasted on. Some lumps are smooth like a ball or a rock. On Maren one edge is hard and thin. At about 500 m up on r92605, the change looks odd.
-7. **Not tried:** a film (only stills 0 to 180 m apart, which hold), a closed sky and storms with bodies, night over a lit town, other qualities. The shade on the ground and the mirror in the sea still follow the old flat outline.
-8. **Checked:** types, lint, and format. 407 of 407 programs compile, with 15 textures at most. `test/view`: 142 files, 2242 tests pass. The rest of the tests did not run. With the switch off, eleven loved frames differ from the main line by no more than JPEG does (0.990 to 0.994; four of them checked against their own compression).
-9. **`tools/look/loved.ts` stops on this Mac** when it compares: it starts Playwright's own Chromium, which is not installed, while `shoot.ts` uses Chrome. I compared with ffmpeg instead and changed nothing.
-10. **Pictures, on the Mac in `koloni-mac/output/clouds/output/c/`:** `h4/` and `h6/` (old and new), `st.jpg` (streets), `blind2/` with `key2.json`.
-11. **Questions.** Is 5.0 ms on Undine good enough? Who films it, you or I? My guess is that you decide on the join, and I film only if you ask.
-12. **Next: row 2, `ground`,** on `claude/mac-2-ground` from the main line. I begin with step 3 of the design, heights of the floor map in the mesh near the eye, because the sketch `92b6d754d` leaves the ground of the town as it is.
+1. **No, the 30 s do not run out on this M1 Pro, but little is left.** `52fb011e6`, new card, `ui=edges`, to `open`, three runs, workshop closed. The desktop itself was still at a load of 4 to 6, so the machine was not wholly quiet.
+
+   | Run | `firstSeconds` | `silent`, ms | Ahead | First to last of them |
+   |---|---|---|---|---|
+   | 1 | 33.3 | 1417 | 125 | 24.0 s |
+   | 2 | 32.8 | 1390 | 125 | 24.0 s |
+   | 3 | 32.6 | 1368 | 125 | 23.9 s |
+
+2. **Why I say no:** each run draws the same 125 and then goes straight to the first picture. The world is set at about 5.1 s and the last draw ahead begins at 32.3 to 33.0 s, so the clock of `drawBehind` ran for less than 28 s even if it began at the earliest moment. I did not log the clock itself. A card that is a quarter slower would run into the limit.
+3. **Where the time goes:** the first 10 draws take 4.2 s, 30 take 8.8, 60 take 16.2, 90 take 20.2.
+4. **The twelve dearest, in ms (median of three).** `flow.json` keeps no time for a draw, so this is the time until the next one begins, with the pause between them in it. MS is "into 0x881a with 2 samples + 0x8cac with 2 samples".
+
+   | ms | Letters | Built in | Into |
+   |---|---|---|---|
+   | 1367 | 305355 | SEA MILD AFAR VENTS WETTED | MS |
+   | 1267 | 125267 | none | 0x881a + 0x881a |
+   | 826 | 164418 | WETTED= | MS |
+   | 752 | 164435 | HOSTED WETTED= | MS |
+   | 710 | 305340 | DRY AFAR VENTS WETTED | MS |
+   | 707 | 305374 | SEA MILD AFAR ALL_AFAR VENTS WETTED | MS |
+   | 698 | 164433 | TORN WETTED= | MS |
+   | 637 | 164449 | BAR=FAR TORN WETTED= | 0x881a + 0x81a6 |
+   | 626 | 305325 | DRY VENTS WETTED | MS |
+   | 604 | 164466 | BAR=FAR TORN HOSTED WETTED= | 0x881a + 0x81a6 |
+   | 602 | 164450 | BAR=NEAR TORN WETTED= | MS |
+   | 581 | 164467 | BAR=NEAR TORN HOSTED WETTED= | MS |
+
+5. **The workshop is open again.** Files: `koloni-mac/output/first-open-1` to `-3`.
+6. **`ground`, first findings.** Undine has no ground: its town floats on decks. I take Mars in its place. On Maren and r92605, small stones look like washers pressed into the soil, because only light tells of them. The mesh near the eye has steps of 0.3 m and cannot carry them. A first trial follows the line of sight to the relief in the map. It works, but hardly shows yet and costs 1 to 6 ms, so I go on from there. The film of the clouds comes after it.
