@@ -672,11 +672,20 @@ float aboveGround(vec3 p) {
   return uLayHalf > 0.0 ? max(p.y - max(layAt(p.xz, p.y), uDecks.x - uDecks.y * dot(p.xz, p.xz)), 0.0) : p.y < -30.0 ? 60.0 : max(p.y, 0.0);
 }
 
+/** Across the triangle that is drawn, where a program knows it. No map holds the bumps of its skin. */
+vec3 facet = vec3(0.0);
+/**
+ * Set for what people built. The mesh that throws its shadow is coarser than the one that is seen, and
+ * may lie almost a texel outside of it. The ground is closer to what throws its shadow, except in tracks.
+ */
+bool isThing = false;
 /**
  * The mean of nine taps in a square, one texel apart. The card mixes four texels in each tap, so
  * four taps between the right ones give the same sum of the sixteen texels as nine would. Each asks at
  * the depth that the surface's own plane has there, by its slope in the map. So the surface can lie
- * close to what shades it, and short shadows begin at the wall.
+ * close to what shades it, and short shadows begin at the wall. Grooves of a wall are finer than texels,
+ * so the plane of one side of a groove says nothing about the next texel. There, no tap asks deeper than
+ * at the surface itself, or the wall would shade itself in specks.
  */
 float tapPlane(int map, vec3 at, float texel, vec2 slope) {
   vec2 on = at.xy / texel - 0.5;
@@ -688,16 +697,11 @@ float tapPlane(int map, vec3 at, float texel, vec2 slope) {
   vec2 b = (floor(on) + 1.5 + f / high) * texel;
   vec2 da = (a - at.xy) * slope;
   vec2 db = (b - at.xy) * slope;
-  return (low.y * (low.x * starTap(map, a, at.z + da.x + da.y) + high.x * starTap(map, vec2(b.x, a.y), at.z + db.x + da.y))
-    + high.y * (low.x * starTap(map, vec2(a.x, b.y), at.z + da.x + db.y) + high.x * starTap(map, b, at.z + db.x + db.y))) / 9.0;
+  vec4 depth = vec4(da.x + da.y, db.x + da.y, da.x + db.y, db.x + db.y);
+  depth = at.z + (isThing ? min(depth, 0.0) : depth);
+  return (low.y * (low.x * starTap(map, a, depth.x) + high.x * starTap(map, vec2(b.x, a.y), depth.y))
+    + high.y * (low.x * starTap(map, vec2(a.x, b.y), depth.z) + high.x * starTap(map, b, depth.w))) / 9.0;
 }
-/** Across the triangle that is drawn, where a program knows it. No map holds the bumps of its skin. */
-vec3 facet = vec3(0.0);
-/**
- * Set for what people built. The mesh that throws its shadow is coarser than the one that is seen, and
- * may lie almost a texel outside of it. The ground is closer to what throws its shadow, except in tracks.
- */
-bool isThing = false;
 /** How the depth of a plane with this normal changes across a map, per share of its width and height. */
 vec2 slopeIn(mat4 m, vec3 n) {
   vec3 x = vec3(m[0].x, m[1].x, m[2].x);
@@ -749,22 +753,25 @@ float mapShadow(vec3 p, vec3 n, vec3 from) {
   float slant = sqrt(1.0 - facing * facing);
   vec3 plane = dot(facet, facet) > 0.0 ? normalize(facet) : n;
   if (dot(plane, n) < 0.0) plane = -plane;
-  // From close up a texel is wider than a pixel. Where the map has grown with the picture, it is not.
-  bool isClose = uShadowTexel[0] < 31.0 * shadowStep();
+  // From close up, a texel of the finest map is wider than a pixel. Where the map has grown with the
+  // picture, it is not. In between, one filter goes over into the other, so that no edge jumps.
+  float close = 1.0 - smoothstep(31.0, 60.0, uShadowTexel[0] / shadowStep());
   for (int i = 0; i < 4; i++) {
     float size = uShadowTexel[i];
-    bool isWide = i == 0 && isClose;
+    float wide = i == 0 ? close : 0.0;
+    vec3 base = i == 3 ? p + filled : p;
     // Lifted so far that no tap of the filter can reach the surface's own depth.
-    vec3 q = p + n * size * (isWide ? 0.6 + 3.1 * slant : isThing ? 1.0 + 1.5 * slant : 1.0 + 0.8 * slant);
-    if (i == 3) q += filled;
-    vec3 at = (uShadowMatrix[i] * vec4(q, 1.0)).xyz;
+    vec3 at = (uShadowMatrix[i] * vec4(base + n * size * (isThing ? 1.4 + 1.2 * slant : 1.0 + 0.8 * slant), 1.0)).xyz;
     vec2 border = abs(at.xy - 0.5) * 2.0;
     float inside = 1.0 - smoothstep(0.82, 0.97, max(border.x, border.y));
     if (inside <= 0.0 || at.z <= 0.0 || at.z >= 1.0) continue;
+    float got = 0.0;
     // The filter is far wider than the soft edge that a star gives, so most of that is taken back.
-    float got = isWide
-      ? tapWide(i, at, shadowStep())
-      : smoothstep(0.2, 0.8, tapPlane(i, at, shadowStep(), slopeIn(uShadowMatrix[i], plane)));
+    if (wide < 1.0) got = smoothstep(0.2, 0.8, tapPlane(i, at, shadowStep(), slopeIn(uShadowMatrix[i], plane)));
+    if (wide > 0.0) {
+      vec3 far = (uShadowMatrix[i] * vec4(base + n * size * (0.6 + 3.1 * slant), 1.0)).xyz;
+      got = mix(got, tapWide(i, far, shadowStep()), wide);
+    }
     lit += got * inside * open;
     open *= 1.0 - inside;
     if (open < 0.01) break;
