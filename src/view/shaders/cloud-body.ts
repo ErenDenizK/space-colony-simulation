@@ -24,9 +24,9 @@ const vec3 BODY_SIZES = vec3(5200.0, 1500.0, 460.0);
 const vec2 BODY_ENDS = vec2(600.0, 90.0);
 /** How far inside of its skin tatters still thin a cloud. */
 const float BODY_FRAY = 1.15;
-#define BODY_STEPS 8
+#define BODY_STEPS 16
 /** A step with cloud in it is cut in so many parts. */
-#define BODY_PARTS 3
+#define BODY_PARTS 2
 /** Looks at the skin, once its place is known to one part of a step. */
 #define SKIN_LOOKS 2
 
@@ -125,15 +125,22 @@ Cloud marchBody(vec3 from, vec3 ray, float t0, float t1, float cosine) {
   cloud.light = vec3(0.0);
   cloud.kept = 1.0;
   if (t1 <= t0) return cloud;
-  float dt = max((t1 - t0) / float(BODY_STEPS), 0.27 * bodyLayer());
+  float dt = max((t1 - t0) / float(BODY_STEPS), 0.12 * bodyLayer());
+  // Every ray would meet a flat cloud at the same few heights, and lie in rows of dashes. So four samples side by
+  // side begin their steps at four places, and \`smoothSky\` makes their mean.
+  vec2 cell = mod(floor(gl_FragCoord.xy), 2.0);
+  t0 -= dt * (0.5 * abs(cell.x - cell.y) + 0.25 * cell.x);
   float grain = 0.6 * dt / float(BODY_PARTS);
   float phase = mix(lobe(0.72, cosine), lobe(-0.2, cosine), 0.35);
   float soft = mix(lobe(0.3, cosine), 1.0 / (4.0 * PI), 0.5);
+  // Under a low star the eye looks through clouds toward it, and light wanders on through them that way.
+  float seeps = 1.05 * lobe(0.5, cosine) * smoothstep(0.3, 0.95, cosine);
   float sum = 0.0;
   float weight = 0.0;
   float comesIn = -1.0;
   float veiled = 1.0;
   float shade = -1.0;
+  vec3 beam = vec3(0.0);
   Inside next = bodyAt(from + ray * t0, dt);
   for (int i = 0; i < BODY_STEPS; i++) {
     float start = t0 + float(i) * dt;
@@ -221,10 +228,15 @@ Cloud marchBody(vec3 from, vec3 ray, float t0, float t1, float cosine) {
         // The sheet of ice above throws its own soft shade.
         veiled = exp(-veilAt(p + uStarDirection * (uVeil.y - uCloud.w) / max(sine, 0.12)) * 0.85);
       }
-      vec3 direct = uStarLight * starlightAt(height, sine);
+      // Haze lies low. What a low star throws on an underside has come through more of it than what it
+      // throws on a crown, and has more of its color.
+      float evening = smoothstep(0.3, 0.05, sine);
+      float crown = clamp(0.5 * half_.y * 0.11 + 0.25, 0.0, 1.0);
+      vec3 direct = uStarLight * starlightAt(height * mix(1.0, mix(0.25, 1.0, crown), evening * smoothstep(0.015, 0.05, sine)), sine);
+      if (shows > 0.0) beam += direct * comesIn * veiled * shows;
       // Light that crossed the cloud once, light that bounced a few times, and what wanders through all of it.
       vec3 lit = direct * comesIn * veiled
-        * (phase * exp(-shade) + 0.63 * soft * (0.88 * exp(-0.6 * shade) + 0.16 * exp(-0.07 * shade)))
+        * (phase * mix(exp(-shade), 0.55 * exp(-0.5 * shade), evening * smoothstep(0.3, 0.95, cosine)) + 0.63 * soft * (0.88 * exp(-0.6 * shade) + (0.16 + 0.1 * evening) * exp(-0.07 * shade)) + evening * seeps * exp(-0.1 * shade))
         * mix(1.0, 0.72 + 0.56 * finer, near_);
       // How much cloud lies above this place, where 0 is its top.
       float over = max(half_.z, 0.0) * 0.15;
@@ -252,7 +264,14 @@ Cloud marchBody(vec3 from, vec3 ray, float t0, float t1, float cosine) {
     }
     if (cloud.kept < 0.03) break;
   }
-  if (weight > 0.0) cloud.at = sum / weight;
+  if (weight > 0.0) {
+    cloud.at = sum / weight;
+    // Where the eye looks toward the star, what lies on its way is what the light came through. So a thin rim
+    // burns, more than full light would make it, and the burning fades into the cloud.
+    float left = pow(cloud.kept, 0.35);
+    cloud.light += uCloudColor.rgb * uShower.w * beam / weight * lobe(0.72, cosine)
+      * max(left - 0.29, 0.0) * -log(max(left, 0.29)) * 1.6;
+  }
   return cloud;
 }
 
@@ -261,7 +280,10 @@ Cloud marchBody(vec3 from, vec3 ray, float t0, float t1, float cosine) {
  * comes among them, and only on that stretch are both drawn.
  */
 Cloud cloudsOver(vec3 from, vec3 ray, float t0, float t1, float limit, float cosine) {
-  float bodies = uCloudBodies * (1.0 - smoothstep(0.5, 0.85, (length(from) - uRadius) / uCloud.z));
+  float bodies = uCloudBodies * (1.0 - smoothstep(0.88, 1.0, (length(from) - uRadius) / uCloud.z));
+  // While both are drawn, most samples take one of the two alone, and four side by side make the mean.
+  vec2 cell = mod(floor(gl_FragCoord.xy), 2.0);
+  bodies = clamp(4.0 * bodies - (2.0 * abs(cell.x - cell.y) + cell.x), 0.0, 1.0);
   Cloud flat_;
   if (bodies < 1.0) flat_ = marchCloud(from, ray, t0, t1, cosine);
   if (bodies <= 0.0) return flat_;

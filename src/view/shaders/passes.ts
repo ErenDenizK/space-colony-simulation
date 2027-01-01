@@ -2075,6 +2075,33 @@ vec3 waterMirror(vec3 light, float share, vec3 ray, float away) {
   return light + image / sum * fresnel * share;
 }
 
+uniform float uCloudBodies; // see cloud-body.ts
+/**
+ * Clouds with a body begin their steps at another place in each of four air samples side by side, see
+ * \`marchBody\`. These weights give each of the four the same share, so nothing is left of that pattern.
+ */
+void smoothSky(vec2 base, vec2 f, float farthest, inout vec4 light, inout vec3 kept) {
+  vec4 across = vec4(1.0 - f.x, 2.0 - f.x, 1.0 + f.x, f.x);
+  vec4 down = vec4(1.0 - f.y, 2.0 - f.y, 1.0 + f.y, f.y);
+  ivec2 last = ivec2(uAirSize) - 1;
+  vec4 sum = vec4(0.0);
+  vec3 through = vec3(0.0);
+  float all = 0.0;
+  for (int y = 0; y < 4; y++)
+    for (int x = 0; x < 4; x++) {
+      ivec2 at = clamp(ivec2(base) + ivec2(x, y) - 1, ivec2(0), last);
+      vec4 one = texelFetch(uAirLight, at, 0);
+      if (one.a < farthest * 0.999) continue;
+      float w = across[x] * down[y];
+      sum += one * w;
+      through += texelFetch(uAirKept, at, 0).rgb * w;
+      all += w;
+    }
+  if (all <= 0.0) return;
+  light = sum / all;
+  kept = through / all;
+}
+
 void main() {
   vec4 scene = texture(uScene, vUv);
   if (uAway > 0.5) { outColor = vec4(scene.rgb, 1.0); return; }
@@ -2133,6 +2160,7 @@ void main() {
   }
   float goal = depth >= 1.0 ? nearest : own;
   float solidSum = 0.0;
+  float solid = clamp(scene.a, 0.0, 1.0);
   for (int i = 0; i < 4; i++) {
     float like = 1.0 / (0.02 + abs(distances[i] - goal) / max(goal, 0.25));
     float w = weights[i] * like;
@@ -2151,8 +2179,8 @@ void main() {
   solidKept /= solidSum;
   skyLight /= skySum;
   skyKept /= skySum;
+  if (uCloudBodies > 0.5 && solid < 1.0 && farthest > 16000.0) smoothSky(base, f, farthest, skyLight, skyKept);
 
-  float solid = clamp(scene.a, 0.0, 1.0);
   float lies = own * 4.0 + airless(ray);
   if (scene.a > WATER_MARK + 0.002 && depth < 1.0) {
     // Between water and something before it, a pixel holds both. Then the number says less.
