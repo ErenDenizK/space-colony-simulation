@@ -306,7 +306,13 @@ describe('the first draw with each program', () => {
         isBusy: () => false,
         inFront: () => Promise.resolve(),
         wasInFront: () => isInFront,
-        ...{ isWhole: () => true, isAlone: () => true, onDraw: () => {}, onIdle: () => {} },
+        ...{
+          isWhole: () => true,
+          isAlone: () => true,
+          onDraw: () => {},
+          shown: () => Promise.resolve(),
+          onIdle: () => {},
+        },
         onBegin: () => signs.push(performance.now()),
         onNew: () => draws.add(eye.map((material) => ({ material, ...rest, isLater: true }))),
         tell: ({ done, all }) => {
@@ -418,6 +424,7 @@ describe('the first draw with each program', () => {
             isWhole: () => isWhole,
             isAlone: () => !hasWorld || isWhole,
             onDraw: () => {},
+            shown: () => Promise.resolve(),
             onIdle: () => signs.idle.push(performance.now()),
             onBegin: () => signs.begin.push(performance.now()),
             onNew: () => (signs.fresh += 1),
@@ -465,6 +472,57 @@ describe('the first draw with each program', () => {
       const { left, told } = await ahead(700, { comes: 9000, most: 4000 });
       expect([left, told.at(-1)]).toEqual([true, '10/10']);
       expect((await ahead(700, { comes: 9000, most: 1000 })).left).toBe(false);
+    });
+
+    /** Milliseconds that four long draws take one after another, when the page shows a picture so soon. */
+    async function longOnes(shown: () => Promise<void>): Promise<number> {
+      vi.useFakeTimers({ toFake: ['performance', 'setTimeout'] });
+      const draws = new FirstDraws(
+        renderer,
+        () => true,
+        () => null,
+      );
+      const rest = {
+        corners: tinyCopies(),
+        way: 'many',
+        into: new WebGLRenderTarget(8, 8),
+      } as const;
+      const fragmentShader = ' '.repeat(90_000);
+      draws.expect(
+        Array.from({ length: 4 }, () => ({
+          material: new RawShaderMaterial({ fragmentShader }),
+          ...rest,
+        })),
+      );
+      const start = performance.now();
+      let end = start;
+      const all = draws.drawBehind({
+        ...{ least: 3000, most: 30_000, shown },
+        drawn: () => new Promise((done) => setTimeout(() => done(true), 500)),
+        ...{
+          isBusy: () => false,
+          isWhole: () => true,
+          isAlone: () => true,
+          wasInFront: () => true,
+        },
+        ...{
+          onDraw: () => {},
+          onIdle: () => {},
+          onBegin: () => {},
+          onNew: () => {},
+          tell: () => {},
+        },
+        inFront: () => Promise.resolve(),
+      });
+      await Promise.all([all.then(() => (end = performance.now())), vi.runAllTimersAsync()]);
+      return end - start;
+    }
+
+    it('goes on after a long draw once the page has shown it, and waits no longer where nothing shows', async () => {
+      const quick = await longOnes(() => new Promise((done) => setTimeout(done, 16)));
+      const never = await longOnes(() => new Promise(() => {}));
+      // Three pauses between four draws.
+      expect(never - quick).toBeCloseTo(3 * (100 - 16), 0);
     });
   });
 });

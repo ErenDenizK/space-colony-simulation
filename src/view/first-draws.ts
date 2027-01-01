@@ -163,6 +163,8 @@ export interface Behind {
   isWhole: () => boolean;
   /** Whether the card does nothing else just now, such as taking in the land, so that a draw says how fast it is. */
   isAlone: () => boolean;
+  /** Resolves when the browser has shown a new picture of the page. Behind others, it may never do so. */
+  shown: () => Promise<void>;
   /** Called before each draw. The shaders read what is there, and a world that comes meanwhile brings its own. */
   onDraw: () => void;
   /** Called each time that nothing is left to draw with until more of the world is there. */
@@ -192,8 +194,9 @@ const NEW_AFTER = 250;
  */
 const TAKES_IN = 1000;
 /**
- * Milliseconds that the browser gets after a draw of more than `quick`, to show the words that count them, and
- * between two long ones. While the card builds a program, nothing on the page moves, not even what the browser moves by itself.
+ * Milliseconds that the browser gets at most after a draw of more than `quick`, to show the words that count them,
+ * and between two long ones. It goes on as soon as a new picture of the page has been shown. While the card builds a
+ * program, nothing on the page moves, not even what the browser moves by itself.
  */
 const BREATH = { quick: 40, usual: 20, long: 100 };
 /** Programs with fewer letters than this take the card little time. */
@@ -354,13 +357,14 @@ export class FirstDraws {
    */
   async drawBehind(behind: Behind): Promise<void> {
     const { least, most, drawn, inFront, wasInFront, isBusy, isWhole, isAlone } = behind;
-    const { onDraw, onIdle, onBegin, onNew, tell } = behind;
+    const { shown, onDraw, onIdle, onBegin, onNew, tell } = behind;
     await inFront();
     let all = 0;
     let made = 0;
     let isNew = false;
     let wasLong = false;
     let stood = 0;
+    const breathe = (most: number): Promise<void> => Promise.race([shown(), pause(most)]);
     const count = (): void => {
       const { left } = this;
       // Uses that turn out to share a program are done with the first of them.
@@ -373,7 +377,7 @@ export class FirstDraws {
     };
     const step = async (): Promise<Outcome> => {
       const wanted = isNew ? (wasLong ? isShort : isLong) : undefined;
-      if (wasLong && !this.cold.some(isShort)) await pause(BREATH.long);
+      if (wasLong && !this.cold.some(isShort)) await breathe(BREATH.long);
       await inFront();
       const began = performance.now();
       const beganAlone = isAlone();

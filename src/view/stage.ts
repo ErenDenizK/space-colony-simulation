@@ -517,6 +517,8 @@ const alone = (material: Material, corners: BufferGeometry, into: WebGLRenderTar
 
 /** Milliseconds that a first draw may take at most before the page goes on without it. */
 const LONGEST_DRAW = 10_000;
+/** So often the page asks whether the card is done, in milliseconds: behind a still picture, and with a live one. */
+const ASKS = { covered: 3, usual: 10 };
 /** A first draw that takes this long beside a live picture shows that the card is new. In milliseconds. */
 const STOPS = 200;
 /** So many pictures come between two first draws while somebody does something. */
@@ -1826,6 +1828,7 @@ export class Stage {
       await this.firstDraws.drawBehind({
         ...{ ...behind, drawn, isBusy, tell },
         isAlone: () => !mine.hasWorld || isWhole(),
+        shown: () => this.front.shows(),
         // No picture has given the shaders a town yet, and three.js cannot send what is not there.
         onDraw: () => this.town.hold(),
         inFront: () => this.front.comes(),
@@ -2089,7 +2092,8 @@ export class Stage {
     let isDone = false;
     const end = performance.now() + most;
     while (!isDone && performance.now() < end && !gl.isContextLost()) {
-      await new Promise((done) => setTimeout(done, 10));
+      // Behind a still picture, each of a hundred draws would wait for the next question.
+      await new Promise((done) => setTimeout(done, this.warmsBehind ? ASKS.covered : ASKS.usual));
       isDone = gl.getSyncParameter(mark, gl.SYNC_STATUS) === gl.SIGNALED;
     }
     gl.deleteSync(mark);
