@@ -1014,7 +1014,6 @@ export class Stage {
       uCloud: value(new Vector4()),
       uCloudColor: value(new Vector4()),
       uFar: value(0),
-      uCloudBodies: value(0),
       uAfar: value(0),
       uTones: value(new Vector4()),
       uBrightBelow: value(1),
@@ -2868,7 +2867,7 @@ export class Stage {
 
   /** The deck of a gray day over the town, and how far its lamps burn. See `measureLid`. */
   private lid: Lid = NO_LID;
-  /** Whether dark days look dark and have lamps, see `lid.ts`. Without it, every picture is as before. */
+  /** Whether dark days look dark and have lamps, see `lid.ts`. To compare pictures and their cost. */
   get hasGrayDays(): boolean {
     return this.grayDays;
   }
@@ -2878,15 +2877,13 @@ export class Stage {
     this.grayDays = has;
   }
 
-  private grayDays = false;
+  private grayDays = true;
   /** How much brighter than in a night lamps are drawn now, see `brighterOn`. */
   private brighter = 1;
   /** See `Town.hasNearShadows`. To compare pictures and their cost. */
   set hasNearShadows(has: boolean) {
     for (const town of this.towns) town.hasNearShadows = has;
   }
-  /** Whether clouds are bodies for an eye below them, see `shaders/cloud-body.ts`. A trial. */
-  hasCloudBodies = false;
   private isLidKnown = false;
   /** Whether a star rises and sets here, so that people light their lamps by the hour. */
   private hasEvenings = true;
@@ -3562,7 +3559,6 @@ export class Stage {
     (shared.uFreeUp!.value as Vector3).copy(air.up);
     const altitude = altitudeOf(eye, air.skipped, look, shared.uCenter!.value as Vector3);
     shared.uFar!.value = farShare(altitude, look);
-    shared.uCloudBodies!.value = this.hasCloudBodies ? 1 : 0;
     shared.uAfar!.value = afarShare(altitude);
     this.sinkAir(altitude);
     (shared.uShadeLeft!.value as Vector4).x = air.shade;

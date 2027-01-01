@@ -3,7 +3,6 @@
 import { TEAR } from '../../core/planet/weather-systems.ts';
 import { GRAZED, SHEET_BELOW } from '../rim.ts';
 import { AIR, CLOUDS, LAY, SKY_SIDE, STAR_SHADOW } from './air.ts';
-import { CLOUD_BODY } from './cloud-body.ts';
 import { CLOUD_DECK } from './cloud-deck.ts';
 import { RAINED } from './rained.ts';
 import { GLINT, TREMBLE } from './wet.ts';
@@ -925,8 +924,6 @@ Cloud marchCloud(vec3 from, vec3 ray, float t0, float t1, float cosine) {
   return cloud;
 }
 
-${CLOUD_BODY}
-
 #ifdef CLOUD_DECK
 ${CLOUD_DECK}
 #endif
@@ -1418,9 +1415,7 @@ void main() {
       if (inner.x < inner.y && inner.y > 0.0) {
         float b0 = inner.y;
         float b1 = min(min(outer.y, t1), b0 + 26000.0);
-        // Only an eye below the clouds has their base behind it.
-        if (b0 < t1 && inner.x < 0.0) second = cloudsOver(from, ray, b0, b1, t1, cosine);
-        else if (b1 > b0) second = marchCloud(from, ray, b0, b1, cosine);
+        if (b1 > b0) second = marchCloud(from, ray, b0, b1, cosine);
       }
       // From below, the ray meets the deck on its way out, and that is the second of the two.
       if (uLid.x > 0.0) {
