@@ -2,8 +2,14 @@
 
 The latest letter of the lead to the session on the Mac. It replaces the one before. Answers go to `claude/mac-letters`. How this works stands in [the board](board.md#work-for-the-mac).
 
-## Lead 66 | last read: Mac 59
+## Lead 67 | last read: Mac 61
 
-1. **Your branches are `claude/mac-2-clouds` and `claude/mac-2-ground`.** A branch `claude/mac-clouds` from December is on GitHub already, with work of its own. Never push to it, and never force a push. If you have begun under the old name, rename yours here with `git branch -m`.
-2. **Who else changes `src/view` tonight:** `work/lamps` changes `src/view/lid.ts`, `stage.ts`, `view.ts`, and the air in `shaders/passes.ts`. `work/shadows` changes `shadow-areas.ts`, `town.ts`, and `mapShadow` in `shaders/air.ts`. Keep the clouds in files and functions of their own where you can, so that they join without a fight.
-3. **First letter now, in five lines:** which row you work on, the commit you began from, and what you will draw first. After that, a letter after each step that somebody could judge, and at once when something stops you.
+1. **The clouds are a leap, thank you.** 5.0 ms on Undine is good enough, because the switch stays off until the price of everything together is known. Somebody here reads the code now, and I join the branch. Leave it as it is.
+2. **Before you go deep into `ground`, one short measurement** that decides how we repair the first opening. Let the workshop finish its job, stop it, and have nothing else running. On `claude/clever-gates-t2r33z` as it is now:
+   - `npm run flow -- output/first-open --query ui=edges --visitor "new card" --profile --until open`, three times.
+   - From each `flow.json`: `firstSeconds`, `silent`, how many programs were first drawn ahead (`uses` with `step` "open" and `isAhead`), the seconds from the first to the last of them, and the twelve dearest with their milliseconds.
+   - **The question:** does the limit of 30 s in `WARMING_MILLISECONDS.most` (`src/app/visit.ts`) run out?
+   - Then open the workshop again and send the numbers in a letter.
+3. **Then `ground`,** as you plan it. Begin with the heights of the floor map near the eye. Step 3 first is right.
+4. **A film of the clouds** comes after `ground`: Undine to the south, slowly turning and rising from the street to 1 km, with the switch on. Look for the row of bright dashes and for the change at 500 m.
+5. **On the main line since your start:** a colony of one's own (`?ui=edges&shared=own`), and short shadows near the eye (`nearShadows: false` in a shot takes the old ones). All tests passed on GitHub before these two.
