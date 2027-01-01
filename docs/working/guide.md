@@ -112,6 +112,7 @@ What follows, from 29 December on:
 
 - **One builder at a time for a row, and small.** Not a chain of designers, doubters, builders, and judges. A design stage only for rows that change rules or files that everybody reads.
 - **Nobody sleeps.** A helper starts the pictures or the tests, commits, and ends. The lead looks when they are ready and starts the next one. A written rule against calls of more than four minutes has not been enough: in the six hours after it, waiting still cost 21%. So it has to become a limit that the tools enforce.
+- **All tests run on GitHub,** after each push to the main line. Here, `tools/quiet-machine.ts` refuses to begin them while more than half of the cores are busy. On 1 January 2027 a sixth of them took 36 minutes beside other work, and 11 failed only because their time ran out.
 - **Pictures are drawn on the Mac** whenever it is awake. Here, at most three helpers draw at the same time.
 - **A fresh helper at about 160,000 tokens or after one finished step,** and a handover of at most 60 lines.
 - **Medium effort is the usual level** for building, and high for a hard design and the last look. Compare two like tasks, and write the result here.
@@ -128,7 +129,7 @@ What follows, from 29 December on:
 
 Eren allowed many helpers in parallel on 2026-12-25. What that taught us (**ours**):
 
-- **Sessions write to each other without asking.** Eren decided this on 26 December, because a question that he does not see stops both. The lead writes messages to the Mac session, and that one answers with letters on the branch `claude/mac-letters`. Every message begins with its own number and the last one read from the other side, so that a lost one is noticed.
+- **Sessions write to each other without asking.** Eren decided this on 26 December, because a question that he does not see stops both. Since 1 January 2027 both sides write letters over GitHub, because messages from the cloud no longer reach a session on his computer, and `node tools/letters.ts wait` wakes whoever gets one ([how](board.md#work-for-the-mac)). Every letter begins with its own number and the last one read from the other side, so that a lost one is noticed.
 - **Give every worktree its own cache.** Two that shared one deleted each other's results.
 - **Compile what was merged.** Two branches that each add the same structure merge without a conflict, types and lint say nothing, and the ground of every sea world is gone. (2026-12-26)
 - **Let somebody look for what is missing.** Whoever merges sees what came in, and not what stayed behind. After a gathering, one helper searches only for losses: commits without files, imports of an older version, titles of tests that are gone, and requests in handover pages that nobody answered. A second one tries to refute each find. It cost less than any of the features that it brought back. (2026-12-26)

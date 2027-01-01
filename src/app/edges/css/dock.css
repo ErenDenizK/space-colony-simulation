@@ -31,6 +31,35 @@
   background: none;
 }
 
+/* A narrow window has no room for the words of one's own colony. Its sign stays, and the worlds move
+ * closer together. With a mouse, the column of distances stands in the same row. */
+@media (width < 760px) {
+  .landing {
+    --pitch: 24px;
+    max-width: calc(100vw - var(--key) - 36px);
+  }
+
+  .fingers .landing {
+    max-width: calc(100vw - 28px);
+  }
+
+  .landing .worlds {
+    min-width: 0;
+  }
+
+  .landing .key:not(.globe-key) {
+    flex-shrink: 0;
+  }
+
+  .landing .key.own {
+    padding: 0;
+  }
+
+  .landing .key.own > span {
+    display: none;
+  }
+}
+
 /* The one under the mouse rises out of the glass, over its edge. */
 .pane.choosing {
   overflow: visible;

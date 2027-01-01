@@ -72,3 +72,12 @@ export function accountOf(
     note: note ?? null,
   };
 }
+
+/** A word about the page alone, for whoever has read the rest. */
+export const onlyNote = (note: string | null): Account => ({
+  opening: '',
+  outcome: null,
+  chain: [],
+  also: [],
+  note,
+});
