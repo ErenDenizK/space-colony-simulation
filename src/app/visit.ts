@@ -1710,6 +1710,8 @@ export class Visit {
     this.earlier = null;
     this.base = planetNamed(this.base.id) ?? this.base;
     this.seed = 1 + Math.floor(Math.random() * 1000);
+    // Whoever settles here next is another colony, and the old one may still live.
+    this.colony = { ...this.colony, name: defaultColony(this.planet, this.seed).name };
     this.face.showPlanet(INVITATION);
     this.rememberInAddress();
     this.face.showActions();
