@@ -1,1 +1,1 @@
-{"kind":"flow","walk":{"query":"ui=edges","visitor":"comes back","until":"open"},"id":"flow-mydlm19y-134"}
+{"kind":"flow","walk":{"query":"ui=edges","visitor":"new card","until":"open"},"id":"flow-mydlrd8e-42n"}
