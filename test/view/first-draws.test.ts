@@ -240,8 +240,12 @@ describe('the first draw with each program', () => {
       { material: spare, ...rest, isLater: true, isSpare: true },
       { material: later, ...rest, isLater: true },
     ];
+    let told = 0;
+    draws.onSlow = () => (told += 1);
     draws.expect(uses);
     draws.took(700);
+    draws.took(700);
+    expect(told).toBe(1);
     expect(draws.draw(5)).toBe(1);
     expect(drawn.map(({ material }) => material)).toEqual([later]);
     // The other eyes come once nothing is left, and this one never comes.

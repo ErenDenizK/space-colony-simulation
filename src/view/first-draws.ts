@@ -222,6 +222,8 @@ export class FirstDraws {
   private spared: Use[] = [];
   /** Whether this card takes long to build a program. A page that remembers it says so before the first use. */
   isSlow = false;
+  /** Called when a draw has shown that. */
+  onSlow: () => void = () => {};
   /** The program of each use, once there is one. */
   private readonly numbers = new WeakMap<Use, number>();
   /** What has been drawn already. Many materials share a program, and many worlds share all of it. */
@@ -249,6 +251,7 @@ export class FirstDraws {
     if (this.isSlow || milliseconds <= SLOW_DRAW) return;
     this.isSlow = true;
     this.take(this.cold);
+    this.onSlow();
   }
 
   private take(uses: readonly Use[]): void {

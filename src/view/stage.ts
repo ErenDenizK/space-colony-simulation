@@ -505,6 +505,10 @@ function lampStrength(room: number, windows: ObjectModel['windows']): number {
   return windows.length === 0 || windows.some((one) => one.room === room) ? 1 : PASSAGE_LAMP;
 }
 
+/** Whether a program of the ground, or what an eye has made of it, can only draw land that is seen from orbit. */
+const isFromOrbit = ({ defines }: RawShaderMaterial): boolean =>
+  (defines as Record<string, unknown> | undefined)?.ALL_AFAR !== undefined;
+
 /** Something that is drawn by itself, once. */
 const alone = (material: Material, corners: BufferGeometry, into: WebGLRenderTarget): Use => ({
   ...{ material, corners, into },
@@ -951,6 +955,7 @@ export class Stage {
       (one) => this.programs.isReady(one),
       (one) => this.programs.numberOf(one),
     );
+    this.firstDraws.onSlow = () => this.fitEyes();
     this.programs.onRefusal = (reason) => this.onRefusal(reason);
     this.prepareContext();
     this.renderer.autoClear = false;
@@ -1702,8 +1707,7 @@ export class Stage {
     this.programs.isSeen = false;
     this.programs.prepare(this.allPrograms(world));
     this.firstDraws.expect(this.firstUses(world));
-    const { first, now, later } = this.groundPrograms(world);
-    this.eyes.expect([...first, ...now, ...later, ...this.samples, this.tornSample]);
+    this.fitEyes();
     this.eyesAsked = false;
     this.eyes.isReady = (one) => this.canTake(one);
     this.eyes.programOf = (one) => this.programs.numberOf(one);
@@ -1711,6 +1715,16 @@ export class Stage {
     // An eye that is open goes over from one world to the next.
     if (this.eyes.wished) this.askForEyes(this.eyes.wished);
     if (this.isNewCard) this.askForEyes();
+  }
+
+  /** Tells the eyes what the picture is drawn with. What a slow card is spared must not keep them shut for ever. */
+  private fitEyes(): void {
+    if (!this.world) return;
+    const { first, now, later } = this.groundPrograms(this.world);
+    const grounds = [...first, ...now, ...later].filter(
+      (one) => !this.isSlowCard || !isFromOrbit(one),
+    );
+    this.eyes.expect([...grounds, ...this.samples, this.tornSample]);
   }
 
   /**
@@ -1842,7 +1856,15 @@ export class Stage {
       for (const material of inside) {
         const isThing = material.vertexShader.includes('in vec4 trait;');
         const corners = isThing ? copies : this.tinyGround(material);
-        uses.push({ material, corners, way: isThing ? 'many' : 'one', into: eye, isLater });
+        const isSpare = isFromOrbit(material);
+        uses.push({
+          material,
+          corners,
+          way: isThing ? 'many' : 'one',
+          into: eye,
+          isLater,
+          isSpare,
+        });
       }
       for (const material of extra.materials)
         uses.push({ material, corners: extra.corners!, way: 'many', into: eye, isLater });
@@ -1942,7 +1964,11 @@ export class Stage {
     const { pages } = this;
     const { look, pageMap, sea } = world;
     const { first, now, later } = this.groundPrograms(world);
-    const onGround = (one: RawShaderMaterial): Use => alone(one, this.tinyGround(one), scene);
+    const onGround = (one: RawShaderMaterial): Use => ({
+      ...alone(one, this.tinyGround(one), scene),
+      // Its stand-in does the same, and it would take as long again.
+      isSpare: isFromOrbit(one),
+    });
     return [
       ...first.map(onGround),
       // The first picture of all is drawn with these. Met all at once, they would stop the page for seconds.
@@ -1960,8 +1986,7 @@ export class Stage {
       ...later.map((one) => ({
         ...onGround(one),
         isLater: true,
-        // Its stand-in does the same, and it would take as long again.
-        isSpare: spare.includes(one),
+        isSpare: isFromOrbit(one) || spare.includes(one),
       })),
       // Years may pass until the first shower.
       ...(this.mayRain ? this.rainfall.uses(composed, laid, screen) : []),
@@ -2001,8 +2026,9 @@ export class Stage {
     // down, and the finer ground around the eye shares the part that takes so long. Where only other parts
     // of the planet have ice, the shore of the town has a smaller program instead, and orbit waits for its own.
     const isApart = town !== whole;
+    // From orbit, `some` does for `all`, and a slow card has only that. See `drawersOf`.
     const now = [
-      ...[own.blocks, all, this.afar.get(far)!.some, far],
+      ...[own.blocks, some, all, ...(isPaged ? [this.afar.get(far)!.some] : []), far],
       ...(sea ? [isApart ? town : shore.all, own.surf, own.openSea] : []),
       ...[close, ...(sea ? [isApart ? nearTown : nearShore, own.nearSea] : [])],
     ];
@@ -2012,7 +2038,7 @@ export class Stage {
       ...(sea
         ? [...(isApart ? [shore.all, nearShore] : [town, nearTown]), ...others]
         : [this.afar.get(own.smooth)!.all]),
-      ...[ground, some, near],
+      ...[ground, near],
       ...(sea ? [] : [...smooth(own.smooth), own.nearSmooth]),
     ];
     // Behind the still picture of the opening, there is time for little more than the longest of them.
