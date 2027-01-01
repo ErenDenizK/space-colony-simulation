@@ -1,0 +1,332 @@
+{
+ "commit": "f0d1d29da",
+ "sources": "5411f645885a",
+ "at": "2027-01-01T22:59:25.558Z",
+ "machine": "Apple M1 Pro, 10 cores",
+ "wish": {
+  "engine": "chromium",
+  "device": "laptop",
+  "query": "ui=edges",
+  "isBlind": false,
+  "visitor": "new card",
+  "profiles": false,
+  "until": "open"
+ },
+ "card": "ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Pro, Unspecified Version)",
+ "browser": "159.0.8154.113",
+ "steps": [
+  {
+   "name": "open",
+   "firstSeconds": 34.60629999999702,
+   "completeSeconds": 34.60629999999702,
+   "still": 33.5,
+   "silent": 1583.2000000029802,
+   "arrives": null,
+   "answer": null,
+   "behind": 580.2000000029802,
+   "longest": 35.29999999701977,
+   "gaps": 0,
+   "frozen": 0,
+   "stalls": 0,
+   "rate": 43.94821237684462,
+   "slow": 27.899999991059303,
+   "seconds": 1.6837999999970197,
+   "sharpness": 1.5,
+   "coarsest": 1.5,
+   "megabytes": 1.767371,
+   "requests": 17,
+   "heapMegabytes": 92.253245,
+   "cardMegabytes": 571.6682476666667
+  }
+ ],
+ "freezes": [
+  {
+   "step": "open",
+   "after": 70.70000000298023,
+   "ms": 303.59999999403954,
+   "isBehind": true,
+   "causes": [
+    {
+     "name": "script without a mark: import.then",
+     "ms": 227.30000001192093
+    },
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 76.09999999403954
+    }
+   ]
+  },
+  {
+   "step": "open",
+   "after": 374.29999999701977,
+   "ms": 75.29999999701977,
+   "isBehind": true,
+   "causes": [
+    {
+     "name": "visit.frame",
+     "ms": 35.29999999701977
+    },
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 17.099999994039536
+    },
+    {
+     "name": "script without a mark: FrameRequestCallback",
+     "ms": 14.900000005960464
+    }
+   ]
+  },
+  {
+   "step": "open",
+   "after": 449.59999999403954,
+   "ms": 401.40000000596046,
+   "isBehind": true,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 364.40000000596046
+    },
+    {
+     "name": "visit.frame",
+     "ms": 28.799999997019768
+    }
+   ]
+  },
+  {
+   "step": "open",
+   "after": 851,
+   "ms": 280.09999999403954,
+   "isBehind": true,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 236.49999998509884
+    },
+    {
+     "name": "visit.frame",
+     "ms": 32.20000001788139
+    }
+   ]
+  },
+  {
+   "step": "open",
+   "after": 1170.3999999910593,
+   "ms": 185,
+   "isBehind": true,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 183.8999999910593
+    }
+   ]
+  },
+  {
+   "step": "open",
+   "after": 1355.3999999910593,
+   "ms": 197.80000001192093,
+   "isBehind": true,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 197.30000001192093
+    }
+   ]
+  },
+  {
+   "step": "open",
+   "after": 1586.7000000029802,
+   "ms": 232.09999999403954,
+   "isBehind": true,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 231.20000000298023
+    }
+   ]
+  },
+  {
+   "step": "open",
+   "after": 1920.3999999910593,
+   "ms": 101.5,
+   "isBehind": true,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 100.3999999910593
+    }
+   ]
+  },
+  {
+   "step": "open",
+   "after": 2119.8999999910593,
+   "ms": 205.90000000596046,
+   "isBehind": true,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 204.90000000596046
+    }
+   ]
+  },
+  {
+   "step": "open",
+   "after": 5536.5,
+   "ms": 53.79999999701977,
+   "isBehind": true,
+   "causes": [
+    {
+     "name": "view.setWorld",
+     "ms": 29.399999991059303
+    },
+    {
+     "name": "view.setWorld > stage.setWorld",
+     "ms": 6.699999988079071
+    },
+    {
+     "name": "script without a mark: Worker.onmessage",
+     "ms": 4.400000035762787
+    },
+    {
+     "name": "unpack a message",
+     "ms": 3.3999999910593033
+    },
+    {
+     "name": "view.setWorld > stage.setWorld > stage.buildSpray",
+     "ms": 3
+    },
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 2.4000000059604645
+    }
+   ]
+  },
+  {
+   "step": "open",
+   "after": 8069.79999999702,
+   "ms": 98,
+   "isBehind": true,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 97.70000000298023
+    }
+   ]
+  },
+  {
+   "step": "open",
+   "after": 8203.09999999404,
+   "ms": 67,
+   "isBehind": true,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 66.59999999403954
+    }
+   ]
+  },
+  {
+   "step": "open",
+   "after": 8270.09999999404,
+   "ms": 580.2000000029802,
+   "isBehind": true,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 580.1000000089407
+    }
+   ]
+  },
+  {
+   "step": "open",
+   "after": 8969.79999999702,
+   "ms": 57.599999994039536,
+   "isBehind": true,
+   "causes": [
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 57.19999998807907
+    }
+   ]
+  },
+  {
+   "step": "open",
+   "after": 9087,
+   "ms": 54.599999994039536,
+   "isBehind": true,
+   "causes": [
+    {
+     "name": "stage.askForEyes",
+     "ms": 42.00000001490116
+    },
+    {
+     "name": "the browser: layout, memory, or a card that is behind",
+     "ms": 11.5
+    }
+   ]
+  }
+ ],
+ "answers": [],
+ "largest": [
+  {
+   "name": "140 x 140 x 768 of 0x8058",
+   "count": 2,
+   "bytes": 120422400
+  },
+  {
+   "name": "2268 x 1290 of 0x881a",
+   "count": 5,
+   "bytes": 117028800
+  },
+  {
+   "name": "4096 x 4096 of 0x81a6",
+   "count": 1,
+   "bytes": 67108864
+  },
+  {
+   "name": "2268 x 1290 of 0x881a with 2 samples",
+   "count": 1,
+   "bytes": 46811520
+  },
+  {
+   "name": "4096 x 2048 of 0x8058",
+   "count": 1,
+   "bytes": 44739242.666666664
+  },
+  {
+   "name": "2268 x 1290 of 0x8cac with 2 samples",
+   "count": 1,
+   "bytes": 23405760
+  },
+  {
+   "name": "1134 x 645 of 0x881a",
+   "count": 4,
+   "bytes": 23405760
+  },
+  {
+   "name": "4096 x 4096 of 0x8229",
+   "count": 1,
+   "bytes": 16777216
+  },
+  {
+   "name": "1024 x 512 of 0x8814",
+   "count": 2,
+   "bytes": 16777216
+  },
+  {
+   "name": "1024 x 1024 of 0x881a",
+   "count": 2,
+   "bytes": 16777216
+  },
+  {
+   "name": "2268 x 1290 of 0x8cac",
+   "count": 1,
+   "bytes": 11702880
+  },
+  {
+   "name": "2268 x 1290 of 0x81a6",
+   "count": 1,
+   "bytes": 11702880
+  }
+ ],
+ "troubles": []
+}

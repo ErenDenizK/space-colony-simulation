@@ -1,0 +1,27 @@
+open: longest gap 35 ms
+
+f0d1d29da on ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Pro, Unspecified Version), Apple M1 Pro, 10 cores
+
+                   first s whole s   still  silent arrives  answer  behind longest    gaps  frozen  stalls    slow   per s  pixels      MB   files heap MB card MB
+open                    35      35      34    1583       -       -     580      35       0     0.0       0      28      44     1.5     1.8      17      92     572
+Times without an s are in milliseconds. A stall stands out of the pace.
+
+   580 ms  open, after 8.3 s, behind the still picture: the browser: layout, memory, or a card that is behind 580
+   401 ms  open, after 0.4 s, behind the still picture: the browser: layout, memory, or a card that is behind 364; visit.frame 29
+   304 ms  open, after 0.1 s, behind the still picture: script without a mark: import.then 227; the browser: layout, memory, or a card that is behind 76
+   280 ms  open, after 0.9 s, behind the still picture: the browser: layout, memory, or a card that is behind 236; visit.frame 32
+   232 ms  open, after 1.6 s, behind the still picture: the browser: layout, memory, or a card that is behind 231
+   206 ms  open, after 2.1 s, behind the still picture: the browser: layout, memory, or a card that is behind 205
+   198 ms  open, after 1.4 s, behind the still picture: the browser: layout, memory, or a card that is behind 197
+   185 ms  open, after 1.2 s, behind the still picture: the browser: layout, memory, or a card that is behind 184
+   102 ms  open, after 1.9 s, behind the still picture: the browser: layout, memory, or a card that is behind 100
+    98 ms  open, after 8.1 s, behind the still picture: the browser: layout, memory, or a card that is behind 98
+    75 ms  open, after 0.4 s, behind the still picture: visit.frame 35; the browser: layout, memory, or a card that is behind 17; script without a mark: FrameRequestCallback 15
+    67 ms  open, after 8.2 s, behind the still picture: the browser: layout, memory, or a card that is behind 67
+
+The slowest answers:
+
+
+The most on the card: 120 MB in 2 of 140 x 140 x 768 of 0x8058; 117 MB in 5 of 2268 x 1290 of 0x881a; 67 MB in 1 of 4096 x 4096 of 0x81a6; 47 MB in 1 of 2268 x 1290 of 0x881a with 2 samples; 45 MB in 1 of 4096 x 2048 of 0x8058; 23 MB in 1 of 2268 x 1290 of 0x8cac with 2 samples
+
+.-out/flow.json
