@@ -66,7 +66,6 @@ import {
   turnedBy,
   type Front as StormFront,
 } from '../core/planet/weather-systems.ts';
-import { showerClimate } from '../core/planet/showers.ts';
 import { RandomStream } from '../core/random.ts';
 import { AIR_TABLES, lightAtSite, lightOnClouds, sidesOf, type AirTables } from './air.ts';
 import { Eyes, type EyeName } from './eyes/eyes.ts';
@@ -86,16 +85,19 @@ import {
   brighterOn,
   dampUnder,
   deepOver,
+  drawnUnder,
   lampsByDay,
   letsBy,
   LID,
   lineAhead,
   luxOf,
+  mistGlow,
   NO_LID,
+  paneOf,
   shineOf,
   skylineOf,
   tintOf,
-  waterIn,
+  waterBehind,
   type Lid,
 } from './lid.ts';
 import { takeFirstCorner } from './first-corner.ts';
@@ -1022,7 +1024,7 @@ export class Stage {
       uPools: value<Texture | null>(null),
       uPoolArea: value(new Vector4()),
       uWindowLight: value(new Vector3()),
-      uLampSeen: value(new Vector2(1, 0)),
+      uLampSeen: value(new Vector3(1, 0, 1)),
       uLampPosition: value(new Vector4()),
       uLampMatrix: value(new Matrix4()),
       uLampShadow: value<Texture | null>(null),
@@ -2725,8 +2727,8 @@ export class Stage {
     const { world } = this;
     if (!world) return;
     this.stormFront = frontOf(parameters, facts);
-    const { liquid } = world.surface.footing;
-    this.heldWater = waterIn(liquid && showerClimate(facts, liquid));
+    this.hasEvenings = facts.star !== null && !parameters.tidallyLocked;
+    this.isLidKnown = false;
     this.weatherMap.setWorld(world.clouds, facts, world.look.radius);
     // Without the fog of a storm, its cloud is dust, and that only sparks.
     this.lightning = new LightningSky(facts, this.mayRain ? world.surface.footing.liquid : null);
@@ -2865,15 +2867,26 @@ export class Stage {
 
   /** The deck of a gray day over the town, and how far its lamps burn. See `measureLid`. */
   private lid: Lid = NO_LID;
-  /** Whether dark days look dark and have lamps, see `lid.ts`. Without it, every picture is as before. */
-  hasGrayDays = false;
+  /** Whether dark days look dark and have lamps, see `lid.ts`. To compare pictures and their cost. */
+  get hasGrayDays(): boolean {
+    return this.grayDays;
+  }
+
+  set hasGrayDays(has: boolean) {
+    if (has !== this.grayDays) this.isLidKnown = false;
+    this.grayDays = has;
+  }
+
+  private grayDays = true;
+  /** How much brighter than in a night lamps are drawn now, see `brighterOn`. */
+  private brighter = 1;
   /** See `Town.hasNearShadows`. To compare pictures and their cost. */
   set hasNearShadows(has: boolean) {
     for (const town of this.towns) town.hasNearShadows = has;
   }
   private isLidKnown = false;
-  /** Millimeters of water in such a deck here. */
-  private heldWater = 0;
+  /** Whether a star rises and sets here, so that people light their lamps by the hour. */
+  private hasEvenings = true;
 
   /**
    * How far people have switched on their lamps by day, from 0 to 1, for the clouds and the star that the
@@ -2884,11 +2897,13 @@ export class Stage {
     return this.lid.lamps;
   }
 
-  /** What tools tell about it: depth of the deck, how far a star shines in beneath it, lux, and lamps. */
+  /** What tools tell: depth of the deck, star beneath it, damp air, lux, lamps, and how much brighter they are. */
   get darkness(): number[] {
     this.measureLid();
     const { deep, beneath, damp, lux, lamps } = this.lid;
-    return [deep, beneath, damp, lux, lamps].map((value) => Math.round(value * 100) / 100);
+    return [deep, beneath, damp, lux, lamps, this.brighter].map(
+      (value) => Math.round(value * 100) / 100,
+    );
   }
 
   /** Looks up once for each picture, because the map of the weather has to be asked at some forty places. */
@@ -2897,7 +2912,11 @@ export class Stage {
     this.isLidKnown = true;
     const { look, clouds, surface } = this.world;
     this.lid = NO_LID;
-    if (!this.hasGrayDays || !look.star) return;
+    if (!this.hasGrayDays) return;
+    if (!look.star) {
+      this.lid = { ...NO_LID, lux: 0, lamps: lampsByDay(0, 0, false) };
+      return;
+    }
     const { tables } = this.airOver(this.town);
     const sine = this.starDirection.y;
     const storm = this.stormOver(this.town);
@@ -2921,9 +2940,9 @@ export class Stage {
       hides: deep * (1 - bare),
       beneath,
       damp: deep > 0 ? dampUnder(this.skyRank(), look) : 0,
-      tint: tintOf(liquid ?? 'water', this.heldWater, look.ground, 1 - beneath),
+      tint: tintOf(liquid ?? 'water', waterBehind(letsBy(1)), look.ground, 1 - beneath),
       lux,
-      lamps: lampsByDay(lux, sine),
+      lamps: lampsByDay(lux, sine, this.hasEvenings),
     };
   }
 
@@ -3467,20 +3486,26 @@ export class Stage {
         );
     (this.shared.uNight!.value as Vector3).copy(vector(nightly, glow * gain));
     this.shareNight(Math.PI * level * gain);
+    const lampLight = 0.0073 * Math.pow(open, 0.9) * lerp(1, 1.5, height);
+    // The eye settles for walls and slopes as well. This is what level ground gets, as the picture draws it.
+    const { sky } = lightAtSite(look, this.world!.air, look.floatHeight, sine);
+    const lets = letsBy(this.lid.deep);
+    const under = share * drawnUnder(look, sky, this.lightOnGround(), lets) + night;
+    const day = lerp(total, under, this.lid.deep);
+    this.brighter = lerp(
+      1,
+      brighterOn(this.lid, day, luminance(WARM) * lampLight),
+      1 - aboveClouds,
+    );
     (this.shared.uWindowLight!.value as Vector3).copy(
-      vector(
-        this.lampsSeen(),
-        0.0073 *
-          Math.pow(open, 0.9) *
-          lerp(1, 1.5, height) *
-          lerp(1, brighterOn(this.lid), 1 - aboveClouds),
-      ),
+      vector(this.lampsSeen(), lampLight * this.brighter),
     );
     // Contrast beyond that of clear air is for the land. A lamp of this strength stays as it is.
     const lampShown = luminance(WARM) * 0.0073 * Math.pow(open, 0.9) * exposure;
-    (this.shared.uLampSeen!.value as Vector2).set(
+    (this.shared.uLampSeen!.value as Vector3).set(
       (develop.uPivot!.value as number) / lampShown,
       Math.max(0, 1 - CLEAR_CONTRAST / contrast) * (1 - toDay) * (1 - height),
+      paneOf(this.brighter),
     );
     this.shared.uGlowBoost!.value = lerp(1.5, 150, height);
     if (star) {
@@ -3887,7 +3912,11 @@ export class Stage {
     if (lid.deep <= 0) return;
     (shared.uLidSky!.value as Vector3).copy(this.skyNow(1, [1, 1, 1]));
     (shared.uLidTint!.value as Vector3).set(...lid.tint);
-    (shared.uLidMist!.value as Vector3).set(this.mistBelow(1), LID.mist.lies, LID.mist.pale);
+    (shared.uLidMist!.value as Vector3).set(
+      this.mistBelow(1),
+      LID.mist.lies,
+      mistGlow(this.world!.look.ground),
+    );
   }
 
   /** Tells the shaders around which stones the surf foams. */

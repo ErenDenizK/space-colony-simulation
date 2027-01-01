@@ -183,11 +183,11 @@ export function windowLights(inputs: LightInputs): Float32Array {
 
   const power = signs.power(day);
   const lit = signs.lit(day);
-  // By day, doors need more light than by night to be seen, and each home leaves a lamp in its front room for
-  // whoever is out (chosen by eye).
+  // On a dark day, each home turns the lamps at its door up to twice what they give by night, and leaves one in
+  // its front room for whoever is out (chosen by eye).
   const gloom = atWork(clock) ? (inputs.gloom ?? 0) : 0;
   // The homes come last. First they go without the lamps at their doors.
-  const entrance = (0.7 + 2.8 * gloom) * smoothstep(ENTRANCES_OFF, 1, power.lifeSupport);
+  const entrance = (0.7 + 0.7 * gloom) * smoothstep(ENTRANCES_OFF, 1, power.lifeSupport);
   const rooms = 0.45 + 0.55 * Math.min(1, power.lifeSupport / ENTRANCES_OFF);
 
   for (const stay of stays) {
