@@ -100,6 +100,7 @@ import {
   waterBehind,
   type Lid,
 } from './lid.ts';
+import type { Bent } from './grains.ts';
 import { takeFirstCorner } from './first-corner.ts';
 import { CloudShade } from './cloud-shade.ts';
 import { Gathering, type Passerby } from './gathering.ts';
@@ -420,6 +421,8 @@ const STORM_DIMMING = 0.42;
  */
 const RAIN_DIMMING = 0.34;
 const RAIN_CONTRAST = 0.2;
+/** Haze without grains. */
+const NOT_BENT: Bent = { forward: [0, 0, 0], share: 0 };
 /** Share of the light of a usual cloud that the far deeper one of a storm lets through (estimate). */
 const STORM_LETS = 0.36;
 /** Lightning that the picture can hold at once. As `FLASHES` in the pass that draws the air. */
@@ -989,6 +992,7 @@ export class Stage {
       uHaze: value(new Vector3()),
       uHazeAlbedo: value(new Vector3()),
       uHazeForward: value(new Vector3()),
+      uHazeBent: value(new Vector4()),
       uStarDirection: value(this.starDirection),
       uStarLight: value(new Vector3()),
       uNight: value(new Vector3()),
@@ -3792,6 +3796,8 @@ export class Stage {
     this.shared.uClearShare!.value = clearShare(haze.extinction[1] / Math.max(calm, 1e-12));
     (this.shared.uHazeAlbedo!.value as Vector3).copy(vector(haze.albedo));
     (this.shared.uHazeForward!.value as Vector3).copy(vector(haze.forward));
+    const { forward, share } = haze.bent ?? NOT_BENT;
+    (this.shared.uHazeBent!.value as Vector4).set(...forward, share);
   }
 
   /**

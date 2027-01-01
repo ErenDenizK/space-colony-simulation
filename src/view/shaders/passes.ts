@@ -2,7 +2,7 @@
 
 import { TEAR } from '../../core/planet/weather-systems.ts';
 import { GRAZED, SHEET_BELOW } from '../rim.ts';
-import { AIR, CLOUDS, LAY, SKY_SIDE, STAR_SHADOW } from './air.ts';
+import { AIR, CLOUDS, HAZE, LAY, SKY_SIDE, STAR_SHADOW } from './air.ts';
 import { CLOUD_DECK } from './cloud-deck.ts';
 import { RAINED } from './rained.ts';
 import { GLINT, TREMBLE } from './wet.ts';
@@ -96,6 +96,7 @@ export const AIR_FRAGMENT = /* glsl */ `
 precision highp float;
 precision highp sampler2DShadow;
 ${AIR}
+${HAZE}
 ${CLOUDS}
 ${SKY_SIDE}
 ${RAY}
@@ -1620,7 +1621,7 @@ void main() {
     vec3 many = scatteredAt(height, sine, bright) * filtered * dims;
     many = mix(many, vec3(dot(many, vec3(0.33, 0.45, 0.22))), 0.8 * grays);
     // What haze throws straight on is neither scattered nor lost.
-    vec3 straight = dust * 0.75 * uHazeForward;
+    vec3 straight = dust * hazeStraight();
     vec3 source = uStarLight * (direct * (gas * phaseGas + dust * phaseHaze)
       + many * (1.0 - roofs) * (1.0 - shut) * (gas + dust - straight) / max(lost - straight, vec3(1e-12)) * lost);
     source += underDeck * roofs * (1.0 - shut) * (gas + dust);

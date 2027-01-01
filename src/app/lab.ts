@@ -51,6 +51,8 @@ interface LabRequest {
   crew?: number;
   /** How far the tide has fallen, from 0 to 1. Left out, the sea has no bed. A trial. */
   fallen?: number;
+  /** Fine dust bends blue light toward the eye, so a low star shines blue behind it. A trial. */
+  blueEvenings?: boolean;
   quality?: Quality['name'];
   /** Whether the skin of the land is kept in pages, which is usual, or worked out for each pixel. */
   land?: 'pages' | 'pixels';
@@ -297,7 +299,10 @@ export const lab = {
     const world = buildWorld(
       planet,
       quality.terrainSegments,
-      request.fallen === undefined ? {} : { tide: { fallen: request.fallen } },
+      {
+        ...(request.fallen !== undefined && { tide: { fallen: request.fallen } }),
+        trials: { blueEvenings: request.blueEvenings ?? false },
+      },
     );
     const t1 = performance.now();
     const changes = request.crew === undefined ? {} : { crew: request.crew };
