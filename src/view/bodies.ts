@@ -61,6 +61,8 @@ export interface BodySight {
   rotation: Matrix4;
   /** The star that lights everything, from the center of the settled world. Null without one. */
   star: Vector3 | null;
+  /** How many times as bright the disc of a star is drawn. It stays far brighter than the glow around it. */
+  blazes: number;
 }
 
 /** Most bodies in one sky: a star, a giant, home, a ship, this world, and seven neighbors. */
@@ -154,7 +156,7 @@ export class Bodies {
       const surface = Math.max(held(white * top) * lit * spread, among) / Math.max(top, 1e-6);
       // Where the whole system is in view, planets are signs for themselves, and easy to see.
       const level = lerp(surface, Math.max(held(white * top), 0.55) / top, outside);
-      const unit = kind === 'star' ? light : (white * eased) / exposure;
+      const unit = kind === 'star' ? light * sight.blazes : (white * eased) / exposure;
       const set = (name: string, x: number, y: number, z: number, w: number): void => {
         this.values[name]!.setXYZW(i, x, y, z, w);
       };
