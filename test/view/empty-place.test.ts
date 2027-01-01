@@ -21,13 +21,14 @@ import { apartBy, bondsOn } from '../../src/view/stance.ts';
 import { Traffic, type Outsider } from '../../src/view/traffic.ts';
 import type { Stand } from '../../src/view/walk.ts';
 import { statusAt } from '../../src/view/windows.ts';
+import { storedTown } from './stored.ts';
 
 const flat = (): number => 0;
 const level = (): { y: number; steep: boolean } => ({ y: 0, steep: false });
 
 function townOf(world: string, seed: number, years: number, kind: 'lanes' | 'sea', wet: number) {
   const planet = findPreset(world);
-  const { state } = runColony(createExperiment(planet, seed, {}, years));
+  const state = storedTown(world, seed, years);
   const { dayHours } = derivePlanet(planet.parameters).site;
   const stones = stonesOf(state);
   const plan =

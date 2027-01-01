@@ -13,7 +13,6 @@ import { RandomStream } from '../core/random.ts';
 import { Noise } from './noise.ts';
 import { objectModel } from './objects/catalog.ts';
 import { BOULDER_VARIANTS, restOn } from './objects/rock-form.ts';
-import { TRIAL } from './shaders/standing.ts';
 import type { FallenBlock } from './scree.ts';
 import type { Placement } from './settlement.ts';
 import type { Stretch } from './ways.ts';
@@ -55,15 +54,6 @@ const TIERS = [
 ] as const;
 /** Pieces of the plates that look out of the ground lie beside them, flat, in cells of this many meters. */
 const SLABS = { tier: 9, cell: 1.9, reach: 125, from: 0.7, to: 3 } as const;
-/**
- * Stones of a hand's width and less. Only `standing.ts` asks for them: without it, the map of the floor draws
- * them. They end where the eye can no longer tell them from a spot.
- */
-const PEBBLES = { tier: 10, cell: 0.34, reach: 17, from: 0.055, to: 0.2, patchy: 0.5 } as const;
-/** A small stone lies on firm ground more than in it. Deeper, and little more than its shade would show. */
-const PEBBLES_SUNK = [-0.16, 0.06] as const;
-/** Loose sand holds it. */
-const PEBBLES_SUNK_IN_SAND = [-0.04, 0.2] as const;
 /** How high they are against a round stone, and how far they lean, in radians. */
 const SLAB_FLAT = [0.28, 0.52] as const;
 const SLAB_LEANS = 0.16;
@@ -113,8 +103,8 @@ export interface StonyGround {
 const buriedShare = ({ windReach, loose, wet }: Footing): number =>
   0.95 * smoothstep(0.4, 0.48, windReach) * smoothstep(0.5, 0.9, loose) * (1 - wet);
 
-/** Share of the cells that hold a stone where many lie, or one of `PEBBLES`. */
-function stoniness({ wet, frozen, windReach, loose, snow }: Footing, isSmall = false): number {
+/** Share of the cells that hold a stone where many lie. */
+function stoniness({ wet, frozen, windReach, loose, snow }: Footing): number {
   // Where no wind blows, rock lies below the dust that impacts have made of it. Sand that moves
   // covers stones, and so does snow. Rivers grind them small.
   const moved = smoothstep(0.7, 2.2, windReach) * loose * (1 - wet);
@@ -123,7 +113,7 @@ function stoniness({ wet, frozen, windReach, loose, snow }: Footing, isSmall = f
     lerp(0.6, 0.85, Math.max(wet, frozen)) *
     (windReach === 0 ? 0.6 : 1) *
     lerp(1, 0.4, moved) *
-    (isSmall ? 1 : lerp(1, 0.5, worn)) *
+    lerp(1, 0.5, worn) *
     lerp(1, 0.15, snow)
   );
 }
@@ -189,10 +179,7 @@ const noted = (lots: Lots, x: number, z: number): readonly Circle[] =>
 const FORGETS_EVERY = 12;
 
 /** Stones of one size: what `TIERS` and `SLABS` say about where they lie. */
-type Layer = Pick<(typeof TIERS)[number] | typeof SLABS | typeof PEBBLES, 'cell' | 'reach'>;
-
-/** The sizes of round stones. Behind the three that are always there come those of `PEBBLES`. */
-const sizesOf = (tier: number): (typeof TIERS)[number] | typeof PEBBLES => TIERS[tier] ?? PEBBLES;
+type Layer = Pick<(typeof TIERS)[number] | typeof SLABS, 'cell' | 'reach'>;
 
 /** The squares of a layer that touch the circle around an eye, as their row and column. */
 function* tilesWithin({ cell, reach }: Layer, x: number, z: number): Generator<[number, number]> {
@@ -211,10 +198,7 @@ export class NearStones {
   private readonly ground: StonyGround;
   private readonly fields: Noise;
   private readonly many: number;
-  /** The same for small stones, which rivers leave where they grind large ones away. */
-  private readonly manySmall: number;
   private readonly stray: number;
-  private readonly smallSunk: readonly [number, number];
   private readonly slabs: number;
   private readonly layers: readonly Layer[];
   /** What lies in the squares that the eye has come close to, for each layer. */
@@ -240,14 +224,9 @@ export class NearStones {
     this.ground = ground;
     this.fields = new Noise(ground.key, 'stones');
     this.many = stoniness(ground.footing);
-    this.manySmall = stoniness(ground.footing, true);
     this.stray = strayStones(ground.footing);
-    const inSand = smoothstep(0.3, 0.7, ground.footing.loose) * (1 - ground.footing.wet);
-    this.smallSunk = [0, 1].map((i) =>
-      lerp(PEBBLES_SUNK[i]!, PEBBLES_SUNK_IN_SAND[i]!, inSand),
-    ) as [number, number];
     this.slabs = ground.outcrop ? looseSlabs(ground.footing) : 0;
-    this.layers = [...TIERS, PEBBLES, ...(this.slabs > 0 ? [SLABS] : [])];
+    this.layers = this.slabs > 0 ? [...TIERS, SLABS] : TIERS;
     this.carries = smoothstep(0.2, 1, ground.footing.windReach);
     this.forgetAll();
     for (const { x, z, size } of ground.blocks)
@@ -298,15 +277,13 @@ export class NearStones {
    */
   *gather(x: number, z: number): Generator<void> {
     let made = 0;
-    for (const [tier, layer] of this.layers.entries()) {
-      if (layer === PEBBLES && !TRIAL.isStanding) continue;
+    for (const [tier, layer] of this.layers.entries())
       for (const [a, b] of tilesWithin(layer, x, z)) {
         if (this.lying[tier]!.has(tileKey(a, b))) continue;
         this.tileAt(tier, a, b);
         made += 1;
         if (made % TILES_AT_ONCE === 0) yield;
       }
-    }
     for (const block of this.blocksNear(x, z)) this.bodyOf(block);
   }
 
@@ -326,7 +303,7 @@ export class NearStones {
     const x = Math.round(eyeX / STEP) * STEP;
     const z = Math.round(eyeZ / STEP) * STEP;
     const isLow = high < BELOW;
-    const place = isLow ? `${x} ${z} ${TRIAL.isStanding}` : 'high';
+    const place = isLow ? `${x} ${z}` : 'high';
     const [from, to] = this.holds;
     const steps = (row: number): number =>
       Math.round(CLEARING_STEPS * Math.min(risen(row) / CLEARED_AT, 1));
@@ -343,7 +320,6 @@ export class NearStones {
     this.forgetFar(x, z);
     const stones = this.blocksNear(x, z).map((block) => this.bodyOf(block));
     this.layers.forEach((layer, tier) => {
-      if (layer === PEBBLES && !TRIAL.isStanding) return;
       const { reach } = layer;
       for (const [a, b] of tilesWithin(layer, x, z))
         for (const stone of this.tileAt(tier, a, b).stones) {
@@ -357,8 +333,7 @@ export class NearStones {
             this.rooms.set(row, step);
             scale *= 1 - step / CLEARING_STEPS;
           }
-          if (scale > (layer === PEBBLES ? 0.02 : 0.05))
-            stones.push(scale === stone.scale ? stone : { ...stone, scale });
+          if (scale > 0.05) stones.push(scale === stone.scale ? stone : { ...stone, scale });
         }
     });
     return { x, z, within: BODIES_WITHIN, stones };
@@ -424,7 +399,7 @@ export class NearStones {
     const cells: (NearStone | null)[] = [];
     for (let i = a * TILE; i < (a + 1) * TILE; i += 1)
       for (let k = b * TILE; k < (b + 1) * TILE; k += 1)
-        cells.push(tier <= TIERS.length ? this.stoneAt(tier, i, k) : this.slabAt(i, k));
+        cells.push(tier < TIERS.length ? this.stoneAt(tier, i, k) : this.slabAt(i, k));
     const tile = { cells, stones: cells.filter((stone) => stone !== null) };
     tiles.set(key, tile);
     return tile;
@@ -454,23 +429,7 @@ export class NearStones {
     const land = this.fields.value(x / 31, 0.5, z / 31);
     const patch = this.fields.value(x / 8, 7.5, z / 8);
     const stray = this.stray * smoothstep(-0.55, 0.25, land);
-    let most = sizesOf(tier).patchy * Math.max(stray, smoothstep(0.2, 0.6, land + 0.7 * patch));
-    if (tier === TIERS.length && this.ground.outcrop) {
-      // Crumbs lie all around a place where rock looks out of the ground. The same as in `middleOf`.
-      const thin = this.ground.outcrop(x, z);
-      const near = smoothstep(-0.42, -0.02, thin) * smoothstep(0.42, 0.05, thin);
-      most = Math.max(most, 0.6 * near * smoothstep(-0.5, 0.3, patch));
-    }
-    // A few lie nearly everywhere, and more in loose groups. Only what moves much sand or snow hides them, and
-    // `stoniness` knows that.
-    if (tier === TIERS.length) {
-      const even = 0.2 * (1 - 0.8 * Math.min(this.stray, 1));
-      most = Math.max(
-        even,
-        most * smoothstep(-0.35, 0.35, patch),
-        0.75 * smoothstep(0, 0.6, patch + 0.4 * land),
-      );
-    }
+    let most = TIERS[tier]!.patchy * Math.max(stray, smoothstep(0.2, 0.6, land + 0.7 * patch));
     for (const lots of [this.fallenRock, this.standingRock])
       for (const rock of noted(lots, x, z)) most = Math.max(most, this.brokenOff(rock, x, z));
     if (tier > 0) {
@@ -490,9 +449,8 @@ export class NearStones {
   }
 
   private stoneAt(tier: number, i: number, k: number): NearStone | null {
-    const { ground } = this;
-    const many = tier === TIERS.length ? this.manySmall : this.many;
-    const { cell, from, to } = sizesOf(tier);
+    const { ground, many } = this;
+    const { cell, from, to } = TIERS[tier]!;
     const random = new RandomStream(ground.key, 'near stone', tier, i, k);
     const luck = random.uniform();
     if (luck > many) return null;
@@ -516,7 +474,7 @@ export class NearStones {
     const lies = restOn(
       [(ground.heightAt(x + e, z) - y) / e, (ground.heightAt(x, z + e) - y) / e],
       random,
-      tier === TIERS.length ? this.smallSunk : SUNK,
+      SUNK,
     );
     if (!lies) return null;
     const { deep, heading, roll } = lies;
