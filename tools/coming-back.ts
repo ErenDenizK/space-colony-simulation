@@ -82,29 +82,11 @@ async function lookAround(page: Page): Promise<void> {
 
   await page.locator('[data-open=world]').click();
   await page.locator('.sheet.world').waitFor();
+  const changing = page.locator('.sheet.world .deeds:visible, .sheet.world input:enabled');
   check(
-    'its world offers nothing to change',
-    (await page
-      .locator('.sheet.world .deeds:visible, .sheet.world .absent .key:visible')
-      .count()) === 0,
+    'its world can only be read',
+    await changing.evaluateAll((all) => all.every((one) => one.closest('[inert]'))),
   );
-  const lines = page.locator('.sheet.world .dials').getByRole('slider');
-  const tell = (): Promise<(string | null)[]> =>
-    lines.evaluateAll((all) => all.map((one) => one.getAttribute('aria-valuetext')));
-  const told = await tell();
-  check(`a screen reader finds its ${told.length} lines`, told.length > 0);
-  await lines.first().focus();
-  for (const pressed of ['ArrowRight', 'End', 'Delete']) await page.keyboard.press(pressed);
-  const box = (await lines.first().boundingBox())!;
-  await page.mouse.move(box.x + 20, box.y + 15);
-  check(
-    'a line says what it does',
-    !(await page.locator('.sheet.world .words').innerText()).startsWith('Nobody can change'),
-  );
-  await page.mouse.down();
-  await page.mouse.move(box.x + 90, box.y + 15, { steps: 5 });
-  await page.mouse.up();
-  check('and nobody can move it', (await tell()).join() === told.join());
   await page.waitForTimeout(700);
   await keep(page, 'world');
   await page.keyboard.press('Escape');

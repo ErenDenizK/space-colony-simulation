@@ -130,16 +130,6 @@ export async function tipOf(folder: string, branch: string): Promise<string | nu
   return sha;
 }
 
-/**
- * Throws unless commits are made under an address that belongs to nobody, since everybody can read it. Whoever
- * sends a job asks this first: taken for a lost connection, it once kept every job from the workshop for hours.
- */
-export function signsSafely(folder: string): void {
-  const who = local(folder, ['var', 'GIT_AUTHOR_IDENT']);
-  if (!/@users\.noreply\.github\.com>|<noreply@anthropic\.com>/.test(who))
-    throw new Error('Commits here need a noreply address: git config user.email');
-}
-
 /** Adds a commit to the end of a branch on the server. */
 export async function append(
   folder: string,
@@ -147,7 +137,9 @@ export async function append(
   tree: string,
   message: string,
 ): Promise<string> {
-  signsSafely(folder);
+  // Everybody can read who made a commit.
+  if (!/@users\.noreply\.github\.com>|<noreply@anthropic\.com>/.test(local(folder, ['var', 'GIT_AUTHOR_IDENT'])))
+    throw new Error('Commits here need a noreply address of GitHub: git config user.email');
   for (let i = 1; ; i += 1) {
     const tip = await tipOf(folder, branch);
     const parent = tip === null ? [] : ['-p', tip];
