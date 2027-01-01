@@ -6,7 +6,7 @@
 
 import { make } from '../dom.ts';
 import { ownStore } from '../own.ts';
-import { lastSeenWords } from '../visit-words.ts';
+import { endedWords, lastSeenWords } from '../visit-words.ts';
 import type { Visit } from '../visit.ts';
 import { heldKey } from './held-key.ts';
 import { key } from './parts.ts';
@@ -14,6 +14,7 @@ import { key } from './parts.ts';
 const WHAT =
   'People land here now and live by the real calendar. One day for you is half a year for them, also while this page is closed. You can watch, and nobody can change what happens.';
 const ONLY_ONE = 'Only one can live at a time. This one would be gone for good.';
+const ONLY_ONE_KEPT = 'Only one can be kept at a time. This one would be gone for good.';
 const REFUSED = 'This browser keeps nothing, so no colony could live on in it.';
 const HOPELESS = 'Nobody can settle on this planet.';
 
@@ -50,9 +51,12 @@ export function ownTray(visit: Visit, close: () => void): HTMLElement {
   }
   const { planet, colony } = plan.experiment;
   const seen = store.lastSeen(plan);
+  // Only what a visit has found out already. Whatever came later is told when one goes there.
+  const ended = store.label(plan)?.ended ?? null;
   node.append(
     make('b', { text: `${colony.name} on ${planet.name.replace(/^The /, 'the ')}` }),
     make('p', { text: lastSeenWords(plan, seen?.day ?? 0, Date.now()) }),
+    ...(ended === null ? [] : [make('p', { class: 'ended', text: endedWords(ended) })]),
     make(
       'div',
       { class: 'deeds' },
@@ -67,7 +71,7 @@ export function ownTray(visit: Visit, close: () => void): HTMLElement {
   );
   if (visit.isHopeless) return node;
   node.append(
-    make('p', { class: 'quiet instead', text: ONLY_ONE }),
+    make('p', { class: 'quiet instead', text: ended === null ? ONLY_ONE : ONLY_ONE_KEPT }),
     make(
       'div',
       { class: 'deeds' },
