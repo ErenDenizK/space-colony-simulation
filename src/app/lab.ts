@@ -102,6 +102,8 @@ export interface LabShot {
   scale?: number;
   /** Lamps burn on a dull day, and a closed deck of clouds is a dark lid. Without it, the picture as before. */
   grayDay?: boolean;
+  /** Without it, the finest map of shadows lies where it did before it reached toward the eye. */
+  nearShadows?: boolean;
   /** Rain that falls, or that has fallen. A trial. */
   rain?: RainMoment;
   /** Seconds that everything has been moving: the sea, people, doors, and rotors. */
@@ -480,6 +482,7 @@ export const lab = {
     const gone = (shot.blown ?? 0) * 3600 * wind.windMetersPerSecond;
     const hand_ = view as unknown as { drift: Vector3 };
     hand_.drift.set(-Math.sin(wind.wind) * gone, 0, -Math.cos(wind.wind) * gone);
+    view.stage.hasNearShadows = shot.nearShadows ?? true;
     if (shot.storm !== undefined) view.stage.setStorm(view.stage.town, shot.storm);
     const { liquid } = wind.footing;
     // Long enough for the picture to have gone over from the weather of the one before.

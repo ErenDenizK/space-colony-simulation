@@ -22,7 +22,7 @@ The measure for the picture: "Her açıdan, her uzaklıktan, her mesafeden her �
 | Session | Branch | Owns | Now |
 |---|---|---|---|
 | Lead | `claude/clever-gates-t2r33z` | Everything but the files below | Works through [the roadmap](../plan.md#now) from the top |
-| Mac | `claude/mac` | `tools/film.ts`, `docs/look/film/`, and light, clouds, air, and exposure in `src/view`. | [Work for the Mac](#work-for-the-mac) |
+| Mac | `claude/mac-2-<row>` | `tools/film.ts`, `docs/look/film/`, and light, clouds, air, and exposure in `src/view`. | [Work for the Mac](#work-for-the-mac) |
 
 The objects, interface, and eyes sessions have ended. All of their work is merged: `claude/youthful-sagan-fspb3n` up to `6e3d56d`, `claude/interface` up to `a1d2a9a`, and `claude/eyes` up to `0708f8a`. What was left on branches that nobody could merge is listed in [kept work](kept-work.md).
 
@@ -46,7 +46,25 @@ This is row R1 of [the roadmap](../plan.md#now). One weather, the shore, people 
 
 ## Work for the Mac
 
-The Mac session has a graphics card, and the lead has none. It watches the branch of the lead, reads this list after every push, works from the top, and sends its answers as messages. Each entry has a number that never changes. What is finished is taken out by the lead.
+The Mac has a graphics card, and the lead has none. So it is a leg of its own for pictures: one session there builds what has to be drawn to be judged, and the workshop beside it draws for the lead. Each entry below has a number that never changes. What is finished is taken out by the lead.
+
+**How the Mac session works**
+
+1. Fetch `claude/clever-gates-t2r33z` by name, read `CLAUDE.md`, and take the first row of the list below that nobody has finished. Its branch is `claude/mac-2-<row>`, grown from the main line. Older branches have names without the 2, such as `claude/mac-clouds`, and stay as they are.
+2. Keep `node tools/workshop.ts serve 1 2` running in the background, so that the lead can draw too. Draw your own pictures as ever.
+3. Commit small steps and push only that branch. Never merge, and never touch the branch of the lead. Never commit a picture: name its place in the letter.
+4. **Nobody works without knowing of the other.** Keep `node tools/letters.ts wait lead` running in the background. It ends when a [letter of the lead](to-the-mac.md) comes, which wakes you: read it, act on it, and start it again. Your own letters go to `claude/mac-letters` as `letter.md`, one commit each, numbered, with the number of the last one that you read, in at most 40 lines. Write one when you begin a row, after each step that somebody could judge, and at once when stuck. The lead listens in the same way. After a row, fetch this list again and take the next one. End when it is empty.
+5. Eren speaks with the lead. A question goes into the letter, and the work goes on with the best guess.
+
+**In this order, since 1 January 2027**
+
+| | Row | What should be better in the end | Where to begin, and when to stop |
+|---|---|---|---|
+| 1 | `clouds`, R7 | Clouds have a body: a lit side, a dark side, an underside that answers to the light below it. Undine at sunset, Maren at noon, and one world by lot, each beside the picture of today, from the street and from space | The paused sketch `61b3a3787` under `claude/backup`, and what `docs/look/light.md` says about clouds. A rough sketch behind a switch, for every world by its own numbers. Stop if it costs more than 5 ms at 1440 x 900, or if no pair differs at first sight |
+| 2 | `ground`, R50 | The ground near the eye has depth: stones and edges stand up and throw shade. The same three worlds, in the street and from the hill | The sketch `92b6d754d` under `claude/backup`, and [the design](../look/depth-and-distance.md). The same limits |
+| 3 | `walk`, R3 | Numbers for the first build, with nothing else running: stop the workshop, then make, gate, and walk as in [builds](builds.md) | Begin only when a letter or this row names the frozen commit. None is named yet |
+
+**Older entries**
 
 - **C16. The planet from space.** Steps 1 to 3 of [the design](../look/planet-from-space.md) are merged, with three repairs ([before left, after right](../look/planet-weak-points.jpg)). Land with reasons (step 6) and thin air at the rim (step 5) are merged as well: of 22 pairs, a judge who did not know the sides found 20 better and 1 worse, by a little ([before left, after right](../look/land-and-rim.jpg)). Weak still: the horizon of ice on r14 is sharp from 5 km, the air of Titan swells fast on the way down, coasts on TRAPPIST-1e and r18 look cut, arms of lava on r29 look like insects from orbit, the globe in the interface has the wide rim of before, and by night the eye opens for the old tone of the land (`landShare` in `stage.ts`, where `world.tones.mean` is what it sees from orbit now). One storm arm on r14 is solid, and on the wide shallows of TRAPPIST-1e the foam lies in slanted steps. The comb of white stripes at coasts is gone ([before left, after right](../look/surf-from-above.jpg)), and whitecaps no longer look like cut confetti ([the same](../look/whitecaps-in-a-storm.jpg)). Lines of old foam no longer read as rain ([the same](../look/foam-lines.jpg)). Clouds from 2 to 4 km up are heaps now instead of shapes cut out of a board ([before left, after right](../look/clouds-from-above.jpg)): a judge who did not know the sides found the new one better in 11 of 12 pairs, and one was a tie. That costs 4 to 7 ms, only while the eye is above the clouds and below the light from orbit. Tried on 28 December and refused: thin slices show in clouds between 5 and 1 km. The repair that looks right costs 3.3 to 4.3 ms, and the limit was 1. A cheaper one cuts pieces off a cloud while the eye comes closer. Only a better quality for still pictures would change the answer ([log](log.md)). Left there: some far clouds with a straight side, a few dark holes, crumbs along the coast of TRAPPIST-1e, and clouds that are flat inside by night. The first state ([before left, after right](../look/planet-steps-1-to-3.jpg)). Of 23 blind pairs, two readers both prefer the new one in 17 and the old one in 2.
   - Closed skies no longer crumble, and the arms of storms no longer carry ribs (`7c9a56f5`). Against the older state, two new readers chose the new one in 12 of 12 pairs. Maren is as good as it was. Two skies look a little too smooth now: r244, and r18 from 60 degrees south.
@@ -310,7 +328,7 @@ Some pages were written for a stage that is over. Where they disagree with this 
 
 - [Batch 1](../batches/01-foundation.md), [batch 1b](../batches/01b-objects.md), and [batch 2](../batches/02-depth.md) tell the story of finished tasks. Their hours, their numbers of helpers, and "no ultracode" no longer apply. Their limits do: nothing goes to `main`, nothing is published, no money is spent, nothing personal is written down, and nobody claims what was not run.
 - The look is settled: [docs/look/choice.md](../look/choice.md) wins over [the art directions](../art-directions.md) and the three directions in [visual-direction](../visual-direction/README.md).
-- The numbers of decisions 0001 to 0039 and 0060 to 0062 are taken. The interface uses 0040 to 0049, the camera and the eyes use 0050 to 0059. 0063 to 0085 and 0087 are taken as well. `work/places` gets 0086. 0088 and 0089 are taken. The next free one is 0090.
+- The numbers of decisions 0001 to 0039 and 0060 to 0062 are taken. The interface uses 0040 to 0049, the camera and the eyes use 0050 to 0059. 0063 to 0085 and 0087 are taken as well. `work/places` gets 0086. 0088 to 0090 are taken. The next free one is 0091.
 
 ## For Eren
 

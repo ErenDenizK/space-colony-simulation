@@ -2880,6 +2880,10 @@ export class Stage {
   private grayDays = false;
   /** How much brighter than in a night lamps are drawn now, see `brighterOn`. */
   private brighter = 1;
+  /** See `Town.hasNearShadows`. To compare pictures and their cost. */
+  set hasNearShadows(has: boolean) {
+    for (const town of this.towns) town.hasNearShadows = has;
+  }
   private isLidKnown = false;
   /** Whether a star rises and sets here, so that people light their lamps by the hour. */
   private hasEvenings = true;
