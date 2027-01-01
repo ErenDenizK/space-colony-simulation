@@ -7,6 +7,7 @@ import { ViewCamera } from '../../src/view/camera/camera.ts';
 import { descentPose, restOn, type DescentPath } from '../../src/view/descent.ts';
 import type { EyePose, HandPose } from '../../src/view/stage.ts';
 import { poseOn } from '../../src/view/tripod.ts';
+import { EarlierShadowAreas } from './shadow-areas-before.ts';
 
 const hand = (x: number, z: number, size: number): HandPose => ({
   focus: new Vector3(x, 2, z),
@@ -117,36 +118,76 @@ describe('areas of the shadow maps', () => {
 const COUNTS = 0.82;
 const TEXELS = 2048;
 const PIXELS = 1080;
+/** Meters. Texels of shadow that are no larger are always fine enough. */
+const FINE = 0.02;
 
-/**
- * How many pixels of a picture a texel of shadow covers, at most, on level ground in its lower part, no
- * farther away than what the eye looks at. Two centimeters are always fine enough.
- */
-function coarsest(
-  maps: ShadowAreas,
-  { position, target, up, fieldOfView, shift }: EyePose,
-): number {
-  const look = target.clone().sub(position).normalize();
-  const above = new Vector3().crossVectors(new Vector3().crossVectors(look, up).normalize(), look);
-  const high = 2 * Math.tan((fieldOfView * Math.PI) / 360);
-  let most = 0;
-  for (const y of [1, 0.9, 0.8, 0.7]) {
-    const ray = look.clone().addScaledVector(above, (0.5 - y + shift[1]) * high);
-    const far = position.y / -ray.y;
-    if (far > position.distanceTo(target)) continue;
-    const at = position.clone().addScaledVector(ray, far);
-    const map = maps.all.find(
-      ({ center, half }) => Math.hypot(at.x - center.x, at.z - center.z) < COUNTS * half,
-    );
-    const texel = (2 * map!.half) / TEXELS;
-    if (texel > 0.02) most = Math.max(most, texel / ((far * high) / PIXELS));
-  }
-  return most;
+type Maps = Pick<ShadowAreas, 'all'>;
+
+interface Ground {
+  at: Vector3;
+  /** What a pixel covers there, in meters. */
+  pixel: number;
+  away: number;
+  /** Where it lies in the picture, from -1 at its left edge to 1. */
+  aside: number;
 }
 
-describe('the finest area', () => {
-  const path = (eye: Vector3): DescentPath => ({
-    window: WINDOW,
+/** Places on level ground all over a picture. */
+function groundIn({ position, target, up, fieldOfView, shift }: EyePose, aspect = 1.6): Ground[] {
+  const look = target.clone().sub(position).normalize();
+  const right = new Vector3().crossVectors(look, up).normalize();
+  const above = new Vector3().crossVectors(right, look);
+  const high = 2 * Math.tan((fieldOfView * Math.PI) / 360);
+  const found: Ground[] = [];
+  for (let y = 1; y >= 0; y -= 0.1)
+    for (const aside of [-0.9, 0, 0.9]) {
+      const ray = look
+        .clone()
+        .addScaledVector(above, (0.5 - y + shift[1]) * high)
+        .addScaledVector(right, (aside * aspect * high) / 2);
+      if (ray.y > -1e-3) continue;
+      const far = position.y / -ray.y;
+      const at = position.clone().addScaledVector(ray, far);
+      found.push({ at, pixel: (far * high) / PIXELS, away: at.distanceTo(position), aside });
+    }
+  return found;
+}
+
+/** How many pixels a texel of shadow covers at a place, or 0 if it is small enough in any case. */
+function texelAt({ all }: Maps, { at, pixel }: Ground): number {
+  const map = all.find(
+    ({ center, half }) => Math.hypot(at.x - center.x, at.z - center.z) < COUNTS * half,
+  );
+  const texel = map ? (2 * map.half) / TEXELS : Infinity;
+  return texel <= FINE ? 0 : texel / pixel;
+}
+
+/** The same for the coarsest of some places. */
+const coarsest = (maps: Maps, ground: readonly Ground[]): number =>
+  Math.max(0, ...ground.map((place) => texelAt(maps, place)));
+
+/** The ground in a picture that is no farther away than what the eye looks at. */
+const nearGround = (pose: EyePose): Ground[] =>
+  groundIn(pose).filter(({ away }) => away <= pose.position.distanceTo(pose.target));
+
+/**
+ * Nothing may look coarser than with the earlier rule. A place may get a larger texel than it had only
+ * where that one still covers only a few pixels.
+ */
+const STILL_FINE = 4.5;
+function expectNoLoss(now: Maps, earlier: Maps, ground: readonly Ground[], name: string): void {
+  const worse = ground
+    .map((place) => ({ is: texelAt(now, place), was: texelAt(earlier, place) }))
+    .filter(({ is, was }) => is > was * 1.001 && is > STILL_FINE);
+  expect(worse, name).toEqual([]);
+  expect(coarsest(now, ground), name).toBeLessThanOrEqual(
+    Math.max(coarsest(earlier, ground), STILL_FINE),
+  );
+}
+
+describe('the finest area on the way down', () => {
+  const path = (window: Vector3, eye: Vector3): DescentPath => ({
+    window,
     heading: 0.4,
     orbitHeading: -1.6,
     radius: 46_000,
@@ -156,34 +197,81 @@ describe('the finest area', () => {
     stand: { eye, target: new Vector3(0, 3, 0) },
   });
   const HILLS = [new Vector3(210, 17, 205), new Vector3(90, 8, 60), new Vector3(-320, 40, 90)];
+  const WINDOWS = [
+    WINDOW,
+    new Vector3(80, 3, 20),
+    new Vector3(-95, 3, 60),
+    new Vector3(240, 3, -200),
+  ];
 
-  it.each(HILLS)('reaches what is close to the eye from the hill down to the window', (eye) => {
-    for (const aspect of [0.5, 1.6, 2.2]) {
-      const way = path(eye);
-      const from = restOn(way, aspect)!;
-      const maps = areas();
-      maps.setTown(400);
-      maps.settle(undefined, descentPose(way, from, aspect).position);
-      const steps = 400;
-      let drawn = 0;
-      for (let i = 0; i <= steps; i += 1) {
-        const pose = descentPose(way, from + ((1 - from) * i) / steps, aspect);
-        const before = { ...maps.all[0]!, center: maps.all[0]!.center.clone() };
-        if (maps.follow(undefined, pose.position) !== null) drawn += 1;
-        expect(coarsest(maps, pose)).toBeLessThan(6);
-        // No picture sees it change much, and a still eye not at all.
-        const now = maps.all[0]!;
-        expect(Math.abs(Math.log2(now.half / before.half))).toBeLessThan(0.51);
-        expect(now.center.distanceTo(before.center)).toBeLessThan(0.3 * before.half);
-        expect(maps.follow(undefined, pose.position)).toBeNull();
-      }
-      expect(drawn).toBeLessThan(40);
-    }
+  it.each([40, 60, 80, 100, 150, 250, 400])(
+    'reaches what is close to the eye in a town that reaches %i m',
+    (reach) => {
+      for (const eye of HILLS)
+        for (const aspect of [0.5, 1.6, 2.2]) {
+          const way = path(WINDOW, eye);
+          const from = restOn(way, aspect)!;
+          const maps = areas();
+          maps.setTown(reach);
+          maps.settle(undefined, descentPose(way, from, aspect).position);
+          const steps = 400;
+          let drawn = 0;
+          for (let i = 0; i <= steps; i += 1) {
+            const pose = descentPose(way, from + ((1 - from) * i) / steps, aspect);
+            const before = { ...maps.all[0]!, center: maps.all[0]!.center.clone() };
+            if (maps.follow(undefined, pose.position) !== null) drawn += 1;
+            const near = groundIn(pose, aspect).filter(
+              ({ away }) => away < 0.8 * pose.position.distanceTo(WINDOW),
+            );
+            expect(
+              coarsest(
+                maps,
+                near.filter(({ aside }) => aside === 0),
+              ),
+            ).toBeLessThan(6);
+            // At the edge of a very wide picture, a corner may lie outside.
+            expect(coarsest(maps, near)).toBeLessThan(9);
+            // No picture sees it change much, and a still eye not at all.
+            const now = maps.all[0]!;
+            expect(Math.abs(Math.log2(now.half / before.half))).toBeLessThan(0.51);
+            expect(now.center.distanceTo(before.center)).toBeLessThan(0.3 * before.half);
+            expect(maps.follow(undefined, pose.position)).toBeNull();
+          }
+          expect(drawn).toBeLessThan(45);
+        }
+    },
+  );
+
+  it('is nowhere coarser than before, from orbit down to any window', () => {
+    for (const window of WINDOWS)
+      for (const eye of HILLS)
+        for (const aspect of [0.5, 1.6]) {
+          const way = path(window, eye);
+          const [maps, earlier] = [new ShadowAreas(), new EarlierShadowAreas()];
+          for (const one of [maps, earlier]) {
+            one.setWindow(window);
+            one.setTown(400);
+          }
+          earlier.settle(undefined);
+          maps.settle(undefined, descentPose(way, 0, aspect).position);
+          for (let s = 0; s <= 1; s += 0.002) {
+            const pose = descentPose(way, s, aspect);
+            maps.follow(undefined, pose.position);
+            expectNoLoss(
+              maps,
+              earlier,
+              groundIn(pose, aspect),
+              `${window.x} ${eye.x} ${aspect} ${s}`,
+            );
+            // It never hides the map around the town under larger texels.
+            expect(maps.all[0]!.half).toBeLessThanOrEqual(maps.all[1]!.half);
+          }
+        }
   });
 
   it('lies around the window in the end, as wide as ever', () => {
     const maps = areas();
-    const way = path(HILLS[0]!);
+    const way = path(WINDOW, HILLS[0]!);
     for (let s = 0.4; s < 1; s += 0.01) maps.follow(undefined, descentPose(way, s, 1.6).position);
     rest(maps, undefined);
     expect(maps.all).toEqual(areas().all);
@@ -196,32 +284,97 @@ describe('the finest area', () => {
     for (const by of [0.3, -0.4, 1, 0])
       expect(maps.follow(undefined, eye.clone().setY(eye.y + by))).toBeNull();
   });
+});
+
+describe('the finest area for a free eye', () => {
+  /** An eye in the hand of a visitor, 70 degrees around the compass. */
+  function held(x: number, z: number, size: number, lean: number): EyePose & { hand: HandPose } {
+    const radius = 46_000;
+    const camera = new ViewCamera();
+    camera.setWorld({
+      center: new Vector3(0, -radius, 0),
+      radius,
+      airTop: 7_000,
+      ground: () => radius,
+      finest: () => 0,
+      walls: () => [],
+      beyond: () => null,
+      whereIs: () => null,
+      film: () => null,
+    });
+    camera.place(x, z, size, 70, lean);
+    const pose = camera.pose(1.6)!;
+    return { ...pose, hand: pose.hand! };
+  }
+  const LEANS = [20, 0, -5, -10, -20, -30, -45];
+  const PLACES = [
+    [0, 0],
+    [20, -40],
+    [150, 120],
+    [-700, 300],
+  ] as const;
+
+  it.each([40, 60, 80, 100, 150, 250, 400])(
+    'is nowhere coarser than before in a town that reaches %i m',
+    (reach) => {
+      for (const [x, z] of PLACES)
+        for (const lean of LEANS) {
+          // In one go, because where a map lies also depends on where it was.
+          const [maps, earlier] = [areas(), new EarlierShadowAreas()];
+          const sizes = Array.from({ length: 90 }, (_, k) => 3 * 1.075 ** k);
+          for (const one of [maps, earlier]) one.setTown(reach);
+          for (const size of [...sizes, ...sizes.toReversed()]) {
+            const pose = held(x, z, size, lean);
+            for (let k = 0; k < 4; k += 1) {
+              maps.follow(pose.hand, pose.position);
+              earlier.follow(pose.hand);
+            }
+            const name = `${x} ${z}, ${size.toFixed(1)} m, ${lean} degrees`;
+            expectNoLoss(maps, earlier, groundIn(pose), name);
+            // What the eye looks at is as fine as the earlier rule let it be for a picture of this size.
+            const middle = { at: pose.hand.focus, pixel: size / PIXELS, away: 0, aside: 0 };
+            const most = Math.max(texelAt(earlier, middle), 1.9);
+            expect(texelAt(maps, middle), name).toBeLessThanOrEqual(most);
+            // The other maps lie where they did.
+            for (const i of [1, 2, 3]) expect(maps.all[i]!.half).toBe(earlier.all[i]!.half);
+          }
+        }
+    },
+  );
 
   it('reaches the near end of a street that one looks along', () => {
-    const radius = 46_000;
-    for (const size of [3, 6, 10, 20, 40, 80, 160])
-      for (const lean of [0, -10, -30]) {
-        const camera = new ViewCamera();
-        camera.setWorld({
-          center: new Vector3(0, -radius, 0),
-          radius,
-          airTop: 7_000,
-          ground: () => radius,
-          finest: () => 0,
-          walls: () => [],
-          beyond: () => null,
-          whereIs: () => null,
-          film: () => null,
-        });
-        camera.place(20, -40, size, 70, lean);
-        const pose = camera.pose(1.6)!;
+    for (const [size, lean] of [
+      [7, 0],
+      [10, -10],
+      [10, -30],
+      [18, 0],
+      [18, -20],
+      [18, -45],
+    ] as const) {
+      const pose = held(20, -40, size, lean);
+      const [maps, earlier] = [areas(), new EarlierShadowAreas()];
+      for (let i = 0; i < 9; i += 1) {
+        maps.follow(pose.hand, pose.position);
+        earlier.follow(pose.hand);
+      }
+      const near = nearGround(pose);
+      expect(coarsest(maps, near)).toBeLessThan(10);
+      expect(coarsest(maps, near)).toBeLessThan(0.55 * coarsest(earlier, near));
+    }
+  });
+
+  it('does not flicker while a picture along a street grows and shrinks a little', () => {
+    for (let size = 4; size < 400; size *= 1.07)
+      for (const lean of LEANS) {
         const maps = areas();
-        maps.setTown(400);
-        for (let i = 0; i < 9; i += 1) maps.follow(pose.hand, pose.position);
-        expect(coarsest(maps, pose)).toBeLessThan(10);
-        // What the eye looks at stays in it.
-        const { center, half } = maps.all[0]!;
-        expect(center.distanceTo(pose.hand!.focus)).toBeLessThan(0.75 * half);
+        const follow = (by: number): number | null => {
+          const pose = held(20, -40, size * by, lean);
+          return maps.follow(pose.hand, pose.position);
+        };
+        let drawn = 0;
+        for (let k = 0; k < 12; k += 1)
+          for (const by of [0.97, 1, 1.03, 1]) if (follow(by) !== null && k > 2) drawn += 1;
+        expect(drawn, `${size} ${lean}`).toBe(0);
       }
   });
 
@@ -233,9 +386,28 @@ describe('the finest area', () => {
           aspect,
           () => 0,
         );
-        const maps = areas();
+        const [maps, earlier] = [areas(), new EarlierShadowAreas()];
         maps.settle(pose.hand, pose.position);
-        expect(coarsest(maps, pose)).toBeLessThan(10);
+        earlier.settle(pose.hand);
+        expectNoLoss(maps, earlier, groundIn(pose, aspect), `${up} ${aspect}`);
       }
+  });
+});
+
+describe('without the reach toward the eye', () => {
+  it('all areas lie exactly as before, to compare the two', () => {
+    const [maps, earlier] = [new ShadowAreas(), new EarlierShadowAreas()];
+    maps.reaches = false;
+    for (const one of [maps, earlier]) {
+      one.setWindow(WINDOW);
+      one.setTown(150);
+    }
+    const at = (k: number): Vector3 => new Vector3(7 * k, 2 + k, 90 - 5 * k);
+    for (let k = 0; k < 60; k += 1) {
+      const pose = k % 20 < 12 ? { ...hand(3 * k, -k, 4 + k * k), above: 2 } : undefined;
+      maps.follow(pose, at(k));
+      earlier.follow(pose);
+      expect(maps.all).toEqual(earlier.all);
+    }
   });
 });

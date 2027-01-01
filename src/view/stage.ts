@@ -2867,6 +2867,10 @@ export class Stage {
   private lid: Lid = NO_LID;
   /** Whether dark days look dark and have lamps, see `lid.ts`. Without it, every picture is as before. */
   hasGrayDays = false;
+  /** See `Town.hasNearShadows`. To compare pictures and their cost. */
+  set hasNearShadows(has: boolean) {
+    for (const town of this.towns) town.hasNearShadows = has;
+  }
   private isLidKnown = false;
   /** Millimeters of water in such a deck here. */
   private heldWater = 0;

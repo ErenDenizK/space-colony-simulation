@@ -1413,6 +1413,13 @@ export class Town {
     this.poolsDrawn = true;
   }
 
+  /** Whether the finest map of the star reaches toward the eye. Without it, it lies as it did before. */
+  set hasNearShadows(has: boolean) {
+    if (this.areas.reaches === has) return;
+    this.areas.reaches = has;
+    this.turns.ask(0);
+  }
+
   /**
    * Brings the maps of shadows up to date, as far as something in them has changed: all of them
    * `atOnce`, or one in each picture. Those that wait still get what moves. When a picture of a free
