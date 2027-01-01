@@ -6,7 +6,7 @@ import { DAYS_PER_YEAR, type ColonyContext, type ColonyState } from './types.ts'
 const NUMBERS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
 const TENS = ['ten', 'eleven', 'twelve'];
 
-function inWords(count: number): string {
+export function inWords(count: number): string {
   return [...NUMBERS, ...TENS][count] ?? String(count);
 }
 

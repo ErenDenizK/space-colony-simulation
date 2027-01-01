@@ -12,6 +12,8 @@ class Element {
   value = '';
   readonly dataset: Record<string, string> = {};
   readonly isConnected = true;
+  /** The numbers that the styles read. */
+  readonly style = { setProperty: (): void => {} };
   private text = '';
   private children: Child[] = [];
   private readonly attributes = new Map<string, string>();
@@ -39,6 +41,10 @@ class Element {
   set textContent(text: string) {
     this.text = text;
     this.children = [];
+  }
+
+  get firstElementChild(): Element | null {
+    return this.children.find((child) => child instanceof Element) ?? null;
   }
 
   append(...children: Child[]): void {
