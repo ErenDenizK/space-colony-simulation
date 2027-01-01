@@ -10,6 +10,7 @@ import type { Look } from '../view/look.ts';
 import type { Patterns } from '../view/patterns.ts';
 import type { StormAir } from '../view/weather.ts';
 import type { WorldData, WorldStep } from '../view/world.ts';
+import type { LivedSoFar } from './shared.ts';
 import type { Request, Response, SharedSource } from './worker.ts';
 
 interface Task {
@@ -121,14 +122,15 @@ export class Jobs {
 
   /**
    * The shared colony after the last step that is over on a day, with the work on its sites in the
-   * step that runs. Null if it was asked again in the meantime.
+   * step that runs. Null if it was asked again in the meantime, and `stuck` if these rules cannot go
+   * on with it.
    */
-  async shared(
-    source: SharedSource,
-    day: number,
-  ): Promise<{ state: ColonyState; report: Report } | null> {
+  async shared(source: SharedSource, day: number): Promise<LivedSoFar | 'stuck' | null> {
     const answer = await this.runner.ask({ kind: 'shared', source, day });
-    return answer?.kind === 'shared' ? { state: answer.state, report: answer.report } : null;
+    if (answer?.kind === 'stuck') return 'stuck';
+    if (answer?.kind !== 'shared') return null;
+    const { state, report, kept } = answer;
+    return { state, report, kept };
   }
 
   /** Runs a colony again with one thing changed. Null if the run was stopped. */

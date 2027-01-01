@@ -6,6 +6,7 @@
  */
 
 import file from '../../shared/colony.json';
+import type { Kept } from '../core/own.ts';
 import type { Report } from '../core/colony/report.ts';
 import { RULES_VERSION } from '../core/colony/engine.ts';
 import { STEP_DAYS, type ColonyState, type Experiment } from '../core/colony/types.ts';
@@ -62,12 +63,37 @@ export interface Remembered extends Visit {
 export interface LivedSoFar {
   state: ColonyState;
   report: Report;
+  /** A colony of one's own as the browser has to keep it. */
+  kept?: Kept | undefined;
 }
+
+/**
+ * Why a page cannot go on with a colony: newer code has taken over, nothing is published, somebody
+ * has let it go in another window, or these rules cannot go on with it.
+ */
+export type Halt = 'changed' | 'missing' | 'gone' | 'stuck';
+
+/** What a colony of one's own needs beside that, because the browser keeps it. */
+export interface Own {
+  source: () => SharedSource | Halt;
+  /** Keeps what has been lived, or says why nobody may see it. */
+  keep: (kept: Kept) => Halt | null;
+  /** What there is to say about how it is kept, or null. */
+  note: () => string | null;
+}
+
+const HALTED: Record<Halt, string> = {
+  changed: 'This page has changed since you opened it. Load it again to see what happens next.',
+  missing: 'The page cannot find them now. Try again in a while.',
+  gone: 'This colony has been let go in another window.',
+  stuck:
+    'The rules of this page have changed, and your colony cannot live on by them. It is kept as you left it.',
+};
 
 /** What the shared colony needs from the page around it. */
 export interface Means {
   /** The colony on a day, or null if somebody asked again in the meantime. */
-  live: (source: SharedSource, day: number) => Promise<LivedSoFar | null>;
+  live: (source: SharedSource, day: number) => Promise<LivedSoFar | 'stuck' | null>;
   /** What is published beside the page now, or null if there is nothing. */
   readIndex: () => Promise<SharedIndex | null>;
   now: () => number;
@@ -75,6 +101,8 @@ export interface Means {
   storage: Pick<Storage, 'getItem' | 'setItem'> | null;
   /** The commit that this page was built from. */
   commit: string;
+  /** Only for a colony of one's own. */
+  own?: Own;
 }
 
 /**
@@ -149,7 +177,7 @@ export class SharedColony {
   /** What is told of the people. A word about the page itself may stand below it. */
   private told: Greeting;
   /** Why this page cannot go on, or null while it can. */
-  private halt: 'changed' | 'missing' | null = null;
+  private halt: Halt | null = null;
   /** Questions in a row that nobody has answered, and when to ask again. */
   private failures = 0;
   private askAgainAt = 0;
@@ -199,6 +227,11 @@ export class SharedColony {
   /** The day there at this moment, with its fraction. */
   get day(): number {
     return sharedDay(this.plan, this.now, this.plan.daysPerDay);
+  }
+
+  /** The plan of a colony that belongs to whoever looks at it, or null for any other. */
+  get ownPlan(): SharedPlan | null {
+    return this.means.own ? this.plan : null;
   }
 
   get hasLanded(): boolean {
@@ -274,11 +307,16 @@ export class SharedColony {
   private async ask(): Promise<void> {
     this.isBusy = true;
     try {
-      const { plan, means } = this;
-      const index = plan.rehearsal === undefined ? await means.readIndex() : null;
-      const source = sourceOf(plan, index, means.commit);
-      if (source === 'changed' || source === 'missing') this.stop(source);
-      else this.news = (await means.live(source, this.day)) ?? this.news;
+      const { means } = this;
+      const source = means.own ? means.own.source() : await this.published();
+      if (typeof source === 'string') this.stop(source);
+      else {
+        const lived = await means.live(source, this.day);
+        const halt =
+          lived === 'stuck' ? lived : lived?.kept ? (means.own?.keep(lived.kept) ?? null) : null;
+        if (halt) this.stop(halt);
+        else if (lived && lived !== 'stuck') this.news = lived;
+      }
       this.failures = 0;
     } catch (error) {
       if (this.failures === 0) console.error(error);
@@ -291,8 +329,14 @@ export class SharedColony {
     this.speak();
   }
 
+  private async published(): Promise<SharedSource | Halt> {
+    const { plan, means } = this;
+    const index = plan.rehearsal === undefined ? await means.readIndex() : null;
+    return sourceOf(plan, index, means.commit);
+  }
+
   /** This page cannot know what has happened since, so it only says when the visitor was here. */
-  private stop(halt: 'changed' | 'missing'): void {
+  private stop(halt: Halt): void {
     this.halt = halt;
     const { plan, daysPerDay } = this;
     const last = this.hasLeft ? this.seen : (this.before?.day ?? null);
@@ -311,14 +355,11 @@ export class SharedColony {
     const { halt, failures, state, told } = this;
     // A computer that wakes up may need a moment to find its network.
     const isLost = failures > (state ? 1 : 0);
-    const note =
-      halt === 'changed'
-        ? 'This page has changed since you opened it. Load it again to see what happens next.'
-        : halt === 'missing'
-          ? 'The page cannot find them now. Try again in a while.'
-          : isLost
-            ? 'The page cannot reach them now. It goes on trying.'
-            : null;
+    const note = halt
+      ? HALTED[halt]
+      : isLost
+        ? 'The page cannot reach them now. It goes on trying.'
+        : (this.means.own?.note() ?? null);
     const words = !state && isLost ? NOTHING : told;
     this.greeting = note ? { ...words, lines: [...words.lines, note], note } : told;
   }
@@ -392,7 +433,8 @@ async function readIndex(): Promise<SharedIndex | null> {
  */
 export function openShared(options: URLSearchParams, live: Means['live']): SharedColony | null {
   const wish = options.get('shared') ?? (options.get('ui') === 'window' ? 'trial' : null);
-  if (wish === null) return null;
+  // One's own colony is opened by `own.ts`, and where there is none, nobody meant this one.
+  if (wish === null || wish === 'own') return null;
   const { begins, ...place } = file as Planned;
   const means: Means = {
     live,
