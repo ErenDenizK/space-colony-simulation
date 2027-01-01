@@ -83,11 +83,11 @@ const pastOf = (page: Page, until: number): Promise<string> =>
     const { log } = window.page.visit.run!.state;
     return JSON.stringify(log.filter((event) => event.day <= day).map(({ text }) => text));
   }, until);
-/** Holds a key until it has filled. */
-async function hold(page: Page, selector: string): Promise<void> {
-  await page.locator(selector).hover();
+/** Holds the key that lets a colony go, until it has filled. */
+async function letGo(page: Page): Promise<void> {
+  await page.locator('[data-own="let go"]').hover();
   await page.mouse.down();
-  await page.waitForFunction((own) => !document.querySelector(own)?.checkVisibility(), selector);
+  await page.waitForFunction(() => localStorage.getItem('own-colony') === null);
   await page.mouse.up();
 }
 
@@ -173,7 +173,7 @@ try {
   await back.bringToFront();
   await back.locator('[data-open=world]').click();
   await back.locator('[data-own="let go"]').waitFor();
-  await hold(back, '[data-own="let go"]');
+  await letGo(back);
   await wayBack.waitFor();
   check('letting it go leaves nothing', (await stored(back)).join() === '0,0,0');
   check('and the key offers a new one', (await wayBack.innerText()) === 'Start your own');
