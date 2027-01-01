@@ -6,6 +6,7 @@ on:
   # beside other work, it took 36 minutes for a sixth of the tests, and failed by running out of time.
   push:
     branches: [main, claude/clever-gates-t2r33z]
+    paths-ignore: ['docs/**']
 
 # A newer state makes the check of an older one pointless.
 concurrency:
