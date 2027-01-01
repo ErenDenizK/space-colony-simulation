@@ -742,6 +742,12 @@ export interface Mark {
   isForAll: boolean;
 }
 
+/**
+ * What somebody can ask for: a building, a rule, one repair before another, full meals for the
+ * children, or the ship home.
+ */
+export type Wish = StructureKind | RuleKind | 'repair' | 'full-meals' | 'way-home';
+
 /** A wish that the leader put off, until the town knows what came of it. */
 export interface Matter {
   /** The log entry of the day on which the leader decided against it. */
@@ -750,7 +756,16 @@ export interface Matter {
   leader: number;
   opponent: number;
   /** What the opponent asked for. */
-  wanted: StructureKind;
+  wanted: Wish;
+  /**
+   * For a building: the first day on which it could have stood, or null if nobody could have built
+   * it. Nobody blames the leader for a blow before that.
+   */
+  ready?: number | null;
+  /** For a bed: who needs it, and the house in which they slept on that day, or null for a ship. */
+  sleeper?: { person: number; house: number | null };
+  /** For a repair: what stands still. */
+  broken?: number;
   /** The day on which it was over, or null while it is open. */
   until: number | null;
 }

@@ -1,16 +1,15 @@
 /**
  * Who leads, who disagrees, and what comes of it.
  *
- * Somebody asks for another building than the one the council has begun, because of what happened
- * to them or to somebody close. The leader decides. If the blow that the other one feared comes
+ * Somebody asks for something else than the council wants, because of what happened to them or to
+ * somebody close (`../wishes.ts`). The leader decides. If the blow that the other one feared comes
  * first, people remember both names, and whoever leads can lose the seat over it.
  */
 
-import { HOUSE_CAPACITY, STRUCTURE_TYPES } from '../content.ts';
+import { STRUCTURE_TYPES } from '../content.ts';
 import {
   ageYears,
   countOf,
-  currentHome,
   eventsOf,
   living,
   record,
@@ -27,73 +26,41 @@ import {
   voicesFor,
   whyThem,
 } from '../seat.ts';
-import { named, tiesOf } from '../ties.ts';
+import { RULE_TYPES } from '../rules.ts';
+import { named } from '../ties.ts';
+import {
+  FEARS,
+  aBuilding,
+  bedFound,
+  isHere,
+  kinship,
+  speakersFor,
+  strongestPlea,
+} from '../wishes.ts';
 import { emergency } from './council.ts';
-import { assessNeeds } from './planner.ts';
+import { worksOutside } from './labor.ts';
 import {
   type ColonyContext,
   type ColonyEvent,
   type ColonyState,
   type ColonySystem,
-  type DeathCause,
+  type EventCause,
   type Mark,
   type Matter,
   type Person,
+  type RuleKind,
   type ShortageKind,
   type StructureKind,
+  type Wish,
 } from '../types.ts';
 
 /** The log tells of no more than one dispute in this time, in the first years and later. */
 const DISPUTE_DAYS = { first: 110, later: 720 } as const;
-/** What happened longer ago is no reason any more to ask for something (invented). */
-const FRESH_DAYS = 400;
 /** After this time without a blow, nobody speaks of it any more, and nobody gets any thanks. */
 const MATTER_DAYS = 500;
 /** People ask themselves four times a year who should lead. */
 const REVIEW_STEPS = 9;
-/** Whoever has spoken up before does so more easily (invented). */
-const SPOKE_BEFORE = 0.3;
-const SPEAKS_FROM = 18;
 
-interface Fear {
-  /** What runs short, or kills, where there are too few of a kind of building. */
-  shortages: readonly ShortageKind[];
-  deaths: readonly DeathCause[];
-}
-const POWER: Fear = { shortages: ['power', 'warmth'], deaths: ['cold'] };
-const FEARS: Partial<Record<StructureKind, Fear>> = {
-  house: { shortages: ['housing'], deaths: [] },
-  greenhouse: { shortages: ['food'], deaths: ['hunger'] },
-  'water-plant': { shortages: ['water'], deaths: ['thirst'] },
-  'oxygen-plant': { shortages: ['oxygen'], deaths: ['suffocation'] },
-  'solar-field': POWER,
-  'wind-turbine': POWER,
-  'high-kite': POWER,
-  'heat-well': POWER,
-  'battery-bank': POWER,
-  reactor: POWER,
-  clinic: { shortages: [], deaths: ['illness', 'accident'] },
-  'lifting-envelope': { shortages: ['lift'], deaths: ['the fall of the platform'] },
-  raft: { shortages: ['rafts'], deaths: ['drowning'] },
-};
-
-const HOW: Partial<Record<DeathCause, string>> = {
-  illness: 'of an illness',
-  accident: 'in an accident',
-  hunger: 'of hunger',
-  thirst: 'of thirst',
-  suffocation: 'for want of air',
-  cold: 'of the cold',
-};
-/** What a shortage does to somebody at home. */
-const SUFFERS: Partial<Record<ShortageKind, string>> = {
-  food: 'does not get enough to eat',
-  water: 'does not get enough to drink',
-  oxygen: 'breathes bad air',
-  power: 'sits without light',
-  warmth: 'sleeps in the cold',
-  housing: 'sleeps in a house that is too full',
-};
 const WHEN: Partial<Record<ShortageKind, string>> = {
   food: 'When the food ran short',
   water: 'When the water ran short',
@@ -103,142 +70,11 @@ const WHEN: Partial<Record<ShortageKind, string>> = {
   housing: 'When the homes ran short',
   lift: 'When the platform began to sink',
   rafts: 'When the rafts became too few',
+  parts: 'When the spare parts ran short',
+  electronics: 'When the electronics ran short',
 };
-
-const capital = (text: string): string => `${text[0]!.toUpperCase()}${text.slice(1)}`;
-const isHere = (person: Person | undefined): person is Person => person?.end === null;
-
-function aBuilding(kind: StructureKind): string {
-  const label = STRUCTURE_TYPES[kind].label.toLowerCase();
-  return `${/^[aeiou]/.test(label) ? 'an' : 'a'} ${label}`;
-}
-
-/** A reason to ask for a building: who has it, and what happened to them. */
-interface Plea {
-  person: Person;
-  why: string;
-  event: number;
-  /** How close it is to them. Whoever has the strongest reason speaks. */
-  weight: number;
-}
-
-/** Those who matter to somebody, and can speak for them, the closest one first. */
-function speakersFor(state: ColonyState, id: number, day = state.clock.day) {
-  return tiesOf(state, id, day)
-    .map(({ person, strength }) => ({ person: state.people[person]!, strength }))
-    .filter(({ person }) => isHere(person) && ageYears(state, person) >= SPEAKS_FROM);
-}
-
-/** Somebody close to them has died of what the building is there to prevent. */
-function overTheDead(state: ColonyState, { deaths }: Fear): Plea[] {
-  return eventsOf(state, 'death')
-    .filter(({ day }) => state.clock.day - day < FRESH_DAYS)
-    .flatMap((event) => {
-      const gone = state.people[event.people[0]!]!;
-      const how = HOW[gone.end!.cause!];
-      if (!how || !deaths.includes(gone.end!.cause!)) return [];
-      return speakersFor(state, gone.id, event.day - 1).map(({ person, strength }) => ({
-        person,
-        why: `${capital(named(person, gone))} died ${how}.`,
-        event: event.id,
-        weight: 1 + strength,
-      }));
-    });
-}
-
-/** Somebody close to them lies ill. */
-function forTheSick(state: ColonyState): Plea[] {
-  return (state.ship?.sick ?? []).flatMap(({ person: id, event }) =>
-    speakersFor(state, id).map(({ person, strength }) => ({
-      person,
-      why: `${capital(named(person, state.people[id]!))} lies ill.`,
-      event,
-      weight: 0.8 + strength,
-    })),
-  );
-}
-
-/** They had to mend the last machine of this kind that broke. */
-function ofWhoMended(state: ColonyState, kind: StructureKind): Plea[] {
-  return eventsOf(state, 'repaired')
-    .filter(({ day }) => state.clock.day - day < FRESH_DAYS)
-    .flatMap((event) => {
-      const [structure, person] = [
-        state.structures[event.structures[0]!],
-        state.people[event.people[0] ?? -1],
-      ];
-      if (structure?.kind !== kind || !isHere(person)) return [];
-      const why = `${person.female ? 'She' : 'He'} had to repair ${structureName(structure)} when it broke down.`;
-      return [{ person, why, event: event.id, weight: 0.45 }];
-    });
-}
-
-/** Something runs short, and it is the weakest of those close to somebody who make them speak. */
-function forTheWeak(state: ColonyState, { shortages }: Fear): Plea[] {
-  return shortages.flatMap((kind) => {
-    const [shortage, suffers] = [state.shortages[kind], SUFFERS[kind]];
-    if (!shortage || !suffers) return [];
-    const load = new Map<number, number>();
-    for (const one of living(state)) {
-      const home = currentHome(one);
-      if (home !== null) load.set(home, (load.get(home) ?? 0) + 1);
-    }
-    const feelsIt = (one: Person): boolean =>
-      kind !== 'housing' || (load.get(currentHome(one) ?? -1) ?? 0) > HOUSE_CAPACITY;
-    const { leader } = state.society.council;
-    return living(state)
-      .filter((one) => one.id !== leader && feelsIt(one))
-      .sort((a, b) => a.health - b.health || b.bornDay - a.bornDay || a.id - b.id)
-      .slice(0, 5)
-      .flatMap((weak, rank) =>
-        speakersFor(state, weak.id).map(({ person, strength }) => ({
-          person,
-          why: `${capital(named(person, weak))} ${suffers}.`,
-          event: shortage.event,
-          weight: 0.5 + 0.4 * strength - 0.05 * rank,
-        })),
-      );
-  });
-}
-
-/** Others have moved into a house, and they still sleep in the ship. */
-function ofWhoWaits(state: ColonyState): Plea[] {
-  const moved = state.ship
-    ? eventsOf(state, 'moved').findLast(({ text }) => text.includes('from the ship'))
-    : undefined;
-  if (!moved) return [];
-  const isAboard = (one: Person): boolean => currentHome(one) === null;
-  return living(state)
-    .filter((person) => isAboard(person) && ageYears(state, person) >= SPEAKS_FROM)
-    .flatMap((person) => {
-      const she = person.female ? 'She' : 'He';
-      const close = tiesOf(state, person.id).filter((tie) => tie.speaking);
-      const family = close.find(
-        ({ relation, person: id }) =>
-          relation !== 'friend' && isAboard(state.people[id]!) && relation !== 'sibling',
-      );
-      const friend = close.find(({ person: id }) => !isAboard(state.people[id]!));
-      const reason = family
-        ? `with ${named(person, state.people[family.person]!)}`
-        : friend && `and ${named(person, state.people[friend.person]!)} has a house`;
-      if (!reason) return [];
-      const why = `${she} still sleeps in the ship ${reason}.`;
-      const aboard = close.filter(({ person: id }) => isAboard(state.people[id]!)).length;
-      return [{ person, why, event: moved.id, weight: (family ? 0.5 : 0.4) + 0.02 * aboard }];
-    });
-}
-
-function pleasFor(state: ColonyState, kind: StructureKind): Plea[] {
-  const fear = FEARS[kind];
-  if (!fear) return [];
-  return [
-    ...overTheDead(state, fear),
-    ...(kind === 'clinic' ? forTheSick(state) : []),
-    ...ofWhoMended(state, kind),
-    ...forTheWeak(state, fear),
-    ...(kind === 'house' ? ofWhoWaits(state) : []),
-  ];
-}
+/** Up to this age, people call somebody a child who did not get enough to eat. */
+const CHILD_UNTIL = 16;
 
 /** Somebody would rather have had something else, and the leader decides. */
 function hearOthers(context: ColonyContext, leader: Person): void {
@@ -248,33 +84,15 @@ function hearOthers(context: ColonyContext, leader: Person): void {
   const isEarly = day < FIRST_VOTE_DAY;
   const last = matters.at(-1);
   if (last && day - last.day < (isEarly ? DISPUTE_DAYS.first : DISPUTE_DAYS.later)) return;
-  // The council has met in this step, so what it chose is a site without any work yet.
-  const chosen = state.projects.find(({ decision }) => state.log[decision]!.day === day);
-  if (!chosen) return;
-  const sick = new Set(state.ship?.sick.map(({ person }) => person));
-  const begun = new Set(state.projects.map(({ kind }) => kind));
-  const before = new Set(matters.map(({ opponent }) => opponent));
-  const [plea] = assessNeeds(context)
-    .filter(({ kind }) => !begun.has(kind))
-    .flatMap(({ kind }) =>
-      pleasFor(state, kind)
-        .filter(({ person }) => person !== leader && !sick.has(person.id))
-        .filter(({ person }) => !matters.some((o) => o.opponent === person.id && o.wanted === kind))
-        .map((one) => ({
-          ...one,
-          kind,
-          weight: one.weight + (before.has(one.person.id) ? SPOKE_BEFORE : 0),
-        })),
-    )
-    .sort((a, b) => b.weight - a.weight || a.person.id - b.person.id);
+  const plea = strongestPlea(context, leader);
   if (!plea) return;
-  const { person, why, kind } = plea;
-  const reason = state.log[chosen.decision]!.causes.find((cause) => 'fact' in cause);
+  const { person, why, fact, wanted, ready, sleeper, broken } = plea;
+  const kin = kinship(leader, person);
   const event = record(state, {
     kind: 'decision',
-    weight: isEarly ? 1 : 0,
-    text: `${leader.name} decides for ${aBuilding(chosen.kind)}, against ${person.name}, who asked for ${aBuilding(kind)}. ${why}`,
-    causes: [{ event: plea.event }, ...(reason ? [reason] : []), { event: chosen.decision }],
+    weight: isEarly || kin ? 1 : 0,
+    text: `${leader.name} decides for ${plea.instead}, against ${person.name}, who asked for ${plea.asked}.${kin} ${why}`,
+    causes: [{ event: plea.event }, ...(fact ? [{ fact }] : []), ...plea.grounds],
     people: [leader.id, person.id],
   });
   matters.push({
@@ -282,8 +100,11 @@ function hearOthers(context: ColonyContext, leader: Person): void {
     day,
     leader: leader.id,
     opponent: person.id,
-    wanted: kind,
+    wanted,
     until: null,
+    ...(ready === undefined ? {} : { ready }),
+    ...(sleeper ? { sleeper } : {}),
+    ...(broken === undefined ? {} : { broken }),
   });
 }
 
@@ -296,25 +117,107 @@ function remember(state: ColonyState, mark: Omit<Mark, 'day'>): void {
   state.society.council.marks.push({ ...mark, day: state.clock.day });
 }
 
+const isStructure = (wanted: Wish): wanted is StructureKind => wanted in STRUCTURE_TYPES;
+const isRule = (wanted: Wish): wanted is RuleKind => wanted in RULE_TYPES;
+
+/** What somebody had asked for, for the middle of a sentence. */
+function askedFor(state: ColonyState, { wanted, broken, day }: Matter): string {
+  if (isStructure(wanted)) {
+    const isAnother = state.structures.some(
+      ({ kind, builtDay, timeline }) =>
+        kind === wanted &&
+        builtDay <= day &&
+        !timeline.some((change) => change.status === 'ruined' && change.day <= day),
+    );
+    return isAnother ? `another ${STRUCTURE_TYPES[wanted].label.toLowerCase()}` : aBuilding(wanted);
+  }
+  if (isRule(wanted)) return 'a rule against it';
+  if (wanted === 'repair') return `the repair of ${structureName(state.structures[broken!]!)}`;
+  return wanted === 'way-home' ? 'the ship home' : 'full meals for the children';
+}
+
+/** Whether people could have had it by now, if the leader had listened. */
+function isLate({ clock, structures }: ColonyState, matter: Matter): boolean {
+  const { wanted, ready, day } = matter;
+  if (!isStructure(wanted)) return true;
+  if (ready === null || (ready !== undefined && clock.day < ready)) return false;
+  // Nobody can say that the leader did not listen once it stands.
+  return !structures.some(({ kind, builtDay }) => kind === wanted && builtDay > day);
+}
+
 /** How people begin to speak of a blow that the opponent had feared, or null if it is another. */
-function fearedBlow(state: ColonyState, { wanted }: Matter, event: ColonyEvent): string | null {
+function fearedBlow(state: ColonyState, matter: Matter, event: ColonyEvent): string | null {
+  const { wanted } = matter;
+  if (wanted === 'way-home')
+    return event.id === state.society.leaving ? 'When the town voted to go home' : null;
+  const gone = event.kind === 'death' ? event.people.map((id) => state.people[id]!) : [];
+  const [dead] = gone;
+  const whenTheyDied =
+    gone.length > 1 ? `When ${gone.length} people died` : `When ${dead?.name} died`;
+  if (wanted === 'full-meals') {
+    const isChild = (one: Person): boolean => ageYears(state, one) < CHILD_UNTIL;
+    const child = dead?.end!.cause === 'hunger' ? gone.find(isChild) : undefined;
+    return child ? `When ${child.name} died of hunger` : null;
+  }
+  if (isRule(wanted)) {
+    if (!dead || !RULE_TYPES[wanted].causes.includes(dead.end!.cause!)) return null;
+    const isMeant =
+      wanted === 'never-alone'
+        ? worksOutside(state, dead)
+        : wanted !== 'distance' || state.society.outbreak !== null;
+    return isMeant ? whenTheyDied : null;
+  }
+  if (!isStructure(wanted)) return null;
   const fear = FEARS[wanted]!;
   if (event.kind === 'shortage' && fear.shortages.includes(event.shortage!))
     return state.shortages[event.shortage!]?.opened === event.id
       ? (WHEN[event.shortage!] ?? null)
       : 'When it got worse';
-  const dead = event.kind === 'death' ? state.people[event.people[0]!]! : null;
-  if (!dead || !fear.deaths.includes(dead.end!.cause!)) return null;
-  return event.people.length > 1
-    ? `When ${event.people.length} people died`
-    : `When ${dead.name} died`;
+  return dead && fear.deaths.includes(dead.end!.cause!) ? whenTheyDied : null;
 }
 
-/** Closes what the log has decided since the last step: the blow came, or the building stands. */
+/** What the log says when somebody gets what they asked for, or null while they have not. */
+function granted(
+  state: ColonyState,
+  matter: Matter,
+  news: readonly ColonyEvent[],
+): { text: string; causes: EventCause[] } | null {
+  const { wanted, broken } = matter;
+  const opponent = state.people[matter.opponent]!;
+  const since = spokenDays(state.clock.day - matter.day);
+  const she = opponent.female ? 'she' : 'he';
+  if (matter.sleeper) {
+    const found = bedFound(state, matter);
+    if (!found) return null;
+    const { person, house } = found;
+    const who = person === opponent ? she : named(opponent, person);
+    const move = news.find(({ kind, people }) => kind === 'moved' && people.includes(person.id));
+    return {
+      text: `${opponent.name} asked for a house ${since} ago. Now ${who} moves into ${structureName(house)}.`,
+      causes: move ? [{ event: move.id }] : [],
+    };
+  }
+  const event = news.find(({ id, kind, structures, text }) => {
+    if (id <= matter.event) return false;
+    if (isStructure(wanted))
+      return kind === 'built' && structures.some((one) => state.structures[one]!.kind === wanted);
+    if (isRule(wanted)) return kind === 'rule' && text.endsWith(`: ${RULE_TYPES[wanted].asks}.`);
+    return wanted === 'repair' && kind === 'repaired' && structures.includes(broken!);
+  });
+  if (!event) return null;
+  const text = isStructure(wanted)
+    ? `The town has the ${STRUCTURE_TYPES[wanted].label.toLowerCase()} that ${opponent.name} asked for, after ${since}.`
+    : isRule(wanted)
+      ? `The town has the rule that ${opponent.name} asked for, after ${since}.`
+      : `${structureName(state.structures[broken!]!)} is whole again, ${since} after ${opponent.name} asked for it.`;
+  return { text, causes: [{ event: event.id }] };
+}
+
+/** Closes what the log has decided since the last step: the blow came, or the wish came true. */
 function settleMatters(state: ColonyState, news: readonly ColonyEvent[]): void {
   const { council } = state.society;
   const { day } = state.clock;
-  const begun = new Set(state.projects.map(({ kind }) => kind));
+  const begun = new Set<Wish>(state.projects.map(({ kind }) => kind));
   /** One blow is one mistake, however many had warned of it. */
   const blamed = new Set<number>();
   for (const matter of council.matters) {
@@ -324,26 +227,24 @@ function settleMatters(state: ColonyState, news: readonly ColonyEvent[]): void {
       matter.until = day;
       continue;
     }
-    for (const event of news) {
+    const gift = granted(state, matter, news);
+    if (gift) {
+      record(state, {
+        kind: 'tie',
+        weight: 0,
+        text: gift.text,
+        causes: [...gift.causes, { event: matter.event }],
+        people: [opponent.id, leader.id],
+      });
+      matter.until = day;
+      continue;
+    }
+    // Nobody can say that the leader did not listen while people build just that.
+    const isFair = !begun.has(matter.wanted) && isLate(state, matter);
+    for (const event of isFair ? news : []) {
       if (event.id <= matter.event) continue;
-      const building = STRUCTURE_TYPES[matter.wanted].label.toLowerCase();
-      const stands =
-        event.kind === 'built' &&
-        event.structures.some((id) => state.structures[id]!.kind === matter.wanted);
-      if (stands) {
-        record(state, {
-          kind: 'tie',
-          weight: 0,
-          text: `${opponent.name} has the ${building} that ${opponent.female ? 'she' : 'he'} asked for, after ${spokenDays(day - matter.day)}.`,
-          causes: [{ event: event.id }, { event: matter.event }],
-          people: [opponent.id, leader.id],
-        });
-        matter.until = day;
-        break;
-      }
       const blow = fearedBlow(state, matter, event);
-      // Nobody can say that the leader did not listen while people build just that.
-      if (!blow || begun.has(matter.wanted)) continue;
+      if (!blow) continue;
       matter.until = day;
       if (blamed.has(event.id)) break;
       blamed.add(event.id);
@@ -354,7 +255,7 @@ function settleMatters(state: ColonyState, news: readonly ColonyEvent[]): void {
       const entry = record(state, {
         kind: 'tie',
         weight: living(state).length < 150 ? 1 : 0,
-        text: `${blow}, people remembered that ${opponent.name} had asked for ${aBuilding(matter.wanted)}, and that ${leader.name} had decided against it.`,
+        text: `${blow}, people remembered that ${opponent.name} had asked for ${askedFor(state, matter)}, and that ${leader.name} had decided against it.`,
         causes: [{ event: event.id }, { event: matter.event }],
         people: [opponent.id, leader.id],
       });

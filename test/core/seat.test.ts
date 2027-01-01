@@ -1,19 +1,28 @@
 import { describe, expect, it } from 'vitest';
-import { record } from '../../src/core/colony/colony.ts';
+import {
+  addStructure,
+  living,
+  record,
+  recordDeaths,
+  structureName,
+} from '../../src/core/colony/colony.ts';
 import { foundColony, livingUntil, stepColony } from '../../src/core/colony/engine.ts';
 import { candidates, grownUps, regardFor, voicesFor } from '../../src/core/colony/seat.ts';
 import { seatSystem } from '../../src/core/colony/systems/seat.ts';
-import { tiesOf } from '../../src/core/colony/ties.ts';
+import { worksOutside } from '../../src/core/colony/systems/labor.ts';
+import { tiesOf, wordFor } from '../../src/core/colony/ties.ts';
+import { kinship } from '../../src/core/colony/wishes.ts';
 import { undoingOf } from '../../src/core/colony/undo.ts';
 import type {
   ColonyContext,
   ColonyEvent,
   ColonyState,
+  Matter,
   Person,
 } from '../../src/core/colony/types.ts';
 import { createExperiment } from '../../src/core/experiment.ts';
 import { generatePlanet } from '../../src/core/planet/generate.ts';
-import { findPreset } from '../../src/core/planet/presets.ts';
+import { PRESETS, findPreset } from '../../src/core/planet/presets.ts';
 
 /** A town that builds itself, as the shared one does. */
 function town(world: string | number, seed = 1): ColonyContext {
@@ -191,6 +200,158 @@ describe('a dispute', () => {
         const election = state.log.findLast(({ kind, id }) => kind === 'election' && id < event.id);
         expect(election!.people[0]).toBe(leader!.id);
       }
+    }
+  });
+});
+
+/** A town that stands on the day of the landing, as on the normal page. */
+function finished(index: number): ColonyState {
+  const planet =
+    index % 2 === 0
+      ? PRESETS[(index / 2) % PRESETS.length]!
+      : generatePlanet(1000 + (index - 1) / 2);
+  return livingUntil(foundColony(createExperiment(planet, 1 + Math.floor(index / 2))), 504).state;
+}
+
+/** All decisions against somebody. */
+const disputesOf = (state: ColonyState): ColonyEvent[] =>
+  state.log.filter(({ kind, people }) => kind === 'decision' && people.length === 2);
+
+describe('a finished town', () => {
+  const towns = Array.from({ length: 24 }, (_, index) => finished(index));
+
+  it('has somebody who disagrees in most places, and can stay quiet', () => {
+    const loud = towns.filter((state) => disputesOf(state).length > 0).length;
+    expect(loud / towns.length).toBeGreaterThanOrEqual(0.7);
+    expect(loud).toBeLessThan(towns.length);
+  });
+
+  it('never hears the same reason twice, and asks for more than houses', () => {
+    const asked = new Set<string>();
+    for (const state of towns) {
+      const disputes = disputesOf(state);
+      for (const { text, people } of disputes) {
+        expect(text).toContain(`against ${state.people[people[1]!]!.name}, who asked for`);
+        expect(text).not.toMatch(/undefined|NaN| {2}/);
+        asked.add(/asked for (.*?)\. /.exec(text)![1]!.replace(/\d+/, ''));
+      }
+      const reasons = disputes.map(({ causes }) => (causes[0] as { event: number }).event);
+      expect(new Set(reasons).size).toBe(reasons.length);
+    }
+    expect(asked.size).toBeGreaterThanOrEqual(3);
+  });
+});
+
+describe('what comes of a wish', () => {
+  /** A dispute of today about something, between whoever leads and a stranger. */
+  function disputeAbout(matter: Partial<Matter>): ReturnType<typeof firstDays> & {
+    opponent: Person;
+    matter: Matter;
+  } {
+    const days = firstDays();
+    const { state, leader } = days;
+    const opponent = strangerTo(state, leader);
+    const text = 'A test decides.';
+    const causes = [{ fact: 'A test.' }];
+    const event = record(state, { kind: 'decision', weight: 0, text, causes });
+    const full: Matter = {
+      ...{ event, day: state.clock.day, leader: leader.id, opponent: opponent.id },
+      ...{ wanted: 'house', until: null },
+      ...matter,
+    };
+    state.society.council.matters = [full];
+    state.projects = [];
+    state.clock.day += 10;
+    return { ...days, opponent, matter: full };
+  }
+  const shortage = (state: ColonyState): number =>
+    record(state, {
+      kind: 'shortage',
+      shortage: 'housing',
+      weight: 2,
+      text: 'There are not enough homes.',
+      causes: [{ fact: 'A test.' }],
+    });
+
+  it('is a house only on the day on which that person moves in', () => {
+    let moved = 0;
+    for (const world of ['mars', 'venus', 'titan', 1000, 1001]) {
+      const { state } = livingUntil(town(world), 720);
+      for (const { day, text, causes } of state.log) {
+        const told =
+          / asked for a house .* ago\. Now (?:(?:his|her) \w+ )?(.*) moves into House/.exec(text);
+        if (!told) continue;
+        moved += 1;
+        const matter = state.log[causes.map((one) => ('event' in one ? one.event : 0)).at(-1)!]!;
+        const opponent = state.people[matter.people[1]!]!;
+        const person = /^s?he$/.test(told[1]!)
+          ? opponent
+          : state.people.find(({ name }) => name === told[1])!;
+        const home = person.homes.findLast((one) => one.day <= day)!;
+        expect(home.house).not.toBeNull();
+        expect(text).toContain(structureName(state.structures[home.house!]!));
+        // They slept somewhere else when they, or somebody close, asked for it.
+        expect(home.day).toBeGreaterThan(matter.day);
+      }
+      expect(state.log.some(({ text }) => text.includes('has the house that'))).toBe(false);
+    }
+    expect(moved).toBeGreaterThan(3);
+  });
+
+  it('waits while others move into the house that was built', () => {
+    const { context, state, opponent, matter } = disputeAbout({});
+    matter.sleeper = { person: opponent.id, house: null };
+    opponent.homes = [{ day: 0, house: null }];
+    const house = addStructure(context, 'house');
+    const { day } = state.clock;
+    house.builtDay = day;
+    const built = { kind: 'built', weight: 0, text: 'It stands.', causes: [{ fact: '' }] } as const;
+    record(state, { ...built, causes: [...built.causes], structures: [house.id] });
+    // The homes run short in the same step, and nobody is blamed for a house that stands.
+    shortage(state);
+    seatSystem.step(context);
+    expect(matter.until).toBeNull();
+    expect(state.society.council.marks).toEqual([]);
+    opponent.homes.push({ day, house: house.id });
+    seatSystem.step(context);
+    expect(matter.until).toBe(day);
+    expect(state.log.at(-1)!.text).toContain(`${opponent.name} asked for a house`);
+  });
+
+  it('is no mistake before the building could have stood', () => {
+    for (const ready of [null, 1_000, undefined]) {
+      const { context, state } = disputeAbout(ready === undefined ? {} : { ready });
+      shortage(state);
+      seatSystem.step(context);
+      expect(state.society.council.marks.length > 0).toBe(ready === undefined);
+    }
+  });
+
+  it('names a rule as what it is', () => {
+    const { context, state, opponent, leader } = disputeAbout({ wanted: 'never-alone' });
+    const dead = living(state).find(
+      (one) => one !== opponent && one !== leader && worksOutside(state, one),
+    )!;
+    recordDeaths(context, [dead], 'accident', [{ fact: 'A test.' }], 'in an accident at work');
+    seatSystem.step(context);
+    expect(state.log.at(-1)!.text).toBe(
+      `When ${dead.name} died, people remembered that ${opponent.name} had asked for a rule against it, and that ${leader.name} had decided against it.`,
+    );
+  });
+});
+
+describe('a dispute in the family', () => {
+  it('says what the one who disagrees is to the leader', () => {
+    const { state, leader } = firstDays();
+    const words = new Set(['partner', 'son', 'daughter', 'mother', 'father', 'sister', 'brother']);
+    for (const other of living(state)) {
+      if (other === leader) continue;
+      const word = wordFor(leader, other);
+      expect(kinship(leader, other)).toBe(
+        words.has(word)
+          ? ` ${other.female ? 'She' : 'He'} is ${leader.female ? 'her' : 'his'} own ${word}.`
+          : '',
+      );
     }
   });
 });

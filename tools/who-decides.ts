@@ -2,10 +2,11 @@
  * Counts the towns in which a visitor meets somebody who decides and somebody who disagrees.
  *
  *   node tools/who-decides.ts                      100 towns, the first 504 days
+ *   node tools/who-decides.ts --finished           the same for towns that stand at the landing
  *   node tools/who-decides.ts --lives --years 100  how many towns still have people at the end
  *
- * Half of the towns stand on known worlds and half on drawn ones, and all of them build themselves,
- * as the shared one does. `--name` keeps every town in `output/<name>.json`, `--show 5` prints the
+ * Half of the towns stand on known worlds and half on drawn ones. They build themselves, as the
+ * shared one does, or stand finished at the landing, as on the normal page. `--name` keeps every town in `output/<name>.json`, `--show 5` prints the
  * disputes of some towns, and `--part 1/2` runs one half, for two cores. `--skip 100 --towns 200`
  * takes a hundred others.
  */
@@ -23,6 +24,7 @@ const option = (name: string, otherwise: string): string =>
   given[given.indexOf(`--${name}`) + 1 || given.length] ?? otherwise;
 
 const isLives = given.includes('--lives');
+const isFinished = given.includes('--finished');
 const towns = Number(option('towns', '100'));
 /** Three real days of the shared colony. */
 const FIRST_DAYS = 504;
@@ -35,13 +37,14 @@ function planetOf(town: number): Planet {
     : generatePlanet(1000 + (town - 1) / 2);
 }
 
-/** A decision that names who decided, who wanted something else, and an event or a fact behind it. */
+/** A decision that names who decided and who wanted something else, and begins with the event behind it. */
 function isDispute(state: ColonyState, event: ColonyEvent): boolean {
   if (event.kind !== 'decision' || event.people.length < 2) return false;
   const isNamed = event.people
     .slice(0, 2)
     .every((id) => event.text.includes(state.people[id]!.name));
-  return isNamed && event.causes.some((cause) => 'event' in cause);
+  const [first] = event.causes;
+  return isNamed && first !== undefined && 'event' in first;
 }
 
 interface Row {
@@ -59,14 +62,28 @@ interface Row {
 
 const rows: Row[] = [];
 let decisions = 0;
+const wishes = new Map<string, number>();
+/** Disputes in which the leader decides against somebody of their own family. */
+let relatives = 0;
 /** Who came to lead without a vote: because the leader had been wrong, or because they had helped. */
 const taken = { afterMistake: 0, byHelping: 0 };
 for (let town = Number(option('skip', '0')) + part - 1; town < towns; town += parts) {
   const planet = planetOf(town);
   const experiment = createExperiment(planet, 1 + Math.floor(town / 2), {}, 100);
-  experiment.founding = 'gradual';
+  if (!isFinished) experiment.founding = 'gradual';
   const { state } = runColonyUntil(experiment, days);
   const disputes = state.log.filter((event) => isDispute(state, event));
+  for (const { text } of disputes) {
+    const [, instead = '', asked = ''] =
+      / decides for (.*), against .* who asked for (.*?)\. /.exec(text)!;
+    const wish = asked === 'one more' ? instead.replace(/^the \S+ | that they have$/g, '') : asked;
+    const kind = wish
+      .replace(/^an? /, '')
+      .replace(/ \d+/, '')
+      .replace(/^(house|clinic)s$/, '$1');
+    wishes.set(kind, (wishes.get(kind) ?? 0) + 1);
+    if (/ own \w+\. /.test(text)) relatives += 1;
+  }
   decisions += state.log.filter(({ kind }) => kind === 'decision').length;
   for (const event of state.log) {
     if (event.kind !== 'election' || !event.text.includes(' takes the lead ')) continue;
@@ -101,6 +118,9 @@ console.log(`\nTowns with a named dispute: ${count((row) => row.disputes > 0)}`)
 console.log(
   `Disputes: ${rows.reduce((sum, row) => sum + row.disputes, 0)}, in ${decisions} decisions`,
 );
+const often = [...wishes].sort((a, b) => b[1] - a[1]).slice(0, 8);
+console.log(`What they ask for: ${often.map(([wish, times]) => `${times} ${wish}`).join(', ')}`);
+console.log(`Against somebody of the leader's own family: ${relatives}`);
 console.log(`Most of them in one town: ${Math.max(...rows.map((row) => row.disputes))}`);
 console.log(`Towns that changed who leads more than once: ${count((row) => row.leaders > 1)}`);
 console.log(
