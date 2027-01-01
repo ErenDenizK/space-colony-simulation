@@ -296,14 +296,10 @@ export const lab = {
       ? life.experiment.planet
       : { ...base, parameters: settle({ ...base.parameters, ...request.changes }) };
     const t0 = performance.now();
-    const world = buildWorld(
-      planet,
-      quality.terrainSegments,
-      {
-        ...(request.fallen !== undefined && { tide: { fallen: request.fallen } }),
-        trials: { blueEvenings: request.blueEvenings ?? false },
-      },
-    );
+    const world = buildWorld(planet, quality.terrainSegments, {
+      ...(request.fallen !== undefined && { tide: { fallen: request.fallen } }),
+      trials: { blueEvenings: request.blueEvenings ?? false },
+    });
     const t1 = performance.now();
     const changes = request.crew === undefined ? {} : { crew: request.crew };
     const state = life

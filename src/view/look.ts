@@ -417,7 +417,9 @@ export function createLook(planet: Planet, facts: PlanetFacts, trials: Trials = 
       extinction: scale(hazeSlope, hazeDepth / hazeHeight),
       albedo: hazeColor,
       forward: hazeForward,
-      ...(trials.blueEvenings && dusty > 0 && !floating && { bent: bentAround(grainMicrometers(facts), dusty) }),
+      ...(trials.blueEvenings &&
+        dusty > 0 &&
+        !floating && { bent: bentAround(grainMicrometers(facts), dusty) }),
     },
     facts,
     gasHeight,
