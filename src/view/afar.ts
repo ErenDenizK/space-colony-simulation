@@ -69,7 +69,8 @@ export function drawersOf<T>(
   const some = both.map((list) => list.flatMap((one) => twinsOf(one)?.some ?? []));
   if (part === 'none') return both.flatMap((list, i) => [...list, ...some[i]!]);
   // From orbit, nobody reads the skin.
-  const all = part === 'all' ? grounds.flatMap((one) => twinsOf(one)?.all ?? []) : [];
+  const all: T[] = [];
+  if (part === 'all') some.reverse();
   return [...all, ...some.flat(), ...grounds];
 }
 
