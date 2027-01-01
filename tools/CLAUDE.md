@@ -13,6 +13,7 @@ Scripts that run the same code without a visitor. Each one says at its top how t
 | What the page tells somebody who comes back to a living colony | `node tools/coming-back.ts` |
 | Found a colony of one's own, come back to it, and let it go | `node tools/own-colony.ts` |
 | Many colonies | `node tools/sweep.ts --presets --seeds 5` |
+| In how many towns somebody leads and somebody disagrees, and how many towns live | `node tools/who-decides.ts`, or `--lives` |
 | What decided an end, or which kinds of events cost towns | `node tools/causes.ts ends`, or `kinds` |
 | That a change alters no colony | `node tools/same.ts <worktree of the commit before>` |
 | A letter between the lead and the Mac | `node tools/letters.ts wait <lead\|mac>`, in the background |
