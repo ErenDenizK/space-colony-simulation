@@ -323,6 +323,19 @@ function repairer(state: ColonyState, { id }: Structure): Person | undefined {
   return engineers[(id + state.clock.step) % Math.max(1, engineers.length)];
 }
 
+/** Share of a repair that is done in one step. */
+function repairSpeed(structure: Structure, hands: number): number {
+  // A small job takes a step or two when there are hands, a big one a season.
+  const speed = clamp(170 / typeOf(structure).labor, 0.12, 0.9) * (structure.improvised ? 0.4 : 1);
+  return speed * (0.1 + 0.9 * hands);
+}
+
+/** Steps until something broken works again, or Infinity while nobody has begun. */
+export function repairSteps(structure: Structure, hands: number): number {
+  if (structure.repair <= 0) return Infinity;
+  return Math.ceil((1 - structure.repair) / repairSpeed(structure, hands));
+}
+
 function repair(
   context: ColonyContext,
   structure: Structure,
@@ -361,9 +374,7 @@ function repair(
     if (structure.repair > 0 && broken) broken.workFrom = state.clock.day;
   }
   if (structure.repair > 0) {
-    // A small job takes a step or two when there are hands, a big one a season.
-    const speed = clamp(170 / type.labor, 0.12, 0.9) * (improvised ? 0.4 : 1);
-    structure.repair += speed * (0.1 + 0.9 * hands);
+    structure.repair += repairSpeed(structure, hands);
     if (structure.repair >= 1) {
       const event = structure.brokenBy;
       setStatus(state, structure, 'working');
@@ -373,7 +384,9 @@ function repair(
         structure.condition = Math.max(structure.condition, improvised ? 0.3 : 0.5);
       }
       const first = improvised && !state.log.some((entry) => entry.text.endsWith(BY_HAND));
-      const who = state.ship ? repairer(state, structure) : undefined;
+      // Where the town stood on the day of the landing, people speak only of what all depended on.
+      const wasVital = event !== null && state.log[event]!.weight > 0;
+      const who = state.ship || wasVital ? repairer(state, structure) : undefined;
       record(state, {
         kind: 'repaired',
         weight: first ? 1 : 0,
