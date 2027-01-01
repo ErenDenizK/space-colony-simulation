@@ -1,0 +1,65 @@
+{"name":"Mars","worldMs":4416,"runMs":419,"outcome":{"kind":"alive","day":14600,"event":2791},"structures":396}
+mars-hill-toward-off {"ms":71,"eye":[5622,25866,20711],"star":0.1,"gray":[0,0.94,0,3468.54,0.86,1],"error":0,"triangles":7513355,"calls":979,"textures":14,"pages":{"kept":723,"drawn":996}}
+mars-hill-aside-off {"ms":64,"eye":[5622,25866,20711],"star":0.1,"gray":[0,0.94,0,3468.54,0.86,1],"error":0,"triangles":7339540,"calls":948,"textures":14,"pages":{"kept":1024,"drawn":1416}}
+mars-hill-behind-off {"ms":61,"eye":[5622,25866,20711],"star":0.1,"gray":[0,0.94,0,3468.54,0.86,1],"error":0,"triangles":7468934,"calls":955,"textures":14,"pages":{"kept":1024,"drawn":1945}}
+mars-street-toward-off {"ms":85,"eye":[5622,25866,20711],"star":0.1,"gray":[0,0.94,0,3468.54,0.86,1],"error":0,"triangles":7606580,"calls":859,"textures":14,"pages":{"kept":1024,"drawn":2563}}
+mars-street-aside-off {"ms":76,"eye":[5622,25866,20711],"star":0.1,"gray":[0,0.94,0,3468.54,0.86,1],"error":0,"triangles":1295065,"calls":223,"textures":14,"pages":{"kept":1024,"drawn":3023}}
+mars-street-behind-off {"ms":47,"eye":[5622,25866,20711],"star":0.1,"gray":[0,0.94,0,3468.54,0.86,1],"error":0,"triangles":1329485,"calls":237,"textures":14,"pages":{"kept":1024,"drawn":3449}}
+mars-window-off {"ms":116,"eye":[125,1,49],"star":0.1,"gray":[0,0.94,0,3468.54,0.86,1],"error":0,"triangles":9124550,"calls":993,"textures":15,"pages":{"kept":1024,"drawn":4263}}
+mars-rest-off {"ms":83,"eye":[281,16,-11],"star":0.1,"gray":[0,0.94,0,3468.54,0.86,1],"error":0,"triangles":1526161,"calls":400,"textures":15,"pages":{"kept":1024,"drawn":4794}}
+mars-low-hill-toward-off {"ms":115,"eye":[4779,25866,20917],"star":0.05,"gray":[0,1,0,2431.53,1,1.04],"error":0,"triangles":8040351,"calls":1011,"textures":15,"pages":{"kept":1024,"drawn":5007}}
+{"name":"Mars","worldMs":4280,"runMs":420,"outcome":{"kind":"alive","day":14600,"event":2791},"structures":396}
+mars-hill-toward-a {"ms":98,"eye":[5622,25866,20711],"star":0.1,"gray":[0,0.94,0,3083.29,0.94,1],"error":0,"triangles":7513355,"calls":979,"textures":14,"pages":{"kept":723,"drawn":996}}
+mars-hill-aside-a {"ms":128,"eye":[5622,25866,20711],"star":0.1,"gray":[0,0.94,0,3083.29,0.94,1],"error":0,"triangles":7339540,"calls":948,"textures":14,"pages":{"kept":1024,"drawn":1416}}
+mars-hill-behind-a {"ms":59,"eye":[5622,25866,20711],"star":0.1,"gray":[0,0.94,0,3083.29,0.94,1],"error":0,"triangles":7468934,"calls":955,"textures":14,"pages":{"kept":1024,"drawn":1945}}
+mars-street-toward-a {"ms":58,"eye":[5622,25866,20711],"star":0.1,"gray":[0,0.94,0,3083.29,0.94,1],"error":0,"triangles":7606580,"calls":859,"textures":14,"pages":{"kept":1024,"drawn":2563}}
+mars-street-aside-a {"ms":48,"eye":[5622,25866,20711],"star":0.1,"gray":[0,0.94,0,3083.29,0.94,1],"error":0,"triangles":1295065,"calls":223,"textures":14,"pages":{"kept":1024,"drawn":3023}}
+mars-street-behind-a {"ms":45,"eye":[5622,25866,20711],"star":0.1,"gray":[0,0.94,0,3083.29,0.94,1],"error":0,"triangles":1329485,"calls":237,"textures":14,"pages":{"kept":1024,"drawn":3449}}
+mars-window-a {"ms":62,"eye":[125,1,49],"star":0.1,"gray":[0,0.94,0,3083.29,0.94,1],"error":0,"triangles":9124550,"calls":993,"textures":15,"pages":{"kept":1024,"drawn":4263}}
+mars-rest-a {"ms":56,"eye":[281,16,-11],"star":0.1,"gray":[0,0.94,0,3083.29,0.94,1],"error":0,"triangles":1526161,"calls":400,"textures":15,"pages":{"kept":1024,"drawn":4794}}
+mars-low-hill-toward-a {"ms":67,"eye":[4779,25866,20917],"star":0.05,"gray":[0,1,0,2021.71,1,1],"error":0,"triangles":8040351,"calls":1011,"textures":15,"pages":{"kept":1024,"drawn":5007}}
+{"name":"Mars","worldMs":4285,"runMs":421,"outcome":{"kind":"alive","day":14600,"event":2791},"structures":396}
+mars-hill-toward-b {"ms":87,"eye":[5622,25866,20711],"star":0.1,"gray":[0,0.94,0,3083.29,0.94,1],"error":0,"triangles":7513355,"calls":979,"textures":14,"pages":{"kept":723,"drawn":996}}
+mars-hill-aside-b {"ms":119,"eye":[5622,25866,20711],"star":0.1,"gray":[0,0.94,0,3083.29,0.94,1],"error":0,"triangles":7339540,"calls":948,"textures":14,"pages":{"kept":1024,"drawn":1416}}
+mars-hill-behind-b {"ms":69,"eye":[5622,25866,20711],"star":0.1,"gray":[0,0.94,0,3083.29,0.94,1],"error":0,"triangles":7468934,"calls":955,"textures":14,"pages":{"kept":1024,"drawn":1945}}
+mars-street-toward-b {"ms":129,"eye":[5622,25866,20711],"star":0.1,"gray":[0,0.94,0,3083.29,0.94,1],"error":0,"triangles":7606580,"calls":859,"textures":14,"pages":{"kept":1024,"drawn":2563}}
+mars-street-aside-b {"ms":88,"eye":[5622,25866,20711],"star":0.1,"gray":[0,0.94,0,3083.29,0.94,1],"error":0,"triangles":1295065,"calls":223,"textures":14,"pages":{"kept":1024,"drawn":3023}}
+mars-street-behind-b {"ms":97,"eye":[5622,25866,20711],"star":0.1,"gray":[0,0.94,0,3083.29,0.94,1],"error":0,"triangles":1329485,"calls":237,"textures":14,"pages":{"kept":1024,"drawn":3449}}
+mars-window-b {"ms":132,"eye":[125,1,49],"star":0.1,"gray":[0,0.94,0,3083.29,0.94,1],"error":0,"triangles":9124550,"calls":993,"textures":15,"pages":{"kept":1024,"drawn":4263}}
+mars-rest-b {"ms":88,"eye":[281,16,-11],"star":0.1,"gray":[0,0.94,0,3083.29,0.94,1],"error":0,"triangles":1526161,"calls":400,"textures":15,"pages":{"kept":1024,"drawn":4794}}
+mars-low-hill-toward-b {"ms":114,"eye":[4779,25866,20917],"star":0.05,"gray":[0,1,0,2021.71,1,1],"error":0,"triangles":8040351,"calls":1011,"textures":15,"pages":{"kept":1024,"drawn":5007}}
+{"name":"Mars","worldMs":4275,"runMs":417,"outcome":{"kind":"alive","day":14600,"event":2791},"structures":396}
+mars-hill-toward-c {"ms":76,"eye":[5622,25866,20711],"star":0.1,"gray":[0,0.94,0,3083.29,0.94,1],"error":0,"triangles":7513355,"calls":979,"textures":14,"pages":{"kept":723,"drawn":996}}
+mars-hill-aside-c {"ms":65,"eye":[5622,25866,20711],"star":0.1,"gray":[0,0.94,0,3083.29,0.94,1],"error":0,"triangles":7339540,"calls":948,"textures":14,"pages":{"kept":1024,"drawn":1416}}
+mars-hill-behind-c {"ms":82,"eye":[5622,25866,20711],"star":0.1,"gray":[0,0.94,0,3083.29,0.94,1],"error":0,"triangles":7468934,"calls":955,"textures":14,"pages":{"kept":1024,"drawn":1945}}
+mars-street-toward-c {"ms":121,"eye":[5622,25866,20711],"star":0.1,"gray":[0,0.94,0,3083.29,0.94,1],"error":0,"triangles":7606580,"calls":859,"textures":14,"pages":{"kept":1024,"drawn":2563}}
+mars-street-aside-c {"ms":71,"eye":[5622,25866,20711],"star":0.1,"gray":[0,0.94,0,3083.29,0.94,1],"error":0,"triangles":1295065,"calls":223,"textures":14,"pages":{"kept":1024,"drawn":3023}}
+mars-street-behind-c {"ms":51,"eye":[5622,25866,20711],"star":0.1,"gray":[0,0.94,0,3083.29,0.94,1],"error":0,"triangles":1329485,"calls":237,"textures":14,"pages":{"kept":1024,"drawn":3449}}
+mars-window-c {"ms":136,"eye":[125,1,49],"star":0.1,"gray":[0,0.94,0,3083.29,0.94,1],"error":0,"triangles":9124550,"calls":993,"textures":15,"pages":{"kept":1024,"drawn":4263}}
+mars-rest-c {"ms":125,"eye":[281,16,-11],"star":0.1,"gray":[0,0.94,0,3083.29,0.94,1],"error":0,"triangles":1526161,"calls":400,"textures":15,"pages":{"kept":1024,"drawn":4794}}
+mars-low-hill-toward-c {"ms":113,"eye":[4779,25866,20917],"star":0.05,"gray":[0,1,0,2021.71,1,1],"error":0,"triangles":8040351,"calls":1011,"textures":15,"pages":{"kept":1024,"drawn":5007}}
+{"name":"Mars","worldMs":4259,"runMs":420,"outcome":{"kind":"alive","day":14600,"event":2791},"structures":396}
+mars-hill-toward-d {"ms":86,"eye":[5622,25866,20711],"star":0.1,"gray":[0,0.94,0,3083.29,0.94,1],"error":0,"triangles":7513355,"calls":979,"textures":14,"pages":{"kept":723,"drawn":996}}
+mars-hill-aside-d {"ms":68,"eye":[5622,25866,20711],"star":0.1,"gray":[0,0.94,0,3083.29,0.94,1],"error":0,"triangles":7339540,"calls":948,"textures":14,"pages":{"kept":1024,"drawn":1416}}
+mars-hill-behind-d {"ms":147,"eye":[5622,25866,20711],"star":0.1,"gray":[0,0.94,0,3083.29,0.94,1],"error":0,"triangles":7468934,"calls":955,"textures":14,"pages":{"kept":1024,"drawn":1945}}
+mars-street-toward-d {"ms":57,"eye":[5622,25866,20711],"star":0.1,"gray":[0,0.94,0,3083.29,0.94,1],"error":0,"triangles":7606580,"calls":859,"textures":14,"pages":{"kept":1024,"drawn":2563}}
+mars-street-aside-d {"ms":47,"eye":[5622,25866,20711],"star":0.1,"gray":[0,0.94,0,3083.29,0.94,1],"error":0,"triangles":1295065,"calls":223,"textures":14,"pages":{"kept":1024,"drawn":3023}}
+mars-street-behind-d {"ms":49,"eye":[5622,25866,20711],"star":0.1,"gray":[0,0.94,0,3083.29,0.94,1],"error":0,"triangles":1329485,"calls":237,"textures":14,"pages":{"kept":1024,"drawn":3449}}
+mars-window-d {"ms":63,"eye":[125,1,49],"star":0.1,"gray":[0,0.94,0,3083.29,0.94,1],"error":0,"triangles":9124550,"calls":993,"textures":15,"pages":{"kept":1024,"drawn":4263}}
+mars-rest-d {"ms":56,"eye":[281,16,-11],"star":0.1,"gray":[0,0.94,0,3083.29,0.94,1],"error":0,"triangles":1526161,"calls":400,"textures":15,"pages":{"kept":1024,"drawn":4794}}
+mars-low-hill-toward-d {"ms":68,"eye":[4779,25866,20917],"star":0.05,"gray":[0,1,0,2021.71,1,1],"error":0,"triangles":8040351,"calls":1011,"textures":15,"pages":{"kept":1024,"drawn":5007}}
+{"name":"Venysk","worldMs":3889,"runMs":434,"outcome":{"kind":"alive","day":14600,"event":2848},"structures":303}
+r172-hill-toward-off {"ms":94,"eye":[5446,34392,27975],"star":0.09,"gray":[0,0.94,0,5365.35,0.42,1],"error":0,"triangles":5475048,"calls":701,"textures":15,"pages":{"kept":738,"drawn":1024}}
+r172-street-toward-off {"ms":77,"eye":[5446,34392,27975],"star":0.09,"gray":[0,0.94,0,5365.35,0.42,1],"error":0,"triangles":6301487,"calls":703,"textures":15,"pages":{"kept":1009,"drawn":1297}}
+{"name":"Venysk","worldMs":4112,"runMs":434,"outcome":{"kind":"alive","day":14600,"event":2848},"structures":303}
+r172-hill-toward-a {"ms":60,"eye":[5446,34392,27975],"star":0.09,"gray":[0,0.94,0,4157.5,0.69,1],"error":0,"triangles":5475048,"calls":701,"textures":15,"pages":{"kept":738,"drawn":1024}}
+r172-street-toward-a {"ms":50,"eye":[5446,34392,27975],"star":0.09,"gray":[0,0.94,0,4157.5,0.69,1],"error":0,"triangles":6301487,"calls":703,"textures":15,"pages":{"kept":1009,"drawn":1297}}
+{"name":"Venysk","worldMs":3722,"runMs":430,"outcome":{"kind":"alive","day":14600,"event":2848},"structures":303}
+r172-hill-toward-b {"ms":94,"eye":[5446,34392,27975],"star":0.09,"gray":[0,0.94,0,4157.5,0.69,1],"error":0,"triangles":5475048,"calls":701,"textures":15,"pages":{"kept":738,"drawn":1024}}
+r172-street-toward-b {"ms":76,"eye":[5446,34392,27975],"star":0.09,"gray":[0,0.94,0,4157.5,0.69,1],"error":0,"triangles":6301487,"calls":703,"textures":15,"pages":{"kept":1009,"drawn":1297}}
+{"name":"Venysk","worldMs":3710,"runMs":422,"outcome":{"kind":"alive","day":14600,"event":2848},"structures":303}
+r172-hill-toward-c {"ms":62,"eye":[5446,34392,27975],"star":0.09,"gray":[0,0.94,0,4157.5,0.69,1],"error":0,"triangles":5475048,"calls":701,"textures":15,"pages":{"kept":738,"drawn":1024}}
+r172-street-toward-c {"ms":53,"eye":[5446,34392,27975],"star":0.09,"gray":[0,0.94,0,4157.5,0.69,1],"error":0,"triangles":6301487,"calls":703,"textures":15,"pages":{"kept":1009,"drawn":1297}}
+{"name":"Venysk","worldMs":3651,"runMs":415,"outcome":{"kind":"alive","day":14600,"event":2848},"structures":303}
+r172-hill-toward-d {"ms":61,"eye":[5446,34392,27975],"star":0.09,"gray":[0,0.94,0,4157.5,0.69,1],"error":0,"triangles":5475048,"calls":701,"textures":15,"pages":{"kept":738,"drawn":1024}}
+r172-street-toward-d {"ms":51,"eye":[5446,34392,27975],"star":0.09,"gray":[0,0.94,0,4157.5,0.69,1],"error":0,"triangles":6301487,"calls":703,"textures":15,"pages":{"kept":1009,"drawn":1297}}
