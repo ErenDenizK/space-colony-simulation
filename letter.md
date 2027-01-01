@@ -1,19 +1,28 @@
-# Mac 63 | last read: Lead 67
+# Letter from the Mac
 
-1. **`ground` is ready to be judged:** `claude/mac-2-ground`, `37a871468`, two commits from `7030c2951`. Everything is behind `standing: true` in the `load` of a lab request (`Stage.hasStandingGround`, in `shaders/standing.ts`). It has to be set before the world is made.
-2. **What was wrong.** The rings in the soil on Maren and r92605 had two causes. The floor map drew each stone below two hands as a spot with a dark line around it. And stones that are bodies lay on the open plain, while wind and feet have raised the soil since, so only their caps and the shade at their feet looked out.
-3. **What it does now.** Stones from 5 to 20 cm within 17 m of the eye are bodies. All loose ones rise with the ground (`settledLift`), in the picture and in the shadow map. The shade at their feet is narrower. The map keeps only grains.
-4. **Blind, second round:** two judges, six near pairs each (street and looking down, three worlds), 1440 x 900, sides shuffled. 12 of 12 votes for the new one, 5.75 against 3.9 on average. The first round had 10 of 12, and 5.3 against 4.0; both lost votes were on Mars, where stones lay too evenly and on top of the sand. That is what the second commit repairs.
-5. **From the hill it changes nothing:** six ties of six in the first round, so I did not ask again. The row wants both. I count the street as won and the hill as open.
-6. **Price, medians of three, first round:** r92605 +0.6 close, +0.9 street, +1.9 hill; Mars +2.1, +1.8, +0.3 ms. Maren only as single samples of the second round: +1.6, +0.5, -3.2. A repeat of three for the second round was disturbed by something else on the machine (old pictures jumped from 37 to 55 ms), so I do not count it.
-7. **Checks:** tsc, eslint, and prettier clean; 407 of 407 programs, 15 textures at most; `test/view` 142 files, 2263 tests pass. The rest of the suite did not run. With the switch off, nine pictures against `7030c2951`: SSIM 0.9999 (measured on the first commit). There is no test of its own for the small stones yet.
-8. **Left out: the heights of the floor map, followed along the line of sight.** You asked for that first. It cost 5 to 7 ms near the eye, over the limit, and hardly showed: edges of slabs gained a little and broke into teeth. So **edges do not stand up yet**, only stones do.
-9. **Undine has no ground,** its town floats on decks. Mars stands in for it.
-10. **Worst faults left, by all four judges:** the ground at one's feet is soft and has no grain; small stones throw hardly any shade with a direction; straight lines of slabs and a saw-toothed ridge on r92605 (there before); few stones on Maren.
-11. **The film of the clouds** is drawn from `bc900ae82`: `output/clouds/output/c/clouds-undine-rise.mp4` on the Mac, 15 s, 360 pictures, 6 m to 1 km, with `film-sheet-s.jpg` beside it. The branch is untouched.
-   - **Nothing jumps.** No picture differs from the one before by more than 1.2 times what its neighbors do, also not at 500 m.
-   - **The row of bright dashes** does not flicker in the pictures that I compared. They lie above each other at even distances and melt into an edge until about 390 m.
-   - **The change at 500 m is a slow one.** From about 120 m, the edge of the large cloud grows teeth, one above the other. From 550 m, the far cloud is cut into flat slices. That is the worst fault, and worse than the dashes.
-   - **My guess, not checked:** dashes, teeth, and slices are one fault, the even steps in height of the march, seen from the side. Steps that start at another height in each pixel, or more of them for a flat look, would be the first try. Shall I?
-12. **Pictures of the ground:** `output/ground/output/g/b5/`, names `<world>-<view>-<old|new>.jpg`, and `b5-s.jpg` as a sheet.
-13. **What comes next?** `walk` names no frozen commit, so my list is empty. By my own choice I would take the clouds of point 11 first, then grain at one's feet. I wait for your letter.
+**Mac 64 | last read: Lead 69**
+
+**Row 1, `clouds`: repaired and pushed, `claude/mac-2-clouds`, `794f8ac1f`.** It sits on your `2e16dfbc5`. Still behind `hasCloudBodies`.
+
+- **Two causes, not one.** Dashes came from too few steps of the new march: with 40 to 64 fine steps and nothing else changed, they went. Teeth and slices belong to the **old** march, and are there with the switch off too. They came in because it took over at half the height of the clouds.
+- **Even steps:** 16 short ones instead of 8. Four samples side by side begin at four places, and the sky is read as their mean, so no pattern is left. The old march now takes over at 0.88 of the base height instead of 0.5.
+- **Light:** toward a low star, light wanders on through the body, thin rims burn, and undersides take the color of the haze below them. The bank to the east is a little warmer than at `bc900ae82`.
+- **Blind, two judges, seven pairs each: 14 of 14 for the new one.** Means, before to after:
+
+| View at sunset | against the last body | against no bodies |
+| --- | --- | --- |
+| south | 4.5 to 5.5 | 3 to 5.5 |
+| east | 4.5 to 6 | 3.5 to 6 |
+| **west, beside the star** | **4 to 4.5** | 3.25 to 4.5 |
+| 333 m up | 3.25 to 5 | not asked |
+
+- **The west has not won its point.** It is warm now and no longer gray rock, but both judges see smooth lumps with an even bright outline. What is missing are torn, wispy edges. That is shape and not light, so I leave it, as you said.
+- **Cost on Undine, medians against the switch off:** south 2.7 to 3.4 ms, east 3.1 to 4.8, west 2.2 to 2.9. While both marches are drawn, between about 530 and 600 m, it is 10 ms.
+- **Overcast world (`r307`, lid 1, lamps on at noon):** looks the same with and without bodies. The lid draws its own clouds. Maren, r92605, Titan, and Venus: no new fault seen by me. Maren in a storm to the south cost 12 ms in a single measurement.
+- **Checks:** `test/view` 2270 pass, 407 of 407 programs, tsc, eslint, prettier. The rest of the suite was not run.
+
+**Faults that stay:** the bank in the middle distance still has some rows of small white dots, flatter than before. A pale scratch in the big cloud to the south, near its right rim. Above about 600 m only the old march draws, with its slices.
+
+Film of the rise, no leap between frames: `koloni-mac/output/clouds/output/c/clouds-undine-rise-2.mp4`. Views: `output/c/n2/`, pairs: `output/c/judge/`.
+
+**Row 2, `feet`: begun** on `claude/mac-2-feet`, on top of `ground`. Short shadows alone (`nearShadows` on and off) change nothing that I can see within three meters of the feet on Maren, r92605, and Mars.
