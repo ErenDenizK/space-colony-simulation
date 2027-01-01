@@ -306,7 +306,7 @@ describe('the first draw with each program', () => {
         isBusy: () => false,
         inFront: () => Promise.resolve(),
         wasInFront: () => isInFront,
-        ...{ isWhole: () => true, isAlone: () => true, onIdle: () => {} },
+        ...{ isWhole: () => true, isAlone: () => true, onDraw: () => {}, onIdle: () => {} },
         onBegin: () => signs.push(performance.now()),
         onNew: () => draws.add(eye.map((material) => ({ material, ...rest, isLater: true }))),
         tell: ({ done, all }) => {
@@ -417,6 +417,7 @@ describe('the first draw with each program', () => {
             wasInFront: () => true,
             isWhole: () => isWhole,
             isAlone: () => !hasWorld || isWhole,
+            onDraw: () => {},
             onIdle: () => signs.idle.push(performance.now()),
             onBegin: () => signs.begin.push(performance.now()),
             onNew: () => (signs.fresh += 1),
@@ -460,10 +461,10 @@ describe('the first draw with each program', () => {
       expect([told, signs.fresh]).toEqual([[], 0]);
     });
 
-    it('counts the time that it may take from the early beginning', async () => {
-      const { signs, left } = await ahead(700, { most: 5000 });
-      expect(left).toBe(false);
-      expect(signs.begin.at(-1)).toBeLessThan(6000);
+    it('gives the draws of a world that is long in coming as much time as any other', async () => {
+      const { left, told } = await ahead(700, { comes: 9000, most: 4000 });
+      expect([left, told.at(-1)]).toEqual([true, '10/10']);
+      expect((await ahead(700, { comes: 9000, most: 1000 })).left).toBe(false);
     });
   });
 });

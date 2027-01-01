@@ -1800,7 +1800,15 @@ export class Stage {
   ): Promise<void> {
     const { isWhole } = behind;
     // Another world has draws of its own, and needs a first picture before them.
-    const drawn = async (): Promise<boolean> => (await this.drawn(LONGEST_DRAW)) && isWanted();
+    const drawn = async (): Promise<boolean> => {
+      let isEarly: boolean;
+      do {
+        isEarly = !isWhole();
+        if (await this.drawn(LONGEST_DRAW)) return isWanted();
+        // While the land comes, the card may owe more than one draw. That must not cost the world its own.
+      } while (isEarly && isWanted() && !this.renderer.getContext().isContextLost());
+      return false;
+    };
     const isBusy = (): boolean => this.programs.isBusy;
     const mine = { hasWorld: isWhole() };
     this.ahead = mine;
@@ -1815,11 +1823,11 @@ export class Stage {
       await free;
       if (!isWanted()) return;
       this.takeNoise();
-      // No picture has given the shaders a town yet, and three.js cannot send what is not there.
-      this.town.hold();
       await this.firstDraws.drawBehind({
         ...{ ...behind, drawn, isBusy, tell },
         isAlone: () => !mine.hasWorld || isWhole(),
+        // No picture has given the shaders a town yet, and three.js cannot send what is not there.
+        onDraw: () => this.town.hold(),
         inFront: () => this.front.comes(),
         wasInFront: (since) => this.front.wasSince(since),
         onNew: () => {
