@@ -52,6 +52,13 @@ function places() {
 const LOOKS = { busy: 0.05, quiet: 0.05, after: 60 };
 const FAST = { whole: 20, taken: 10, lost: 20, closed: 0, look: 0.05 };
 
+it('says loudly that a name would be given away, and does not draw here in silence', async () => {
+  const { cloud, into } = places();
+  git(cloud, 'push', '-q', 'origin', 'HEAD:claude/workshop-results');
+  git(cloud, 'config', 'user.email', 'somebody@example.org');
+  await expect(ask(cloud, { kind: 'test', files: [] }, into, FAST)).rejects.toThrow('noreply');
+});
+
 /** Runs a workshop while something happens, and closes it. */
 async function while_(home: string, work: Work, slots: number, does: () => Promise<void>) {
   let isClosed = false;
