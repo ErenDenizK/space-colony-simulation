@@ -154,6 +154,7 @@ import { fieldOfViewFor } from './orbit-view.ts';
 import { Front } from './front.ts';
 import { freeAir, type FreeAir } from './free-air.ts';
 import { clearShare, clearnessAt, gloryOf } from './cloud-deck.ts';
+import { TRIAL } from './shaders/standing.ts';
 import { nearPatch, NEAR_HALF, type NearPatch } from './ground-map.ts';
 import { NearGround } from './near-ground.ts';
 import {
@@ -1012,6 +1013,7 @@ export class Stage {
       uCloud: value(new Vector4()),
       uCloudColor: value(new Vector4()),
       uFar: value(0),
+      uStanding: value(0),
       uAfar: value(0),
       uTones: value(new Vector4()),
       uBrightBelow: value(1),
@@ -2867,6 +2869,11 @@ export class Stage {
   private lid: Lid = NO_LID;
   /** Whether dark days look dark and have lamps, see `lid.ts`. Without it, every picture is as before. */
   hasGrayDays = false;
+  /** Whether stones and ledges near the eye stand up from the ground, see `standing.ts`. A trial. */
+  set hasStandingGround(value: boolean) {
+    TRIAL.isStanding = value;
+    this.shared.uStanding!.value = Number(value);
+  }
   /** See `Town.hasNearShadows`. To compare pictures and their cost. */
   set hasNearShadows(has: boolean) {
     for (const town of this.towns) town.hasNearShadows = has;
