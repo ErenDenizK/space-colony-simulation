@@ -116,6 +116,8 @@ const BEACON_POOL = 0.0035;
 /** How bright the lamp on a deck is, and how far its light reaches there, in meters. */
 const DECK_LAMP_POOL = 4.6;
 const DECK_LAMP_REACH = 16;
+/** The opening of a lit door, in meters (estimate, the same for all ways to build). */
+const DOOR = { width: 0.95, height: 2 } as const;
 /**
  * What the walls and the ground around a building with light in it send on, how far that goes in meters, and
  * how far it counts for the size of the map. An eye close to the ground sees the share `near` of it. From as
@@ -930,6 +932,9 @@ export class Town {
     this.settled.setWarmth(rings);
   }
 
+  /** How far lamps burn because a day is dark, from 0 to 1. Doors then throw light on the ground. */
+  gloom = 0;
+
   /** Sets the brightness of every window, and which one the eye travels to. */
   setLights(lights: Float32Array, target: TargetWindow | null): void {
     // The page asks for this many times a second while years pass, and most lamps burn on.
@@ -1065,6 +1070,19 @@ export class Town {
     });
     // Eyes take two lamps in a window for a little more light than one.
     return level > 1 ? 1 + 0.35 * Math.log(level) : level;
+  }
+
+  /** How bright the lock behind the door of a home is. Its lamp hangs in a room that has no window. */
+  private porchLevel(row: number): number {
+    const { kind, variant } = this.placements[row]!;
+    const { lamps, windows } = objectModel(kind, variant);
+    return lamps.reduce(
+      (most, { room }, i) =>
+        windows.some((window) => window.room === room)
+          ? most
+          : Math.max(most, this.lights[row * MAX_LAMPS + i] ?? 0),
+      0,
+    );
   }
 
   private toWorld(p: Placement, local: readonly [number, number, number]): Vector3 {
@@ -1341,6 +1359,26 @@ export class Town {
       );
       reach = Math.max(reach, Math.abs(w.center.x) + far, Math.abs(w.center.z) + far);
     }
+    if (this.gloom > 0)
+      for (const [row, p] of this.placements.entries()) {
+        const { door } = objectModel(p.kind, p.variant);
+        const level = p.kind === 'house' && door ? this.porchLevel(row) * this.gloom : 0;
+        if (!door || level <= 0) continue;
+        // The wall around it stands about half as far out as the floor before its threshold.
+        const out = door.floorMeters / 2;
+        const [right, floor, ahead] = door.at;
+        const { x, z } = this.toWorld(p, [
+          right + Math.sin(door.heading) * out,
+          floor,
+          ahead + Math.cos(door.heading) * out,
+        ]);
+        const middle = (floor + DOOR.height / 2) * p.scale;
+        const far = 13 + middle * 4.5;
+        const strength = level * DOOR.width * DOOR.height * p.scale * p.scale * 1.5;
+        spots.push(x, z, p.heading + door.heading, far);
+        lights.push(strength, strength, strength, middle + 0.4);
+        reach = Math.max(reach, Math.abs(x) + far, Math.abs(z) + far);
+      }
     for (const [row, sum] of around) {
       const { x, z, kind } = this.placements[row]!;
       const strongest = Math.max(...sum, 1e-6);

@@ -10,11 +10,15 @@ import {
   lampsBy,
   lampsByDay,
   letsBy,
+  LID,
   luxOf,
+  mistGlow,
   NO_LID,
+  paneOf,
+  poolOver,
   shineOf,
   tintOf,
-  waterIn,
+  waterBehind,
 } from '../../src/view/lid.ts';
 import { createLook, type Look } from '../../src/view/look.ts';
 import type { Vector } from '../../src/view/terrain.ts';
@@ -43,6 +47,18 @@ describe('lampsBy', () => {
   it('gives way to the habits of the evening once the star has set', () => {
     expect(lampsByDay(500, 0.5)).toBe(1);
     expect(lampsByDay(500, -0.1)).toBe(0);
+  });
+
+  it('never lets lamps go out where it gets darker and no evening comes', () => {
+    // From the day side of a locked world over its edge into the night, light only gets less.
+    const places = [0.2, 0.1, 0.05, 0, -0.03, -0.06, -0.2];
+    const look = lookOf('trappist-1e');
+    const tables = buildAirTables(look);
+    const lamps = places.map((sine) => lampsByDay(luxOf(look, tables, sine, 0, 1), sine, false));
+    lamps.slice(1).forEach((now, i) => expect(now).toBeGreaterThanOrEqual(lamps[i]! - 1e-9));
+    expect(lamps.at(-1)).toBe(1);
+    // A world without a star is such a place as well.
+    expect(lampsByDay(0, 0, false)).toBe(1);
   });
 });
 
@@ -100,10 +116,32 @@ describe('tintOf', () => {
   });
 });
 
-describe('waterIn', () => {
-  it('follows the showers of a world, and is never less than an ordinary cloud of rain holds', () => {
-    expect(waterIn({ millimeters: 40, hours: 1 })).toBeGreaterThan(waterIn(null));
-    expect(waterIn({ millimeters: 1, hours: 1 })).toBe(waterIn(null));
+describe('waterBehind', () => {
+  it('is the water that makes the deck as dark as it is', () => {
+    expect(waterBehind(0.14)).toBeGreaterThan(waterBehind(0.5));
+    // A deep gray deck on Earth holds one to three millimeters, and only storms hold ten and more.
+    expect(waterBehind(letsBy(1))).toBeGreaterThan(1);
+    expect(waterBehind(letsBy(1))).toBeLessThan(3);
+  });
+});
+
+describe('the color below a deck', () => {
+  const under = (id: string, frost: number): readonly number[] =>
+    tintOf('water', waterBehind(letsBy(1)), { ...lookOf(id).ground, frost }, 1);
+
+  it('is gray and not teal, and differs with the ground', () => {
+    const [sand, snow] = [under('maren', 0), under('maren', 1)];
+    for (const one of [sand, snow]) expect(Math.min(...one)).toBeGreaterThan(0.75);
+    // Pale sand sends up warm light, and snow sends up that of the sky.
+    expect(sand[0]! / sand[2]!).toBeGreaterThan(1.1);
+    expect(snow[0]! / snow[2]!).toBeLessThan(1);
+  });
+});
+
+describe('mistGlow', () => {
+  it('makes mist paler over snow than over sand', () => {
+    const { ground } = maren;
+    expect(mistGlow({ ...ground, frost: 1 })).toBeGreaterThan(mistGlow({ ...ground, frost: 0 }));
   });
 });
 
@@ -155,15 +193,36 @@ describe('shineOf', () => {
 });
 
 describe('brighterOn', () => {
-  it('helps lamps against daylight, and leaves them alone where they do not burn for it', () => {
-    const [smog, deck] = [
-      { deep: 0, lux: 60, lamps: 1 },
-      { deep: 1, lux: 3000, lamps: 1 },
-    ].map(brighterOn);
-    expect(smog).toBe(2);
-    expect(deck).toBeGreaterThan(smog!);
-    expect(brighterOn({ deep: 1, lux: 20_000, lamps: 0 })).toBe(1);
-    expect(brighterOn(NO_LID)).toBe(1);
+  const [day, lamp] = [5, 2];
+  const on = (lux: number, lamps = 1, deep = 1): number =>
+    brighterOn({ deep, lux, lamps }, day, lamp);
+
+  it('lets a pool add the more to the day, the darker that is', () => {
+    const pools = [30, 300, 3000, 10_000].map(poolOver);
+    pools.slice(1).forEach((now, i) => expect(now).toBeLessThan(pools[i]!));
+    // Two meters before a door, one sees it at a glance under the deepest deck.
+    expect(poolOver(3000)).toBeGreaterThan(0.5);
+  });
+
+  it('adds as much to the day on a bright world as on a dim one', () => {
+    for (const scale of [0.01, 1, 40])
+      expect(brighterOn({ deep: 1, lux: 1500, lamps: 1 }, day * scale, lamp * scale)).toBeCloseTo(
+        on(1500),
+        9,
+      );
+  });
+
+  it('leaves lamps alone where they do not burn for the day, and in the night', () => {
+    expect(on(20_000, 0)).toBe(1);
+    expect(on(0, 1, 0)).toBe(1);
+    expect(on(3, 1, 0)).toBe(1);
+    expect(brighterOn(NO_LID, day, lamp)).toBe(1);
+  });
+
+  it('holds panes back and not the light that falls out of them', () => {
+    expect(paneOf(1)).toBe(1);
+    expect(2 * paneOf(2)).toBe(2);
+    expect(8 * paneOf(8)).toBe(LID.pane);
   });
 });
 
