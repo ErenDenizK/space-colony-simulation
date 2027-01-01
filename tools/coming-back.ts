@@ -90,6 +90,8 @@ async function lookAround(page: Page): Promise<void> {
   await page.waitForTimeout(700);
   await keep(page, 'world');
   await page.keyboard.press('Escape');
+  await page.locator('.sheet.world').waitFor({ state: 'hidden' });
+  check('Escape closes it, and not what was there before', await account.isVisible());
 
   await account.getByText('Watch the last two days').click();
   await page.waitForFunction(() => window.page.visit.isRecalling);

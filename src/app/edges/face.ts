@@ -361,8 +361,9 @@ export class Edges extends PlayFace {
     if (dock.closeTray() || state.closeOne()) return;
     if (play.tool) play.hold(null);
     else if (play.thing) play.letGo();
-    else if (told.closeStory() || told.closeAccount() || world.close()) return;
+    else if (told.closeStory() || world.close()) return;
     else if (readings.isOpen) readings.close();
+    else if (told.closeAccount()) return;
     else if (play.sight) play.see(null);
     else this.distance.leave();
   }
