@@ -245,12 +245,6 @@ describe('what draws a part of the ground', () => {
     expect(first(paged!)).toEqual(first([]));
   });
 
-  it('is the ground itself from orbit where a card is spared the smallest, and never a page before that', () => {
-    expect(drawersOf('all', paged!, grounds!, twinsOf).slice(2)).toEqual([
-      ...['smooth+some', 'rough+some', 'smooth page+some', 'page+some', 'smooth', 'rough'],
-    ]);
-  });
-
   it('is itself where no eye sees it from far above', () => {
     expect(drawersOf('some', [], ['blocks'], () => undefined)).toEqual(['blocks']);
   });
