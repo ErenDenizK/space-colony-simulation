@@ -29,6 +29,12 @@ import {
   type Builds,
 } from '../../tools/publish/site.ts';
 
+// A machine that builds for everybody has no name of its own, and Git commits nothing without one.
+for (const who of ['AUTHOR', 'COMMITTER']) {
+  process.env[`GIT_${who}_NAME`] = 'publish test';
+  process.env[`GIT_${who}_EMAIL`] = 'publish-test@users.noreply.github.com';
+}
+
 const folder = (): string => mkdtempSync(join(tmpdir(), 'publish-test-'));
 const START = './assets/atkinson-latin-wght-normal.woff2 Sürüm BUILD';
 
