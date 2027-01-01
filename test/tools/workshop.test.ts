@@ -52,6 +52,13 @@ function places() {
 const LOOKS = { busy: 0.05, quiet: 0.05, after: 60 };
 const FAST = { whole: 20, taken: 10, lost: 20, closed: 0, look: 0.05 };
 
+it('says loudly that a name would be given away, and does not draw here in silence', async () => {
+  const { cloud, into } = places();
+  git(cloud, 'push', '-q', 'origin', 'HEAD:claude/workshop-results');
+  git(cloud, 'config', 'user.email', 'somebody@example.org');
+  await expect(ask(cloud, { kind: 'test', files: [] }, into, FAST)).rejects.toThrow('noreply');
+});
+
 /** Runs a workshop while something happens, and closes it. */
 async function while_(home: string, work: Work, slots: number, does: () => Promise<void>) {
   let isClosed = false;
@@ -186,6 +193,10 @@ describe('a workshop on another computer', () => {
     const late = { ...FAST, taken: 1, away: 60 };
     expect(await ask(cloud, { kind: 'draw', shots: [] }, into, late)).toBeNull();
     expect(await isThere(cloud)).toBe(false);
+    // Commits count whole seconds, so the next word has to come in a later one.
+    await new Promise((done) => setTimeout(done, 1100));
+    await append(mac, 'refs/heads/claude/workshop-results', git(mac, 'mktree'), 'workshop: open');
+    expect(await isThere(cloud)).toBe(true);
   }, 60_000);
 
   it('keeps a job in line while it is only closed for a while', async () => {
