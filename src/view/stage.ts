@@ -418,6 +418,10 @@ const STORM_DIMMING = 0.42;
  */
 const RAIN_DIMMING = 0.34;
 const RAIN_CONTRAST = 0.2;
+/** How deep the deck of a gray day has to be for no light to come through it from behind. */
+const CLOSED_DECK = 0.5;
+/** Damp air on the way to a crest some hundred meters high, against as long a way on the ground (estimate). */
+const MIST_TO_CREST = 0.35;
 /** Share of the light of a usual cloud that the far deeper one of a storm lets through (estimate). */
 const STORM_LETS = 0.36;
 /** Lightning that the picture can hold at once. As `FLASHES` in the pass that draws the air. */
@@ -4217,6 +4221,14 @@ export class Stage {
       .copy(shared.uHaze!.value as Vector3)
       .multiplyScalar(thinHaze)
       .add(vector(gas.extinction, thinGas));
+    // A deck without a gap ends each path into the sky as well, so a crest before it takes the same way.
+    if (this.lid.deep > CLOSED_DECK) {
+      const mist = MIST_TO_CREST * this.mistBelow(this.lid.deep);
+      (shared.uNearLoss!.value as Vector3)
+        .copy(shared.uHaze!.value as Vector3)
+        .add(vector(gas.extinction))
+        .addScalar(mist);
+    }
     if (near) each(this.airTarget!, () => this.draw(air, this.airTarget));
     this.composeMaterial.uniforms.uAway!.value = near ? 0 : 1;
 

@@ -1760,7 +1760,7 @@ export const NEAR_AIR = /* glsl */ `
 uniform sampler2D uAirLight;
 uniform sampler2D uAirKept;
 uniform vec2 uAirSize;
-uniform vec3 uNearLoss; // over a deck of clouds: light that the air around the eye takes per meter
+uniform vec3 uNearLoss; // over or under a deck of clouds: light that the air around the eye takes per meter
 /** What the air in front of something close adds and lets through, guessed from a longer path. */
 void shorten(inout vec3 light, inout vec3 kept, float far, float near) {
   if (far > 50000.0 && uNearLoss.g > 0.0) {
