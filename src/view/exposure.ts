@@ -11,7 +11,7 @@
 
 import { lerp, smoothstep } from '../core/math.ts';
 import { lightThrough } from '../core/planet/physics.ts';
-import { lightAtSite, sidesOf, skyAbove, type AirTables } from './air.ts';
+import { lightAtSite, type AirTables } from './air.ts';
 import { cloudGrowth, cloudDepthAt } from './clouds.ts';
 import { weigh } from './develop.ts';
 import type { Look, Rgb } from './look.ts';
@@ -75,68 +75,6 @@ export function adaptedToLowStar(look: Look, tables: AirTables, sine: number): R
   const noon = lightOnWalls(look, tables, WHITE_SINE);
   const now = lightOnWalls(look, tables, Math.min(sine, WHITE_SINE));
   return adaptedBy(now.map((c, i) => c / noon[i]!) as unknown as Rgb, share);
-}
-
-/** Share of the tint of a dusty evening that an eye stops seeing (chosen by eye). */
-const DUST_FORGOTTEN = 0.6;
-
-/** How far an evening belongs to fine dust: all where the haze is nothing else, and none before the star is low. */
-export const dustyEvening = ({ haze }: Look, sine: number): number =>
-  haze.bent ? 2 * haze.bent.share * smoothstep(0.38, 0.12, sine) : 0;
-
-/**
- * By how much an eye strengthens each channel that the dust has taken out of the whole sky. That sky is the
- * lamp of such an evening, so a part of its rust is forgotten, and what comes from the star itself turns blue
- * beside it: the heart around it, and every face that looks there. `white` is what the eye sees as white by day.
- */
-export function adaptedToDust(look: Look, tables: AirTables, sine: number, white: Rgb): Rgb {
-  const { sky } = lightAtSite(look, tables, look.floatHeight, Math.max(sine, -0.02));
-  const seen = sky.map((c, i) => c * white[i]! + 1e-6) as unknown as Rgb;
-  const [warm, , cold] = adaptedBy(seen, DUST_FORGOTTEN * dustyEvening(look, sine));
-  // An eye follows from warm to cold, and hardly from green to violet. Else the star would turn teal.
-  return [warm, Math.sqrt(warm * cold), cold];
-}
-
-/** Share of the glow of fine dust that stands so wide around the star that no ridge or roof before it hides it. */
-export const SPILLS = 0.6;
-/** How much more the band above a low star gives a face that looks there than level ground. See `duskOver`. */
-const BAND_FACES = 3.3;
-
-/**
- * How much of the light of the whole sky comes from the glow above a low star, for each channel. It falls on
- * level ground at a flat angle, and fully on every wall, slope, and person that looks there.
- */
-export function glowInSky(look: Look, tables: AirTables, sine: number): Rgb {
-  const low = Math.max(sine, 0.03);
-  const { direct, sky } = lightAtSite(look, tables, look.floatHeight, low);
-  const { halo } = sidesOf(tables, low);
-  return halo.map((c, i) =>
-    Math.min(0.85, (SPILLS * c * direct[i]!) / (Math.max(sky[i]!, 1e-9) * BAND_FACES)),
-  ) as unknown as Rgb;
-}
-
-/** How far from the star its glow is still a large thing in the picture, in radians. */
-const GLOW_BESIDE = 0.1;
-/** About as bright as it may be shown there, where 1 is white (chosen by eye). */
-const GLOW_SHOWN = 1.3;
-
-/**
- * By how much an eye closes because fine dust glows around the star, from 0 to 1. The glow keeps its color
- * only as long as it is not white, and only the star itself may be brighter than that.
- */
-export function closedForGlow(
-  look: Look,
-  airs: readonly { tables: AirTables; haze: Look['haze'] }[],
-  sine: number,
-  white: Rgb,
-  exposure: number,
-): number {
-  let bright = 0;
-  for (const { tables, haze } of airs) {
-    const seen = skyAbove({ ...look, haze }, tables, sine, GLOW_BESIDE);
-    bright += Math.max(...seen.map((c, i) => c * white[i]!)) / airs.length;
-  }
-  return 1 / Math.hypot(1, (bright * exposure) / GLOW_SHOWN);
 }
 
 /** Light of the star as an eye in orbit sees it, which has got used to a part of its color. */
