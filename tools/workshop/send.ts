@@ -5,7 +5,7 @@
  * or that nobody is there. In the last case the work is done on this machine instead.
  */
 
-import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { dropTwin } from '../look/drawn.ts';
 import { checkedOf } from '../publish/sources.ts';
@@ -75,14 +75,10 @@ function sleepAt(folder: string, seconds: number): void {
 
 /** Whether it is worth asking the workshop: it is open, or it closed only a while ago, in seconds. */
 export async function isThere(folder: string, closed = PATIENCE.closed): Promise<boolean> {
-  const away = join(placeOf(folder), 'away');
-  const isAway = Number(textAt(away) ?? 0) > Date.now();
+  if (Number(textAt(join(placeOf(folder), 'away')) ?? 0) > Date.now()) return false;
   try {
     const door = await doorOf(folder);
-    if (door === null) return false;
-    // One that has spoken since it was given up is back, however long nobody was to ask it.
-    if (isAway) return door.open && Date.now() / 1000 - door.since > statSync(away).mtimeMs / 1000;
-    return door.open || door.since < closed;
+    return door !== null && (door.open || door.since < closed);
   } catch {
     return false;
   }

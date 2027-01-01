@@ -589,12 +589,22 @@ export class ColonyView {
     );
   }
 
-  /** Lets people switch on their lamps where the day has become dark, and off again. */
-  private followGloom(): void {
+  /**
+   * For tools, before a picture: the lamps of its moment burn at once, whatever burned in the one before. Time
+   * may have passed since `showBeside`, and after that the lamps would follow the day as on the page.
+   */
+  settleLamps(): void {
+    this.followGloom(true);
+  }
+
+  /**
+   * Lets people switch on their lamps where the day has become dark, and off again. They stay as they are until
+   * that has clearly changed, unless it is `atOnce`.
+   */
+  private followGloom(atOnce = this.isForTool): void {
     const [first] = this.colonies;
     if (!first) return;
-    // A tool shows the lamps of its moment, whatever burned in the picture before.
-    const gloom = gloomAfter(this.isForTool ? null : first.gloom, this.stage.gloom);
+    const gloom = gloomAfter(atOnce ? null : first.gloom, this.stage.gloom);
     if (this.colonies.every((colony) => colony.gloom === gloom)) return;
     for (const colony of this.colonies) colony.gloom = gloom;
     this.refresh();

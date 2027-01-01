@@ -38,10 +38,8 @@ export const FIRST_PICTURE = 'Drawing the first picture';
  * A card that is new to these programs draws once with each of them, before a visitor could see it stop for
  * them. Browsers keep the result, so this is mostly said on a first visit.
  */
-export function wordsForFirstDraws({ done, all }: { done: number; all: number | null }): string {
-  // How many it will be depends on the world, which may still be on its way.
-  const count = all === null ? `${done} so far` : `${done} of ${all}`;
-  return `Trying everything out once, so that nothing stops later: ${count}`;
+export function wordsForFirstDraws({ done, all }: { done: number; all: number }): string {
+  return `Trying everything out once, so that nothing stops later: ${done} of ${all}`;
 }
 
 /** Every world has some programs of its own, so a new one takes a while as well. */
