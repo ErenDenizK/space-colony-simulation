@@ -1,1 +1,1 @@
-{"kind":"test","files":["test/view","test/app","test/tools"],"id":"test-mydml94d-nmh"}
+{"kind":"flow","walk":{"query":"ui=edges","visitor":"new card","until":"open"},"id":"flow-mydmlbeu-nqm"}
