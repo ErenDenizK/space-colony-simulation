@@ -138,9 +138,9 @@ vec3 goingUp(vec3 p, float flatness, bool isSoil, float built) {
  * there needs that contrast. A window has enough of its own, and would burn out to one white.
  */
 const SEEN = /* glsl */ `
-uniform vec2 uLampSeen; // light that contrast leaves as it is, and how much of the rest to take back
+uniform vec3 uLampSeen; // light that contrast leaves as it is, how much of the rest to take back, and the share of it that a pane shows on a dull day
 /** Share that is left of light from a lamp, by how strong it is in units of \`uWindowLight\`. */
-float lampSeen(float light) { return min(1.0, pow(uLampSeen.x / max(light, 1e-4), uLampSeen.y)); }
+float lampSeen(float light) { return min(1.0, pow(uLampSeen.x / max(light, 1e-4), uLampSeen.y)) * uLampSeen.z; }
 `;
 
 const LAMPS = /* glsl */ `
