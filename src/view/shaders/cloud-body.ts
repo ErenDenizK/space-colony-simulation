@@ -21,9 +21,9 @@ const float BODY_LUMPS = 0.9;
 /** Widths of the noise that makes lumps, in meters: the largest, the next, and the finest. */
 const vec3 BODY_SIZES = vec3(5200.0, 1500.0, 460.0);
 /** Meters between samples from which on those two smaller ones are only their mean. */
-const vec2 BODY_ENDS = vec2(750.0, 90.0);
+const vec2 BODY_ENDS = vec2(600.0, 90.0);
 /** How far inside of its skin tatters still thin a cloud. */
-const float BODY_FRAY = 0.9;
+const float BODY_FRAY = 1.15;
 #define BODY_STEPS 8
 /** A step with cloud in it is cut in so many parts. */
 #define BODY_PARTS 3
@@ -63,7 +63,11 @@ Inside bodyAt(vec3 from, float grain) {
   one.uneven = weather.y;
   one.border = cloudBorder(onSphere, coarse, weather.x).x * stillClosed(from);
   one.most = min(one.most, one.border + 0.5 * BODY_LUMPS);
-  if (one.most > 0.0) one.large = noiseLevel(adrift(from) / BODY_SIZES.x, log2(grain / 81.0)).b;
+  if (one.most <= 0.0) return one;
+  one.large = noiseLevel(adrift(from) / BODY_SIZES.x, log2(grain / 81.0)).b;
+  // With the largest lump known, most of the sky turns out to be empty. Border and lump count as straight
+  // lines on the way to the next place, so nothing between two empty ones is missed.
+  one.most = min(one.most, one.border + BODY_LUMPS * (0.62 * one.large - 0.31 + 0.19));
   return one;
 }
 
@@ -80,7 +84,9 @@ Inside bodyBetween(Inside one, Inside other, float share, vec3 from) {
 /** How far a place lies inside, from the outline, the base, and the top. As \`cloudSides\`. */
 vec3 bodySides(Inside spot, float grain) {
   vec3 at = adrift(spot.from);
-  float fine = grain < BODY_ENDS.x ? noiseLevel(at / BODY_SIZES.y, log2(grain / 23.0)).b : 0.5;
+  // Lumps that far steps would meet by chance only would lie in the sky as rows of dots.
+  float fine = grain < BODY_ENDS.x
+    ? mix(noiseLevel(at / BODY_SIZES.y, log2(grain / 23.0)).b, 0.5, smoothstep(0.5, 1.0, grain / BODY_ENDS.x)) : 0.5;
   float finest = grain < BODY_ENDS.y ? noiseLevel(at / BODY_SIZES.z, log2(grain / 7.2)).a : 0.5;
   float lumps = 0.62 * spot.large + 0.27 * fine + 0.11 * finest - 0.5;
   float h = spot.height;
@@ -91,15 +97,22 @@ vec3 bodySides(Inside spot, float grain) {
   return vec3(inside * 2.6, (h - base) / 0.11, (tall - h) / 0.15);
 }
 
-/** Optical depth between a place in a body and the star. */
-float bodyShade(vec3 p) {
+/** Optical depth between a place in a body and the star. \`here\` is that place. */
+float bodyShade(vec3 p, Inside here) {
   float sum = 0.0;
   vec2 away = bodyLayer() * vec2(0.06, 0.2);
   vec2 span = bodyLayer() * vec2(0.12, 0.18);
   for (int k = 0; k < 2; k++) {
     // A shade is soft, so what is smaller than the way to it is left out.
     float grain = max(away[k], 240.0);
-    Inside spot = bodyAt(p + uStarDirection * away[k], grain);
+    vec3 from = p + uStarDirection * away[k];
+    Inside spot;
+    if (k == 0) {
+      // So close by, the weather is the same. Only the lumps differ.
+      spot = bodyBetween(here, here, 0.0, from);
+      spot.large = noiseLevel(adrift(from) / BODY_SIZES.x, log2(grain / 81.0)).b;
+      spot.most = min(1.0 - spot.height, spot.height + 0.1);
+    } else spot = bodyAt(from, grain);
     if (spot.most > 0.0) sum += span[k] * smoothstep(0.0, 1.0, least(bodySides(spot, grain)));
   }
   return sum * uCloud.y * BODY_DENSE;
@@ -120,7 +133,7 @@ Cloud marchBody(vec3 from, vec3 ray, float t0, float t1, float cosine) {
   float weight = 0.0;
   float comesIn = -1.0;
   float veiled = 1.0;
-  float shade = 0.0;
+  float shade = -1.0;
   Inside next = bodyAt(from + ray * t0, dt);
   for (int i = 0; i < BODY_STEPS; i++) {
     float start = t0 + float(i) * dt;
@@ -185,9 +198,10 @@ Cloud marchBody(vec3 from, vec3 ray, float t0, float t1, float cosine) {
       // the skin its grain. Far away, and at a flat angle, they lie closer together than pixels do.
       float flat_ = max(abs(dot(ray, up)), 0.04);
       vec3 wisp = adrift(p);
-      vec4 tatters = textureLod(uNoise, wisp / 690.0, log2(max(t / (2900.0 * flat_), 1.0)));
-      float finer = 0.55 * tatters.a + 0.45 * textureLod(uNoise, wisp / 210.0, log2(max(t / (900.0 * flat_), 1.0))).g;
       float near_ = 1.0 - smoothstep(6000.0, 16000.0, t);
+      float finer = 0.5;
+      if (near_ > 0.0) finer = 0.55 * textureLod(uNoise, wisp / 690.0, log2(max(t / (2900.0 * flat_), 1.0))).a
+        + 0.45 * textureLod(uNoise, wisp / 210.0, log2(max(t / (900.0 * flat_), 1.0))).g;
       float gnawed = smoothstep(-0.1, BODY_FRAY, middle - 0.9 * (1.0 - finer) + 0.3);
       thick *= mix(1.0, gnawed, near_);
       if (thick <= 1e-4) continue;
@@ -195,8 +209,8 @@ Cloud marchBody(vec3 from, vec3 ray, float t0, float t1, float cosine) {
       float height = r - uRadius;
       float sine = dot(up, uStarDirection);
       float shows = cloud.kept * (1.0 - kept);
-      // What is hardly seen takes its shade from its neighbor.
-      if (shows > 0.01) shade = bodyShade(p);
+      // What is hardly seen takes its shade from its neighbor before it.
+      if (shade < 0.0 || shows > 0.05) shade = bodyShade(p, bodyBetween(near, far, clamp((t - start - float(j) * whole) / whole, 0.0, 1.0), p));
       if (comesIn < 0.0) {
         // A star that stands low shines on a cloud through a gap far away, as in \`marchCloud\`.
         comesIn = 1.0;
@@ -220,7 +234,7 @@ Cloud marchBody(vec3 from, vec3 ray, float t0, float t1, float cosine) {
       // What hangs low in a fold sees the land all around. What lies between two folds sees only them.
       float folds = 0.5;
       float foot = log2(max(t / (1500.0 * flat_), 1.0));
-      if (over < 0.9 && foot < 5.0) {
+      if (over < 0.9 && foot < 5.0 && shows > 0.02) {
         vec3 at = adrift(p);
         folds = 0.6 * noiseLevel(at / 2100.0, foot - 0.5).b + 0.4 * noiseLevel(at / 640.0, foot + 1.2).b;
       }
@@ -234,9 +248,9 @@ Cloud marchBody(vec3 from, vec3 ray, float t0, float t1, float cosine) {
       sum += t * shows;
       weight += shows;
       cloud.kept *= kept;
-      if (cloud.kept < 0.01) break;
+      if (cloud.kept < 0.03) break;
     }
-    if (cloud.kept < 0.01) break;
+    if (cloud.kept < 0.03) break;
   }
   if (weight > 0.0) cloud.at = sum / weight;
   return cloud;
