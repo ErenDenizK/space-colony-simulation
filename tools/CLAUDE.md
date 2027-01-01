@@ -12,6 +12,7 @@ Scripts that run the same code without a visitor. Each one says at its top how t
 | A walk through the built page, with its stops | `node tools/workshop.ts flow output/flow --query ui=edges` |
 | What the page tells somebody who comes back to a living colony | `node tools/coming-back.ts` |
 | Many colonies | `node tools/sweep.ts --presets --seeds 5` |
+| In how many towns somebody leads and somebody disagrees, and how many towns live | `node tools/who-decides.ts`, or `--lives` |
 | What decided an end, or which kinds of events cost towns | `node tools/causes.ts ends`, or `kinds` |
 | That a change alters no colony | `node tools/same.ts <worktree of the commit before>` |
 | Unfinished work of the lead's machine to GitHub, not for the owner's Mac | `node tools/backup.ts` |

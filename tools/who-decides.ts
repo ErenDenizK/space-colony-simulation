@@ -6,7 +6,8 @@
  *
  * Half of the towns stand on known worlds and half on drawn ones, and all of them build themselves,
  * as the shared one does. `--name` keeps every town in `output/<name>.json`, `--show 5` prints the
- * disputes of some towns, and `--part 1/2` runs one half, for two cores.
+ * disputes of some towns, and `--part 1/2` runs one half, for two cores. `--skip 100 --towns 200`
+ * takes a hundred others.
  */
 
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -60,7 +61,7 @@ const rows: Row[] = [];
 let decisions = 0;
 /** Who came to lead without a vote: because the leader had been wrong, or because they had helped. */
 const taken = { afterMistake: 0, byHelping: 0 };
-for (let town = part - 1; town < towns; town += parts) {
+for (let town = Number(option('skip', '0')) + part - 1; town < towns; town += parts) {
   const planet = planetOf(town);
   const experiment = createExperiment(planet, 1 + Math.floor(town / 2), {}, 100);
   experiment.founding = 'gradual';
