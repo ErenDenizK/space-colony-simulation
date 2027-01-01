@@ -179,7 +179,26 @@ export function brighterOn(
 export const paneOf = (brighter: number): number => Math.min(1, LID.pane / brighter);
 
 /** Share of the light on top of an ordinary cloud that reaches the ground below, as in `weatherAt`. */
-export const CLOUD_LETS = 0.28;
+const CLOUD_LETS = 0.28;
+
+/** Share of the clear sky that clouds take from the ground on average, as in `weatherAt`. */
+const coverOf = ({ cloud, floatHeight }: Look): number =>
+  floatHeight > 0 ? 0 : cloud.coverage * (1 - Math.exp((-0.35 * cloud.opticalDepth) / 0.62));
+
+/**
+ * Light that the picture gives level ground below a closed deck, as `weatherAt` has it. It shares out the clear
+ * sky and the clouds by the whole planet, so some of the one is left there. `sky` is the light of the clear sky,
+ * and `onClouds` what falls on top of the deck.
+ */
+export function drawnUnder(look: Look, sky: Rgb, onClouds: Rgb, lets: number): number {
+  const { star } = look;
+  if (!star) return 0;
+  const cover = coverOf(look);
+  const light = star.color.map(
+    (c, i) => c * lerp(sky[i]!, onClouds[i]! * CLOUD_LETS * lets, cover),
+  ) as unknown as Rgb;
+  return star.irradiance * luminance(light);
+}
 
 /**
  * Light on level ground, in lux, whoever looks where. A town that floats has the clouds below it. `closed` says
@@ -192,10 +211,9 @@ export function luxOf(
   closed: number,
   lets: number,
 ): number {
-  const { star, cloud, floatHeight } = look;
+  const { star, floatHeight } = look;
   if (!star) return 0;
-  const usual =
-    floatHeight > 0 ? 0 : cloud.coverage * (1 - Math.exp((-0.35 * cloud.opticalDepth) / 0.62));
+  const usual = coverOf(look);
   const { direct, sky } = lightAtSite(look, tables, floatHeight, sine);
   const [r, g, b] = star.color.map((c, i) => c * (direct[i]! * Math.max(sine, 0) + sky[i]!));
   const falls = 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;

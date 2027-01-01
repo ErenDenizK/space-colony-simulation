@@ -6,6 +6,7 @@ import {
   brighterOn,
   dampUnder,
   deepOver,
+  drawnUnder,
   gloomAfter,
   lampsBy,
   lampsByDay,
@@ -75,6 +76,19 @@ describe('luxOf', () => {
   it('asks for lamps at noon under the deepest deck, and always under the smog of Titan', () => {
     expect(lampsBy(noon('maren', 1, letsBy(1)))).toBeGreaterThan(0.9);
     expect(noon('titan', 0, 1)).toBeLessThan(500);
+  });
+});
+
+describe('drawnUnder', () => {
+  it('gets darker with a deeper deck, and keeps what the picture leaves of the clear sky', () => {
+    const [sky, onClouds] = [
+      [0.1, 0.12, 0.2],
+      [0.6, 0.6, 0.7],
+    ] as const;
+    const light = [1, 0.5, 0.14, 0].map((lets) => drawnUnder(maren, sky, onClouds, lets));
+    light.slice(1).forEach((now, i) => expect(now).toBeLessThan(light[i]!));
+    expect(light[3]).toBeGreaterThan(0);
+    expect(drawnUnder({ ...maren, star: null }, sky, onClouds, 1)).toBe(0);
   });
 });
 

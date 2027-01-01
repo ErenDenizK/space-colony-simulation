@@ -83,9 +83,9 @@ import {
 } from './exposure.ts';
 import {
   brighterOn,
-  CLOUD_LETS,
   dampUnder,
   deepOver,
+  drawnUnder,
   lampsByDay,
   letsBy,
   LID,
@@ -3484,13 +3484,10 @@ export class Stage {
     this.shareNight(Math.PI * level * gain);
     const lampLight = 0.0073 * Math.pow(open, 0.9) * lerp(1, 1.5, height);
     // The eye settles for walls and slopes as well. This is what level ground gets, as the picture draws it.
-    const onGround = this.lightOnGround().map(
-      (c, i) => c * (star?.color[i] ?? 0),
-    ) as unknown as Rgb;
-    const underLid =
-      (star?.irradiance ?? 0) * share * luminance(onGround) * CLOUD_LETS * letsBy(this.lid.deep) +
-      night;
-    const day = lerp(total, underLid, this.lid.deep);
+    const { sky } = lightAtSite(look, this.world!.air, look.floatHeight, sine);
+    const lets = letsBy(this.lid.deep);
+    const under = share * drawnUnder(look, sky, this.lightOnGround(), lets) + night;
+    const day = lerp(total, under, this.lid.deep);
     this.brighter = lerp(
       1,
       brighterOn(this.lid, day, luminance(WARM) * lampLight),
