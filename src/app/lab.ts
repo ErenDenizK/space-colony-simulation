@@ -100,6 +100,8 @@ export interface LabShot {
   storm?: number;
   /** From here on, pictures have this share of the size, where the call of the planet had one too. */
   scale?: number;
+  /** Lamps burn on a dull day, and a closed deck of clouds is a dark lid. Without it, the picture as before. */
+  grayDay?: boolean;
   /** Rain that falls, or that has fallen. A trial. */
   rain?: RainMoment;
   /** Seconds that everything has been moving: the sea, people, doors, and rotors. */
@@ -477,6 +479,7 @@ export const lab = {
     const gone = (shot.blown ?? 0) * 3600 * wind.windMetersPerSecond;
     const hand_ = view as unknown as { drift: Vector3 };
     hand_.drift.set(-Math.sin(wind.wind) * gone, 0, -Math.cos(wind.wind) * gone);
+    view.stage.hasGrayDays = shot.grayDay ?? false;
     if (shot.storm !== undefined) view.stage.setStorm(view.stage.town, shot.storm);
     const { liquid } = wind.footing;
     // Long enough for the picture to have gone over from the weather of the one before.
@@ -563,6 +566,7 @@ export const lab = {
       ...(own?.hand && { hand: `${view.camera.at.scale}, ${own.hand.size.toFixed(1)} m` }),
       ...(found && { found, above: Math.round(eyeAbove(pose ?? own) * 10) / 10 }),
       star: Math.round(starDirection(planet.parameters, facts, clock).y * 100) / 100,
+      ...(shot.grayDay && { gray: view.stage.darkness }),
       ...(shot.day !== undefined && {
         clock: Math.round(clock * 1000) / 1000,
         rain: Math.round(view.stage.rainOver(view.stage.town) * 10) / 10,
