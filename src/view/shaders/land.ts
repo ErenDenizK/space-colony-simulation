@@ -157,6 +157,7 @@ void main() {
 #endif
   n = leaned(n, up, craters.slope);
   filled = -up * vHole;
+  facet = cross(dFdx(vPosition), dFdy(vPosition));
   Light light = lightAt(vPosition + up * vRaise, n, mix(page.open, 1.0, afar) * standingShade(vPosition) * craters.open, uPlain);
   holeLight(craters, 1.0, uPlain, altitude, dot(up, uStarDirection), color, light);
   vec3 result = answered(skin, color, vPosition, n, up, eye, light);
