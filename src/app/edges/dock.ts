@@ -20,7 +20,6 @@ import { Flyout } from './flyout.ts';
 import { isHeldIn } from './held-key.ts';
 import { inHand } from './in-hand.ts';
 import { remember, remembered } from '../memory.ts';
-import { ownKeyWords, ownTray } from './own-tray.ts';
 import { key, mark, say, show } from './parts.ts';
 import { BAR, GAP, type Room, edge, isStacked } from './room.ts';
 import { TOOL_SIGNS, trayOf, type TrayName } from './trays.ts';
@@ -42,8 +41,6 @@ export class Dock {
 
   private readonly worlds: WorldRow;
   private readonly landKey: HTMLButtonElement;
-  /** Leads to a colony of one's own that lives by the real calendar. */
-  private readonly ownKey: HTMLButtonElement;
   private readonly undoKey: HTMLButtonElement;
   private readonly landing: HTMLElement;
   /** The chosen planet, whose days fly by while a century is worked out. */
@@ -61,7 +58,6 @@ export class Dock {
   /** Whether it said last that the open eye is still being prepared. */
   private isPreparing = false;
 
-  private readonly ownTray: Flyout;
   private readonly tray: Flyout;
   /** Which of the trays stands open, what it was made of, and what it shows. */
   private open: TrayName | null = null;
@@ -79,21 +75,11 @@ export class Dock {
       name: 'Undo the change',
       act: () => this.offer('undo')?.act(),
     });
-    this.ownKey = key({
-      ...{ class: 'own', sign: 'home', words: ownKeyWords(), data: { open: 'own' } },
-      name: 'A colony that lives on while you are away',
-      act: (own) =>
-        this.ownTray.toggle(
-          own,
-          ownTray(visit, () => this.ownTray.close()),
-        ),
-    });
     this.landing = make(
       'div',
       { class: 'bar landing' },
       this.worlds.node,
       this.undoKey,
-      this.ownKey,
       this.landKey,
     );
     this.passing = make(
@@ -119,14 +105,12 @@ export class Dock {
     this.pane = room.pane('piece dock');
     mark(this.pane.node, 'role', 'group');
     mark(this.pane.node, 'aria-label', 'What can be done here');
-    const over = (box: DOMRect): Place => ({
+    this.tray = new Flyout(room, 'tray', (box) => ({
       left: isStacked() ? edge.left : Math.round(box.left + box.width / 2),
       top: box.top - GAP - 1,
       x: isStacked() ? 0 : 0.5,
       y: 1,
-    });
-    this.ownTray = new Flyout(room, 'tray', over);
-    this.tray = new Flyout(room, 'tray', over);
+    }));
     this.tray.onClose = () => {
       if (this.open === 'compare') visit.closeQuestions();
       this.open = null;
@@ -151,7 +135,6 @@ export class Dock {
   settle(): void {
     this.pane.follow(this.place);
     this.tray.settle();
-    this.ownTray.settle();
   }
 
   /** The planet whose century has just been lived through. Time is born out of it. */
@@ -196,8 +179,7 @@ export class Dock {
 
   private updateLanding(): void {
     const { visit, landKey, pane } = this;
-    this.tray.close();
-    if (visit.shared || visit.running) this.ownTray.close();
+    this.closeTray();
     // Nobody settles in a living colony: its people are there already, or on their way.
     if (visit.shared) {
       if (pane.isOpen) pane.vanish();
@@ -221,10 +203,6 @@ export class Dock {
     mark(undoKey, 'data-tip', isLeft ? 'Back to the colony' : 'Undo the change');
     mark(undoKey, 'aria-label', undoKey.dataset['tip']!);
     landKey.disabled = !visit.isMainReady;
-    const ownWords = ownKeyWords();
-    say(this.ownKey.querySelector('span')!, ownWords);
-    // In a narrow window only its sign is left.
-    mark(this.ownKey, 'aria-label', ownWords);
     show(undoKey, this.offer('undo') !== undefined);
     this.stand(this.landing);
   }
@@ -330,9 +308,9 @@ export class Dock {
   }
 
   closeTray(): boolean {
-    const open = [this.tray, this.ownTray].find(({ isOpen }) => isOpen);
-    open?.close();
-    return open !== undefined;
+    if (!this.tray.isOpen) return false;
+    this.tray.close();
+    return true;
   }
 
   /** Writes what the open tray holds, if that has changed. */
