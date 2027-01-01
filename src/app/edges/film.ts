@@ -247,7 +247,8 @@ export class Film {
       if (this.way.value <= YEARS_PASS || visit.isTravelling) return;
       this.waits = false;
       visit.recallToday();
-      this.beginToTell();
+      this.told = null;
+      this.tellsFrom = visit.day;
     } else if (!visit.isRecalling) {
       // A hand that has gone to another day stays in the film, and with that day.
       this.recalls = false;

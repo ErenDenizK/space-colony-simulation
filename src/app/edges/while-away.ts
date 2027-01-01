@@ -32,10 +32,7 @@ export function whileAway(account: Account, { goTo, recall, close }: Ways): HTML
         'button',
         {
           class: 'link',
-          attributes: {
-            type: 'button',
-            'data-tip': moment.person === null ? 'Go there' : 'Go to them',
-          },
+          attributes: { type: 'button' },
           on: { click: () => goTo(moment) },
         },
         make(

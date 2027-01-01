@@ -67,9 +67,9 @@
  * What happened while somebody was away. It is a page of the story with the same years and the same
  * thread, so nobody has to learn it. Only the outcome is white, because it is the one main thing.
  */
-.while-away .scroll {
-  padding-bottom: 12px;
-  /* All of it has its place. Only a low window lets it run, and then its last lines fade. */
+.while-away.story-page .scroll {
+  padding-bottom: 14px;
+  /* The end is a row of keys, which may not fade like the words of a longer page. */
   mask: none;
 }
 
@@ -78,11 +78,22 @@
   color: var(--quiet);
 }
 
+/* The years have the same heading as in the story, and each of them stands there once. */
+.while-away .story > ol::before {
+  content: 'Year';
+  color: var(--quiet);
+  font-size: 11px;
+}
+
+.while-away .same-year .number {
+  visibility: hidden;
+}
+
 .while-away .story .outcome > * {
   color: var(--text);
   font-size: 15px;
   line-height: 20px;
-  text-wrap: balance;
+  text-wrap: pretty;
 }
 
 /* Without anything that led to it, no thread begins. */

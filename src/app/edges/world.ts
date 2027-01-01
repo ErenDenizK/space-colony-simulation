@@ -129,6 +129,8 @@ export class World {
         this.deeds,
       ),
     );
+    // Nobody changes a living colony. Its world can only be read.
+    this.list.inert = visit.shared !== null;
     this.list.addEventListener('pointerover', ({ target }) => this.point(target));
     this.list.addEventListener('pointerleave', () => this.point(null));
     this.list.addEventListener('focusin', ({ target }) => this.choose(target));
@@ -283,7 +285,7 @@ export class World {
     this.families.write();
     this.findIssues();
     this.say();
-    show(this.deeds, run !== null);
+    show(this.deeds, run !== null && !this.visit.shared);
     this.luckKey.disabled = !this.luck;
   }
 

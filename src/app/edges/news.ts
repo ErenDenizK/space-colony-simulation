@@ -230,7 +230,8 @@ export class News {
     told.append(make('span', { class: 'when', text: year }), ' ', beat.text);
     if (!isEnd) return told;
     const offer = (name: 'other luck' | 'new planet', words: string): HTMLElement | null => {
-      const one = visit.offers.find((each) => each.name === name);
+      // The living colony is the same for everybody, and no other one takes its place.
+      const one = visit.shared ? null : visit.offers.find((each) => each.name === name);
       return one ? key({ words, act: () => one.act() }) : null;
     };
     return make(

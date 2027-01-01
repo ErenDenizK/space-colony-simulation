@@ -7,7 +7,11 @@
  *
  * `moment` is the one of the return, such as 2027-01-05T00:00Z. With a folder, it keeps pictures of
  * the interface. Nothing is drawn by the graphics card, so the land behind it stays empty, and all of
- * it takes about a minute.
+ * it takes one to three minutes.
+ *
+ *   DRAWN=1 node tools/coming-back.ts [moment] [folder]
+ *
+ * draws the land as well, coarsely, and only keeps the pictures of the return.
  */
 
 import { mkdirSync } from 'node:fs';
@@ -15,8 +19,9 @@ import { chromium, type Page } from 'playwright';
 import { createServer } from 'vite';
 
 const [moment = '2027-01-05T00:00Z', folder] = process.argv.slice(2);
+const isDrawn = process.env['DRAWN'] === '1';
 const DAY_MILLIS = 86_400_000;
-const PATIENCE = 90_000;
+const PATIENCE = 200_000;
 const SIZES = [
   { width: 1440, height: 900 },
   { width: 1180, height: 820 },
@@ -31,7 +36,7 @@ await server.listen();
 const address = server.httpServer!.address();
 if (address === null || typeof address === 'string') throw new Error('No port.');
 const at = (millis: number): string =>
-  `http://127.0.0.1:${address.port}/?ui=edges&shared=trial&now=${new Date(millis).toISOString()}`;
+  `http://127.0.0.1:${address.port}/?ui=edges&shared=trial&now=${new Date(millis).toISOString()}${isDrawn ? '&scale=0.5' : ''}`;
 
 const browser = await chromium.launch(
   process.platform === 'darwin'
@@ -50,52 +55,9 @@ const keep = async (page: Page, name: string): Promise<void> => {
   if (folder) await page.screenshot({ path: `${folder}/${name}.png` });
 };
 
-try {
-  const context = await browser.newContext({ viewport: SIZES[0]!, reducedMotion: 'reduce' });
-  await context.addInitScript(() => {
-    const proto = WebGL2RenderingContext.prototype as unknown as Record<string, () => void>;
-    for (const name of [
-      'drawElements',
-      'drawArrays',
-      'drawElementsInstanced',
-      'drawArraysInstanced',
-    ])
-      proto[name] = () => {};
-  });
-  const page = await context.newPage();
-  page.setDefaultTimeout(PATIENCE);
-  page.on('pageerror', (error) => check(`no error on the page: ${error.message}`, false));
+/** Follows a line, goes back to today, sees the last days again, and puts the account away. */
+async function lookAround(page: Page): Promise<void> {
   const account = page.locator('.while-away');
-
-  await page.goto(at(later - DAY_MILLIS));
-  await account.waitFor();
-  await page.waitForFunction(() =>
-    Object.keys(localStorage).some((key) => key.startsWith('shared-visit')),
-  );
-  const first = await account.innerText();
-  check('a first visitor reads who landed there', first.startsWith('People landed on'));
-
-  await page.goto(at(later));
-  await page.waitForFunction(() => window.page?.visit.run !== null);
-  check('the land comes first', !(await account.isVisible()));
-  await account.waitFor();
-  const words = await account.innerText();
-  console.log(words.replace(/^/gm, '       '));
-  check('a day later, it says how long it has been', words.startsWith('You were here yesterday.'));
-  check('nothing else is told beside it', (await page.locator('.news .moment').count()) === 0);
-  for (const size of SIZES) {
-    await page.setViewportSize(size);
-    await page.waitForTimeout(700);
-    const box = (await account.boundingBox())!;
-    const share = (box.width * box.height) / (size.width * size.height);
-    const isInside = box.y >= 0 && box.x + box.width <= size.width;
-    check(
-      `it takes ${Math.round(share * 100)} % of ${size.width}x${size.height}`,
-      isInside && share < 0.12,
-    );
-    await keep(page, `back-${size.width}`);
-  }
-
   const today = await todayOf(page);
   const line = account.locator('button.link').first();
   await line.focus();
@@ -118,6 +80,17 @@ try {
   const dark = page.locator('.dock .key:visible:disabled');
   check('no key stands there that never does anything', (await dark.count()) === 0);
 
+  await page.locator('[data-open=world]').click();
+  await page.locator('.sheet.world').waitFor();
+  const changing = page.locator('.sheet.world .deeds:visible, .sheet.world input:enabled');
+  check(
+    'its world can only be read',
+    await changing.evaluateAll((all) => all.every((one) => one.closest('[inert]'))),
+  );
+  await page.waitForTimeout(700);
+  await keep(page, 'world');
+  await page.keyboard.press('Escape');
+
   await account.getByText('Watch the last two days').click();
   await page.waitForFunction(() => window.page.visit.isRecalling);
   const from = await dayOf(page);
@@ -137,6 +110,60 @@ try {
     (await page.locator('.news > :not(.bar)').count()) === 0,
   );
   await keep(page, 'closed');
+}
+
+try {
+  const context = await browser.newContext({ viewport: SIZES[0]!, reducedMotion: 'reduce' });
+  const blind = (): void => {
+    const proto = WebGL2RenderingContext.prototype as unknown as Record<string, () => void>;
+    for (const name of [
+      'drawElements',
+      'drawArrays',
+      'drawElementsInstanced',
+      'drawArraysInstanced',
+    ])
+      proto[name] = () => {};
+  };
+  const before = await context.newPage();
+  const page = await context.newPage();
+  await before.addInitScript(blind);
+  if (!isDrawn) await page.addInitScript(blind);
+  for (const one of [before, page]) {
+    one.setDefaultTimeout(PATIENCE);
+    one.on('pageerror', (error) => check(`no error on the page: ${error.message}`, false));
+  }
+
+  await before.goto(at(later - DAY_MILLIS));
+  await before.locator('.while-away').waitFor();
+  await before.waitForFunction(() =>
+    Object.keys(localStorage).some((key) => key.startsWith('shared-visit')),
+  );
+  const first = await before.locator('.while-away').innerText();
+  check('a first visitor reads who landed there', first.startsWith('People landed on'));
+  await before.close();
+
+  const account = page.locator('.while-away');
+  await page.goto(at(later));
+  await page.waitForFunction(() => window.page?.visit.run !== null);
+  check('the land comes first', !(await account.isVisible()));
+  await account.waitFor();
+  const words = await account.innerText();
+  console.log(words.replace(/^/gm, '       '));
+  check('a day later, it says how long it has been', words.startsWith('You were here yesterday.'));
+  check('nothing else is told beside it', (await page.locator('.news .moment').count()) === 0);
+  for (const size of SIZES) {
+    await page.setViewportSize(size);
+    await page.waitForTimeout(700);
+    const box = (await account.boundingBox())!;
+    const share = (box.width * box.height) / (size.width * size.height);
+    const isInside = box.y >= 0 && box.x + box.width <= size.width;
+    check(
+      `it takes ${Math.round(share * 100)} % of ${size.width}x${size.height}`,
+      isInside && share < 0.12,
+    );
+    await keep(page, `back-${size.width}`);
+  }
+  if (!isDrawn) await lookAround(page);
 } finally {
   await browser.close();
   await server.close();
