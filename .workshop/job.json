@@ -1,1 +1,1 @@
-{"kind":"test","files":["test/core","test/app"],"id":"test-mydll8xe-f0"}
+{"kind":"flow","walk":{"query":"ui=edges","visitor":"comes back","until":"open"},"id":"flow-mydlm19y-134"}
