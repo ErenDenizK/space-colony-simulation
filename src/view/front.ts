@@ -22,6 +22,11 @@ export class Front {
     return !this.isBehind && this.leftAt < time;
   }
 
+  /** Resolves when a new picture of the page has been shown. Behind others, a browser may not show any. */
+  shows(): Promise<void> {
+    return new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())));
+  }
+
   /** Resolves as soon as the page is in front. */
   comes(): Promise<void> {
     if (!this.isBehind) return Promise.resolve();

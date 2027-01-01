@@ -13,7 +13,6 @@ import {
   UNEVEN,
   UNEVEN_STEEPER,
 } from '../clouds.ts';
-import { THROUGH } from '../grains.ts';
 import { DEEPENING, DEEPENS } from '../storm-light.ts';
 import { BY_NIGHT, NIGHT, NIGHT_SHADOW } from './night-light.ts';
 import { DEEP_REACH } from './weather-map.ts';
@@ -144,6 +143,8 @@ uniform vec4 uAirShape; // heights in meters: of the top of the air, and over wh
 uniform vec4 uThin; // see \`airHeight\`: how many times thinner the air looks, meters, how far it has come, and the mean height of land and sea
 uniform vec3 uGas;
 uniform vec3 uHaze;
+uniform vec3 uHazeAlbedo;
+uniform vec3 uHazeForward;
 uniform vec3 uStarDirection;
 uniform vec3 uStarLight;
 uniform vec3 uNight;
@@ -279,28 +280,14 @@ vec3 duskOver(vec3 n, vec3 up, float clear) {
   vec3 rest = max(1.0 - share * uDusk.rgb, 0.05);
   return rest + share * uDusk.rgb * given.x / given.y;
 }
-`;
-
-/** What haze does to light, for programs that walk through the air. See `grains.ts`. Needs `AIR`. */
-export const HAZE = /* glsl */ `
-uniform vec3 uHazeAlbedo;
-uniform vec3 uHazeForward;
-uniform vec4 uHazeBent; // how strongly light goes straight on that bends around grains, and its share of the lost light
-/** Of the light that haze scatters, how much has only bent around a grain. It has never been inside, so it keeps the color of the star. */
-vec3 hazeAround() { return uHazeBent.w / max(uHazeAlbedo, vec3(max(uHazeBent.w, 1e-3))); }
 vec3 hazePhase(float cosine) {
   float back = 0.18 * lobe(-0.25, cosine);
-  vec3 through = vec3(
+  return vec3(
     0.82 * lobe(uHazeForward.r, cosine) + back,
     0.82 * lobe(uHazeForward.g, cosine) + back,
     0.82 * lobe(uHazeForward.b, cosine) + back
   );
-  if (uHazeBent.w <= 0.0) return through;
-  vec3 around = vec3(lobe(uHazeBent.r, cosine), lobe(uHazeBent.g, cosine), lobe(uHazeBent.b, cosine));
-  return mix(through, around, hazeAround());
 }
-/** Share of the scattered light that goes straight on, as if nothing had met it. */
-vec3 hazeStraight() { return mix(${THROUGH} * uHazeForward, uHazeBent.rgb, hazeAround()); }
 `;
 
 /** Where clouds are, for programs that draw them or mirror them. Needs `AIR`. */
