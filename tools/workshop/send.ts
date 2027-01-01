@@ -15,7 +15,6 @@ import {
   filesIn,
   local,
   sendJob,
-  signsSafely,
   textAt,
   wordsSince,
   type Job,
@@ -187,7 +186,6 @@ export async function ask(
   mkdirSync(placeOf(folder), { recursive: true });
   if (!(await isThere(folder, patience.closed))) return null;
   const id = `${job.kind}-${Date.now().toString(36)}-${process.pid.toString(36)}`;
-  signsSafely(folder);
   const checked = checkedOf(folder);
   let from: string | null;
   try {
