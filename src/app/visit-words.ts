@@ -143,6 +143,12 @@ export function lastSeenWords(plan: SharedPlan, day: number, now: number): strin
   return whenItWas(millisOfDay(plan, day, plan.daysPerDay), now).replace(' here ', ' there ');
 }
 
+/** What is said of a colony of one's own, before one goes there, once nobody lives in it. */
+export function endedWords(day: number): string {
+  const years = Math.max(1, Math.round(day / DAYS_PER_YEAR));
+  return `Nobody lives there now. It came to its end after ${counted(years, 'year')} of theirs.`;
+}
+
 /** The people of the town as somebody finds them who was last here on one day and comes on another. */
 interface Absence {
   state: ColonyState;

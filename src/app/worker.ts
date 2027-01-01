@@ -12,6 +12,7 @@ import type { Look } from '../view/look.ts';
 import { chopImages, noiseBlock, type Patterns } from '../view/patterns.ts';
 import { buildStormAir, type StormAir } from '../view/weather.ts';
 import { buildWorld, type WorldData, type WorldStep } from '../view/world.ts';
+import { packed, unpacked } from './packed.ts';
 
 export type Request =
   | { kind: 'world'; planet: Planet; segments: number }
@@ -34,7 +35,13 @@ export type Request =
 export type SharedSource =
   | { file: string }
   | { plan: SharedPlan }
-  | { own: SharedPlan; stored: string | null; readUntil: number };
+  | { own: SharedPlan; stored: Stored | null; readUntil: number };
+
+/** A checkpoint as a browser has kept it. The first ones were not packed. */
+export type Stored = string | Uint8Array<ArrayBuffer>;
+
+/** One's own colony after a step, packed. */
+export type Packed = Omit<Kept, 'text'> & { bytes: Uint8Array<ArrayBuffer> };
 
 export type Response =
   | { kind: 'world'; world: WorldData }
@@ -43,7 +50,7 @@ export type Response =
   | { kind: 'patterns'; patterns: Patterns }
   | { kind: 'storms'; storms: StormAir }
   | { kind: 'run'; state: ColonyState; report: Report }
-  | { kind: 'shared'; state: ColonyState; report: Report; kept?: Kept | undefined }
+  | { kind: 'shared'; state: ColonyState; report: Report; kept?: Packed | undefined }
   /** These rules cannot go on with a colony of one's own. */
   | { kind: 'stuck' }
   | { kind: 'trial'; trial: Trial }
@@ -64,23 +71,29 @@ function tryLucks({ experiment, question, lucks }: Request & { kind: 'lucks' }):
   }
 }
 
-/** The text of a packed file. Some hosts unpack it on the way, so the first bytes decide. */
-async function unpacked(file: string): Promise<string> {
+async function textOf(file: string): Promise<string> {
   const answer = await fetch(file);
   if (!answer.ok) throw new Error(`${file} could not be fetched: ${answer.status}.`);
-  const bytes = await answer.arrayBuffer();
-  const [first, second] = new Uint8Array(bytes);
-  if (first !== 0x1f || second !== 0x8b) return new TextDecoder().decode(bytes);
-  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
-  return new globalThis.Response(stream).text();
+  return unpacked(new Uint8Array(await answer.arrayBuffer()));
+}
+
+/** What a browser has kept. Only a part of it may be left. */
+async function textIn(stored: Stored | null): Promise<string | null> {
+  if (stored === null || typeof stored === 'string') return stored;
+  try {
+    return await unpacked(stored);
+  } catch (error) {
+    throw new CannotGoOn('What was kept cannot be unpacked.', { cause: error });
+  }
 }
 
 /** The shared colony stays alive between two questions, so that a step costs milliseconds. */
 let shared: { key: string; life: SharedLife | OwnLife } | null = null;
 
 async function lifeFrom(source: SharedSource): Promise<SharedLife | OwnLife> {
-  if ('own' in source) return new OwnLife(source.own, source.stored, source.readUntil);
-  return new SharedLife('file' in source ? await unpacked(source.file) : source.plan);
+  if ('own' in source)
+    return new OwnLife(source.own, await textIn(source.stored), source.readUntil);
+  return new SharedLife('file' in source ? await textOf(source.file) : source.plan);
 }
 
 async function liveShared({ source, day }: Request & { kind: 'shared' }): Promise<void> {
@@ -97,8 +110,14 @@ async function liveShared({ source, day }: Request & { kind: 'shared' }): Promis
   const { life } = shared;
   const context = life.on(day);
   const report = writeReport(context);
-  const kept = life instanceof OwnLife ? life.keep(context) : undefined;
-  scope.postMessage({ kind: 'shared', state: withWorkUnderWay(context), report, kept });
+  const state = withWorkUnderWay(context);
+  if (!(life instanceof OwnLife)) {
+    scope.postMessage({ kind: 'shared', state, report });
+    return;
+  }
+  const { text, ...label } = life.keep(context);
+  const kept: Packed = { ...label, bytes: await packed(text) };
+  scope.postMessage({ kind: 'shared', state, report, kept }, [kept.bytes.buffer]);
 }
 
 function tellError(error: unknown): void {

@@ -6,7 +6,6 @@
  */
 
 import file from '../../shared/colony.json';
-import type { Kept } from '../core/own.ts';
 import type { Report } from '../core/colony/report.ts';
 import { RULES_VERSION } from '../core/colony/engine.ts';
 import { STEP_DAYS, type ColonyState, type Experiment } from '../core/colony/types.ts';
@@ -36,7 +35,7 @@ import {
   type Greeting,
   type Visit,
 } from './visit-words.ts';
-import type { SharedSource } from './worker.ts';
+import type { Packed, SharedSource } from './worker.ts';
 
 /** Where a browser keeps the last visit. */
 const VISIT_KEY = 'shared-visit';
@@ -64,7 +63,7 @@ export interface LivedSoFar {
   state: ColonyState;
   report: Report;
   /** A colony of one's own as the browser has to keep it. */
-  kept?: Kept | undefined;
+  kept?: Packed | undefined;
 }
 
 /**
@@ -75,9 +74,9 @@ export type Halt = 'changed' | 'missing' | 'gone' | 'stuck';
 
 /** What a colony of one's own needs beside that, because the browser keeps it. */
 export interface Own {
-  source: () => SharedSource | Halt;
+  source: () => Promise<SharedSource | Halt>;
   /** Keeps what has been lived, or says why nobody may see it. */
-  keep: (kept: Kept) => Halt | null;
+  keep: (kept: Packed) => Promise<Halt | null>;
   /** What there is to say about how it is kept, or null. */
   note: () => string | null;
 }
@@ -308,12 +307,12 @@ export class SharedColony {
     this.isBusy = true;
     try {
       const { means } = this;
-      const source = means.own ? means.own.source() : await this.published();
+      const source = await (means.own ? means.own.source() : this.published());
       if (typeof source === 'string') this.stop(source);
       else {
         const lived = await means.live(source, this.day);
-        const halt =
-          lived === 'stuck' ? lived : lived?.kept ? (means.own?.keep(lived.kept) ?? null) : null;
+        const kept = lived === 'stuck' ? null : lived?.kept;
+        const halt = lived === 'stuck' ? lived : kept && (await means.own?.keep(kept));
         if (halt) this.stop(halt);
         else if (lived && lived !== 'stuck') this.news = lived;
       }
