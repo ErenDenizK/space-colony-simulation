@@ -1,7 +1,10 @@
 /** How a town at sea is laid out, tried on colonies that the rules have made. */
 
 import { describe, expect, it } from 'vitest';
+import { runColony } from '../../src/core/colony/engine.ts';
 import type { ColonyState, Structure, StructureKind } from '../../src/core/colony/types.ts';
+import { createExperiment } from '../../src/core/experiment.ts';
+import { findPreset } from '../../src/core/planet/presets.ts';
 import {
   anchorAt,
   marksOf,
@@ -21,14 +24,14 @@ import { DECK_HEIGHT, RAFT_CORNER } from '../../src/view/objects/rafts.ts';
 import { openSides } from '../../src/view/rim-spray.ts';
 import { nearestCell } from '../../src/view/riding.ts';
 import { planSettlement, roomOnDeck, type Placement } from '../../src/view/settlement.ts';
-import { storedTown } from './stored.ts';
 
 const FRONT = 0.7;
 const CORNER = [-2, 2] as const;
 const flat = () => ({ y: 0, steep: false });
 const level = (): number => 0;
+const undine = findPreset('undine');
 const towns = [1, 2, 3].map((seed) => {
-  const state = storedTown('undine', seed, 60);
+  const { state } = runColony(createExperiment(undine, seed, {}, 60));
   return { state, plan: planSettlement(state.structures, flat, 'sea', FRONT, 'undine') };
 });
 
@@ -354,7 +357,7 @@ describe('a wind turbine', () => {
 
 describe('a town that has lost a raft', () => {
   it('leads nobody over the gap, even if the raft lay next to the first one', () => {
-    const state = storedTown('undine', 4, 90);
+    const { state } = runColony(createExperiment(undine, 4, {}, 90));
     const lost = state.structures.find(({ kind, cell, sunkDay }) => {
       return kind === 'raft' && cell === 4 && sunkDay !== null;
     })!;
@@ -445,7 +448,7 @@ describe('a raft that goes down', () => {
     expect(before).toBeGreaterThan(12);
   });
 
-  const state = storedTown('undine', 1, 90);
+  const { state } = runColony(createExperiment(undine, 1, {}, 90));
   const { placements } = planSettlement(state.structures, flat, 'sea', FRONT, 'undine');
   const [lost] = state.structures.filter(
     ({ kind, sunkDay }) => kind === 'raft' && sunkDay !== null,
