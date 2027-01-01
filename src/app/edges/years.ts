@@ -97,7 +97,7 @@ export class Years {
       letter: 'Space',
       act: () => visit.togglePlay(),
     });
-    this.playKey.append(icon('pause', 16), again());
+    this.playKey.append(icon('pause', 16), again(), toToday());
     this.speeds = SPEEDS.map((_, i) =>
       key({
         class: 'speed',
@@ -176,20 +176,26 @@ export class Years {
   go(speed: number): void {
     const { visit } = this;
     visit.speed = SPEEDS[speed]!;
-    if (!visit.playing && visit.run) visit.togglePlay();
+    if (!visit.playing && visit.run) visit.goOn();
     else this.writeSpeed();
   }
 
   private writeSpeed(): void {
     const { speed, playing, watching } = this.visit;
-    const isAtEnd = nextStep(watching) === 'begin';
+    const step = nextStep(watching);
+    const isAtEnd = step === 'begin';
+    // In a living colony, the one key leads back to today, and the three speeds go on from here.
+    const isBefore = step === 'back to now';
     const name = playing
       ? 'Stop the years'
       : isAtEnd
         ? 'Once more from the landing'
-        : 'Let the years pass';
+        : isBefore
+          ? 'Back to today'
+          : 'Let the years pass';
     this.bar.classList.toggle('playing', playing);
     this.bar.classList.toggle('at-end', isAtEnd);
+    this.bar.classList.toggle('before-today', isBefore);
     mark(this.playKey, 'data-tip', name);
     mark(this.playKey, 'aria-label', name);
     this.speeds.forEach((one, i) => {
@@ -405,6 +411,11 @@ function angle(): SVGSVGElement {
 /** The years once more: an arrow that comes back to where it began. */
 function again(): SVGSVGElement {
   return sign('M15.6 10a5.6 5.6 0 1 1-1.8-4.1M14.4 2.9v3.3h-3.3');
+}
+
+/** The way to the last day that there is. */
+function toToday(): SVGSVGElement {
+  return sign('M5.4 5.4v9.2l6.8-4.6ZM14.8 5.4v9.2');
 }
 
 /** What is clapped in front of a camera. */

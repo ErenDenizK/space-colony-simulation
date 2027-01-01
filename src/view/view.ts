@@ -39,6 +39,7 @@ import {
   type Obstacle,
 } from './descent.ts';
 import { Hearing } from './heard.ts';
+import { gloomAfter } from './lid.ts';
 import { objectModel, type ObjectKind } from './objects/catalog.ts';
 import { HOUSES } from './objects/homes.ts';
 import type { ErrandKind } from './errands.ts';
@@ -586,6 +587,27 @@ export class ColonyView {
       (best, one) => (best && best.litHomes > one.litHomes ? best : one),
       null,
     );
+  }
+
+  /**
+   * For tools, before a picture: the lamps of its moment burn at once, whatever burned in the one before. Time
+   * may have passed since `showBeside`, and after that the lamps would follow the day as on the page.
+   */
+  settleLamps(): void {
+    this.followGloom(true);
+  }
+
+  /**
+   * Lets people switch on their lamps where the day has become dark, and off again. They stay as they are until
+   * that has clearly changed, unless it is `atOnce`.
+   */
+  private followGloom(atOnce = this.isForTool): void {
+    const [first] = this.colonies;
+    if (!first) return;
+    const gloom = gloomAfter(atOnce ? null : first.gloom, this.stage.gloom);
+    if (this.colonies.every((colony) => colony.gloom === gloom)) return;
+    for (const colony of this.colonies) colony.gloom = gloom;
+    this.refresh();
   }
 
   private refresh(): void {
@@ -1534,6 +1556,8 @@ export class ColonyView {
     // No wind blows between two pictures of one moment.
     if (rests) this.sinceDrawn = 0;
     this.lightSky();
+    this.blowClouds(this.sinceDrawn);
+    this.followGloom();
     for (const colony of this.colonies) colony.refine();
     const pose = override ?? this.pose(aspect);
     if (pose)
@@ -1552,7 +1576,6 @@ export class ColonyView {
       this.drift.x -= Math.sin(wind) * meters;
       this.drift.z -= Math.cos(wind) * meters;
     }
-    this.blowClouds(this.sinceDrawn);
     this.sinceDrawn = 0;
     if (!this.calm) this.stage.setDrift(this.drift);
     this.stage.setSeaTime(this.seaSeconds);

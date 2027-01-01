@@ -1,6 +1,6 @@
 # What was agreed
 
-What Eren has asked for or was promised, and what became of it. The [plan](../plan.md) says in which order things come, and the [board](board.md) who works on what today. This page makes sure that nothing gets lost.
+What Eren has asked for or was promised, and what became of it. The [roadmap](../plan.md) has a row for each of them and says in which order they come, and the [board](board.md) who works on what today. This page keeps the wishes behind the rows, so that nothing gets lost.
 
 **How it is kept.** The lead adds a line in the same turn in which something is said or promised, and reads the first two tables before answering Eren. A line leaves the page only when the thing is done and somebody who did not build it has looked, or when Eren has dropped it. Wishes stand here in our own words, because the page is public.
 
@@ -26,7 +26,7 @@ A search compared all of it with the files on 26 December 2026. No test was run 
 | **Five people whom he knows, ten minutes each, at his own computer.** All judges so far were models, and they gave 7 and 8 points to a town in which he loved nothing | The founding and the first half minute, so that they see something finished |
 | **Does the ship of the first people stay for ever?** It could stand there as the oldest thing in the town, or leave where the rules have it fly home. Until he answers, it stays | Pictures of the town with the old ship, once the founding is drawn |
 | **When does the shared colony begin,** and does the bare address open it? | The rules have to settle first |
-| **Is this how the worlds should look?** Five principles from what he said about frames ([draft](../look/README.md)) | A short reading in conversation |
+| **Is this what he meant?** [The bar](../look/README.md) reads all that he said about pictures as one rule for the whole project | A short reading in conversation |
 | **Listen to the sound.** It is built, and no page plays it | Three short recordings from `tools/listen.ts`, then a key |
 | **Three unfinished things:** people who live in their rooms, a view of radiation, the door of a shelter | One question beside [the picture of them](../look/unseen.jpg) |
 | **One loved frame is lost:** people who walk before a wooden porch | Can he point to it? ([choice](../look/choice.md)) |
@@ -83,7 +83,7 @@ The reasons stand in [decision 0063](../decisions/0063-a-colony-that-lives-on.md
 | What | State | Where it is, or what comes next |
 |---|---|---|
 | **The computer does not know the end beforehand.** What happens is lived and seen in the same time, as in an experiment. What can honestly be known, such as laws and forecasts, is not hidden, and curiosity stays alive. Eren left the technical side to the lead | Decided, partly met | [Decision 0074](../decisions/0074-nobody-knows-the-end.md). The small window and the shared colony compute only up to today. The large page still computes the whole century at once and then plays it back (`src/app/worker.ts`), and offers to "watch 100 years pass" (`src/app/edges/face.ts`). Both change with "Coming back" in [the plan](../plan.md#next) |
-| It lives on by the real clock, and one grows attached to it | Partly | One trial colony is the same for everybody, at a week in an hour (`TRIAL` in `src/core/shared.ts`). Missing: found one's own and keep it |
+| It lives on by the real clock, and one grows attached to it | Partly | One trial colony is the same for everybody, at a week in an hour (`TRIAL` in `src/core/shared.ts`). One's own can be founded in `?ui=edges` and is kept in the browser ([0090](../decisions/0090-a-colony-of-ones-own.md)). Missing: a pace that changes, and deeds |
 | A pace that changes: quiet times pass quickly, slower after what matters, never before. Faster choices for whoever likes them | Planned | The board has no step for it yet. Daylight then keeps a calm clock of its own |
 | The way from landing to growth can be watched. People live in the ship, and homes open one after another | In work | The rules are merged ([0067](../decisions/0067-a-founding-that-takes-time.md)), with the 36 people for Maren and the fewer wall panels that Eren approved. The ship is merged as well ([0068](../decisions/0068-a-ship-that-is-a-home.md)), and stands in no town yet. Next comes the picture that joins them. Until it is there, the small window shows a town that stood finished |
 | Only the trial begins slowly. Other worlds follow when their colonies survive it | Partly | `tools/gate.ts` decides, and no preset is gradual yet. In a first count, none of 8 colonies on the starless planet reached a century with it, against 2 without |
@@ -207,6 +207,17 @@ The measure: as if one stood there, or had gone there and filmed it. Nine of ten
 | Look broadly at what is missing, and at techniques | Partly | [Opportunities](../opportunities.md). The study of depth lists the techniques that it weighed |
 
 ## How we work
+
+**Agreed on 29 December 2026,** after what Eren wrote the night before:
+
+- **One roadmap.** Everything that was done, planned, or talked about stands in [the plan](../plan.md), and all work starts from it. What was talked about before counts as approved. A new idea gets a row and does not jump to the front.
+- **The house with its lamps on at noon is the floor** for every moment of the project, not for that one planet ([the bar](../look/README.md)). His remarks on single pictures are to be read as rules for the whole.
+- **Real work instead of rounds of quality.** One look and one repair, a second only for faults with a name ([what a round is worth](guide.md#what-a-round-is-worth-and-what-costs)). Whatever costs again and again is cut first, and helpers are few.
+- **Rises in quality that nobody can overlook come first,** at least 3 for every planet, and small corrections wait. The lead reads this as three points of ten, measured on the same views ([how](../plan.md#now)). It has been reached only in single cases so far, so it is a goal and not a promise.
+- **Half the cost for the same work, at least,** and no needless loss of time or tokens ([where it goes](guide.md#what-a-round-is-worth-and-what-costs)).
+- **The scene before the picture.** Tell what happens in it as a story, talk, and make a serious plan of what is beautiful. Then a sketch, and the question whether it holds. No control of fine details in these rounds. Past work is told as scenes as well ([the page](../look/vibes.md)). A first try in poetic slogans was refused.
+- **A system first, then a pass over everything,** in place of a small repair for each thing that he disliked. It was his feeling, he left the judgment to the lead, and the code agreed with him ([light and eye](../look/light.md#one-system-for-light-and-eye)).
+- **When Eren says good night, the work goes on** from the roadmap within the limits that he gave. On the night to 29 December it stopped, and he had expected the opposite.
 
 [`CLAUDE.md`](../../CLAUDE.md) has the rules, among them everything that Eren asked for on how to talk, decide, and finish. What stands only here:
 

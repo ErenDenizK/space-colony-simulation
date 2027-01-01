@@ -138,7 +138,7 @@ export async function append(
   message: string,
 ): Promise<string> {
   // Everybody can read who made a commit.
-  if (!/@users\.noreply\.github\.com>/.test(local(folder, ['var', 'GIT_AUTHOR_IDENT'])))
+  if (!/@users\.noreply\.github\.com>|<noreply@anthropic\.com>/.test(local(folder, ['var', 'GIT_AUTHOR_IDENT'])))
     throw new Error('Commits here need a noreply address of GitHub: git config user.email');
   for (let i = 1; ; i += 1) {
     const tip = await tipOf(folder, branch);

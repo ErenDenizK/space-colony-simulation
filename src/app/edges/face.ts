@@ -148,7 +148,11 @@ export class Edges extends PlayFace {
       (key) => this.openWorld(key),
       () => this.world.close(),
     );
-    this.told = new News(this.room, visit, this.story, (beat) => this.goToNews(beat));
+    this.told = new News(this.room, visit, this.story, {
+      goTo: (beat) => this.goToNews(beat),
+      goToMoment: (moment) => this.goToMoment(moment),
+      recall: () => this.time.film.recall(),
+    });
     this.dock = new Dock(this.room, visit, play, () => this.touch());
     this.time = new Years(this.room, visit, play, () => this.dock.left);
     this.distance = new Distance(this.room, visit, play);
@@ -226,12 +230,14 @@ export class Edges extends PlayFace {
   private updateState(): void {
     if (isCornerHeld()) return;
     const { visit, state, readings } = this;
-    const { run, day, planet, facts, clock, base } = visit;
+    const { run, day, planet, facts, clock, base, shared } = visit;
     state.showWorld(planet, facts, clock, run ? '' : base.name);
     const impossible = this.issues.find(({ severity }) => severity === 'impossible');
     state.welcomeTo(
       base.summary,
-      impossible?.message ?? (this.greeting === INVITATION ? IN_SHORT : this.greeting),
+      shared
+        ? [shared.greeting.opening, ...shared.greeting.lines].join(' ')
+        : (impossible?.message ?? (this.greeting === INVITATION ? IN_SHORT : this.greeting)),
       !run && !this.world.isOpen && !this.readings.isOpen,
     );
     const shown = this.shown;
@@ -357,6 +363,7 @@ export class Edges extends PlayFace {
     else if (play.thing) play.letGo();
     else if (told.closeStory() || world.close()) return;
     else if (readings.isOpen) readings.close();
+    else if (told.closeAccount()) return;
     else if (play.sight) play.see(null);
     else this.distance.leave();
   }

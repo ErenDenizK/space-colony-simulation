@@ -962,6 +962,9 @@ export class ShownColony {
     return this.target && this.town.windowPosition(this.target);
   }
 
+  /** How far people have switched on their lamps because a day is dark, see `lid.ts`. `moveTo` lights them. */
+  gloom = 0;
+
   /** The hour, or null where it makes no difference to people. */
   private get hour(): number | null {
     const { planet, facts } = this.place;
@@ -1018,6 +1021,7 @@ export class ShownColony {
       populated: this.day < this.reading.neglect.endedDay,
       day: this.day,
       clock: this.hour,
+      gloom: this.gloom,
     });
     lightShip(lights, plan.placements, state, this.day, this.hour, this.movingOut.aboard);
     plan.placements.forEach((_, row) => {
@@ -1089,7 +1093,11 @@ export class ShownColony {
       if (!lamp) continue;
       const [x, z] = lamp;
       const lantern = { ...at, kind: 'deck-lamp' as const, variant: 0, x, z, y: this.floor(x, z) };
-      const isDark = this.hour === null || this.hour < DAYLIGHT[0] || this.hour > DAYLIGHT[1];
+      const isDark =
+        this.hour === null ||
+        this.hour < DAYLIGHT[0] ||
+        this.hour > DAYLIGHT[1] ||
+        this.gloom > 0.5;
       lanterns.push({ placement: lantern, lit: isDark ? 255 : 0 });
     }
     const panels = this.panels();
@@ -1132,7 +1140,9 @@ export class ShownColony {
       this.hour === null
         ? 0
         : smoothstep(from - 0.07, from, this.hour) * smoothstep(to + 0.07, to, this.hour);
-    const siteLamp = isAtWork ? lerp(SITE_LAMP.dark, SITE_LAMP.day, daylight) : 0;
+    const siteLamp = isAtWork
+      ? lerp(SITE_LAMP.dark, SITE_LAMP.day, daylight * (1 - this.gloom))
+      : 0;
     covers.forEach(({ over, cover, at }, i) => {
       // Nobody sees the windows of a house through the cloth. The cloth itself shines instead.
       const house = over * MAX_LAMPS;
@@ -1221,6 +1231,7 @@ export class ShownColony {
       ),
     );
     this.burnsNow = allLights;
+    this.town.gloom = this.gloom;
     this.town.setLights(allLights, this.isBehind ? this.target : (this.leaving ?? this.target));
     this.sendOut(closeUp, watch);
     // Only now it is known who is out and who has guests. In a new picture, nobody has seen the

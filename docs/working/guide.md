@@ -75,9 +75,49 @@ All **ours**, from the records of five days.
 - **Try it small.** Five trials of rules ran side by side in full size, and none was taken as it was.
 - **Judge early.** The first outside look at the night came after twelve hours, and found that its plan with a single lamp could not work. The repair took five more. The judge sees pairs from two worlds and three heights within the first two hours, and a short flight if anything moves.
 - **A whole point, or stop.** The second round on water moved sixteen pictures from 5.4 to 5.8, and three rounds on Mars ended at 6. What lifted the best frames of the same evening to 7.5 was one strong light, one color, air with depth, and a small warm sign of life. (Counted later on 29 loved and 37 weak pictures: "one color" alone tells nothing, 34 of the weak ones have it too. What counts is one light that falls off over the whole frame, quiet, and something small that stands against the color of the air. See [the plan for light](../look/light.md).) The step from 6 to 8 is a question of art, and Eren wants to work it out together.
-- **Hand over early.** On 28 December, three quarters of all spending went to helpers whose conversation had grown past 180,000 tokens, because every further call reads all of it again. The same work with a fresh helper at 160,000 comes out about 30% cheaper (worked out from the records, not tried yet). We had written the opposite here before.
+- **Hand over early,** because every further call reads the whole conversation again. [What it saves](#what-a-round-is-worth-and-what-costs) is worked out from the records and not tried yet.
 - **Do not wait.** On the same day, 60% of the hours that helpers lived went by in calls that waited. One that waits for more than five minutes pays for its whole conversation again, which was 17% of the spending. The guide had said twice that nobody waits, and it changed nothing. So the shape of the work has to do it: a builder leaves a job and ends, a small helper waits, and the next builder begins.
 - **At most three at once.** With up to five helpers this machine stood at twice its load, and with twelve at more than ten times.
+
+### What a round is worth, and what costs
+
+Eren asked on 28 December how many rounds of quality really pay. Counted from our own pages and records.
+
+| Work | First pass and first repair | What came after |
+|---|---|---|
+| Light of the storm | Three bold directions, then one repair: ten of ten from Eren | No further round, and none was needed |
+| Night | A judge found the plan with one lamp unworkable. What was built instead took 24 views from 3.9 to 5.0, and those from above from 1.7 to 6.7 | The near ground stayed at 2 to 4, and polish would not change that |
+| Water | The first round carried the gain | The second moved sixteen pictures from 5.4 to 5.8 |
+| Mars | A new view and other homes | Three rounds ended at 6. What lifted other pictures that evening was light |
+| One weather | Built and moving | The second round paid: a stranger and a doubter found showers that flashed and clouds that leaped. These were faults and not polish |
+| A place for the eye, found by a score | Failed its gate | Dropped at once, which was right |
+
+- **One look by somebody who did not build it, and one repair. Always.** The largest gains and nearly all real faults lie there.
+- **A second round only for faults that one can name.** Never for "a little better". If the picture is good and does not strike, a new direction helps and a round does not.
+- **The second complaint about one area is no longer a repair.** Ask what one rule would answer both, and build that. Then look at everything once. A plain fault with one cause, such as a crash or a hole, is still just repaired. ([The case that taught us](../look/light.md#one-system-for-light-and-eye))
+- **There is no third round.** It goes back to the [roadmap](../plan.md) as a row, with what was learned.
+
+Where the effort of 25 to 28 December went: 375 conversations and 27,000 steps, weighted by list prices (**ours**, measured on 29 December). A first count of the same day had used wrong weights and is replaced by this one.
+
+- **23% was paid for waiting.** After five minutes without a step, the memory of a helper's conversation is dropped, and the next step pays for all of it again. That happened 949 times. Three quarters of it was a helper that slept until its pictures or tests were ready.
+- **A third of the helpers' time was such waiting,** 143 of 445 hours. Up to nine helpers and more shared four cores that also draw the pictures.
+- **30% was reading the same conversation again,** more than half of that only because it had grown past 100,000 tokens.
+- **26% was taking in what tools print,** about 6,000 tokens a step. A tenth of the steps brings two fifths of it: long files, logs, and pictures.
+- **19% was thinking and writing.** The level of effort moves this part directly.
+- **On 28 December, nearly a fifth went into making a first build smooth** that nobody has entered yet, and 11% into five trials side by side, none of which was taken as it was. The light of the storm took 7%.
+
+Worked out from the same records: without waits, helpers cost 72% of what they did. With a fresh helper at 160,000 tokens it is 68%, and with two fifths less printed by tools 54%. Handing over at 100,000 is worse than at 160,000, because each new helper has to read itself in. The rest of the way to one half has to come from work that is not thrown away. None of this has been tried yet.
+
+What follows, from 29 December on:
+
+- **One builder at a time for a row, and small.** Not a chain of designers, doubters, builders, and judges. A design stage only for rows that change rules or files that everybody reads.
+- **Nobody sleeps.** A helper starts the pictures or the tests, commits, and ends. The lead looks when they are ready and starts the next one. A written rule against calls of more than four minutes has not been enough: in the six hours after it, waiting still cost 21%. So it has to become a limit that the tools enforce.
+- **All tests run on GitHub,** after each push to the main line. Here, `tools/quiet-machine.ts` refuses to begin them while more than half of the cores are busy. On 1 January 2027 a sixth of them took 36 minutes beside other work, and 11 failed only because their time ran out.
+- **Pictures are drawn on the Mac** whenever it is awake. Here, at most three helpers draw at the same time.
+- **A fresh helper at about 160,000 tokens or after one finished step,** and a handover of at most 60 lines.
+- **Medium effort is the usual level** for building, and high for a hard design and the last look. Compare two like tasks, and write the result here.
+- **Pictures and logs stay out of the conversation.** Print the last lines, and look at one sheet and not at twelve files.
+- **Nothing is studied that the first three rows of the roadmap do not need.**
 
 **What a handover holds,** in at most 60 lines: what stands and at which commit, what was measured, what was tried and failed, the next step, and the files and lines that matter.
 
@@ -89,7 +129,7 @@ All **ours**, from the records of five days.
 
 Eren allowed many helpers in parallel on 2026-12-25. What that taught us (**ours**):
 
-- **Sessions write to each other without asking.** Eren decided this on 26 December, because a question that he does not see stops both. The lead writes messages to the Mac session, and that one answers with letters on the branch `claude/mac-letters`. Every message begins with its own number and the last one read from the other side, so that a lost one is noticed.
+- **Sessions write to each other without asking.** Eren decided this on 26 December, because a question that he does not see stops both. Since 1 January 2027 both sides write letters over GitHub, because messages from the cloud no longer reach a session on his computer, and `node tools/letters.ts wait` wakes whoever gets one ([how](board.md#work-for-the-mac)). Every letter begins with its own number and the last one read from the other side, so that a lost one is noticed.
 - **Give every worktree its own cache.** Two that shared one deleted each other's results.
 - **Compile what was merged.** Two branches that each add the same structure merge without a conflict, types and lint say nothing, and the ground of every sea world is gone. (2026-12-26)
 - **Let somebody look for what is missing.** Whoever merges sees what came in, and not what stayed behind. After a gathering, one helper searches only for losses: commits without files, imports of an older version, titles of tests that are gone, and requests in handover pages that nobody answered. A second one tries to refute each find. It cost less than any of the features that it brought back. (2026-12-26)

@@ -489,8 +489,9 @@ describe('a town that grows', () => {
 
   it('lets nobody walk into what was built on their way, and nobody jumps', () => {
     let built = 0;
+    // The same for everybody who comes by, and dear to work out.
+    const now = crowd(NOW).at(NOW);
     for (const [name, { kind, x, z, heading }] of later) {
-      const now = crowd(NOW).at(NOW);
       const house: Placement = {
         ...{ kind: 'house', variant: 0, structure: 9999, x, y: 0, z, heading, scale: 1 },
       };

@@ -17,13 +17,13 @@ const KEEPS: Record<Liquid, Rgb> = {
   methane: [0.13, 0.03, 0.006],
 };
 /** Radius of a drop in a deep cloud, in meters (estimate). */
-const CLOUD_DROP = 15e-6;
+export const CLOUD_DROP = 15e-6;
 /**
  * A cloud holds as much water at once where it is deepest as falls there in so many hours when it rains
  * hardest (estimate). A shower brings more than that, because rising air refills it all the time. Storm
  * clouds on Earth hold 5 to 20 millimeters, and up to 30 in their core (from memory).
  */
-const HELD_HOURS = 0.85;
+export const HELD_HOURS = 0.85;
 /** Millimeters in an ordinary cloud of rain, and how fast deeper ones get darker (estimates). */
 const ORDINARY = { millimeters: 10, power: 0.4 };
 
