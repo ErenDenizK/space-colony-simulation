@@ -112,6 +112,7 @@ What follows, from 29 December on:
 
 - **One builder at a time for a row, and small.** Not a chain of designers, doubters, builders, and judges. A design stage only for rows that change rules or files that everybody reads.
 - **Nobody sleeps.** A helper starts the pictures or the tests, commits, and ends. The lead looks when they are ready and starts the next one. A written rule against calls of more than four minutes has not been enough: in the six hours after it, waiting still cost 21%. So it has to become a limit that the tools enforce.
+- **All tests run on GitHub,** after each push to the main line. Here, `tools/quiet-machine.ts` refuses to begin them while more than half of the cores are busy. On 1 January 2027 a sixth of them took 36 minutes beside other work, and 11 failed only because their time ran out.
 - **Pictures are drawn on the Mac** whenever it is awake. Here, at most three helpers draw at the same time.
 - **A fresh helper at about 160,000 tokens or after one finished step,** and a handover of at most 60 lines.
 - **Medium effort is the usual level** for building, and high for a hard design and the last look. Compare two like tasks, and write the result here.
