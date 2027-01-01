@@ -66,7 +66,7 @@ import {
 import { takePatterns } from '../view/patterns.ts';
 import { Opening } from './opening.ts';
 import { farewell, portrait, type Portrait } from './people.ts';
-import { lightOver } from './recap.ts';
+import { lightOver, RECALLED } from './recap.ts';
 import { Search } from './search.ts';
 import { openShared } from './shared.ts';
 import { endOf, lastDayOf } from './timeline.ts';
@@ -787,7 +787,7 @@ export class Visit {
   }
 
   togglePlay(): void {
-    if (!this.run) return;
+    if (!this.run || this.endRecall()) return;
     this.say(null);
     this.asking = false;
     const step = nextStep(this.watching);
@@ -797,9 +797,28 @@ export class Visit {
     }
     // With two futures, the story starts where they part, and a life starts with its first day.
     if (step === 'begin') this.moveTo(this.followed?.life.from ?? this.other?.question.day ?? 0);
+    this.letYearsPass(step !== 'pause');
+  }
+
+  /**
+   * Lets the years go on from the shown day. In a living colony, `togglePlay` leads back to today
+   * from there, because a face with one key has no other way back.
+   */
+  goOn(): void {
+    if (!this.run || this.playing) return;
+    if (nextStep(this.watching) !== 'back to now') {
+      this.togglePlay();
+      return;
+    }
+    this.say(null);
+    this.asking = false;
+    this.letYearsPass(true);
+  }
+
+  private letYearsPass(pass: boolean): void {
     // Whoever asks for the years does not have to wait for the eye.
     this.awaited = false;
-    this.playing = step !== 'pause';
+    this.playing = pass;
     // The years would pass in the shadow of the giant.
     const covered = eclipseClock(this.planet.parameters, this.facts);
     if (!this.shared && this.playing && covered !== null && Math.abs(this.clock - covered) < 0.03)
@@ -1965,6 +1984,25 @@ export class Visit {
     this.moveTo(this.recap.from);
   }
 
+  /** Lets the last real days of a living colony pass once more. */
+  recallToday(): void {
+    const { shared } = this;
+    if (shared) this.recall(RECALLED.days * shared.daysPerDay, RECALLED.seconds);
+  }
+
+  /** Whether the last days pass once more. */
+  get isRecalling(): boolean {
+    return this.recap !== null;
+  }
+
+  /** Comes back from the last days to now. Returns whether there was something to come back from. */
+  endRecall(): boolean {
+    if (!this.recap) return false;
+    this.endRecap();
+    this.moveTo(this.lastDay);
+    return true;
+  }
+
   private endRecap(): void {
     this.recap = null;
     this.view.setEclipses(true);
@@ -1976,10 +2014,8 @@ export class Visit {
     recap.passed += elapsed;
     const share = Math.min(1, recap.passed / recap.seconds);
     this.clock = recap.hourAt(share);
-    if (share >= 1) {
-      this.endRecap();
-      this.moveTo(this.lastDay);
-    } else if (now - this.lastMoment > 90) {
+    if (share >= 1) this.endRecall();
+    else if (now - this.lastMoment > 90) {
       this.lastMoment = now;
       this.moveTo(recap.from + (recap.to - recap.from) * share);
     } else this.view.setMoment(this.day, this.clock);

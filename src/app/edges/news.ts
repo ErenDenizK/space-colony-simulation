@@ -2,18 +2,36 @@
  * The upper right corner: what has just happened. A told moment comes, leads to its place, and once
  * there was time to read it, it goes back into the sign from which the whole story opens. The story
  * grows out of the same glass, and the sign stays under the hand.
+ *
+ * Whoever comes back to a living colony first reads here what happened meanwhile, once the land has
+ * been seen. It stays while they follow its lines, and goes when they close it or let years pass.
  */
 
 import { sayUnsolved } from '../../core/colony/cause-words.ts';
 import { DAYS_PER_YEAR } from '../../core/colony/types.ts';
+import { accountOf } from '../account.ts';
 import type { Beat } from '../beats.ts';
 import { make } from '../dom.ts';
 import type { Pane } from '../frost/pane.ts';
 import type { Story } from '../story.ts';
+import type { Moment } from '../visit-words.ts';
 import type { Visit } from '../visit.ts';
+import { isNow } from '../watching.ts';
 import { Layers } from './layers.ts';
 import { key, mark } from './parts.ts';
 import { BAR, type Room, edge, isNarrow, newsRow } from './room.ts';
+import { whileAway } from './while-away.ts';
+
+/** Seconds that the land has for itself, once the eye has arrived, before the account comes. */
+const LAND_FIRST = 2;
+
+/** Where the lines lead to, and what the key under them does. */
+export interface NewsWays {
+  readonly goTo: (beat: Beat) => void;
+  readonly goToMoment: (moment: Moment) => void;
+  /** Shows the last days of a living colony once more. */
+  readonly recall: () => void;
+}
 
 export class News {
   readonly pane: Pane;
@@ -24,7 +42,7 @@ export class News {
   private readonly storyKey: HTMLButtonElement;
   private readonly page: HTMLElement;
   private readonly story: Story;
-  private readonly goTo: (beat: Beat) => void;
+  private readonly ways: NewsWays;
   /** Whether the story lies open. */
   isStory = false;
   private note: HTMLElement | null = null;
@@ -34,11 +52,17 @@ export class News {
   private isRead = false;
   /** At an end, what can be done next stays there, unless the story lies open. */
   private isEnd = false;
+  /** What happened while the visitor was away, and the greeting that it is made of. */
+  private account: { readonly node: HTMLElement; readonly greeting: object } | null = null;
+  /** The absence that somebody has read about already, so that it does not come back by itself. */
+  private readAbout: string | null = null;
+  /** Seconds for which the land has been seen. */
+  private seenFor = 0;
 
-  constructor(room: Room, visit: Visit, story: Story, goTo: (beat: Beat) => void) {
+  constructor(room: Room, visit: Visit, story: Story, ways: NewsWays) {
     this.visit = visit;
     this.room = room;
-    this.goTo = goTo;
+    this.ways = ways;
     this.story = story;
     this.page = make(
       'section',
@@ -65,6 +89,51 @@ export class News {
   /** Lets time pass. Runs for every picture. */
   advance(seconds: number): void {
     this.layers.advance(seconds, this.pane.node);
+    const { visit } = this;
+    if (!visit.shared || this.seenFor >= LAND_FIRST) return;
+    if (!visit.run || !visit.worldReady || visit.isTravelling || visit.view.slide !== 0) return;
+    this.seenFor += seconds;
+    if (this.seenFor >= LAND_FIRST) this.update(...this.told);
+  }
+
+  // -------------------------------------------------------------------------
+  // What happened meanwhile
+
+  /** Which absence is told. A word about the page itself is news even to whoever has read the rest. */
+  private get absence(): string {
+    const { shared } = this.visit;
+    return `${shared?.since ?? ''} ${shared?.greeting.note ?? ''}`;
+  }
+
+  private updateAccount(): void {
+    const { visit, ways, absence } = this;
+    const { shared, run, playing, isRecalling, followed } = visit;
+    // Years that pass are another story. The last days belong to this one.
+    if (playing && !isRecalling && this.account) this.readAbout = absence;
+    if (!shared || !run || followed || this.seenFor < LAND_FIRST || this.readAbout === absence) {
+      this.account = null;
+      return;
+    }
+    const { greeting } = shared;
+    if (this.account?.greeting === greeting) return;
+    const account = accountOf(greeting, run.state, run.report.chain);
+    const hasChanged = account.outcome !== null && !visit.isOver;
+    const node = whileAway(account, {
+      goTo: ways.goToMoment,
+      recall: hasChanged ? ways.recall : null,
+      close: () => this.closeAccount(),
+    });
+    this.account = { node, greeting };
+  }
+
+  /** Lets go of what happened meanwhile. Returns whether it was there. */
+  closeAccount(): boolean {
+    if (!this.account || this.isStory) return false;
+    const isByKeyboard = this.account.node.contains(document.activeElement);
+    this.readAbout = this.absence;
+    this.update(...this.told);
+    if (isByKeyboard) this.room.afterwards(() => this.storyKey.focus({ preventScroll: true }));
+    return true;
   }
 
   private get place(): { left: number; top: number; x: number; y: number } {
@@ -98,6 +167,7 @@ export class News {
     if (!visit.run) {
       this.isStory = false;
       this.shown = '';
+      this.account = null;
       if (pane.isOpen) pane.vanish();
       return;
     }
@@ -115,16 +185,21 @@ export class News {
       const { telling, day } = visit;
       this.isRead = telling.secondsAt(day) > telling.afterReading(beat.day) + 1;
     }
+    // Whoever looks at a living colony as it is now is not told what was new years ago.
+    if (beat && !failure && !isEnd && isNow(visit.watching)) this.isRead = true;
+    this.updateAccount();
     this.draw();
     if (!pane.isOpen) pane.stand(this.place);
   }
 
   private draw(): void {
-    const { layers, storyKey, page, note, isStory } = this;
+    const { layers, storyKey, page, isStory, account, told } = this;
     const isTold = this.isEnd || !this.isRead;
-    layers.show(isStory ? page : isTold ? note : null);
+    const [, failure] = told;
+    const note = account && !failure ? account.node : isTold ? this.note : null;
+    layers.show(isStory ? page : note);
     mark(storyKey, 'aria-expanded', String(isStory));
-    this.pane.node.classList.toggle('telling', isStory || (isTold && note !== null));
+    this.pane.node.classList.toggle('telling', isStory || note !== null);
     this.pane.measure();
   }
 
@@ -150,7 +225,7 @@ export class News {
     const told = make('button', {
       class: 'moment',
       attributes: { type: 'button', 'data-tip': 'Go there' },
-      on: { click: () => this.goTo(beat) },
+      on: { click: () => this.ways.goTo(beat) },
     });
     told.append(make('span', { class: 'when', text: year }), ' ', beat.text);
     if (!isEnd) return told;

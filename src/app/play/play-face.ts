@@ -21,6 +21,7 @@ import { Over } from '../over.ts';
 import { Story, inNumbers } from '../story.ts';
 import { peopleInWords, type TimelineContent } from '../timeline.ts';
 import { colonyToday } from '../today.ts';
+import type { Moment } from '../visit-words.ts';
 import type { Visit } from '../visit.ts';
 import { measuresOn, type Measure } from './measures.ts';
 import { Play } from './play.ts';
@@ -152,12 +153,22 @@ export abstract class PlayFace implements Face {
   }
 
   /** Goes to where and when something happened. */
-  protected goToNews(beat: Beat): void {
+  protected goToNews(beat: Pick<Beat, 'day' | 'event'>): void {
     const { visit, play } = this;
     visit.jumpTo(beat.day);
     const event = beat.event === null ? undefined : visit.run?.state.log[beat.event];
     const [structure] = event?.structures ?? [];
     if (structure !== undefined) play.choose({ kind: 'structure', structure });
+  }
+
+  /** Goes to the moment that a line of the greeting tells of, and to whomever it is about. */
+  protected goToMoment(moment: Moment): void {
+    if (moment.person === null) {
+      this.goToNews(moment);
+      return;
+    }
+    this.visit.jumpTo(moment.day);
+    this.play.choose({ kind: 'person', person: moment.person });
   }
 
   protected get issues(): PlanetIssue[] {
