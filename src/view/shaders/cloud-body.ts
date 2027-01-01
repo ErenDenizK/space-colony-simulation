@@ -22,6 +22,8 @@ const float BODY_LUMPS = 0.9;
 const vec3 BODY_SIZES = vec3(5200.0, 1500.0, 460.0);
 /** Meters between samples from which on those two smaller ones are only their mean. */
 const vec2 BODY_ENDS = vec2(750.0, 90.0);
+/** How far inside of its skin tatters still thin a cloud. */
+const float BODY_FRAY = 0.9;
 #define BODY_STEPS 8
 /** A step with cloud in it is cut in so many parts. */
 #define BODY_PARTS 3
@@ -175,11 +177,21 @@ Cloud marchBody(vec3 from, vec3 ray, float t0, float t1, float cosine) {
       float t = begin + 0.5 * (enter + leave) * part;
       float thick = share * uCloud.y * BODY_DENSE * part * smoothstep(0.0, 500.0, t);
       if (thick <= 1e-4) continue;
-      float kept = exp(-thick);
       t = begin + mix(enter, leave, 1.0 / (2.0 + thick)) * part;
       vec3 p = from + ray * t;
       float r = length(p);
       vec3 up = p / r;
+      // Tatters are smaller than a step. They gnaw at the rim, or it would be a smooth white rope, and give
+      // the skin its grain. Far away, and at a flat angle, they lie closer together than pixels do.
+      float flat_ = max(abs(dot(ray, up)), 0.04);
+      vec3 wisp = adrift(p);
+      vec4 tatters = textureLod(uNoise, wisp / 690.0, log2(max(t / (2900.0 * flat_), 1.0)));
+      float finer = 0.55 * tatters.a + 0.45 * textureLod(uNoise, wisp / 210.0, log2(max(t / (900.0 * flat_), 1.0))).g;
+      float near_ = 1.0 - smoothstep(6000.0, 16000.0, t);
+      float gnawed = smoothstep(-0.1, BODY_FRAY, middle - 0.9 * (1.0 - finer) + 0.3);
+      thick *= mix(1.0, gnawed, near_);
+      if (thick <= 1e-4) continue;
+      float kept = exp(-thick);
       float height = r - uRadius;
       float sine = dot(up, uStarDirection);
       float shows = cloud.kept * (1.0 - kept);
@@ -198,7 +210,8 @@ Cloud marchBody(vec3 from, vec3 ray, float t0, float t1, float cosine) {
       vec3 direct = uStarLight * starlightAt(height, sine);
       // Light that crossed the cloud once, light that bounced a few times, and what wanders through all of it.
       vec3 lit = direct * comesIn * veiled
-        * (phase * exp(-shade) + 0.63 * soft * (0.88 * exp(-0.6 * shade) + 0.16 * exp(-0.07 * shade)));
+        * (phase * exp(-shade) + 0.63 * soft * (0.88 * exp(-0.6 * shade) + 0.16 * exp(-0.07 * shade)))
+        * mix(1.0, 0.72 + 0.56 * finer, near_);
       // How much cloud lies above this place, where 0 is its top.
       float over = max(half_.z, 0.0) * 0.15;
       vec3 sky = uStarLight * skyAt(height, sine) / PI;
@@ -206,7 +219,7 @@ Cloud marchBody(vec3 from, vec3 ray, float t0, float t1, float cosine) {
       vec3 back = uStarLight * (starlightAt(height, sine) * max(sine, 0.0) + skyAt(height, sine)) / PI;
       // What hangs low in a fold sees the land all around. What lies between two folds sees only them.
       float folds = 0.5;
-      float foot = log2(max(t / (1500.0 * max(abs(dot(ray, up)), 0.04)), 1.0));
+      float foot = log2(max(t / (1500.0 * flat_), 1.0));
       if (over < 0.9 && foot < 5.0) {
         vec3 at = adrift(p);
         folds = 0.6 * noiseLevel(at / 2100.0, foot - 0.5).b + 0.4 * noiseLevel(at / 640.0, foot + 1.2).b;
