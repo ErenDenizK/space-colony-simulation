@@ -1012,8 +1012,6 @@ export class Stage {
       uCloud: value(new Vector4()),
       uCloudColor: value(new Vector4()),
       uFar: value(0),
-      uCloudBodies: value(0),
-      uBodyTest: value(0),
       uAfar: value(0),
       uTones: value(new Vector4()),
       uBrightBelow: value(1),
@@ -2869,9 +2867,6 @@ export class Stage {
   private lid: Lid = NO_LID;
   /** Whether dark days look dark and have lamps, see `lid.ts`. Without it, every picture is as before. */
   hasGrayDays = false;
-  /** Whether clouds are bodies for an eye below them, see `shaders/cloud-body.ts`. A trial. */
-  hasCloudBodies = false;
-  bodyTest = 0;
   private isLidKnown = false;
   /** Millimeters of water in such a deck here. */
   private heldWater = 0;
@@ -3535,8 +3530,6 @@ export class Stage {
     (shared.uFreeUp!.value as Vector3).copy(air.up);
     const altitude = altitudeOf(eye, air.skipped, look, shared.uCenter!.value as Vector3);
     shared.uFar!.value = farShare(altitude, look);
-    shared.uBodyTest!.value = this.bodyTest;
-    shared.uCloudBodies!.value = this.hasCloudBodies ? 1 : 0;
     shared.uAfar!.value = afarShare(altitude);
     this.sinkAir(altitude);
     (shared.uShadeLeft!.value as Vector4).x = air.shade;
