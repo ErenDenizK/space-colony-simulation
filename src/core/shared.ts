@@ -369,17 +369,14 @@ export class SharedLife {
         : () => foundShared(source);
   }
 
-  /**
-   * The colony after the last step that is over on a day, or after an earlier one if `isEnough` says
-   * so in between. The same question then goes on from there.
-   */
-  on(day: number, isEnough?: () => boolean): ColonyContext {
+  /** The colony after the last step that is over on a day. */
+  on(day: number): ColonyContext {
     if (!Number.isFinite(day)) throw new Error(`"${day}" is not a day.`);
     if (this.context && this.context.state.clock.day > day) this.context = null;
     const context = this.context ?? this.begin();
     // A step that fails leaves half a state behind, and nobody may go on from that.
     this.context = null;
-    livingUntil(context, day, isEnough);
+    livingUntil(context, day);
     this.context = context;
     return context;
   }

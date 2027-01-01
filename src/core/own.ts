@@ -58,8 +58,6 @@ export function ownPlan({ planet, colony, seed }: Beginning, landing: Landing): 
 export interface Kept {
   day: number;
   eras: Era[];
-  /** The day of its end, or null while somebody lives there. */
-  ended: number | null;
   /** The checkpoint. */
   text: string;
 }
@@ -112,16 +110,14 @@ export class OwnLife {
     }
   }
 
-  /** The colony after the last step that is over on a day. See `SharedLife.on`. */
-  on(day: number, isEnough?: () => boolean): ColonyContext {
-    return this.life.on(day, isEnough);
+  /** The colony after the last step that is over on a day. */
+  on(day: number): ColonyContext {
+    return this.life.on(day);
   }
 
   /** The colony of a day as it has to be kept. */
   keep(context: ColonyContext): Kept {
     const { eras } = this;
-    const { clock, outcome } = context.state;
-    const ended = outcome && outcome.kind !== 'alive' ? outcome.day : null;
-    return { day: clock.day, eras, ended, text: writeCheckpoint(context, eras) };
+    return { day: context.state.clock.day, eras, text: writeCheckpoint(context, eras) };
   }
 }

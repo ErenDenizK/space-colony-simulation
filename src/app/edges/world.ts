@@ -128,7 +128,7 @@ export class World {
     const leave = (isForGood: boolean): void => {
       const plan = visit.shared?.ownPlan;
       this.close();
-      if (plan && isForGood) void ownStore().letGo(plan);
+      if (plan && isForGood) ownStore().letGo(plan);
       afterPicture(() => visit.leaveLiving());
     };
     this.ownDeeds = make(

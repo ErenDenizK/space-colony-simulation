@@ -6,6 +6,7 @@
  */
 
 import file from '../../shared/colony.json';
+import type { Kept } from '../core/own.ts';
 import type { Report } from '../core/colony/report.ts';
 import { RULES_VERSION } from '../core/colony/engine.ts';
 import { STEP_DAYS, type ColonyState, type Experiment } from '../core/colony/types.ts';
@@ -35,7 +36,7 @@ import {
   type Greeting,
   type Visit,
 } from './visit-words.ts';
-import type { Packed, SharedSource } from './worker.ts';
+import type { SharedSource } from './worker.ts';
 
 /** Where a browser keeps the last visit. */
 const VISIT_KEY = 'shared-visit';
@@ -63,13 +64,7 @@ export interface LivedSoFar {
   state: ColonyState;
   report: Report;
   /** A colony of one's own as the browser has to keep it. */
-  kept?: Packed | undefined;
-}
-
-/** One's own colony after a part of a long absence. Whoever asks again gets the next part. */
-export interface OnItsWay {
-  isOnItsWay: true;
-  kept: Packed;
+  kept?: Kept | undefined;
 }
 
 /**
@@ -80,11 +75,9 @@ export type Halt = 'changed' | 'missing' | 'gone' | 'stuck';
 
 /** What a colony of one's own needs beside that, because the browser keeps it. */
 export interface Own {
-  source: () => Promise<SharedSource | Halt>;
-  /** The day that has been lived and kept already, also by a visitor who did not wait for the end. */
-  reached: number;
+  source: () => SharedSource | Halt;
   /** Keeps what has been lived, or says why nobody may see it. */
-  keep: (kept: Packed) => Promise<Halt | null>;
+  keep: (kept: Kept) => Halt | null;
   /** What there is to say about how it is kept, or null. */
   note: () => string | null;
 }
@@ -100,7 +93,7 @@ const HALTED: Record<Halt, string> = {
 /** What the shared colony needs from the page around it. */
 export interface Means {
   /** The colony on a day, or null if somebody asked again in the meantime. */
-  live: (source: SharedSource, day: number) => Promise<LivedSoFar | OnItsWay | 'stuck' | null>;
+  live: (source: SharedSource, day: number) => Promise<LivedSoFar | 'stuck' | null>;
   /** What is published beside the page now, or null if there is nothing. */
   readIndex: () => Promise<SharedIndex | null>;
   now: () => number;
@@ -162,8 +155,6 @@ export class SharedColony {
   person: number | null = null;
   /** What the page says on top. It is another object whenever the words have changed. */
   greeting: Greeting;
-  /** Hears that the greeting says something else, although nothing else is to be shown yet. */
-  onWay: () => void = () => {};
   /** The last day that can be looked at: today, as of the shown state, even if nobody is left. */
   lastDay = 0;
   /** Whether a question to the worker is open. */
@@ -204,7 +195,7 @@ export class SharedColony {
     }
     this.before = lastVisit(kept, plan.begins, this.day);
     this.told = this.hasLanded
-      ? catchingUp(this.day - Math.max(this.before?.day ?? 0, means.own?.reached ?? 0))
+      ? catchingUp(this.day - (this.before?.day ?? 0))
       : greetBeforeLanding(this.world, plan, plan.daysPerDay);
     this.greeting = this.told;
   }
@@ -317,9 +308,15 @@ export class SharedColony {
     this.isBusy = true;
     try {
       const { means } = this;
-      const source = await (means.own ? means.own.source() : this.published());
+      const source = means.own ? means.own.source() : await this.published();
       if (typeof source === 'string') this.stop(source);
-      else while (await this.liveOn(source));
+      else {
+        const lived = await means.live(source, this.day);
+        const halt =
+          lived === 'stuck' ? lived : lived?.kept ? (means.own?.keep(lived.kept) ?? null) : null;
+        if (halt) this.stop(halt);
+        else if (lived && lived !== 'stuck') this.news = lived;
+      }
       this.failures = 0;
     } catch (error) {
       if (this.failures === 0) console.error(error);
@@ -330,25 +327,6 @@ export class SharedColony {
       this.isBusy = false;
     }
     this.speak();
-  }
-
-  /** Asks for one answer, and returns whether the colony is still on its way to today. */
-  private async liveOn(source: SharedSource): Promise<boolean> {
-    const { means } = this;
-    const lived = await means.live(source, this.day);
-    const kept = lived === 'stuck' ? null : lived?.kept;
-    const halt = lived === 'stuck' ? lived : kept && (await means.own?.keep(kept));
-    if (halt) this.stop(halt);
-    if (halt || !lived || lived === 'stuck') return false;
-    if (!('isOnItsWay' in lived)) {
-      this.news = lived;
-      return false;
-    }
-    if (!this.state) {
-      this.greeting = this.told = catchingUp(this.day - lived.kept.day);
-      this.onWay();
-    }
-    return true;
   }
 
   private async published(): Promise<SharedSource | Halt> {

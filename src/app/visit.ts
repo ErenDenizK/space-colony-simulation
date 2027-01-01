@@ -1652,7 +1652,7 @@ export class Visit {
   private readonly live: Means['live'] = async (source, today) => {
     const lived = await this.jobs.shared(source, today);
     // The picture goes on while the next state is read.
-    if (lived && lived !== 'stuck' && 'state' in lived) await this.view.prepare(lived.state);
+    if (lived && lived !== 'stuck') await this.view.prepare(lived.state);
     return lived;
   };
 
@@ -1710,8 +1710,6 @@ export class Visit {
     this.earlier = null;
     this.base = planetNamed(this.base.id) ?? this.base;
     this.seed = 1 + Math.floor(Math.random() * 1000);
-    // Whoever settles here next is another colony, and the old one may still live.
-    this.colony = { ...this.colony, name: defaultColony(this.planet, this.seed).name };
     this.face.showPlanet(INVITATION);
     this.rememberInAddress();
     this.face.showActions();
@@ -1734,10 +1732,6 @@ export class Visit {
     if (!shared) return;
     const isFirst = this.run === null;
     this.running = isFirst;
-    shared.onWay = () => {
-      this.face.showSummary();
-      this.redraw();
-    };
     const lived = await shared.catchUp(() => this.isToday);
     // Somebody may have gone back to the worlds meanwhile.
     if (shared !== this.shared) return;

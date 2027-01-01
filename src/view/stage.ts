@@ -2372,17 +2372,8 @@ export class Stage {
 
   /** What an object writes into the shadow maps. `uSize` is its size. */
   private objectDepth(uSize: IUniform<Vector3>, uWalls: IUniform<Vector4>): RawShaderMaterial {
-    const {
-      uLay,
-      uLayHalf,
-      uAfloat,
-      uMotions,
-      uSettled,
-      uSettledTown,
-      uSettledNear,
-      uTread,
-      uStanding,
-    } = this.shared as Record<string, IUniform>;
+    const { uLay, uLayHalf, uAfloat, uMotions, uSettled, uSettledTown, uSettledNear, uTread } = this
+      .shared as Record<string, IUniform>;
     return still(
       new RawShaderMaterial({
         glslVersion: GLSL3,
@@ -2399,7 +2390,6 @@ export class Stage {
           },
           ...{ uSettled: uSettled!, uSettledTown: uSettledTown!, uSettledNear: uSettledNear! },
           uTread: uTread!,
-          uStanding: uStanding!,
         },
         fragmentShader: DEPTH_FRAGMENT,
         side: DoubleSide,
