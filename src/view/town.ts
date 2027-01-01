@@ -70,7 +70,7 @@ import type { Bank, Obstacle, Settling, Treading } from './settling.ts';
 import { SEA_LAMPS } from './shaders/sea.ts';
 import type { Lay } from './shore.ts';
 import { stonesAtShore, type ShoreStone } from './shore-stones.ts';
-import type { EyePose, HandPose } from './stage.ts';
+import type { EyePose } from './stage.ts';
 import { Turns } from './turns.ts';
 import type { Ring } from './warmth.ts';
 import type { Work } from './work.ts';
@@ -620,7 +620,7 @@ export class Town {
     const isBusy = this.chooseLamp(eye);
     // Whatever has moved by then, the maps learn once somebody comes back. Until then, none is late.
     if (this.isAway) this.isBehind = false;
-    else this.keepShadows(world, eye.hand, isBusy, atOnce);
+    else this.keepShadows(world, eye, isBusy, atOnce);
     this.isBehind ||= this.settled.isBehind || this.arrived.size > 0;
     this.isBehind ||= !canPool || (floorSize > 0 && !canSkin);
     const above = Math.max(eye.position.y - ground, 1);
@@ -1420,7 +1420,7 @@ export class Town {
    */
   private keepShadows(
     world: WorldData,
-    hand: HandPose | undefined,
+    { position, hand }: Pick<EyePose, 'position' | 'hand'>,
     isBusy: boolean,
     atOnce: boolean,
   ): void {
@@ -1451,10 +1451,10 @@ export class Town {
     const isLampNow = lampStale && (isTogether || next === LAMP);
     const isStarNow = starStale && (isTogether || next !== LAMP);
     let anew: number[] = isStarNow ? (isTogether ? all : [next!]) : [];
-    if (isStarNow) this.areas.settle(hand, anew);
+    if (isStarNow) this.areas.settle(hand, position, anew);
     // While the eye slides, each picture pays for one new map at most.
     else if (isDay && !isDark && !starStale && !isLampNow && !(hand && isBusy))
-      anew = [this.areas.follow(hand)].filter((map) => map !== null);
+      anew = [this.areas.follow(hand, position)].filter((map) => map !== null);
     turns.done(...anew, ...(isLampNow ? [LAMP] : []));
     this.isBehind = waiting.some((map) => turns.has(map));
     // One look at what moves serves all maps, so it counts as anew only if all are.
