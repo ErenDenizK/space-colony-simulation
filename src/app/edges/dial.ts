@@ -22,9 +22,6 @@ const FINER = 26;
 const DRAWN_IN = 0.012;
 const STEPS = 1000;
 
-/** Whether a value can only be read, as in a living colony. It is asked anew at any moment. */
-export type IsFixed = () => boolean;
-
 /** What a line shows and changes. All of it is asked anew whenever the world has changed. */
 export interface Value extends Range {
   readonly label: string;
@@ -51,7 +48,6 @@ export interface Value extends Range {
 export class Dial {
   readonly node: HTMLElement;
   readonly value: Value;
-  private readonly isFixed: IsFixed;
   private readonly scale: Scale;
   private readonly number = make('b');
   private readonly amount = make('span', { class: 'amount' });
@@ -62,9 +58,8 @@ export class Dial {
   private readonly swing = new Spring(0, BACK);
   private swings = false;
 
-  constructor(value: Value, isFixed: IsFixed = () => false) {
+  constructor(value: Value) {
     this.value = value;
-    this.isFixed = isFixed;
     this.scale = scaleOf(value);
     this.input = make('input', {
       attributes: {
@@ -118,7 +113,7 @@ export class Dial {
   private listen(hand: HTMLElement): void {
     const { input } = this;
     hand.addEventListener('pointerdown', (event) => {
-      if (event.button !== 0 || this.value.idle() || this.isFixed()) return;
+      if (event.button !== 0 || this.value.idle()) return;
       hand.setPointerCapture(event.pointerId);
       this.swings = false;
       this.hand = { x: event.clientX, y: event.clientY, share: this.share, hasPulled: false };
@@ -163,11 +158,6 @@ export class Dial {
   }
 
   private set(share: number, isResting: boolean): void {
-    if (this.isFixed()) {
-      // The keyboard has moved the hidden needle already.
-      this.write();
-      return;
-    }
     const isFirst = share === this.firstShare;
     const value = isFirst ? this.value.first() : this.scale.valueAt(clamp(share, 0, 1));
     if (!isResting && value === this.value.now()) return;
@@ -177,7 +167,7 @@ export class Dial {
 
   /** Lets it go back to what it was before anybody changed it. */
   swingBack(): void {
-    if (!this.isChanged || this.isFixed()) return;
+    if (!this.isChanged) return;
     this.hand = null;
     this.swings = true;
     this.swing.jump(this.share);
@@ -207,14 +197,11 @@ export class Dial {
     say(this.amount, value.inWords ? `${value.inWords(now)} ` : '');
     line.style.setProperty('--at', this.share.toFixed(4));
     line.style.setProperty('--first', this.firstShare.toFixed(4));
-    const isFixed = this.isFixed();
-    if (document.activeElement !== input || this.isHeld || isFixed)
+    if (document.activeElement !== input || this.isHeld)
       input.value = String(Math.round(this.share * STEPS));
     mark(input, 'aria-valuetext', `${this.amount.textContent}${words} ${value.unit}`.trim());
     const isIdle = value.idle() !== null;
     input.disabled = isIdle;
-    mark(input, 'aria-readonly', String(isFixed));
-    node.classList.toggle('fixed', isFixed);
     node.classList.toggle('idle', isIdle);
     node.classList.toggle('changed', this.isChanged);
     node.classList.toggle('pulled', this.isHeld);

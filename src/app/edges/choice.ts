@@ -4,8 +4,7 @@
  */
 
 import { make } from '../dom.ts';
-import type { IsFixed, Value } from './dial.ts';
-import { mark } from './parts.ts';
+import type { Value } from './dial.ts';
 
 /** What a yes or no shows and changes. All of it is asked anew whenever the world has changed. */
 export interface Answer extends Pick<Value, 'label' | 'effect' | 'idle' | 'source'> {
@@ -19,16 +18,14 @@ export class Choice {
   readonly node: HTMLElement;
   readonly value: Answer;
   private readonly input: HTMLInputElement;
-  private readonly isFixed: IsFixed;
 
-  constructor(value: Answer, isFixed: IsFixed = () => false) {
+  constructor(value: Answer) {
     this.value = value;
-    this.isFixed = isFixed;
     this.input = make('input', {
       attributes: { type: 'checkbox' },
       on: {
         change: () => {
-          if (!isFixed()) value.change(this.input.checked);
+          value.change(this.input.checked);
           this.write();
         },
       },
@@ -54,9 +51,6 @@ export class Choice {
     const isChecked = value.now();
     if (input.checked !== isChecked) input.checked = isChecked;
     if (input.disabled !== isIdle) input.disabled = isIdle;
-    const isFixed = this.isFixed();
-    mark(input, 'aria-readonly', String(isFixed));
-    node.classList.toggle('fixed', isFixed);
     node.classList.toggle('idle', isIdle);
   }
 }
