@@ -124,8 +124,8 @@ export function gloomAfter(lit: number | null, wanted: number): number {
 }
 
 /**
- * Lux on the ground between which the pool of a lamp begins to show outdoors and stands out. Light from a
- * door or a window is about 100 lux a few meters away (estimate), and one sees a tenth more or less.
+ * Lux on the ground between which the pool of a lamp begins to show outdoors and stands out. Two meters before
+ * a door it is about 30 lux, see `POOL`: a hundredth of the first, which one just sees, and a tenth of the other.
  */
 const STANDS_OUT = { from: 3000, to: 300 } as const;
 
@@ -182,8 +182,8 @@ export const paneOf = (brighter: number): number => Math.min(1, LID.pane / brigh
 export const CLOUD_LETS = 0.28;
 
 /**
- * Light on level ground, in lux, whoever looks where. A town that floats has the clouds below it. `closed` says how far the sky over the town is closed,
- * and `lets` what gets through there against an ordinary cloud.
+ * Light on level ground, in lux, whoever looks where. A town that floats has the clouds below it. `closed` says
+ * how far the sky over the town is closed, and `lets` what gets through there against an ordinary cloud.
  */
 export function luxOf(
   look: Look,
