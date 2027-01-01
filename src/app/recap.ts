@@ -16,6 +16,9 @@ const DUSK = { dark: -0.2, light: 0.02 };
 const TWILIGHT = { night: -0.32, dark: -0.16, light: 0, day: 0.16, longer: 1.6 };
 const STEPS = 240;
 
+/** How much of a living colony somebody sees again who comes back: real days, in seconds of film. */
+export const RECALLED = { days: 2, seconds: 20 };
+
 /**
  * The hour of each moment of such a film, by the share of it that has passed.
  *

@@ -28,6 +28,7 @@ const ALWAYS = ['Gravity', 'Temperature', 'Air pressure', 'Starlight'];
 /** What the panel says while nobody asks about a line. */
 const HOW = 'Pull a line to change it. The further your hand is from the line, the finer it pulls.';
 const ANEW = 'Whatever you change here begins the century anew.';
+const SHARED = 'Nobody can change what happens here.';
 
 /** The line below which it stands whether families land. */
 const PEOPLE_ABOARD = CREW_ROWS.find(({ key }) => key === 'crew')!.label;
@@ -129,6 +130,8 @@ export class World {
         this.deeds,
       ),
     );
+    // Nobody changes a living colony. Its world can only be read.
+    this.list.inert = visit.shared !== null;
     this.list.addEventListener('pointerover', ({ target }) => this.point(target));
     this.list.addEventListener('pointerleave', () => this.point(null));
     this.list.addEventListener('focusin', ({ target }) => this.choose(target));
@@ -283,7 +286,7 @@ export class World {
     this.families.write();
     this.findIssues();
     this.say();
-    show(this.deeds, run !== null);
+    show(this.deeds, run !== null && !this.visit.shared);
     this.luckKey.disabled = !this.luck;
   }
 
@@ -360,7 +363,7 @@ export class World {
     const issue = dial ? blamed.get(dial) : this.gravest;
     words.classList.toggle('impossible', issue?.severity === 'impossible');
     if (issue || !dial) {
-      say(words, issue?.message ?? (visit.run ? ANEW : HOW));
+      say(words, issue?.message ?? (visit.shared ? SHARED : visit.run ? ANEW : HOW));
       return;
     }
     const { value } = dial;

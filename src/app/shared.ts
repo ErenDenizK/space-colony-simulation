@@ -191,6 +191,11 @@ export class SharedColony {
     return this.latest;
   }
 
+  /** The day of the visit that the news are told against, or null on a first visit. */
+  get since(): number | null {
+    return this.before?.day ?? null;
+  }
+
   /** The day there at this moment, with its fraction. */
   get day(): number {
     return sharedDay(this.plan, this.now, this.plan.daysPerDay);
@@ -315,7 +320,7 @@ export class SharedColony {
             ? 'The page cannot reach them now. It goes on trying.'
             : null;
     const words = !state && isLost ? NOTHING : told;
-    this.greeting = note ? { ...words, lines: [...words.lines, note] } : told;
+    this.greeting = note ? { ...words, lines: [...words.lines, note], note } : told;
   }
 
   /**
