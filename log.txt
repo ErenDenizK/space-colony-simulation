@@ -1,0 +1,13 @@
+{"name":"Undine","worldMs":3870,"runMs":361,"outcome":{"kind":"alive","day":21900,"event":1363},"structures":77}
+s21-20 {"ms":65,"eye":[5858,34164,27658],"star":0.06,"error":0,"triangles":1281633,"calls":194,"textures":14,"pages":{"kept":0,"drawn":0}}
+s30-20 {"ms":75,"eye":[5858,34164,27658],"star":0.06,"error":0,"triangles":1462329,"calls":214,"textures":14,"pages":{"kept":0,"drawn":0}}
+s21-22 {"ms":122,"eye":[5858,34164,27658],"star":0.06,"error":0,"triangles":1428756,"calls":215,"textures":14,"pages":{"kept":0,"drawn":0}}
+s30-22 {"ms":124,"eye":[5858,34164,27658],"star":0.06,"error":0,"triangles":1464970,"calls":217,"textures":14,"pages":{"kept":0,"drawn":0}}
+s21-23 {"ms":122,"eye":[5858,34164,27658],"star":0.06,"error":0,"triangles":1428756,"calls":215,"textures":14,"pages":{"kept":0,"drawn":0}}
+s30-23 {"ms":118,"eye":[5858,34164,27658],"star":0.06,"error":0,"triangles":1464970,"calls":217,"textures":14,"pages":{"kept":0,"drawn":0}}
+s21-24 {"ms":118,"eye":[5858,34164,27658],"star":0.06,"error":0,"triangles":1428756,"calls":215,"textures":14,"pages":{"kept":0,"drawn":0}}
+s30-24 {"ms":123,"eye":[5858,34164,27658],"star":0.06,"error":0,"triangles":1464970,"calls":217,"textures":14,"pages":{"kept":0,"drawn":0}}
+s21-25 {"ms":115,"eye":[5858,34164,27658],"star":0.06,"error":0,"triangles":1428756,"calls":215,"textures":14,"pages":{"kept":0,"drawn":0}}
+s30-25 {"ms":123,"eye":[5858,34164,27658],"star":0.06,"error":0,"triangles":1464970,"calls":217,"textures":14,"pages":{"kept":0,"drawn":0}}
+s21-26 {"ms":115,"eye":[5858,34164,27658],"star":0.06,"error":0,"triangles":1428756,"calls":215,"textures":14,"pages":{"kept":0,"drawn":0}}
+s30-26 {"ms":119,"eye":[5858,34164,27658],"star":0.06,"error":0,"triangles":1464970,"calls":217,"textures":14,"pages":{"kept":0,"drawn":0}}
