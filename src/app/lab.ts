@@ -74,9 +74,7 @@ interface LabRequest {
 }
 
 export interface LabShot {
-  /** Knobs of a sketch. */
-  tune?: number[];
-  /** Pictures over which the time of one is taken. */
+  /** Draws the same picture so many times more and tells how long one of them takes, as the median. */
   loops?: number;
   /**
    * The first picture of this planet, as the page opens with it, but of this part of the view: how far it
@@ -106,6 +104,8 @@ export interface LabShot {
   scale?: number;
   /** Lamps burn on a dull day, and a closed deck of clouds is a dark lid. Without it, the picture as before. */
   grayDay?: boolean;
+  /** Clouds are bodies for an eye below them. Without it, the picture as before. A trial. */
+  cloudBodies?: boolean;
   /** Rain that falls, or that has fallen. A trial. */
   rain?: RainMoment;
   /** Seconds that everything has been moving: the sea, people, doors, and rotors. */
@@ -407,7 +407,6 @@ export const lab = {
     }
   },
   shoot(shot: LabShot): Record<string, unknown> {
-    (globalThis as { tune?: number[] | undefined }).tune = shot.tune;
     if (!view || !planet) throw new Error('Load a planet first.');
     const facts = derivePlanet(planet.parameters);
     const clock = shot.lives
@@ -485,6 +484,7 @@ export const lab = {
     const hand_ = view as unknown as { drift: Vector3 };
     hand_.drift.set(-Math.sin(wind.wind) * gone, 0, -Math.cos(wind.wind) * gone);
     view.stage.hasGrayDays = shot.grayDay ?? false;
+    view.stage.hasCloudBodies = shot.cloudBodies ?? false;
     if (shot.storm !== undefined) view.stage.setStorm(view.stage.town, shot.storm);
     const { liquid } = wind.footing;
     // Long enough for the picture to have gone over from the weather of the one before.
@@ -575,7 +575,7 @@ export const lab = {
     if (broken > 0) console.error(`${broken} pixels are darker than black or not a number.`);
     return {
       ms: Math.round(performance.now() - t0),
-      each: took.length ? +took[took.length >> 1]!.toFixed(2) : undefined,
+      each: took.length > 0 ? Number(took[took.length >> 1]!.toFixed(1)) : undefined,
       eye: own ? own.position.toArray().map(Math.round) : null,
       ...(shot.first && own && { lens: { fieldOfView: own.fieldOfView, shift: own.shift } }),
       ...(own?.hand && { hand: `${view.camera.at.scale}, ${own.hand.size.toFixed(1)} m` }),
