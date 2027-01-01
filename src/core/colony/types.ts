@@ -758,14 +758,14 @@ export interface Matter {
   /** What the opponent asked for. */
   wanted: Wish;
   /**
-   * For a building: the first day on which it could have stood, or null if nobody could have built
-   * it. Nobody blames the leader for a blow before that.
+   * The first day on which they could have had it, or null if nobody could have built it. Nobody
+   * blames the leader for a blow before that.
    */
-  ready?: number | null;
+  ready: number | null;
   /** For a bed: who needs it, and the house in which they slept on that day, or null for a ship. */
-  sleeper?: { person: number; house: number | null };
+  sleeper: { person: number; house: number | null } | null;
   /** For a repair: what stands still. */
-  broken?: number;
+  broken: number | null;
   /** The day on which it was over, or null while it is open. */
   until: number | null;
 }

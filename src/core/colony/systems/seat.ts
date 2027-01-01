@@ -86,7 +86,8 @@ function hearOthers(context: ColonyContext, leader: Person): void {
   if (last && day - last.day < (isEarly ? DISPUTE_DAYS.first : DISPUTE_DAYS.later)) return;
   const plea = strongestPlea(context, leader);
   if (!plea) return;
-  const { person, why, fact, wanted, ready, sleeper, broken } = plea;
+  // What nobody has to build could be had at once.
+  const { person, why, fact, wanted, ready = day, sleeper = null, broken = null } = plea;
   const kin = kinship(leader, person);
   const event = record(state, {
     kind: 'decision',
@@ -102,9 +103,9 @@ function hearOthers(context: ColonyContext, leader: Person): void {
     opponent: person.id,
     wanted,
     until: null,
-    ...(ready === undefined ? {} : { ready }),
-    ...(sleeper ? { sleeper } : {}),
-    ...(broken === undefined ? {} : { broken }),
+    ready,
+    sleeper,
+    broken,
   });
 }
 
@@ -139,8 +140,7 @@ function askedFor(state: ColonyState, { wanted, broken, day }: Matter): string {
 /** Whether people could have had it by now, if the leader had listened. */
 function isLate({ clock, structures }: ColonyState, matter: Matter): boolean {
   const { wanted, ready, day } = matter;
-  if (!isStructure(wanted)) return true;
-  if (ready === null || (ready !== undefined && clock.day < ready)) return false;
+  if (ready === null || clock.day < ready) return false;
   // Nobody can say that the leader did not listen once it stands.
   return !structures.some(({ kind, builtDay }) => kind === wanted && builtDay > day);
 }

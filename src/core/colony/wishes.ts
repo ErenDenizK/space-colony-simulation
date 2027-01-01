@@ -133,7 +133,8 @@ interface Reason {
 }
 
 /** What somebody asks for, and what the leader does instead. */
-export interface Plea extends Reason, Pick<Matter, 'wanted' | 'ready' | 'broken'> {
+export interface Plea
+  extends Reason, Pick<Matter, 'wanted'>, Partial<Pick<Matter, 'ready' | 'broken'>> {
   /** For the middle of a sentence: "for a greenhouse", "who asked for a house". */
   instead: string;
   asked: string;

@@ -65,6 +65,7 @@ function wrongAboutHomes(context: ColonyContext, opponent: Person): void {
     opponent: opponent.id,
     wanted: 'house',
     until: null,
+    ...{ ready: state.clock.day, sleeper: null, broken: null },
   });
   state.projects = [];
   state.clock.day += 10;
@@ -140,6 +141,7 @@ describe('the seat', () => {
       opponent: opponent.id,
       wanted: state.projects[0]!.kind,
       until: null,
+      ...{ ready: state.clock.day, sleeper: null, broken: null },
     });
     const kind = { 'oxygen-plant': 'oxygen', house: 'housing' } as const;
     const shortage = kind[state.projects[0]!.kind as keyof typeof kind];
@@ -256,7 +258,7 @@ describe('what comes of a wish', () => {
     const event = record(state, { kind: 'decision', weight: 0, text, causes });
     const full: Matter = {
       ...{ event, day: state.clock.day, leader: leader.id, opponent: opponent.id },
-      ...{ wanted: 'house', until: null },
+      ...{ wanted: 'house', until: null, ready: state.clock.day, sleeper: null, broken: null },
       ...matter,
     };
     state.society.council.matters = [full];
@@ -319,11 +321,11 @@ describe('what comes of a wish', () => {
   });
 
   it('is no mistake before the building could have stood', () => {
-    for (const ready of [null, 1_000, undefined]) {
-      const { context, state } = disputeAbout(ready === undefined ? {} : { ready });
+    for (const ready of [null, 1_000, 0]) {
+      const { context, state } = disputeAbout({ ready });
       shortage(state);
       seatSystem.step(context);
-      expect(state.society.council.marks.length > 0).toBe(ready === undefined);
+      expect(state.society.council.marks.length > 0).toBe(ready === 0);
     }
   });
 
