@@ -45,7 +45,7 @@ const CORE = { place: 0.9, sine: 0.8 };
 /** What thick smog sends back. */
 const SMOG = 0.4;
 
-const luminance = (c: Rgb): number => c[0] * 0.2126 + c[1] * 0.7152 + c[2] * 0.0722;
+export const luminance = (c: Rgb): number => c[0] * 0.2126 + c[1] * 0.7152 + c[2] * 0.0722;
 
 /** By how much an eye strengthens or weakens each channel after it has got used to a light. */
 export function adaptedBy(white: Rgb, share: number): Rgb {
