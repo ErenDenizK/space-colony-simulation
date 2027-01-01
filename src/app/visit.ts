@@ -68,7 +68,8 @@ import { Opening } from './opening.ts';
 import { farewell, portrait, type Portrait } from './people.ts';
 import { lightOver, RECALLED } from './recap.ts';
 import { Search } from './search.ts';
-import { openShared } from './shared.ts';
+import { foundOwn, keptOwn, openOwn, OWN } from './own.ts';
+import { openShared, type Means, type SharedColony } from './shared.ts';
 import { endOf, lastDayOf } from './timeline.ts';
 import { isNow, nextStep, type Watching } from './watching.ts';
 import { Answer, LUCKS } from './whatif.ts';
@@ -127,6 +128,12 @@ const LEFT_ALONE = 3000;
 const MACHINE = 'machine';
 /** A face may say more than the usual two sides. */
 const NOTHING_COVERED = { left: 0, right: 0, top: 0, bottom: 0 };
+
+/** Words of the address that say which colony is shown, and at which moment. One's own needs none. */
+const OF_A_PLANET: readonly string[] = [
+  ...['planet', 'seed', 'rules', 'change', 'settle', 'did', 'if', 'life'],
+  ...MOMENT,
+];
 
 /** What a planet says to somebody new, as long as there is nothing else to say. */
 export const INVITATION = `Settle this planet and watch ${YEARS} years pass. Every person has a name, and nobody knows how it ends.`;
@@ -190,6 +197,13 @@ export interface Offer {
   readonly disabled?: boolean;
 }
 
+/** A planet by its name in the address, or null where there is none. */
+function planetNamed(name: string): Planet | null {
+  const number = /^(?:r|random-)(\d{1,9})$/.exec(name);
+  if (number) return generatePlanet(Number(number[1]));
+  return PRESETS.find((preset) => preset.id === name) ?? null;
+}
+
 function isImpossible(issue: PlanetIssue): boolean {
   return issue.severity === 'impossible';
 }
@@ -217,8 +231,8 @@ export class Visit {
   private landRaised: Promise<void> = Promise.resolve();
   /** Resolves before that, when a town can be laid out on it. */
   private landPlaced: Promise<void> = Promise.resolve();
-  /** The colony that lives by the real calendar, if the address asks for it. */
-  readonly shared: ReturnType<typeof openShared>;
+  /** The colony that lives by the real calendar, if the address asks for it or somebody founds one. */
+  shared: SharedColony | null;
   private readonly face: Face;
 
   base: Planet = findPreset(FIRST_WORLD);
@@ -358,12 +372,7 @@ export class Visit {
     // Only what is held in a hand ends a page for want of memory.
     this.hasEnded = noteVisit() && isHeld();
     this.quality = chooseQuality(options, this.hasEnded);
-    this.shared = openShared(options, async (source, today) => {
-      const lived = await this.jobs.shared(source, today);
-      // The picture goes on while the next state is read.
-      if (lived) await this.view.prepare(lived.state);
-      return lived;
-    });
+    this.shared = openOwn(options, this.live) ?? openShared(options, this.live);
     this.sharedQuestion = options.get('if');
     this.sharedDeeds = options.get('did')?.split('*') ?? [];
     this.sharedLife = options.has('life') ? Number(options.get('life')) : null;
@@ -1423,10 +1432,7 @@ export class Visit {
   }
 
   private planetFromAddress(): Planet {
-    const name = this.options.get('planet') ?? FIRST_WORLD;
-    const number = /^(?:r|random-)(\d{1,9})$/.exec(name);
-    if (number) return generatePlanet(Number(number[1]));
-    return PRESETS.find((preset) => preset.id === name) ?? findPreset(FIRST_WORLD);
+    return planetNamed(this.options.get('planet') ?? FIRST_WORLD) ?? findPreset(FIRST_WORLD);
   }
 
   /** Keeps the address in step, so that a planet worth keeping can be opened and shared again. */
@@ -1438,6 +1444,8 @@ export class Visit {
       if (value) address.searchParams.set(name, value);
       else address.searchParams.delete(name);
     };
+    // Whoever has asked for a colony of their own, and has none, looks at the worlds.
+    if (address.searchParams.get('shared') === OWN) set('shared', null);
     set('planet', this.base.id.replace('random-', 'r'));
     // Until the colony that somebody asked for has landed, the address says it best. A page that is loaded anew
     // during the opening would otherwise begin with an empty planet and other luck.
@@ -1640,6 +1648,73 @@ export class Visit {
   // -------------------------------------------------------------------------
   // The shared colony
 
+  /** Lets a living colony go on up to a day. */
+  private readonly live: Means['live'] = async (source, today) => {
+    const lived = await this.jobs.shared(source, today);
+    // The picture goes on while the next state is read.
+    if (lived && lived !== 'stuck') await this.view.prepare(lived.state);
+    return lived;
+  };
+
+  /**
+   * Founds a colony of one's own on the planet that is shown. It lands now and lives by the real
+   * calendar from here on. Returns whether the browser can keep it.
+   */
+  foundOwn(): boolean {
+    if (this.run || this.shared || this.isHopeless) return false;
+    const { planet, colony } = this;
+    const own = foundOwn({ planet, colony }, this.live);
+    if (!own) return false;
+    this.stopRunning();
+    this.earlier = null;
+    // The hour there is another one from now on, and the light would jump.
+    if (this.worldReady) this.keepLastFrame();
+    this.shared = own;
+    ({ colony: this.colony, seed: this.seed } = own.experiment);
+    this.ownInAddress();
+    this.lastAttended = this.lastWhole = -Infinity;
+    this.face.showPlanet('');
+    this.face.showActions();
+    return true;
+  }
+
+  /** Goes back to the colony of one's own that lives already. */
+  goToOwn(): void {
+    const own = this.shared ? null : keptOwn(this.live);
+    if (!own) return;
+    this.forget();
+    this.shared = own;
+    this.ownInAddress();
+    this.lastAttended = this.lastWhole = -Infinity;
+    void this.showPlanet(own.experiment.planet, '', '');
+    ({ colony: this.colony, seed: this.seed } = own.experiment);
+  }
+
+  /** Loading the page again, or keeping its address, leads back to one's own colony. */
+  private ownInAddress(): void {
+    const address = new URL(location.href);
+    address.search = '';
+    for (const [name, value] of this.options)
+      if (!OF_A_PLANET.includes(name)) address.searchParams.set(name, value);
+    address.searchParams.set('shared', OWN);
+    window.history.replaceState(null, '', address);
+  }
+
+  /** Goes from a living colony back to the worlds. It lives on without anybody who looks. */
+  leaveLiving(): void {
+    if (!this.shared) return;
+    this.stopRunning();
+    this.shared = null;
+    this.forget();
+    // Its years are not a century that somebody could go back to.
+    this.earlier = null;
+    this.base = planetNamed(this.base.id) ?? this.base;
+    this.seed = 1 + Math.floor(Math.random() * 1000);
+    this.face.showPlanet(INVITATION);
+    this.rememberInAddress();
+    this.face.showActions();
+  }
+
   /** Whether the shared colony is shown as it is at this moment, or is still on its way. */
   private get isToday(): boolean {
     return isNow(this.watching);
@@ -1658,6 +1733,8 @@ export class Visit {
     const isFirst = this.run === null;
     this.running = isFirst;
     const lived = await shared.catchUp(() => this.isToday);
+    // Somebody may have gone back to the worlds meanwhile.
+    if (shared !== this.shared) return;
     this.running = false;
     if (lived) {
       const { state } = lived;
