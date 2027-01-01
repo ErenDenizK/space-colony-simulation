@@ -51,6 +51,8 @@ interface LabRequest {
   crew?: number;
   /** How far the tide has fallen, from 0 to 1. Left out, the sea has no bed. A trial. */
   fallen?: number;
+  /** Fine dust bends blue light toward the eye, so a low star shines blue behind it. A trial. */
+  blueEvenings?: boolean;
   quality?: Quality['name'];
   /** Whether the skin of the land is kept in pages, which is usual, or worked out for each pixel. */
   land?: 'pages' | 'pixels';
@@ -74,6 +76,7 @@ interface LabRequest {
 }
 
 export interface LabShot {
+  tune?: Record<string, number>;
   /**
    * The first picture of this planet, as the page opens with it, but of this part of the view: how far it
    * reaches from the middle of the lens, as tangents. Needs `empty` in the call of `load`.
@@ -100,8 +103,10 @@ export interface LabShot {
   storm?: number;
   /** From here on, pictures have this share of the size, where the call of the planet had one too. */
   scale?: number;
-  /** Lamps burn on a dull day, and a closed deck of clouds is a dark lid. Without it, the picture as before. */
+  /** False takes away the lamps of dull days and the dark lid of a closed deck, to compare. */
   grayDay?: boolean;
+  /** Without it, the finest map of shadows lies where it did before it reached toward the eye. */
+  nearShadows?: boolean;
   /** Rain that falls, or that has fallen. A trial. */
   rain?: RainMoment;
   /** Seconds that everything has been moving: the sea, people, doors, and rotors. */
@@ -295,7 +300,10 @@ export const lab = {
     const world = buildWorld(
       planet,
       quality.terrainSegments,
-      request.fallen === undefined ? {} : { tide: { fallen: request.fallen } },
+      {
+        ...(request.fallen !== undefined && { tide: { fallen: request.fallen } }),
+        trials: { blueEvenings: request.blueEvenings ?? false },
+      },
     );
     const t1 = performance.now();
     const changes = request.crew === undefined ? {} : { crew: request.crew };
@@ -403,6 +411,7 @@ export const lab = {
     }
   },
   shoot(shot: LabShot): Record<string, unknown> {
+    (globalThis as { tune?: unknown }).tune = shot.tune;
     if (!view || !planet) throw new Error('Load a planet first.');
     const facts = derivePlanet(planet.parameters);
     const clock = shot.lives
@@ -412,6 +421,7 @@ export const lab = {
         : clockOf(shot, planet);
     const t0 = performance.now();
     if (view.camera.isFree) view.camera.leave();
+    view.stage.hasGrayDays = shot.grayDay ?? true;
     view.livesAt = shot.paced && shot.day !== undefined ? () => shot.day! : null;
     // From orbit, the eye is at its next place at once instead of walking there.
     if (!shot.lives) view.position = 0;
@@ -479,7 +489,7 @@ export const lab = {
     const gone = (shot.blown ?? 0) * 3600 * wind.windMetersPerSecond;
     const hand_ = view as unknown as { drift: Vector3 };
     hand_.drift.set(-Math.sin(wind.wind) * gone, 0, -Math.cos(wind.wind) * gone);
-    view.stage.hasGrayDays = shot.grayDay ?? false;
+    view.stage.hasNearShadows = shot.nearShadows ?? true;
     if (shot.storm !== undefined) view.stage.setStorm(view.stage.town, shot.storm);
     const { liquid } = wind.footing;
     // Long enough for the picture to have gone over from the weather of the one before.
@@ -489,6 +499,7 @@ export const lab = {
         view.stage.town,
         shot.rain && liquid ? showerOf(shot.rain, liquid, rainFactsOf({ facts })) : null,
       );
+    if (!shot.lives) view.settleLamps();
     const aspect = size.width / size.height;
     pose = undefined;
     if (shot.eye) {
@@ -566,7 +577,7 @@ export const lab = {
       ...(own?.hand && { hand: `${view.camera.at.scale}, ${own.hand.size.toFixed(1)} m` }),
       ...(found && { found, above: Math.round(eyeAbove(pose ?? own) * 10) / 10 }),
       star: Math.round(starDirection(planet.parameters, facts, clock).y * 100) / 100,
-      ...(shot.grayDay && { gray: view.stage.darkness }),
+      ...(shot.grayDay !== false && { gray: view.stage.darkness }),
       ...(shot.day !== undefined && {
         clock: Math.round(clock * 1000) / 1000,
         rain: Math.round(view.stage.rainOver(view.stage.town) * 10) / 10,
