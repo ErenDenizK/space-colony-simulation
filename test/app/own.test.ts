@@ -140,7 +140,10 @@ describe('a colony of one’s own', () => {
       return liveHere()(source, day);
     };
     const back = ownColony(plan, store, live, () => FOUNDED + 15 * DAY);
+    const told = vi.fn();
+    back.onWay = told;
     expect((await back.catchUp())!.state.clock.day).toBe(2520);
+    expect(told).toHaveBeenCalledTimes(2);
     expect(kept).toEqual([0, 1000, 2000]);
     expect(words).toEqual([
       'Seven years are being caught up.',

@@ -1734,6 +1734,10 @@ export class Visit {
     if (!shared) return;
     const isFirst = this.run === null;
     this.running = isFirst;
+    shared.onWay = () => {
+      this.face.showSummary();
+      this.redraw();
+    };
     const lived = await shared.catchUp(() => this.isToday);
     // Somebody may have gone back to the worlds meanwhile.
     if (shared !== this.shared) return;

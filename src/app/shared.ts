@@ -160,6 +160,8 @@ export class SharedColony {
   person: number | null = null;
   /** What the page says on top. It is another object whenever the words have changed. */
   greeting: Greeting;
+  /** Hears that the greeting says something else, although nothing else is to be shown yet. */
+  onWay: () => void = () => {};
   /** The last day that can be looked at: today, as of the shown state, even if nobody is left. */
   lastDay = 0;
   /** Whether a question to the worker is open. */
@@ -340,7 +342,10 @@ export class SharedColony {
       this.news = lived;
       return false;
     }
-    if (!this.state) this.greeting = this.told = catchingUp(this.day - lived.kept.day);
+    if (!this.state) {
+      this.greeting = this.told = catchingUp(this.day - lived.kept.day);
+      this.onWay();
+    }
     return true;
   }
 
