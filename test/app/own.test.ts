@@ -123,6 +123,35 @@ describe('a colony of one’s own', () => {
     expect(new OwnLife(plan, text, day).on(500).state).toEqual(whole);
   });
 
+  it('keeps what it has lived of a long absence, and says how much is left', async () => {
+    const { store } = browser();
+    store.found(plan);
+    await visit(store, FOUNDED + 1000);
+    const life = new OwnLife(plan, null, 0);
+    const words: string[] = [];
+    const kept: number[] = [];
+    const live: Means['live'] = async (source, day) => {
+      words.push(textOf(back));
+      kept.push((await store.checkpoint(plan))!.day);
+      let steps = 0;
+      const context = life.on(day, () => (steps += 1) === 100);
+      if (context.state.clock.day + 10 <= day)
+        return { isOnItsWay: true, kept: await keptOn(life, context.state.clock.day) };
+      return liveHere()(source, day);
+    };
+    const back = ownColony(plan, store, live, () => FOUNDED + 15 * DAY);
+    expect((await back.catchUp())!.state.clock.day).toBe(2520);
+    expect(kept).toEqual([0, 1000, 2000]);
+    expect(words).toEqual([
+      'Seven years are being caught up.',
+      'Four years are being caught up.',
+      'A year is being caught up.',
+    ]);
+    // The news are still told against the last visit, and not against what was kept on the way.
+    expect(back.since).toBeLessThan(10);
+    expect(textOf(back)).toMatch(/^You were here/);
+  });
+
   it('may end while nobody looks, and is still there to be asked why', async () => {
     const { store } = browser();
     const colony = { ...defaultColony(planet, 7), crew: 4, cargoTonnes: 20 };

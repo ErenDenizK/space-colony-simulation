@@ -112,9 +112,9 @@ export class OwnLife {
     }
   }
 
-  /** The colony after the last step that is over on a day. */
-  on(day: number): ColonyContext {
-    return this.life.on(day);
+  /** The colony after the last step that is over on a day. See `SharedLife.on`. */
+  on(day: number, isEnough?: () => boolean): ColonyContext {
+    return this.life.on(day, isEnough);
   }
 
   /** The colony of a day as it has to be kept. */

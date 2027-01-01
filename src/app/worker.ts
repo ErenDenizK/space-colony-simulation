@@ -4,10 +4,10 @@ import { fateOf, type Trial } from '../core/colony/compare.ts';
 import { continueColony, runColony, runColonyUntil } from '../core/colony/engine.ts';
 import { askedOf, type Question } from '../core/colony/questions.ts';
 import { writeReport, type Report } from '../core/colony/report.ts';
-import type { ColonyState, Experiment } from '../core/colony/types.ts';
+import type { ColonyContext, ColonyState, Experiment } from '../core/colony/types.ts';
 import type { Planet } from '../core/planet/parameters.ts';
 import { CannotGoOn, OwnLife, type Kept } from '../core/own.ts';
-import { SharedLife, withWorkUnderWay, type SharedPlan } from '../core/shared.ts';
+import { lastStepDay, SharedLife, withWorkUnderWay, type SharedPlan } from '../core/shared.ts';
 import type { Look } from '../view/look.ts';
 import { chopImages, noiseBlock, type Patterns } from '../view/patterns.ts';
 import { buildStormAir, type StormAir } from '../view/weather.ts';
@@ -51,6 +51,8 @@ export type Response =
   | { kind: 'storms'; storms: StormAir }
   | { kind: 'run'; state: ColonyState; report: Report }
   | { kind: 'shared'; state: ColonyState; report: Report; kept?: Packed | undefined }
+  /** One's own colony on its way to the day that was asked for. */
+  | { kind: 'way'; kept: Packed }
   /** These rules cannot go on with a colony of one's own. */
   | { kind: 'stuck' }
   | { kind: 'trial'; trial: Trial }
@@ -96,6 +98,17 @@ async function lifeFrom(source: SharedSource): Promise<SharedLife | OwnLife> {
   return new SharedLife('file' in source ? await textOf(source.file) : source.plan);
 }
 
+/**
+ * After a long absence, one's own colony is kept each time after it has lived for so long. Whoever
+ * closes the page too early then does not wait for the same years again.
+ */
+const STRETCH_MILLIS = 8000;
+
+async function keptOf(life: OwnLife, context: ColonyContext): Promise<Packed> {
+  const { text, ...label } = life.keep(context);
+  return { ...label, bytes: await packed(text) };
+}
+
 async function liveShared({ source, day }: Request & { kind: 'shared' }): Promise<void> {
   // What is stored of one's own colony grows with every step that is lived here.
   const key = JSON.stringify('own' in source ? source.own : source);
@@ -108,15 +121,23 @@ async function liveShared({ source, day }: Request & { kind: 'shared' }): Promis
     return;
   }
   const { life } = shared;
-  const context = life.on(day);
+  const began = performance.now();
+  const isOwn = life instanceof OwnLife;
+  const context = isOwn
+    ? life.on(day, () => performance.now() - began > STRETCH_MILLIS)
+    : life.on(day);
+  if (isOwn && !context.state.outcome && context.state.clock.day < lastStepDay(day)) {
+    const kept = await keptOf(life, context);
+    scope.postMessage({ kind: 'way', kept }, [kept.bytes.buffer]);
+    return;
+  }
   const report = writeReport(context);
   const state = withWorkUnderWay(context);
-  if (!(life instanceof OwnLife)) {
+  if (!isOwn) {
     scope.postMessage({ kind: 'shared', state, report });
     return;
   }
-  const { text, ...label } = life.keep(context);
-  const kept: Packed = { ...label, bytes: await packed(text) };
+  const kept = await keptOf(life, context);
   scope.postMessage({ kind: 'shared', state, report, kept }, [kept.bytes.buffer]);
 }
 

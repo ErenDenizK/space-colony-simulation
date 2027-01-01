@@ -1652,7 +1652,7 @@ export class Visit {
   private readonly live: Means['live'] = async (source, today) => {
     const lived = await this.jobs.shared(source, today);
     // The picture goes on while the next state is read.
-    if (lived && lived !== 'stuck') await this.view.prepare(lived.state);
+    if (lived && lived !== 'stuck' && 'state' in lived) await this.view.prepare(lived.state);
     return lived;
   };
 
