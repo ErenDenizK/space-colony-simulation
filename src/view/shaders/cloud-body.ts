@@ -10,6 +10,9 @@
  * It stands in `AIR_FRAGMENT`, after `marchCloud`. From above and from orbit, clouds are drawn as before.
  */
 export const CLOUD_BODY = /* glsl */ `
+uniform float uBodyTest;
+bool T(float n) { return abs(uBodyTest - n) < 0.5; }
+#define R (uBodyTest > 33.5)
 uniform float uCloudBodies; // 1 where clouds are bodies for an eye on the ground, else 0
 
 /** How much higher the layer is in which they stand than the flat one. Chosen by looking. */
@@ -30,6 +33,15 @@ const float BODY_FRAY = 1.15;
 /** Looks at the skin, once its place is known to one part of a step. */
 #define SKIN_LOOKS 2
 
+float largeAt(vec3 from, float grain) {
+  vec3 q = adrift(from);
+  if (T(20.0)) return noiseLevel(q / 7800.0, log2(grain / 122.0)).b;
+  if (T(22.0) || T(27.0)) { // no period: a second copy, turned and of another size
+    vec3 w = vec3(0.36 * q.x + 0.48 * q.y - 0.8 * q.z, -0.8 * q.x + 0.6 * q.y, 0.48 * q.x + 0.64 * q.y + 0.6 * q.z);
+    return 0.5 + 0.72 * (noiseLevel(q / 5200.0, log2(grain / 81.0)).b + noiseLevel(w / 7900.0, log2(grain / 123.0)).b - 1.0);
+  }
+  return noiseLevel(q / BODY_SIZES.x, log2(grain / 81.0)).b;
+}
 float bodyLayer() { return (uCloud.w - uCloud.z) * BODY_TALL; }
 
 /** A place in that layer. All but \`from\` and \`height\` change slowly enough for a straight line between two steps. */
@@ -64,7 +76,7 @@ Inside bodyAt(vec3 from, float grain) {
   one.border = cloudBorder(onSphere, coarse, weather.x).x * stillClosed(from);
   one.most = min(one.most, one.border + 0.5 * BODY_LUMPS);
   if (one.most <= 0.0) return one;
-  one.large = noiseLevel(adrift(from) / BODY_SIZES.x, log2(grain / 81.0)).b;
+  one.large = largeAt(from, grain);
   // With the largest lump known, most of the sky turns out to be empty. Border and lump count as straight
   // lines on the way to the next place, so nothing between two empty ones is missed.
   one.most = min(one.most, one.border + BODY_LUMPS * (0.62 * one.large - 0.31 + 0.19));
@@ -78,6 +90,15 @@ Inside bodyBetween(Inside one, Inside other, float share, vec3 from) {
   spot.border = mix(one.border, other.border, share);
   spot.uneven = mix(one.uneven, other.uneven, share);
   spot.large = mix(one.large, other.large, share);
+  return spot;
+}
+
+Inside bodyBent(Inside one, Inside mid, Inside other, float s, vec3 from) {
+  Inside spot = bodyBetween(one, other, s, from);
+  vec3 l = vec3(2.0 * (s - 0.5) * (s - 1.0), 4.0 * s * (1.0 - s), 2.0 * s * (s - 0.5));
+  spot.border = dot(l, vec3(one.border, mid.border, other.border));
+  spot.uneven = dot(l, vec3(one.uneven, mid.uneven, other.uneven));
+  spot.large = dot(l, vec3(one.large, mid.large, other.large));
   return spot;
 }
 
@@ -98,22 +119,35 @@ vec3 bodySides(Inside spot, float grain) {
 }
 
 /** Optical depth between a place in a body and the star. \`here\` is that place. */
-float bodyShade(vec3 p, Inside here) {
+float bodyShade(vec3 p, Inside here, float coarse) {
   float sum = 0.0;
+  vec3 off = vec3(0.0);
+  if (T(31.0) || T(33.0) || T(41.0)) {
+    // What the straight line between two steps makes of this place, against what is really there.
+    Inside own = bodyAt(p, max(bodyLayer() * 0.2, 240.0));
+    off = vec3(here.border - own.border, here.uneven - own.uneven, here.large - own.large);
+    if (T(33.0)) off.z = 0.0;
+  }
   vec2 away = bodyLayer() * vec2(0.06, 0.2);
   vec2 span = bodyLayer() * vec2(0.12, 0.18);
   for (int k = 0; k < 2; k++) {
     // A shade is soft, so what is smaller than the way to it is left out.
+    if (T(15.0) && k == 1) continue;
+    if (T(16.0) && k == 0) continue;
     float grain = max(away[k], 240.0);
+    if (T(10.0) || T(17.0)) grain = max(grain, coarse);
     vec3 from = p + uStarDirection * away[k];
     Inside spot;
-    if (k == 0) {
+    if (k == 0 || T(30.0)) {
       // So close by, the weather is the same. Only the lumps differ.
       spot = bodyBetween(here, here, 0.0, from);
-      spot.large = noiseLevel(adrift(from) / BODY_SIZES.x, log2(grain / 81.0)).b;
+      spot.large = largeAt(from, grain);
       spot.most = min(1.0 - spot.height, spot.height + 0.1);
-    } else spot = bodyAt(from, grain);
-    if (spot.most > 0.0) sum += span[k] * smoothstep(0.0, 1.0, least(bodySides(spot, grain)));
+      spot.large += off.z;
+    } else { spot = bodyAt(from, grain); spot.border += off.x; spot.uneven += off.y; spot.large += off.z; if (T(31.0) || T(33.0) || T(41.0)) spot.most = min(1.0 - spot.height, spot.height + 0.1); }
+    if (T(23.0)) spot.large = 0.5;
+    if (T(28.0) || T(27.0)) { spot.height += 0.0; }
+    if (spot.most > 0.0) sum += span[k] * smoothstep(T(38.0) ? -0.9 : 0.0, T(38.0) ? 1.6 : 1.0, least(bodySides(spot, grain)));
   }
   return sum * uCloud.y * BODY_DENSE;
 }
@@ -125,8 +159,14 @@ Cloud marchBody(vec3 from, vec3 ray, float t0, float t1, float cosine) {
   cloud.light = vec3(0.0);
   cloud.kept = 1.0;
   if (t1 <= t0) return cloud;
-  float dt = max((t1 - t0) / float(BODY_STEPS), 0.27 * bodyLayer());
+  int steps = T(1.0) ? 96 : T(9.0) || T(37.0) ? 16 : BODY_STEPS;
+  float dt = max((t1 - t0) / float(steps), T(1.0) ? 0.02 * bodyLayer() : T(9.0) || T(37.0) ? 0.14 * bodyLayer() : 0.27 * bodyLayer());
+  if (T(12.0)) { t0 -= dt / 6.0; steps++; }
+  if (T(13.0)) { t0 -= dt / 3.0; steps++; }
+  if (T(4.0)) { t0 -= 0.5 * dt; steps++; }
   float grain = 0.6 * dt / float(BODY_PARTS);
+  if (T(6.0)) grain = max(grain, 700.0); // fine lumps off everywhere, looks too
+  bool plain = T(6.0);
   float phase = mix(lobe(0.72, cosine), lobe(-0.2, cosine), 0.35);
   float soft = mix(lobe(0.3, cosine), 1.0 / (4.0 * PI), 0.5);
   float sum = 0.0;
@@ -135,7 +175,7 @@ Cloud marchBody(vec3 from, vec3 ray, float t0, float t1, float cosine) {
   float veiled = 1.0;
   float shade = -1.0;
   Inside next = bodyAt(from + ray * t0, dt);
-  for (int i = 0; i < BODY_STEPS; i++) {
+  for (int i = 0; i < steps; i++) {
     float start = t0 + float(i) * dt;
     float span = min(dt, t1 - start);
     if (span <= 0.0) break;
@@ -143,6 +183,9 @@ Cloud marchBody(vec3 from, vec3 ray, float t0, float t1, float cosine) {
     next = bodyAt(from + ray * (start + span), dt);
     if (max(last.most, next.most) <= 0.0) continue;
     float whole = span / float(BODY_PARTS);
+    Inside mid = last;
+    bool bent = T(40.0) || T(41.0);
+    if (bent) mid = bodyAt(from + ray * (start + 0.5 * span), dt);
     Inside far = last;
     vec3 after = bodySides(last, grain);
     for (int j = 0; j < BODY_PARTS; j++) {
@@ -152,7 +195,8 @@ Cloud marchBody(vec3 from, vec3 ray, float t0, float t1, float cosine) {
       vec3 before = after;
       far = next;
       if (j < BODY_PARTS - 1)
-        far = bodyBetween(last, next, float(j + 1) / float(BODY_PARTS), from + ray * (begin + part));
+        { far = bodyBetween(last, next, float(j + 1) / float(BODY_PARTS), from + ray * (begin + part)); if (T(39.0) || T(42.0)) far = bodyAt(far.from, dt); if (bent) far = bodyBent(last, mid, next, float(j + 1) / float(BODY_PARTS), far.from); }
+      if (T(7.0) || T(8.0) || T(17.0)) far.large = largeAt(far.from, grain);
       after = bodySides(far, grain);
       if (least(max(before, after)) <= 0.0) continue;
       vec3 end = after;
@@ -162,9 +206,12 @@ Cloud marchBody(vec3 from, vec3 ray, float t0, float t1, float cosine) {
         vec2 at = vec2(0.0, 1.0);
         vec2 worth = vec2(least(before), least(after));
         vec3 outer = before;
-        for (int k = 0; k < SKIN_LOOKS; k++) {
+        for (int k = 0; k < (T(11.0) ? 8 : T(36.0) ? 5 : SKIN_LOOKS); k++) {
           float m = mix(at.x, at.y, clamp(worth.x / (worth.x - worth.y), 0.15, 0.85));
-          vec3 look = bodySides(bodyBetween(near, far, m, from + ray * (begin + m * part)), min(grain, 45.0));
+          Inside there = bodyBetween(near, far, m, from + ray * (begin + m * part));
+          if (T(32.0) || (R && !bent)) there = bodyAt(from + ray * (begin + m * part), dt);
+          if (bent) there = bodyBent(last, mid, next, (float(j) + m) / float(BODY_PARTS), there.from);
+          vec3 look = bodySides(there, T(2.0) || T(8.0) || T(11.0) ? grain : min(grain, 45.0));
           float v = least(look);
           if (v > 0.0) { at.y = m; worth.y = v; end = look; } else { at.x = m; worth.x = v; outer = look; }
         }
@@ -210,7 +257,7 @@ Cloud marchBody(vec3 from, vec3 ray, float t0, float t1, float cosine) {
       float sine = dot(up, uStarDirection);
       float shows = cloud.kept * (1.0 - kept);
       // What is hardly seen takes its shade from its neighbor before it.
-      if (shade < 0.0 || shows > 0.05) shade = bodyShade(p, bodyBetween(near, far, clamp((t - start - float(j) * whole) / whole, 0.0, 1.0), p));
+      if (R) { if (shade < 0.0 || (shows > 0.05 && !T(35.0))) { Inside mine; if (bent) mine = bodyBent(last, mid, next, (t - start) / span, p); else mine = bodyAt(p, T(39.0) ? grain : dt); shade = bodyShade(p, mine, dt); } } else if (shade < 0.0 || (shows > 0.05 && !T(14.0))) shade = T(3.0) ? 0.6 : bodyShade(p, bodyBetween(near, far, clamp((t - start - float(j) * whole) / whole, 0.0, 1.0), p), T(17.0) ? grain : dt);
       if (comesIn < 0.0) {
         // A star that stands low shines on a cloud through a gap far away, as in \`marchCloud\`.
         comesIn = 1.0;
@@ -234,7 +281,7 @@ Cloud marchBody(vec3 from, vec3 ray, float t0, float t1, float cosine) {
       // What hangs low in a fold sees the land all around. What lies between two folds sees only them.
       float folds = 0.5;
       float foot = log2(max(t / (1500.0 * flat_), 1.0));
-      if (over < 0.9 && foot < 5.0 && shows > 0.02) {
+      if (!T(5.0) && over < 0.9 && foot < 5.0 && shows > 0.02) {
         vec3 at = adrift(p);
         folds = 0.6 * noiseLevel(at / 2100.0, foot - 0.5).b + 0.4 * noiseLevel(at / 640.0, foot + 1.2).b;
       }
@@ -244,6 +291,10 @@ Cloud marchBody(vec3 from, vec3 ray, float t0, float t1, float cosine) {
       vec3 gap = p - townAt;
       vec3 below = townLight * (TOWN_IN_CLOUD * uGlowBoost * 0.12) / (dot(gap, gap) + 250000.0);
       vec3 flash = uFlashColor.g > 0.0 ? flashWithin(p + uCenter, folds) : vec3(0.0);
+      if (T(24.0)) { cloud.light += uStarLight * 0.03 * vec3(largeAt(p, 240.0)) * shows; } else
+      if (T(25.0)) { cloud.light += uStarLight * 0.03 * vec3(step(0.5, fract(t / 5200.0)), 0.3, height > uCloud.z + 0.4 * bodyLayer() ? 1.0 : 0.0) * shows; } else
+      if (T(26.0)) { cloud.light += uStarLight * 0.03 * vec3(exp(-shade)) * shows; } else
+      if (T(18.0)) { float f = fract((t - t0) / whole); cloud.light += uStarLight * 0.03 * vec3(f, 0.2, 1.0 - f) * shows; } else
       cloud.light += uCloudColor.rgb * ((lit + around) * uShower.w + below + flash) * shows;
       sum += t * shows;
       weight += shows;

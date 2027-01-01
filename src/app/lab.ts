@@ -106,6 +106,7 @@ export interface LabShot {
   grayDay?: boolean;
   /** Clouds are bodies for an eye below them. Without it, the picture as before. A trial. */
   cloudBodies?: boolean;
+  bodyTest?: number;
   /** Rain that falls, or that has fallen. A trial. */
   rain?: RainMoment;
   /** Seconds that everything has been moving: the sea, people, doors, and rotors. */
@@ -485,6 +486,7 @@ export const lab = {
     hand_.drift.set(-Math.sin(wind.wind) * gone, 0, -Math.cos(wind.wind) * gone);
     view.stage.hasGrayDays = shot.grayDay ?? false;
     view.stage.hasCloudBodies = shot.cloudBodies ?? false;
+    view.stage.bodyTest = shot.bodyTest ?? 0;
     if (shot.storm !== undefined) view.stage.setStorm(view.stage.town, shot.storm);
     const { liquid } = wind.footing;
     // Long enough for the picture to have gone over from the weather of the one before.
