@@ -49,7 +49,7 @@ Unsure which it is? If he would notice the difference on the page and could love
 
 ## Branches
 
-- `claude/clever-keller-fah63r` is the main line until Eren approves the first pull request. Start from it, merge it in, and never rebase.
+- `claude/clever-gates-t2r33z` is the main line since 1 January 2027, and holds all of the earlier one, `claude/clever-keller-fah63r`. Start from it, merge it in, and never rebase. Fetch branches by name: `claude/workshop-results` alone holds over 4 GB of old pictures.
 - One worktree, one branch, one builder. Only the lead merges, one branch at a time.
 - `node tools/backup.ts` copies the commits and changed files of every worktree to `claude/backup`, which is public. New files are left out until `git add`. The lead runs it at every handover and before every break.
 - No new pull request unless Eren asks for one.

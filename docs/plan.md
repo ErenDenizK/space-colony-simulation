@@ -50,6 +50,20 @@ As of 29 December 2026.
 
 The direction is a colony of one's own that lives on while its owner is away ([decision 0063](decisions/0063-a-colony-that-lives-on.md)), and [five scenes](scenes.md) that are worth looking at, each by its own measure. The rows have an order and no dates.
 
+### The order since 1 January 2027
+
+A new lead read the code with four readers and a doubter ([0088](decisions/0088-enter-first-then-leap.md)). The rows below keep their numbers and their goals, and this is the order in which they are worked on. A step begins when the one before it is merged, or waits for a person.
+
+1. **A build that Eren can enter** (R3). One frozen commit, two walks on the Mac, and then his yes to publish and to the small stops that are left.
+2. **Lamps by day, and light that arrives** (R2). The law for lamps under cloud, fog, and smog exists half finished (`fca644c6`). It goes in behind a switch, then the blue evening (`8bb08286`). Splitting `adapt` comes only when it blocks something, because it changes no picture.
+3. **Shadows that reach the ground** (R10), for worlds without cloud, where step 2 does not help. Then lamps and lava that light the ground by night (R53).
+4. **One rough sketch each on three worlds** of clouds with volume (R7) and depth of the ground (R50). Only what leaps is built.
+5. **Coming back** (R6). First the account of what happened in the new interface, with the trial colony. Then a colony of one's own, kept in the browser, without deeds at first.
+6. **People** (R8). Three people whose news one hears, without a change of rules. Then a named leader and a named opponent from the landing on. The second round in the laboratory is dropped: the engine itself answers in seconds.
+7. **The new interface opens by itself** (R42), once it shows all that the old page can. Then the old page goes.
+
+Proposed places and small planets (R1) wait, because nobody would see a difference yet.
+
 ### Now
 
 | | Work | Where it stands, and the next step | Done when |
