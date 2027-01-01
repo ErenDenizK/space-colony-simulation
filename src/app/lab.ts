@@ -51,8 +51,6 @@ interface LabRequest {
   crew?: number;
   /** How far the tide has fallen, from 0 to 1. Left out, the sea has no bed. A trial. */
   fallen?: number;
-  /** Fine dust bends blue light toward the eye, so a low star shines blue behind it. A trial. */
-  blueEvenings?: boolean;
   quality?: Quality['name'];
   /** Whether the skin of the land is kept in pages, which is usual, or worked out for each pixel. */
   land?: 'pages' | 'pixels';
@@ -76,6 +74,8 @@ interface LabRequest {
 }
 
 export interface LabShot {
+  /** Draws the same picture so many times more and tells how long one of them takes, as the median. */
+  loops?: number;
   /**
    * The first picture of this planet, as the page opens with it, but of this part of the view: how far it
    * reaches from the middle of the lens, as tangents. Needs `empty` in the call of `load`.
@@ -104,6 +104,8 @@ export interface LabShot {
   scale?: number;
   /** False takes away the lamps of dull days and the dark lid of a closed deck, to compare. */
   grayDay?: boolean;
+  /** Clouds are bodies for an eye below them. Without it, the picture as before. A trial. */
+  cloudBodies?: boolean;
   /** Without it, the finest map of shadows lies where it did before it reached toward the eye. */
   nearShadows?: boolean;
   /** Rain that falls, or that has fallen. A trial. */
@@ -299,10 +301,7 @@ export const lab = {
     const world = buildWorld(
       planet,
       quality.terrainSegments,
-      {
-        ...(request.fallen !== undefined && { tide: { fallen: request.fallen } }),
-        trials: { blueEvenings: request.blueEvenings ?? false },
-      },
+      request.fallen === undefined ? {} : { tide: { fallen: request.fallen } },
     );
     const t1 = performance.now();
     const changes = request.crew === undefined ? {} : { crew: request.crew };
@@ -487,6 +486,7 @@ export const lab = {
     const gone = (shot.blown ?? 0) * 3600 * wind.windMetersPerSecond;
     const hand_ = view as unknown as { drift: Vector3 };
     hand_.drift.set(-Math.sin(wind.wind) * gone, 0, -Math.cos(wind.wind) * gone);
+    view.stage.hasCloudBodies = shot.cloudBodies ?? false;
     view.stage.hasNearShadows = shot.nearShadows ?? true;
     if (shot.storm !== undefined) view.stage.setStorm(view.stage.town, shot.storm);
     const { liquid } = wind.footing;
@@ -563,6 +563,15 @@ export const lab = {
     view.render(aspect, pose);
     const gl = view.stage.renderer.getContext();
     gl.finish();
+    const took: number[] = [];
+    const dot = new Uint8Array(4);
+    for (let i = 0; i < (shot.loops ?? 0); i += 1) {
+      const from = performance.now();
+      view.render(aspect, pose);
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, dot);
+      took.push(performance.now() - from);
+    }
+    took.sort((a, b) => a - b);
     const own = view.pose(aspect);
     const textures = view.stage.mostTextures();
     if (textures > 16) console.error(`A program reads ${textures} textures. Many cards allow 16.`);
@@ -570,6 +579,7 @@ export const lab = {
     if (broken > 0) console.error(`${broken} pixels are darker than black or not a number.`);
     return {
       ms: Math.round(performance.now() - t0),
+      each: took.length > 0 ? Number(took[took.length >> 1]!.toFixed(1)) : undefined,
       eye: own ? own.position.toArray().map(Math.round) : null,
       ...(shot.first && own && { lens: { fieldOfView: own.fieldOfView, shift: own.shift } }),
       ...(own?.hand && { hand: `${view.camera.at.scale}, ${own.hand.size.toFixed(1)} m` }),
