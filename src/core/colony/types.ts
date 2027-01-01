@@ -727,13 +727,45 @@ export interface Outbreak {
   lethality: number;
 }
 
+/** Something that somebody did and that others have not forgotten. It fades over years. */
+export interface Mark {
+  /** Whom they think of. */
+  person: number;
+  /** Whether they thank this person or hold it against them. */
+  isGood: boolean;
+  day: number;
+  /** The log entry that says what it was. */
+  event: number;
+  /** Those whom it touched themselves, or through somebody close. */
+  by: number[];
+  /** Whether all others have a small share in it, because it touched the whole town. */
+  isForAll: boolean;
+}
+
+/** A wish that the leader put off, until the town knows what came of it. */
+export interface Matter {
+  /** The log entry of the day on which the leader decided against it. */
+  event: number;
+  day: number;
+  leader: number;
+  opponent: number;
+  /** What the opponent asked for. */
+  wanted: StructureKind;
+  /** The day on which it was over, or null while it is open. */
+  until: number | null;
+}
+
 /** Who leads, and what they want. A new council can turn a colony around, or into a wall. */
 export interface Council {
-  /** Null for the crew's own rule in the first years. */
+  /** Null for a handful of people, who talk things over at one table. */
   leader: number | null;
   caution: number;
   ambition: number;
   nextVoteDay: number;
+  matters: Matter[];
+  marks: Mark[];
+  /** How many entries of the log people have talked about, so that each counts once. */
+  heard: number;
 }
 
 export interface SocietyState {

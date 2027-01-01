@@ -37,11 +37,26 @@ function planetOf(town: number): Planet {
 /** A decision that names who decided, who wanted something else, and an event or a fact behind it. */
 function isDispute(state: ColonyState, event: ColonyEvent): boolean {
   if (event.kind !== 'decision' || event.people.length < 2) return false;
-  const isNamed = event.people.slice(0, 2).every((id) => event.text.includes(state.people[id]!.name));
+  const isNamed = event.people
+    .slice(0, 2)
+    .every((id) => event.text.includes(state.people[id]!.name));
   return isNamed && event.causes.some((cause) => 'event' in cause);
 }
 
-const rows = [];
+interface Row {
+  town: number;
+  planet: string;
+  people: number;
+  lives: boolean;
+  /** The day on which it ended, or the last one that was played. */
+  until: number;
+  disputes: number;
+  first: number | null;
+  /** How often somebody came to lead. */
+  leaders: number;
+}
+
+const rows: Row[] = [];
 let decisions = 0;
 for (let town = part - 1; town < towns; town += parts) {
   const planet = planetOf(town);
@@ -70,10 +85,13 @@ for (let town = part - 1; town < towns; town += parts) {
     }
   }
 }
-const count = (test: (row: (typeof rows)[number]) => boolean): string =>
+const count = (test: (row: Row) => boolean): string =>
   `${rows.filter(test).length} of ${rows.length}`;
 console.log(`\nTowns with a named dispute: ${count((row) => row.disputes > 0)}`);
-console.log(`Disputes: ${rows.reduce((sum, row) => sum + row.disputes, 0)}, in ${decisions} decisions`);
+console.log(
+  `Disputes: ${rows.reduce((sum, row) => sum + row.disputes, 0)}, in ${decisions} decisions`,
+);
+console.log(`Most of them in one town: ${Math.max(...rows.map((row) => row.disputes))}`);
 console.log(`Towns that changed who leads more than once: ${count((row) => row.leaders > 1)}`);
 console.log(`Towns with people after ${Math.round(days)} days: ${count((row) => row.lives)}`);
 console.log(`People in all of them: ${rows.reduce((sum, row) => sum + row.people, 0)}`);
