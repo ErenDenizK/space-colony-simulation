@@ -1,0 +1,38 @@
+{"name":"Orver","worldMs":2846,"runMs":209,"outcome":{"kind":"alive","day":14600,"event":1264},"structures":83}
+wind-home {"ms":38,"eye":[32784,40295,6075],"star":0.09,"gray":[0,0.96,0,9736.15,0,1],"error":0,"triangles":3542793,"calls":672,"textures":14,"pages":{"kept":421,"drawn":617}}
+wind-low-sun {"ms":285,"eye":[32784,40295,6075],"star":0.09,"gray":[0,0.96,0,9736.15,0,1],"error":0,"triangles":4087468,"calls":1870,"textures":14,"pages":{"kept":757,"drawn":953}}
+wind-hill {"ms":21,"eye":[32784,40295,6075],"star":0.09,"gray":[0,0.96,0,9736.15,0,1],"error":0,"triangles":3177179,"calls":547,"textures":14,"pages":{"kept":768,"drawn":1284}}
+{"name":"TRAPPIST-1e","worldMs":5020,"runMs":170,"outcome":{"kind":"alive","day":21900,"event":805},"structures":34}
+shore-bench {"ms":31,"eye":[12,12,226],"star":0.16,"gray":[0,0.71,0,3659.08,0.81,1],"error":0,"triangles":2714795,"calls":682,"textures":14,"pages":{"kept":277,"drawn":346}}
+{"name":"TRAPPIST-1e","worldMs":5177,"runMs":128,"outcome":{"kind":"alive","day":14600,"event":426},"structures":32}
+shore-walk {"ms":79,"eye":[27703,33928,5091],"star":0.16,"gray":[0,0.71,0,497.15,1,4.92],"error":0,"triangles":806190,"calls":287,"textures":14,"pages":{"kept":306,"drawn":495}}
+{"name":"Mars","worldMs":3259,"runMs":1226,"outcome":{"kind":"alive","day":29200,"event":9466},"structures":772}
+home-mars {"ms":42,"eye":[13516,25866,16875],"star":0.5,"gray":[0,0,0,19571.4,0,1],"error":0,"triangles":1753355,"calls":322,"textures":14,"pages":{"kept":366,"drawn":578}}
+{"name":"TRAPPIST-1e","worldMs":5141,"runMs":224,"outcome":{"kind":"alive","day":29200,"event":1107},"structures":37}
+home-trappist-1e {"ms":26,"eye":[27661,33929,5044],"star":0.16,"gray":[0,0.71,0,3659.08,0.81,1],"error":0,"triangles":2797587,"calls":597,"textures":14,"pages":{"kept":342,"drawn":543}}
+{"name":"Titan","worldMs":2762,"runMs":908,"outcome":{"kind":"alive","day":29200,"event":6355},"structures":342}
+home-titan {"ms":25,"eye":[-55464,9485,-34702],"star":0.31,"gray":[0,0.05,0,61.05,1,2.64],"error":0,"triangles":806702,"calls":169,"textures":14,"pages":{"kept":337,"drawn":530}}
+{"name":"Maren","worldMs":4804,"runMs":294,"outcome":{"kind":"alive","day":29200,"event":1508},"structures":70}
+home-maren {"ms":30,"eye":[-84172,12221,1753],"star":0.5,"gray":[0,0,0,27228.93,0,1],"error":0,"triangles":3783188,"calls":623,"textures":14,"pages":{"kept":480,"drawn":697}}
+{"name":"The starless planet","worldMs":5960,"runMs":428,"outcome":{"kind":"alive","day":29200,"event":3040},"structures":123}
+home-starless {"ms":31,"eye":[32394,39860,5050],"star":1,"gray":[0,0,0,0,1,1],"error":0,"triangles":975311,"calls":271,"textures":14,"pages":{"kept":358,"drawn":573}}
+night-round-window {"ms":30,"eye":[32394,39860,5050],"star":1,"gray":[0,0,0,0,1,1],"error":0,"triangles":4361010,"calls":652,"textures":14,"pages":{"kept":684,"drawn":954}}
+{"name":"Venus, 54 km up","worldMs":1321,"runMs":94,"outcome":{"kind":"died-out","day":5150,"event":376},"structures":60}
+home-venus {"ms":22,"eye":[8121,33961,28095],"star":0.5,"gray":[0,0,0,124067.48,0,1],"error":0,"triangles":2569803,"calls":256,"textures":14,"pages":{"kept":0,"drawn":0}}
+{"name":"Neral","worldMs":5274,"runMs":137,"outcome":{"kind":"alive","day":9130,"event":471},"structures":63}
+neral-window-night {"ms":26,"eye":[-15999,38753,27853],"star":-0.6,"gray":[0.54,1,0,0.1,0,1],"error":0,"triangles":3034871,"calls":626,"textures":15,"pages":{"kept":392,"drawn":392}}
+{"name":"TRAPPIST-1e","worldMs":5176,"runMs":129,"outcome":{"kind":"alive","day":9130,"event":436},"structures":60}
+trappist-1e-town-dusk {"ms":38,"eye":[27714,33928,5076],"star":0.16,"gray":[0,0.71,0,3659.08,0.81,1],"error":0,"triangles":2619729,"calls":582,"textures":14,"pages":{"kept":254,"drawn":254}}
+{"name":"Maren","worldMs":4840,"runMs":385,"outcome":{"kind":"alive","day":36500,"event":1975},"structures":74}
+volcano-morning {"ms":32,"eye":[-225,7,-90],"star":0.12,"gray":[0,0.88,0,5333.66,0.43,1],"error":0,"triangles":3309822,"calls":684,"textures":14,"pages":{"kept":369,"drawn":440}}
+volcano-noon {"ms":30,"eye":[-225,7,-90],"star":0.93,"gray":[0,0,0,55742.1,0,1],"error":0,"triangles":2860738,"calls":607,"textures":14,"pages":{"kept":369,"drawn":600}}
+volcano-evening {"ms":34,"eye":[-225,7,-90],"star":-0.15,"gray":[0,1,0,545.73,0,1],"error":0,"triangles":888248,"calls":296,"textures":14,"pages":{"kept":369,"drawn":760}}
+volcano-night {"ms":156,"eye":[-225,7,-90],"star":-0.98,"gray":[0,1,0,14.22,0,1],"error":0,"triangles":5540050,"calls":2710,"textures":14,"pages":{"kept":369,"drawn":920}}
+{"name":"Maren","worldMs":4775,"runMs":88,"outcome":{"kind":"alive","day":7300,"event":235},"structures":34}
+storm-closes {"ms":50,"eye":[-84345,12220,1740],"star":0.19,"gray":[0,0.55,0,139.14,1,3.25],"clock":0.717,"rain":25.7,"error":0,"triangles":3554996,"calls":647,"textures":14,"pages":{"kept":0,"drawn":0}}
+storm-strike {"ms":39,"eye":[-84345,12220,1740],"star":-0.91,"gray":[0,1,0,0.33,0,1],"clock":0.876,"rain":0.2,"error":0,"triangles":2877399,"calls":695,"textures":14,"pages":{"kept":0,"drawn":0}}
+{"name":"Maren","worldMs":4811,"runMs":85,"outcome":{"kind":"alive","day":7300,"event":231},"structures":36}
+storm-bow {"ms":50,"eye":[-84313,12219,1767],"star":0.04,"gray":[0,1,0,52.16,1,6.96],"clock":0.744,"rain":16.3,"error":0,"triangles":3631847,"calls":652,"textures":14,"pages":{"kept":0,"drawn":0}}
+{"name":"Mars","worldMs":3260,"runMs":904,"outcome":{"kind":"alive","day":21900,"event":6979},"structures":683}
+mars-space {"ms":39,"eye":[5731,25595,20593],"star":0.1,"gray":[0,0.94,0,3083.29,0.94,1],"error":0,"triangles":5665580,"calls":661,"textures":14,"pages":{"kept":130,"drawn":130}}
+mars-above {"ms":197,"eye":[1177,1845,2448],"star":0.1,"gray":[0,0.94,0,3083.29,0.94,1],"error":0,"triangles":5644106,"calls":947,"textures":14,"pages":{"kept":300,"drawn":300}}
