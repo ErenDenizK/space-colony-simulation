@@ -74,6 +74,8 @@ interface LabRequest {
 }
 
 export interface LabShot {
+  /** Draws the same picture so many times more and tells how long one of them takes, as the median. */
+  loops?: number;
   /**
    * The first picture of this planet, as the page opens with it, but of this part of the view: how far it
    * reaches from the middle of the lens, as tangents. Needs `empty` in the call of `load`.
@@ -102,8 +104,8 @@ export interface LabShot {
   scale?: number;
   /** Lamps burn on a dull day, and a closed deck of clouds is a dark lid. Without it, the picture as before. */
   grayDay?: boolean;
-  /** Without it, the finest map of shadows lies where it did before it reached toward the eye. */
-  nearShadows?: boolean;
+  /** Clouds are bodies for an eye below them. Without it, the picture as before. A trial. */
+  cloudBodies?: boolean;
   /** Rain that falls, or that has fallen. A trial. */
   rain?: RainMoment;
   /** Seconds that everything has been moving: the sea, people, doors, and rotors. */
@@ -414,7 +416,6 @@ export const lab = {
         : clockOf(shot, planet);
     const t0 = performance.now();
     if (view.camera.isFree) view.camera.leave();
-    view.stage.hasGrayDays = shot.grayDay ?? true;
     view.livesAt = shot.paced && shot.day !== undefined ? () => shot.day! : null;
     // From orbit, the eye is at its next place at once instead of walking there.
     if (!shot.lives) view.position = 0;
@@ -482,7 +483,8 @@ export const lab = {
     const gone = (shot.blown ?? 0) * 3600 * wind.windMetersPerSecond;
     const hand_ = view as unknown as { drift: Vector3 };
     hand_.drift.set(-Math.sin(wind.wind) * gone, 0, -Math.cos(wind.wind) * gone);
-    view.stage.hasNearShadows = shot.nearShadows ?? true;
+    view.stage.hasGrayDays = shot.grayDay ?? false;
+    view.stage.hasCloudBodies = shot.cloudBodies ?? false;
     if (shot.storm !== undefined) view.stage.setStorm(view.stage.town, shot.storm);
     const { liquid } = wind.footing;
     // Long enough for the picture to have gone over from the weather of the one before.
@@ -492,7 +494,6 @@ export const lab = {
         view.stage.town,
         shot.rain && liquid ? showerOf(shot.rain, liquid, rainFactsOf({ facts })) : null,
       );
-    if (!shot.lives) view.settleLamps();
     const aspect = size.width / size.height;
     pose = undefined;
     if (shot.eye) {
@@ -558,6 +559,15 @@ export const lab = {
     view.render(aspect, pose);
     const gl = view.stage.renderer.getContext();
     gl.finish();
+    const took: number[] = [];
+    const dot = new Uint8Array(4);
+    for (let i = 0; i < (shot.loops ?? 0); i += 1) {
+      const from = performance.now();
+      view.render(aspect, pose);
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, dot);
+      took.push(performance.now() - from);
+    }
+    took.sort((a, b) => a - b);
     const own = view.pose(aspect);
     const textures = view.stage.mostTextures();
     if (textures > 16) console.error(`A program reads ${textures} textures. Many cards allow 16.`);
@@ -565,6 +575,7 @@ export const lab = {
     if (broken > 0) console.error(`${broken} pixels are darker than black or not a number.`);
     return {
       ms: Math.round(performance.now() - t0),
+      each: took.length > 0 ? Number(took[took.length >> 1]!.toFixed(1)) : undefined,
       eye: own ? own.position.toArray().map(Math.round) : null,
       ...(shot.first && own && { lens: { fieldOfView: own.fieldOfView, shift: own.shift } }),
       ...(own?.hand && { hand: `${view.camera.at.scale}, ${own.hand.size.toFixed(1)} m` }),

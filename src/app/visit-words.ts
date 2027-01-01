@@ -19,7 +19,6 @@ import {
   lastStepDay,
   millisOfDay,
   sharedDay,
-  type SharedPlan,
   type Landing,
 } from '../core/shared.ts';
 import {
@@ -136,11 +135,6 @@ export function whenItWas(before: number, now: number): string {
   if (days < 60) return `You were here ${inWords(days)} days ago.`;
   if (days < 700) return `You were here ${inWords(Math.round(days / 30.4))} months ago.`;
   return `You were here ${inWords(Math.round(days / 365))} years ago.`;
-}
-
-/** When somebody was last with a colony of their own, by a day of that colony. */
-export function lastSeenWords(plan: SharedPlan, day: number, now: number): string {
-  return whenItWas(millisOfDay(plan, day, plan.daysPerDay), now).replace(' here ', ' there ');
 }
 
 /** The people of the town as somebody finds them who was last here on one day and comes on another. */
@@ -690,11 +684,7 @@ export function greet(arrival: Arrival): Greeting {
     arrival.before?.begins === begins && arrival.before.day <= day ? arrival.before : null;
 
   if (!before) {
-    // Whoever founds a colony of their own is there when it lands.
-    const landed =
-      day < 1
-        ? `People have just landed on ${world}.`
-        : `People landed on ${world} on ${dateOf(landingMillis(arrival))}. For them, that was ${stretch(day)} ago.`;
+    const landed = `People landed on ${world} on ${dateOf(landingMillis(arrival))}. For them, that was ${stretch(Math.max(1, day))} ago.`;
     if (over) return farewellWith(landed, arrival, end);
     const aboard = aboardOn(state, day);
     return {
