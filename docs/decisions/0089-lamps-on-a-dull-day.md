@@ -26,4 +26,5 @@ Under a deep deck of clouds, windows stayed dark at noon and the land looked lik
 
 - All of it hangs on `hasGrayDays` of the stage, and on `grayDay` for a shot of the lab. Without it, pictures are as before, and one build draws both.
 - No new texture, and four uniforms in the pass for the air. Nobody has measured the milliseconds on a real card yet.
+- Level ground below a closed deck still gets a part of the clear sky, because `weatherAt` shares that out by the whole planet. So snow stays bluer there than the deck above it. To change that would make every cloudy picture darker, so it is left as it is.
 - Before it becomes the normal picture, the loved frames have to be drawn again with it, because some of them stand under clouds or smog.
