@@ -27,7 +27,7 @@ import {
 /** Below this age, children live with their parents. */
 const GROWN_UP = 18;
 /** From this age, a grown child takes an empty house when there is one (invented). */
-export const OWN_PLACE = 21;
+const OWN_PLACE = 21;
 /**
  * A family holds out this long in a broken house before it lodges elsewhere (invented).
  * Most breakdowns are a pump or a door, and are mended within a month.
