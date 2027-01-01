@@ -137,10 +137,10 @@ export function tinyCopies(): BufferGeometry {
   return geometry;
 }
 
-/** How far the first draws have come. */
+/** How far the first draws have come. Before the world is there, nobody knows how many it will be in `all`. */
 export interface Progress {
   done: number;
-  all: number;
+  all: number | null;
 }
 
 /** What `FirstDraws.drawBehind` needs from the page. */
@@ -156,12 +156,24 @@ export interface Behind {
   wasInFront: (since: number) => boolean;
   /** Whether the card is still busy with programs. */
   isBusy: () => boolean;
-  /** Called once before the first draw, when the card is through with the programs that it was sent. */
+  /**
+   * Whether the world is there, and the card has all that its first picture needs. Before that, the card draws with
+   * what every world shares, and goes on with the rest as soon as it is expected.
+   */
+  isWhole: () => boolean;
+  /** Whether the card does nothing else just now, such as taking in the land, so that a draw says how fast it is. */
+  isAlone: () => boolean;
+  /** Called each time that nothing is left to draw with until more of the world is there. */
+  onIdle: () => void;
+  /** Called once all is there, if the card has not proved to be new by then, before it draws with the rest. */
   onBegin: () => void;
   /** Called once as soon as the card proves to be new. Whoever knows of more programs adds them now. */
   onNew: () => void;
   tell: (progress: Progress) => void;
 }
+
+/** What came of an attempt to draw: nothing is ready yet, nothing is left, or nobody waits for it any more. */
+type Outcome = 'drawn' | 'early' | 'none' | 'over';
 
 /** Milliseconds after which a first draw counts as slow. A card that has built the program before needs a tenth. */
 const SLOW_DRAW = 400;
@@ -331,55 +343,90 @@ export class FirstDraws {
    * A card that has not built them would stop the live picture with each of them, so the still one stays until
    * all are done, also those of the eyes. A long draw then never follows a long one, as far as there are
    * short ones to come between them, so the page gives a sign after each.
+   *
+   * It begins while a worker still builds the world, with what every world shares. All that `most` allows is
+   * counted from there, so an early beginning never makes anybody wait longer.
    */
   async drawBehind(behind: Behind): Promise<void> {
-    const { least, most, drawn, inFront, wasInFront, isBusy, onBegin, onNew, tell } = behind;
+    const { least, most, drawn, inFront, wasInFront, isBusy, isWhole, isAlone } = behind;
+    const { onIdle, onBegin, onNew, tell } = behind;
     await inFront();
     const start = performance.now();
     let all = 0;
+    let made = 0;
     let isNew = false;
     let wasLong = false;
     let stood = 0;
-    const count = (before = 0): void => {
+    const count = (): void => {
       const { left } = this;
-      all = Math.max(all, left + before);
-      tell({ done: all - left, all });
+      // Uses that turn out to share a program are done with the first of them.
+      if (isWhole()) all = Math.max(all, left + made);
+      tell(isWhole() ? { done: all - left, all } : { done: made, all: null });
     };
     const learn = (): void => {
       isNew = true;
       onNew();
     };
-    const takesIn = (): boolean => performance.now() - start < TAKES_IN;
-    do if (!(await drawn())) return;
-    while (isBusy() && takesIn());
-    onBegin();
-    if (!takesIn() && wasInFront(start)) {
-      learn();
-      // The first draw may be a long one as well, and the page gives a sign before it.
-      count();
-      await pause(BREATH.usual);
-    }
-    const hasTime = (): boolean => performance.now() - start < (isNew ? most : least);
-    while (hasTime() && (!this.isEmpty || (isNew && isBusy()))) {
+    const step = async (): Promise<Outcome> => {
       const wanted = isNew ? (wasLong ? isShort : isLong) : undefined;
       if (wasLong && !this.cold.some(isShort)) await pause(BREATH.long);
       await inFront();
       const began = performance.now();
+      const beganAlone = isAlone();
       // One at a time, or the keys of the page would stand still with the card.
       const isDrawn = ((wanted && this.draw(1, true, wanted)) || this.draw(1)) > 0;
       // Programs that the card has not finished yet may still be on their way.
-      if (!isDrawn && !isBusy()) return;
+      if (!isDrawn && !isBusy()) return 'none';
       // Unfinished, the last of them would hold up the live picture as it comes.
-      if (!(await drawn())) return;
-      if (!isDrawn) continue;
-      const took = wasInFront(began) ? performance.now() - began : 0;
-      this.took(took);
-      wasLong = took > SEEN_DRAW;
-      if (wasLong) stood += took;
+      if (!(await drawn())) return 'over';
+      if (!isDrawn) return 'early';
+      made += 1;
+      const isTrue = wasInFront(began) && beganAlone && isAlone();
+      const took = performance.now() - began;
+      wasLong = took > SEEN_DRAW && wasInFront(began);
+      if (isTrue) this.took(took);
+      if (isTrue && wasLong) stood += took;
       if (!isNew && stood > NEW_AFTER) learn();
-      if (!isNew) continue;
-      count(1);
+      if (!isNew) return 'drawn';
+      count();
       if (took > BREATH.quick) await pause(BREATH.usual);
+      return 'drawn';
+    };
+
+    let isIdle = false;
+    while (!isWhole()) {
+      if (performance.now() - start > most) return;
+      // A draw behind the programs that the card was sent, or behind the land, would look slow on any card.
+      const may = isNew || (isAlone() && !isBusy());
+      const outcome = may ? await step() : 'early';
+      if (outcome === 'over') return;
+      if (outcome === 'none' && !isIdle) onIdle();
+      isIdle = outcome === 'none';
+      if (outcome === 'drawn') continue;
+      if (!(await drawn())) return;
+      await pause(BREATH.usual);
+    }
+
+    const rest = performance.now();
+    if (!isNew) {
+      const takesIn = (): boolean => performance.now() - rest < TAKES_IN;
+      do if (!(await drawn())) return;
+      while (isBusy() && takesIn());
+      onBegin();
+      if (!takesIn() && wasInFront(rest)) learn();
+    }
+    if (isNew) {
+      // The next draw may be a long one as well, and the page gives a sign before it.
+      count();
+      await pause(BREATH.usual);
+    }
+    const hasTime = (): boolean => {
+      const now = performance.now();
+      return isNew ? now - start < most : now - rest < least;
+    };
+    while (hasTime() && (!this.isEmpty || (isNew && isBusy()))) {
+      const outcome = await step();
+      if (outcome === 'over' || outcome === 'none') return;
     }
   }
 

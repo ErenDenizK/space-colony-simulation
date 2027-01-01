@@ -302,6 +302,7 @@ describe('the first draw with each program', () => {
         isBusy: () => false,
         inFront: () => Promise.resolve(),
         wasInFront: () => isInFront,
+        ...{ isWhole: () => true, isAlone: () => true, onIdle: () => {} },
         onBegin: () => signs.push(performance.now()),
         onNew: () => draws.add(eye.map((material) => ({ material, ...rest, isLater: true }))),
         tell: ({ done, all }) => {
@@ -360,6 +361,105 @@ describe('the first draw with each program', () => {
 
     it('never stays for ever', async () => {
       expect((await behind(700, 2500)).left).toBeGreaterThan(0);
+    });
+
+    /**
+     * Draws with what all worlds share from the beginning, and with the rest of a world that comes after some time. For
+     * as long as the page `settles` the land after that, the card has other work, and every draw takes as long.
+     */
+    async function ahead(
+      takes: number,
+      { comes = 3000, settles = 0, shared = 6, most = 30_000 } = {},
+    ) {
+      vi.useFakeTimers({ toFake: ['performance', 'setTimeout'] });
+      const make = (): RawShaderMaterial => new RawShaderMaterial();
+      const draws = new FirstDraws(
+        renderer,
+        () => true,
+        () => null,
+      );
+      const rest = {
+        corners: tinyCopies(),
+        way: 'many',
+        into: new WebGLRenderTarget(8, 8),
+      } as const;
+      const common = Array.from({ length: shared }, make).map((material) => ({
+        material,
+        ...rest,
+      }));
+      const own = Array.from({ length: 4 }, make).map((material) => ({ material, ...rest }));
+      let [hasWorld, isWhole] = [false, false];
+      drawn.length = 0;
+      draws.expect(common);
+      setTimeout(() => {
+        hasWorld = true;
+        draws.expect([...own, ...common]);
+      }, comes);
+      setTimeout(() => (isWhole = true), comes + settles);
+      const told: string[] = [];
+      const signs = { idle: [] as number[], begin: [] as number[], fresh: 0 };
+      let seen = 0;
+      let before = 0;
+      await Promise.all([
+        draws
+          .drawBehind({
+            ...{ least: 3000, most, isBusy: () => false },
+            drawn: () => {
+              const wait = drawn.length > seen ? (hasWorld && !isWhole ? settles : takes) : 10;
+              seen = drawn.length;
+              return new Promise((done) => setTimeout(() => done(true), wait));
+            },
+            inFront: () => Promise.resolve(),
+            wasInFront: () => true,
+            isWhole: () => isWhole,
+            isAlone: () => !hasWorld || isWhole,
+            onIdle: () => signs.idle.push(performance.now()),
+            onBegin: () => signs.begin.push(performance.now()),
+            onNew: () => (signs.fresh += 1),
+            tell: ({ done, all }) => {
+              if (!hasWorld) before = done;
+              told.push(all === null ? `${done}` : `${done}/${all}`);
+            },
+          })
+          .then(() => (signs.begin[1] ??= performance.now())),
+        vi.runAllTimersAsync(),
+      ]);
+      const all = drawn.map(({ material }) => material);
+      return { told, signs, before, all, left: draws.isEmpty };
+    }
+
+    it('begins with what all worlds share, and draws with nothing twice when the world comes', async () => {
+      const { told, before, all, left, signs } = await ahead(700);
+      expect(before).toBeGreaterThanOrEqual(3);
+      expect(told.slice(0, 3)).toEqual(['1', '2', '3']);
+      expect(told.at(-1)).toBe('10/10');
+      expect([left, all.length, new Set(all).size, signs.fresh]).toEqual([true, 10, 10, 1]);
+    });
+
+    it('never counts back, and says how many there are once it knows', async () => {
+      const { told } = await ahead(700, { settles: 900 });
+      const done = told.map((one) => Number.parseInt(one));
+      expect(done).toEqual([...done].sort((a, b) => a - b));
+      const first = told.findIndex((one) => one.includes('/'));
+      expect(told.slice(first).every((one) => one.endsWith('/10'))).toBe(true);
+    });
+
+    it('says nothing ahead to a card that knows the programs, and waits for the world', async () => {
+      const { told, signs, left } = await ahead(20);
+      expect([told, signs.fresh, left]).toEqual([[], 0, true]);
+      expect(signs.idle).toHaveLength(1);
+      expect(signs.begin[0]).toBeGreaterThanOrEqual(3000);
+    });
+
+    it('takes no card for new that was held up by the land', async () => {
+      const { told, signs } = await ahead(20, { comes: 65, settles: 900 });
+      expect([told, signs.fresh]).toEqual([[], 0]);
+    });
+
+    it('counts the time that it may take from the early beginning', async () => {
+      const { signs, left } = await ahead(700, { most: 5000 });
+      expect(left).toBe(false);
+      expect(signs.begin.at(-1)).toBeLessThan(6000);
     });
   });
 });
