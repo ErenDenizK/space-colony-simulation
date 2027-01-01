@@ -1,18 +1,7 @@
 /** Elections: who leads, what they want, and what a new council changes. */
 
 import { clamp } from '../../math.ts';
-import { fate, isUndone, living, recentEvents, record } from '../colony.ts';
-import {
-  FIRST_VOTE_DAY,
-  IS_ELECTED,
-  SMALLEST_ELECTORATE,
-  askSomebody,
-  candidates,
-  grownUps,
-  mostLookedTo,
-  standingOf,
-  whyThem,
-} from '../seat.ts';
+import { ageYears, fate, isUndone, living, recentEvents, record } from '../colony.ts';
 import {
   DAYS_PER_YEAR,
   type ColonyContext,
@@ -23,14 +12,14 @@ import {
 } from '../types.ts';
 
 const TERM_YEARS = 7;
-/** How many of those whom most people look to stand for a vote. */
-const RUNNING = 3;
-/** What it is worth to be the one whom most people look to, next to what the years ask for. */
-const TRUSTED = 0.3;
+/** Below this, people talk things over at one table. */
+const SMALLEST_ELECTORATE = 12;
 
-/** Everybody who can take the seat from whoever holds it. */
-function others(state: ColonyState): Person[] {
-  return candidates(state).filter((person) => person.id !== state.society.council.leader);
+function candidates(context: ColonyContext, people: readonly Person[]): Person[] {
+  return people.filter((person) => {
+    const age = ageYears(context.state, person);
+    return age >= 28 && age <= 74 && person.id !== context.state.society.council.leader;
+  });
 }
 
 /** What someone believes in, which is theirs for life. */
@@ -63,34 +52,30 @@ export function holdElection(
 ): void {
   const { state, experiment } = context;
   const { council } = state.society;
-  const isFirst = council.nextVoteDay === FIRST_VOTE_DAY;
   council.nextVoteDay = state.clock.day + TERM_YEARS * DAYS_PER_YEAR;
   const people = living(state);
   if (people.length < SMALLEST_ELECTORATE || isUndone(context, 'election')) return;
-  // Whoever was only asked to lead can now be voted for.
-  const field = isFirst && !upheaval ? candidates(state) : others(state);
+  const random = fate(experiment, 'election', state.clock.step);
+  const field = candidates(context, people);
   if (field.length === 0) return;
   const hard = clamp(
     Object.keys(state.shortages).length * 0.08 + (state.society.recentLoss / people.length) * 1.5,
     0,
     0.3,
   );
-  // Voters choose, out of the three they look to most, whoever answers best to the last years.
-  const running = mostLookedTo(state, field).slice(0, RUNNING);
-  const voters = grownUps(state);
-  const standing = new Map(running.map((one) => [one, standingOf(state, one, voters)]));
-  const most = Math.max(1, ...standing.values());
+  // Voters choose, out of three, whoever answers best to the last years.
+  const running = [0, 1, 2].map(() => random.pick(field));
   const appeal = (person: Person): number => {
     const mind = convictions(context, person);
-    return mind.caution * (hard - 0.08) * 4 + (TRUSTED * standing.get(person)!) / most;
+    return mind.caution * (hard - 0.08) * 4 + person.skill * 0.2 + person.temperament;
   };
   const winner = running.reduce((best, person) => (appeal(person) > appeal(best) ? person : best));
   const mind = convictions(context, winner);
   const caution = clamp(experiment.colony.caution + mind.caution + hard, 0.03, 1);
   const ambition = clamp(experiment.colony.ambition + mind.ambition - hard * 0.5, 0.03, 1);
   const turn = Math.abs(caution - council.caution) + Math.abs(ambition - council.ambition);
-  const isNew = winner.id !== council.leader;
-  const text = `${winner.name}${IS_ELECTED}${promise(
+  const first = council.leader === null;
+  const text = `${winner.name} is elected to lead the council ${promise(
     caution - council.caution,
     ambition - council.ambition,
     emergency(state).length > 0,
@@ -100,15 +85,15 @@ export function holdElection(
   council.ambition = ambition;
   record(state, {
     kind: 'election',
-    weight: upheaval || (isFirst && isNew) || turn > 0.42 ? 1 : 0,
+    weight: upheaval || first || turn > 0.42 ? 1 : 0,
     text,
-    causes: [...reasons, ...whyThem(state, winner)],
+    causes: reasons,
     people: [winner.id],
   });
 }
 
 /** Shortages in which nobody has time for a vote. */
-export function emergency(state: ColonyState): EventCause[] {
+function emergency(state: ColonyState): EventCause[] {
   const { food, oxygen, water, warmth } = state.shortages;
   return [food, oxygen, water, warmth]
     .filter((shortage) => shortage !== undefined)
@@ -118,7 +103,7 @@ export function emergency(state: ColonyState): EventCause[] {
 /** Whoever knows the work best takes over, and changes nothing about the course. */
 function appointDeputy(context: ColonyContext, causes: EventCause[]): void {
   const { state } = context;
-  const field = others(state);
+  const field = candidates(context, living(state));
   const [first] = field;
   if (!first) return;
   const deputy = field.reduce((best, person) => (person.skill > best.skill ? person : best), first);
@@ -138,7 +123,7 @@ const LONGEST_DELAY_YEARS = 3;
 export const councilSystem: ColonySystem = {
   id: 'council',
   purpose: 'Holds elections, so that caution and ambition change hands.',
-  reads: ['clock', 'people', 'shortages', 'ties'],
+  reads: ['clock', 'people', 'shortages'],
   writes: ['society', 'log'],
   step(context) {
     const { state } = context;
@@ -146,10 +131,6 @@ export const councilSystem: ColonySystem = {
     if (state.society.leaving !== null || living(state).length === 0) return;
     const leader = council.leader === null ? null : state.people[council.leader];
     if (leader?.end) {
-      if (council.nextVoteDay === FIRST_VOTE_DAY) {
-        askSomebody(context, [{ event: leader.end.event }]);
-        return;
-      }
       council.leader = null;
       const trouble = emergency(state);
       if (trouble.length > 0) {

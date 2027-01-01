@@ -8,10 +8,10 @@ on:
     branches: [main, claude/clever-gates-t2r33z]
     paths-ignore: ['docs/**']
 
-# One check runs to its end, and only the newest state waits behind it.
+# A newer state makes the check of an older one pointless.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 permissions:
   contents: read

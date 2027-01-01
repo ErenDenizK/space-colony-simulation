@@ -100,7 +100,7 @@ export interface LabShot {
   storm?: number;
   /** From here on, pictures have this share of the size, where the call of the planet had one too. */
   scale?: number;
-  /** False takes away the lamps of dull days and the dark lid of a closed deck, to compare. */
+  /** Lamps burn on a dull day, and a closed deck of clouds is a dark lid. Without it, the picture as before. */
   grayDay?: boolean;
   /** Without it, the finest map of shadows lies where it did before it reached toward the eye. */
   nearShadows?: boolean;
@@ -414,7 +414,6 @@ export const lab = {
         : clockOf(shot, planet);
     const t0 = performance.now();
     if (view.camera.isFree) view.camera.leave();
-    view.stage.hasGrayDays = shot.grayDay ?? true;
     view.livesAt = shot.paced && shot.day !== undefined ? () => shot.day! : null;
     // From orbit, the eye is at its next place at once instead of walking there.
     if (!shot.lives) view.position = 0;
@@ -482,6 +481,7 @@ export const lab = {
     const gone = (shot.blown ?? 0) * 3600 * wind.windMetersPerSecond;
     const hand_ = view as unknown as { drift: Vector3 };
     hand_.drift.set(-Math.sin(wind.wind) * gone, 0, -Math.cos(wind.wind) * gone);
+    view.stage.hasGrayDays = shot.grayDay ?? false;
     view.stage.hasNearShadows = shot.nearShadows ?? true;
     if (shot.storm !== undefined) view.stage.setStorm(view.stage.town, shot.storm);
     const { liquid } = wind.footing;
@@ -492,7 +492,6 @@ export const lab = {
         view.stage.town,
         shot.rain && liquid ? showerOf(shot.rain, liquid, rainFactsOf({ facts })) : null,
       );
-    if (!shot.lives) view.settleLamps();
     const aspect = size.width / size.height;
     pose = undefined;
     if (shot.eye) {
@@ -570,7 +569,7 @@ export const lab = {
       ...(own?.hand && { hand: `${view.camera.at.scale}, ${own.hand.size.toFixed(1)} m` }),
       ...(found && { found, above: Math.round(eyeAbove(pose ?? own) * 10) / 10 }),
       star: Math.round(starDirection(planet.parameters, facts, clock).y * 100) / 100,
-      ...(shot.grayDay !== false && { gray: view.stage.darkness }),
+      ...(shot.grayDay && { gray: view.stage.darkness }),
       ...(shot.day !== undefined && {
         clock: Math.round(clock * 1000) / 1000,
         rain: Math.round(view.stage.rainOver(view.stage.town) * 10) / 10,
