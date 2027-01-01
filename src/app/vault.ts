@@ -19,12 +19,27 @@ export interface Vault<T> {
 const failed = (error: DOMException | null): Error =>
   error ?? new Error('The browser has given up on its database.');
 
+/** A browser that has not opened its database after so many milliseconds may never do it. */
+const LONGEST_OPENING = 8000;
+
 function open(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     const request = indexedDB.open(NAME, 1);
+    let isLate = false;
+    const limit = setTimeout(() => {
+      isLate = true;
+      reject(failed(null));
+    }, LONGEST_OPENING);
     request.onupgradeneeded = () => void request.result.createObjectStore(SHELF);
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(failed(request.error));
+    request.onsuccess = () => {
+      clearTimeout(limit);
+      if (isLate) request.result.close();
+      else resolve(request.result);
+    };
+    request.onerror = () => {
+      clearTimeout(limit);
+      reject(failed(request.error));
+    };
   });
 }
 

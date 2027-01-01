@@ -298,6 +298,7 @@ export function ownColony(
   let begun: Label | null = null;
   let isFull = false;
   const own: Own = {
+    reached: known,
     source: async () => {
       if (!store.holds(plan)) return 'gone';
       const checkpoint = await store.checkpoint(plan);

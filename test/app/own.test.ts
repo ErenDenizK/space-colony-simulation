@@ -150,6 +150,9 @@ describe('a colony of one’s own', () => {
       'Four years are being caught up.',
       'A year is being caught up.',
     ]);
+    // Whoever closes the page on the way hears next time only of what is left.
+    const again = ownColony(plan, store, live, () => FOUNDED + 15 * DAY);
+    expect(textOf(again)).toBe('A day is being caught up.');
     // The news are still told against the last visit, and not against what was kept on the way.
     expect(back.since).toBeLessThan(10);
     expect(textOf(back)).toMatch(/^You were here/);

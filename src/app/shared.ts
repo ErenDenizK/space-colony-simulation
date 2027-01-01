@@ -81,6 +81,8 @@ export type Halt = 'changed' | 'missing' | 'gone' | 'stuck';
 /** What a colony of one's own needs beside that, because the browser keeps it. */
 export interface Own {
   source: () => Promise<SharedSource | Halt>;
+  /** The day that has been lived and kept already, also by a visitor who did not wait for the end. */
+  reached: number;
   /** Keeps what has been lived, or says why nobody may see it. */
   keep: (kept: Packed) => Promise<Halt | null>;
   /** What there is to say about how it is kept, or null. */
@@ -202,7 +204,7 @@ export class SharedColony {
     }
     this.before = lastVisit(kept, plan.begins, this.day);
     this.told = this.hasLanded
-      ? catchingUp(this.day - (this.before?.day ?? 0))
+      ? catchingUp(this.day - Math.max(this.before?.day ?? 0, means.own?.reached ?? 0))
       : greetBeforeLanding(this.world, plan, plan.daysPerDay);
     this.greeting = this.told;
   }
