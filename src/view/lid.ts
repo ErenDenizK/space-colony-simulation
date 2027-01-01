@@ -148,14 +148,13 @@ export const shineOf = ({ deep, lux, lamps }: Pick<Lid, 'deep' | 'lux' | 'lamps'
  *
  * So by day a real pool adds a few hundredths to what lies there already, and no picture can show that beside a
  * bright window. Eyes and pictures press such a range together. `power` says how much, the same on every
- * world: the darker the day, the more of it a lamp adds. `shown` says how strongly the ground shows it, since
- * a pool as bright as `power` alone makes it was a smudge on snow. Both are chosen by eye, on sand, snow, and wet ground.
+ * world: the darker the day, the more of it a lamp adds (chosen by eye).
  */
-const POOL = { lux: 30, drawn: 0.2, power: 1 / 8, shown: 2 } as const;
+const POOL = { lux: 30, drawn: 0.2, power: 1 / 8 } as const;
 
 /** How much a pool adds to the light of the day before a door, as the picture shows it. */
 export const poolOver = (lux: number): number =>
-  POOL.shown * Math.min(1, POOL.lux / Math.max(lux, 1)) ** POOL.power;
+  Math.min(1, POOL.lux / Math.max(lux, 1)) ** POOL.power;
 
 /**
  * How much brighter lamps are drawn on such a day than in a night, so that a pool adds what it should. `day` is
