@@ -1,6 +1,6 @@
 # 0089: Lamps burn on a dull day, by one law for all worlds
 
-- **Status:** proposed, behind a switch. Eren saw the first trials and said "this is exactly the kind of thing I want"
+- **Status:** accepted on 1 January 2027, after the 23 loved frames were drawn with and without it on a graphics card: those under a clear sky stayed as they were, and the house on Titan, the walk on the shore, and two storms gained. Its cost in a picture is not measured yet. Eren saw the first trials and said "this is exactly the kind of thing I want"
 - **Date:** 2027-01-01
 - **Belongs to:** the gray day in [every minute has its light](../look/light.md)
 

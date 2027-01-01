@@ -2867,7 +2867,7 @@ export class Stage {
 
   /** The deck of a gray day over the town, and how far its lamps burn. See `measureLid`. */
   private lid: Lid = NO_LID;
-  /** Whether dark days look dark and have lamps, see `lid.ts`. Without it, every picture is as before. */
+  /** Whether dark days look dark and have lamps, see `lid.ts`. To compare pictures and their cost. */
   get hasGrayDays(): boolean {
     return this.grayDays;
   }
@@ -2877,7 +2877,7 @@ export class Stage {
     this.grayDays = has;
   }
 
-  private grayDays = false;
+  private grayDays = true;
   /** How much brighter than in a night lamps are drawn now, see `brighterOn`. */
   private brighter = 1;
   /** See `Town.hasNearShadows`. To compare pictures and their cost. */
