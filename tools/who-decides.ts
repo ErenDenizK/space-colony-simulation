@@ -58,6 +58,8 @@ interface Row {
 
 const rows: Row[] = [];
 let decisions = 0;
+/** Who came to lead without a vote: because the leader had been wrong, or because they had helped. */
+const taken = { afterMistake: 0, byHelping: 0 };
 for (let town = part - 1; town < towns; town += parts) {
   const planet = planetOf(town);
   const experiment = createExperiment(planet, 1 + Math.floor(town / 2), {}, 100);
@@ -65,6 +67,13 @@ for (let town = part - 1; town < towns; town += parts) {
   const { state } = runColonyUntil(experiment, days);
   const disputes = state.log.filter((event) => isDispute(state, event));
   decisions += state.log.filter(({ kind }) => kind === 'decision').length;
+  for (const event of state.log) {
+    if (event.kind !== 'election' || !event.text.includes(' takes the lead ')) continue;
+    const isMistake = event.causes.some(
+      (cause) => 'event' in cause && state.log[cause.event]!.kind === 'tie',
+    );
+    taken[isMistake ? 'afterMistake' : 'byHelping'] += 1;
+  }
   rows.push({
     town,
     planet: planet.id,
@@ -93,6 +102,9 @@ console.log(
 );
 console.log(`Most of them in one town: ${Math.max(...rows.map((row) => row.disputes))}`);
 console.log(`Towns that changed who leads more than once: ${count((row) => row.leaders > 1)}`);
+console.log(
+  `Seats taken without a vote: ${taken.afterMistake} after a mistake, ${taken.byHelping} by helping`,
+);
 console.log(`Towns with people after ${Math.round(days)} days: ${count((row) => row.lives)}`);
 console.log(`People in all of them: ${rows.reduce((sum, row) => sum + row.people, 0)}`);
 if (given.includes('--name')) {
