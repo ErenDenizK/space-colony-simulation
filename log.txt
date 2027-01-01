@@ -1,0 +1,26 @@
+open: longest gap 55 ms
+
+4f5e4cbd0 on ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Pro, Unspecified Version), Apple M1 Pro, 10 cores
+
+                   first s whole s   still  silent arrives  answer  behind longest    gaps  frozen  stalls    slow   per s  pixels      MB   files heap MB card MB
+open                   6.4     6.4      25    1083       -       -     117      55       4     207       0      50      31     1.5     0.0       0      92     572
+Times without an s are in milliseconds. A stall stands out of the pace.
+
+   117 ms  open, after 5.4 s, behind the still picture: the browser: layout, memory, or a card that is behind 117
+    97 ms  open, after 5.6 s, behind the still picture: the browser: layout, memory, or a card that is behind 97
+    75 ms  open, after 0.1 s, behind the still picture: script without a mark: import.then 66; the browser: layout, memory, or a card that is behind 9.3
+    57 ms  open, after 5.3 s, behind the still picture: view.setWorld 30; the browser: layout, memory, or a card that is behind 6.9; view.setWorld > stage.setWorld 6.2; script without a mark: Worker.onmessage 4.4
+    56 ms  open, after 5.8 s, behind the still picture: the browser: layout, memory, or a card that is behind 56
+    55 ms  open, after 7.6 s: the browser: layout, memory, or a card that is behind 30; the page waits, for the card or the screen 14; visit.frame > view.render > stage.render > stage.readPages > stage.canTake > programs.numberOf 4.8; visit.frame > view.render > stage.render > stage.readPages > stage.canTake 3.1
+    53 ms  open, after 0.2 s, behind the still picture: visit.frame 25; the page waits, for the card or the screen 10; script without a mark: FrameRequestCallback 5.7; programs.work > programs.send 5.4
+    52 ms  open, after 0.3 s, behind the still picture: the browser: layout, memory, or a card that is behind 51
+    51 ms  open, after 7.3 s: the browser: layout, memory, or a card that is behind 25; the page waits, for the card or the screen 15; visit.frame > view.render > stage.render > stage.readPages > stage.canTake > programs.numberOf 5.6; visit.frame > view.render > stage.render > stage.readPages > stage.canTake 3.8
+    50 ms  open, after 6.7 s: the page waits, for the card or the screen 37; visit.frame > view.render > stage.render > stage.readPages > stage.canTake > programs.numberOf 6.1; visit.frame > view.render > stage.render > stage.readPages > stage.canTake 3.6; visit.frame > view.render > stage.render > stage.readPages > stage.canTake > programs.numberOf > programs.keptOf 2.9
+    50 ms  open, after 7.1 s: the browser: layout, memory, or a card that is behind 23; the page waits, for the card or the screen 15; visit.frame > view.render > stage.render > stage.readPages > stage.canTake > programs.numberOf 5.7; visit.frame > view.render > stage.render > stage.readPages > stage.canTake 3.6
+
+The slowest answers:
+
+
+The most on the card: 120 MB in 2 of 140 x 140 x 768 of 0x8058; 117 MB in 5 of 2268 x 1290 of 0x881a; 67 MB in 1 of 4096 x 4096 of 0x81a6; 47 MB in 1 of 2268 x 1290 of 0x881a with 2 samples; 45 MB in 1 of 4096 x 2048 of 0x8058; 23 MB in 1 of 2268 x 1290 of 0x8cac with 2 samples
+
+.-out/flow.json
