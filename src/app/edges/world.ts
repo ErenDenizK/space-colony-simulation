@@ -12,12 +12,10 @@ import { CREW_ROWS } from '../controls.ts';
 import { make } from '../dom.ts';
 import { factRows } from '../facts.ts';
 import { Globe } from '../frost/globe.ts';
-import { ownStore } from '../own.ts';
 import type { Visit } from '../visit.ts';
 import { Choice } from './choice.ts';
 import type { Dial } from './dial.ts';
 import { Flyout } from './flyout.ts';
-import { heldKey } from './held-key.ts';
 import { key, mark, say, show } from './parts.ts';
 import { type Room, edge, underTop } from './room.ts';
 import { GROUPS, dialsOf, familiesOf, type Group } from './values.ts';
@@ -64,8 +62,6 @@ export class World {
   /** The one place for words. A warning takes it from the rest, so that no line ever moves. */
   private readonly words = make('p', { class: 'words', attributes: { role: 'status' } });
   private readonly deeds: HTMLElement;
-  /** What somebody can do with a colony of their own: leave it alone, or let it go. */
-  private readonly ownDeeds: HTMLElement;
   private readonly luckKey: HTMLButtonElement;
   private readonly shelves: Shelf[];
   private shelf: Shelf;
@@ -108,10 +104,6 @@ export class World {
       on: {
         change: () => {
           const { parameters } = visit.planet;
-          if (this.isFixed) {
-            this.locked.checked = parameters.tidallyLocked;
-            return;
-          }
           const next = { ...parameters, tidallyLocked: this.locked.checked };
           visit.changeParameters(settle(next), true);
         },
@@ -123,28 +115,8 @@ export class World {
       make('span', { text: 'One side always faces the star' }),
       this.locked,
     );
-    this.families = new Choice(familiesOf(visit), () => this.isFixed);
+    this.families = new Choice(familiesOf(visit));
     this.deeds = make('div', { class: 'deeds' }, this.luckKey, leaveKey);
-    const leave = (isForGood: boolean): void => {
-      const plan = visit.shared?.ownPlan;
-      this.close();
-      if (plan && isForGood) ownStore().letGo(plan);
-      afterPicture(() => visit.leaveLiving());
-    };
-    this.ownDeeds = make(
-      'div',
-      { class: 'deeds' },
-      key({
-        ...{ words: 'Other worlds', data: { own: 'leave' } },
-        name: 'Back to where all worlds are. Your colony lives on',
-        act: () => leave(false),
-      }),
-      heldKey({
-        ...{ words: 'Let it go', data: { own: 'let go' } },
-        name: 'let this colony go for good',
-        act: () => leave(true),
-      }),
-    );
     this.page = make(
       'section',
       { class: 'sheet world' },
@@ -156,9 +128,10 @@ export class World {
         this.list,
         this.words,
         this.deeds,
-        this.ownDeeds,
       ),
     );
+    // Nobody changes a living colony. Its world can only be read.
+    this.list.inert = visit.shared !== null;
     this.list.addEventListener('pointerover', ({ target }) => this.point(target));
     this.list.addEventListener('pointerleave', () => this.point(null));
     this.list.addEventListener('focusin', ({ target }) => this.choose(target));
@@ -171,11 +144,6 @@ export class World {
       y: 0,
     }));
     this.flyout.onClose = onClose;
-  }
-
-  /** Nobody changes a living colony. Its world can only be read. */
-  private get isFixed(): boolean {
-    return this.visit.shared !== null;
   }
 
   private get luck() {
@@ -253,7 +221,7 @@ export class World {
     for (const dial of shelf.dials!)
       if (isOut(dial) && !dial.isAbsent) list.insertBefore(dial.node, absent);
     const out = shelf.dials!.filter(isOut);
-    show(absent, out.length > 0 && !this.isFixed);
+    show(absent, out.length > 0);
     const names = out.map(({ value }) => value.label).join();
     if (absent.dataset['holds'] === names) return;
     absent.dataset['holds'] = names;
@@ -315,13 +283,10 @@ export class World {
     this.locked.checked = planet.parameters.tidallyLocked;
     this.locked.disabled = hasGiant(planet.parameters);
     this.lockedRow.classList.toggle('idle', this.locked.disabled);
-    mark(this.locked, 'aria-readonly', String(this.isFixed));
-    this.lockedRow.classList.toggle('fixed', this.isFixed);
     this.families.write();
     this.findIssues();
     this.say();
     show(this.deeds, run !== null && !this.visit.shared);
-    show(this.ownDeeds, this.visit.shared?.ownPlan != null);
     this.luckKey.disabled = !this.luck;
   }
 
@@ -398,14 +363,14 @@ export class World {
     const issue = dial ? blamed.get(dial) : this.gravest;
     words.classList.toggle('impossible', issue?.severity === 'impossible');
     if (issue || !dial) {
-      say(words, issue?.message ?? (this.isFixed ? SHARED : visit.run ? ANEW : HOW));
+      say(words, issue?.message ?? (visit.shared ? SHARED : visit.run ? ANEW : HOW));
       return;
     }
     const { value } = dial;
     const source = make('span', { class: 'source' });
-    const isOwn = dial.isChanged && value.label !== 'Luck';
-    if (isOwn && (dial instanceof Choice || this.isFixed)) source.textContent = 'Your value.';
-    else if (isOwn) source.textContent = 'Your value. A double click sets it back.';
+    if (dial instanceof Choice && dial.isChanged) source.textContent = 'Your value.';
+    else if (dial.isChanged && value.label !== 'Luck')
+      source.textContent = 'Your value. A double click sets it back.';
     else value.source(source);
     words.replaceChildren(value.idle() ?? value.effect, ' ', source);
   }

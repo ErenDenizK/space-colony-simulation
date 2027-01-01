@@ -6,7 +6,6 @@ import { askedOf, type Question } from '../core/colony/questions.ts';
 import { writeReport, type Report } from '../core/colony/report.ts';
 import type { ColonyState, Experiment } from '../core/colony/types.ts';
 import type { Planet } from '../core/planet/parameters.ts';
-import { CannotGoOn, OwnLife, type Kept } from '../core/own.ts';
 import { SharedLife, withWorkUnderWay, type SharedPlan } from '../core/shared.ts';
 import type { Look } from '../view/look.ts';
 import { chopImages, noiseBlock, type Patterns } from '../view/patterns.ts';
@@ -27,14 +26,8 @@ export type Request =
   /** The shared colony on a day. */
   | { kind: 'shared'; source: SharedSource; day: number };
 
-/**
- * Where the shared colony comes from: its last checkpoint, or its plan before there is one. One's own
- * comes with both, and with the last day that somebody has seen.
- */
-export type SharedSource =
-  | { file: string }
-  | { plan: SharedPlan }
-  | { own: SharedPlan; stored: string | null; readUntil: number };
+/** Where the shared colony comes from: its last checkpoint, or its plan before there is one. */
+export type SharedSource = { file: string } | { plan: SharedPlan };
 
 export type Response =
   | { kind: 'world'; world: WorldData }
@@ -43,9 +36,7 @@ export type Response =
   | { kind: 'patterns'; patterns: Patterns }
   | { kind: 'storms'; storms: StormAir }
   | { kind: 'run'; state: ColonyState; report: Report }
-  | { kind: 'shared'; state: ColonyState; report: Report; kept?: Kept | undefined }
-  /** These rules cannot go on with a colony of one's own. */
-  | { kind: 'stuck' }
+  | { kind: 'shared'; state: ColonyState; report: Report }
   | { kind: 'trial'; trial: Trial }
   | { kind: 'error'; message: string };
 
@@ -76,29 +67,18 @@ async function unpacked(file: string): Promise<string> {
 }
 
 /** The shared colony stays alive between two questions, so that a step costs milliseconds. */
-let shared: { key: string; life: SharedLife | OwnLife } | null = null;
-
-async function lifeFrom(source: SharedSource): Promise<SharedLife | OwnLife> {
-  if ('own' in source) return new OwnLife(source.own, source.stored, source.readUntil);
-  return new SharedLife('file' in source ? await unpacked(source.file) : source.plan);
-}
+let shared: { key: string; life: SharedLife } | null = null;
 
 async function liveShared({ source, day }: Request & { kind: 'shared' }): Promise<void> {
-  // What is stored of one's own colony grows with every step that is lived here.
-  const key = JSON.stringify('own' in source ? source.own : source);
-  try {
-    if (shared?.key !== key) shared = { key, life: await lifeFrom(source) };
-  } catch (error) {
-    if (!(error instanceof CannotGoOn)) throw error;
-    console.error(error);
-    scope.postMessage({ kind: 'stuck' });
-    return;
-  }
-  const { life } = shared;
-  const context = life.on(day);
+  const key = JSON.stringify(source);
+  if (shared?.key !== key)
+    shared = {
+      key,
+      life: new SharedLife('file' in source ? await unpacked(source.file) : source.plan),
+    };
+  const context = shared.life.on(day);
   const report = writeReport(context);
-  const kept = life instanceof OwnLife ? life.keep(context) : undefined;
-  scope.postMessage({ kind: 'shared', state: withWorkUnderWay(context), report, kept });
+  scope.postMessage({ kind: 'shared', state: withWorkUnderWay(context), report });
 }
 
 function tellError(error: unknown): void {
