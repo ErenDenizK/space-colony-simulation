@@ -17,7 +17,6 @@ import { NEAR_AIR, RAY } from './passes.ts';
 import { RIDING } from './riding.ts';
 import { ROCK } from './rock.ts';
 import { DECK } from './deck.ts';
-import { LOOSE } from './standing.ts';
 import { BLACKENED, CRACK_LINE, SETTLED_MAP } from './settled.ts';
 import { GROUND } from './terrain.ts';
 
@@ -138,9 +137,9 @@ vec3 goingUp(vec3 p, float flatness, bool isSoil, float built) {
  * there needs that contrast. A window has enough of its own, and would burn out to one white.
  */
 const SEEN = /* glsl */ `
-uniform vec3 uLampSeen; // light that contrast leaves as it is, how much of the rest to take back, and the share of it that a pane shows on a dull day
+uniform vec2 uLampSeen; // light that contrast leaves as it is, and how much of the rest to take back
 /** Share that is left of light from a lamp, by how strong it is in units of \`uWindowLight\`. */
-float lampSeen(float light) { return min(1.0, pow(uLampSeen.x / max(light, 1e-4), uLampSeen.y)) * uLampSeen.z; }
+float lampSeen(float light) { return min(1.0, pow(uLampSeen.x / max(light, 1e-4), uLampSeen.y)); }
 `;
 
 const LAMPS = /* glsl */ `
@@ -242,7 +241,6 @@ ${DYE}
 #if !defined(BAR) && !defined(FILM) && !defined(HOSTED)
 #define SOILED
 ${SETTLED_MAP}
-${LOOSE}
 #endif
 /**
  * The cloth of a suit in its dye. Canvas is the only thing on it that is light and a little yellow.
@@ -331,7 +329,7 @@ void main() {
   vNormal = normalize(turned * (n / max(sizes, 1e-6)));
 #ifdef SOILED
   // Their steps know the open ground. This is what wind and feet have made of it since.
-  if (isAfoot() || liesLoose(state.x)) world.y += settledLift(instanceMatrix[3].xz);
+  if (isAfoot()) world.y += settledLift(instanceMatrix[3].xz);
 #endif
   if (finish == 1 && uLayHalf > 0.0) {
     // Soil lies on the ground as it is, uphill and downhill.
@@ -1150,7 +1148,6 @@ ${GOING_UP}
 ${LAY}
 ${MOTION}
 ${SETTLED_MAP}
-${LOOSE}
 void main() {
   // Heaped soil keeps its first height here. Its shadow hardly differs.
   float wreck = wearOf(state.y).y;
@@ -1170,7 +1167,7 @@ void main() {
   float apron = apronOf(state.w);
   if (apron < 1.0) at = putOut(at, finishOf() == 1, apron);
   vec4 world = instanceMatrix * vec4(at, 1.0);
-  if (isAfoot() || liesLoose(state.x)) world.y += settledLift(instanceMatrix[3].xz);
+  if (isAfoot()) world.y += settledLift(instanceMatrix[3].xz);
   float lies = instanceMatrix[3].y;
   // A thin skirt of soil lies below the ground that wind and feet have shaped since.
   if (finishOf() == 1) world.y += layAt(world.xz, lies) - layAt(instanceMatrix[3].xz, lies) - 0.7 * (1.0 - smoothstep(0.1, 0.6, at.y));
