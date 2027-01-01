@@ -58,9 +58,6 @@ export function afarPart(
  * passed over, and one that can do more stands in for it. `grounds` work out the skin of the land themselves,
  * and `paged` read it from pages. In both, the first one leaves craters out if none is near. `twinsOf` finds
  * the two of each that also know the land from far above.
- *
- * From orbit, one that also knows the skin draws the same as one that does not. That holds only for the ground
- * itself: a page is another program, and what it makes of the same land differs by up to 63 of 255.
  */
 export function drawersOf<T>(
   part: AfarPart,
@@ -72,9 +69,8 @@ export function drawersOf<T>(
   const some = both.map((list) => list.flatMap((one) => twinsOf(one)?.some ?? []));
   if (part === 'none') return both.flatMap((list, i) => [...list, ...some[i]!]);
   // From orbit, nobody reads the skin.
-  if (part === 'some') return [...some.flat(), ...grounds];
-  const all = grounds.flatMap((one) => twinsOf(one)?.all ?? []);
-  return [...all, ...some[1]!, ...some[0]!, ...grounds];
+  const all = part === 'all' ? grounds.flatMap((one) => twinsOf(one)?.all ?? []) : [];
+  return [...all, ...some.flat(), ...grounds];
 }
 
 /**
