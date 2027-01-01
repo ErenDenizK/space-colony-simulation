@@ -55,7 +55,7 @@ export function whileAway(account: Account, { goTo, recall, close }: Ways): HTML
       make(
         'div',
         { class: 'story' },
-        opening !== '' && make('p', { class: 'since', text: opening }),
+        make('p', { class: 'since', text: opening }),
         outcome &&
           make(
             'ol',

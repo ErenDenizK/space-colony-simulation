@@ -168,7 +168,7 @@ export function dialsOf({ keys, holds }: Group, visit: Visit): Dial[] {
     };
   });
   const more = holds === 'gases' ? gases(visit, change) : holds === 'crew' ? crew(visit) : [];
-  return [...own, ...more].map((value) => new Dial(value, () => visit.shared !== null));
+  return [...own, ...more].map((value) => new Dial(value));
 }
 
 function gases(
@@ -248,12 +248,7 @@ function crew(visit: Visit): Value[] {
         (next) => visit.changeColony({ ...visit.colony, [key]: next / whole }, visit.seed),
       );
     }),
-    {
-      ...luck,
-      source: () => undefined,
-      // Nobody can have the luck of a living colony a second time, so its number says nothing.
-      isAbsent: () => visit.shared !== null,
-    },
+    { ...luck, source: () => undefined },
   ];
 }
 

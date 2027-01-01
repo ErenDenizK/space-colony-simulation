@@ -57,12 +57,6 @@ export interface SharedPlan extends Landing {
   rehearsal?: number;
   /** Days of the colony in one real day. Without it, `COLONY_DAYS_PER_DAY`. */
   daysPerDay?: number;
-  /**
-   * Everything that a colony of one's own begins with, its planet and its luck among it. It stands
-   * in place of the preset and of the luck of the date, so that no later change of a preset reaches
-   * a colony that lives already. See `own.ts`.
-   */
-  experiment?: Experiment;
 }
 
 /** A rehearsal landed 200 real days before its rules were written, so that there is a past. */
@@ -162,7 +156,6 @@ export function lastStepDay(day: number): number {
 
 /** The experiment behind a plan. The date is the luck: nobody picks a colony that turns out well. */
 export function sharedExperiment(plan: SharedPlan): Experiment {
-  if (plan.experiment) return plan.experiment;
   const seed =
     plan.rehearsal === undefined
       ? hashKey('shared', plan.begins)
