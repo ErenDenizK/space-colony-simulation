@@ -50,10 +50,11 @@ float aroundStanding(vec2 at, float lift, float foot, inout Shore shore, inout f
   float ragged = noiseAt(cutAt(at / 5.0) + vec3(0.0, uCaps.w * 8.0, 0.0), foot / 5.0).r - 0.5;
   float beats = smoothstep(-0.45, 0.6, lift / max(tall, 0.05) + 0.5 * ragged);
   float power = smoothstep(0.08, 0.9, tall);
-  float wide = (0.16 + 0.1 * min(size, 3.0) + 1.5 * tall * meets * (0.3 + 0.9 * beats)) * (1.0 + 1.2 * ragged);
+  // However high a storm is, a crest throws its foam only a few meters far before the next one takes it away.
+  float wide = (0.16 + 0.1 * min(size, 3.0) + 0.85 * min(tall, 1.4) * meets * (0.25 + 0.75 * beats)) * (1.0 + 1.2 * ragged);
   float away = max(off, 0.0);
   float share = 0.55 * exp(-away / 0.2) * smoothstep(0.0, 0.3, tall);
-  share = max(share, 1.05 * power * (0.3 + 0.7 * meets) * (0.45 + 0.55 * beats) * exp(-away / wide));
+  share = max(share, 0.9 * power * (0.3 + 0.7 * meets) * (0.45 + 0.55 * beats) * exp(-away / wide));
 
   // What is torn off drifts away behind it. So a look against the waves tells where foam comes from.
   float lee = 0.0;
