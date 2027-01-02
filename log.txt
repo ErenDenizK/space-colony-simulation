@@ -1,0 +1,5 @@
+{"name":"Mars","worldMs":4375,"runMs":526,"outcome":{"kind":"alive","day":18250,"event":3200},"structures":394}
+mars-street-old1 {"ms":68,"eye":[13682,25867,-16516],"star":0.67,"gray":[0,0,0,27468.45,0,1],"error":0,"triangles":6546289,"calls":758,"textures":14,"pages":{"kept":752,"drawn":1024}}
+mars-down-old1 {"ms":59,"eye":[13682,25867,-16516],"star":0.67,"gray":[0,0,0,27468.45,0,1],"error":0,"triangles":6595763,"calls":686,"textures":14,"pages":{"kept":1024,"drawn":1489}}
+mars-hill-old1 {"ms":76,"eye":[308,19,-8],"star":0.67,"gray":[0,0,0,27468.45,0,1],"error":0,"triangles":6754317,"calls":914,"textures":14,"pages":{"kept":1024,"drawn":2058}}
+mars-storm-old1 {"ms":54,"eye":[13682,25867,-16516],"star":0.67,"gray":[0,0,0,10997.96,0,1],"error":0,"triangles":6848540,"calls":790,"textures":14,"pages":{"kept":1024,"drawn":2544}}
