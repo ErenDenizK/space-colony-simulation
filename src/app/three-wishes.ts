@@ -125,7 +125,12 @@ export class Wishes extends Memory {
     const other = this.person(place.bond.to);
     if (!this.voice.named.has(other.id)) return null;
     const word = wordFor(other, this.person(id));
-    if (place.bond.kind === 'friend') return `a friend of ${this.voice.short(other.id)}`;
+    if (place.bond.kind === 'friend') {
+      // Whoever was a friend at that time may be none today.
+      const on = other.end ? other.end.day - 1 : this.today;
+      const isStill = tiesOf(this.state, id, on).some((tie) => tie.person === other.id);
+      return isStill ? `a friend of ${this.voice.short(other.id)}` : null;
+    }
     return place.bond.kind === 'family' && word ? `${this.voice.short(other.id)}’s ${word}` : null;
   }
 

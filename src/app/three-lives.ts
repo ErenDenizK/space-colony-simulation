@@ -70,10 +70,10 @@ export class Lives extends Wishes {
     if (refused) {
       voice.tell(`wish ${refused.event}`);
       voice.tell(`refused by ${person}`);
-      const reason = this.reasonFor(refused);
-      this.say(
-        `${voice.begin(person)} once refused ${voice.known(refused.opponent)} ${wishOf(refused)}, ${ago(this.today - refused.day)}${reason && ','}${reason}.`,
-      );
+      const isLeader = person === this.leader;
+      const name = isLeader ? voice.known(person) : voice.explain(person).name(person);
+      const who = voice.explain(refused.opponent).name(refused.opponent);
+      this.say(`${ago(this.today - refused.day)}, ${name} refused ${who} ${wishOf(refused)}.`);
     }
     const mate = this.three.find(
       (id) =>
