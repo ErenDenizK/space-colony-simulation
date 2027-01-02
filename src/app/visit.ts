@@ -1492,8 +1492,8 @@ export class Visit {
       if (value) address.searchParams.set(name, value);
       else address.searchParams.delete(name);
     };
-    // Whoever has asked for a colony of their own, and has none, looks at the worlds.
-    if (address.searchParams.get('shared') === OWN) set('shared', null);
+    // Whoever has left a living colony, or has none of their own, looks at the worlds.
+    set('shared', null);
     set('planet', this.base.id.replace('random-', 'r'));
     // Until the colony that somebody asked for has landed, the address says it best. A page that is loaded anew
     // during the opening would otherwise begin with an empty planet and other luck.
@@ -1751,6 +1751,7 @@ export class Visit {
   /** Goes from a living colony back to the worlds. It lives on without anybody who looks. */
   leaveLiving(): void {
     if (!this.shared) return;
+    const isOwn = this.shared.ownPlan !== null;
     this.stopRunning();
     this.shared = null;
     this.forget();
@@ -1759,7 +1760,9 @@ export class Visit {
     this.base = planetNamed(this.base.id) ?? this.base;
     this.seed = 1 + Math.floor(Math.random() * 1000);
     // Whoever settles here next is another colony, and the old one may still live.
-    this.colony = { ...this.colony, name: defaultColony(this.planet, this.seed).name };
+    const usual = defaultColony(this.base, this.seed);
+    // What others chose for the colony of everybody is not the choice of this visitor.
+    this.colony = isOwn ? { ...this.colony, name: usual.name } : usual;
     this.face.showPlanet(INVITATION);
     this.rememberInAddress();
     this.face.showActions();

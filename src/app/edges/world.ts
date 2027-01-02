@@ -171,9 +171,13 @@ export class World {
         make('div', { class: 'tabs' }, ...this.shelves.map((shelf) => shelf.key)),
         this.list,
         this.words,
-        this.deeds,
-        this.ownDeeds,
-        make('div', { class: 'deeds share' }, this.linkKey),
+        make(
+          'div',
+          { class: 'foot' },
+          this.deeds,
+          this.ownDeeds,
+          make('div', { class: 'deeds' }, this.linkKey),
+        ),
       ),
     );
     this.list.addEventListener('pointerover', ({ target }) => this.point(target));
