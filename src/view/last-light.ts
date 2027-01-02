@@ -15,7 +15,7 @@ export interface Watcher {
 
 /** Looks to both sides of the heading, in radians, and how far along each, in meters. */
 const ASIDE = [-0.48, -0.32, -0.16, 0, 0.16, 0.32, 0.48] as const;
-const AHEAD = { from: 60, to: 9000, grows: 1.5 } as const;
+const AHEAD = { from: 90, to: 9000, grows: 1.5 } as const;
 /** How far below the horizon the picture ends, as a slope. */
 const LOWEST = 0.3;
 /** How far toward the star something may stand in its way, in meters. */

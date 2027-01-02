@@ -29,6 +29,11 @@ const DUST = { from: 0.15, to: 0.55 } as const;
 /** Light that the sky alone gives, as a share of the light at noon, between which a world has a dusk. */
 const DUSK = { none: 1e-5, whole: 1e-3 } as const;
 /**
+ * A closed deck of clouds hides the glow of a star that has set, so under it the star stands so many degrees up.
+ * That is a day of slate, with lamps lit (see `lid.ts`). The cover of the sky says how far that holds.
+ */
+const DECK = { from: 0.6, closed: 0.82, height: 10 } as const;
+/**
  * Lux on level ground at noon between which a day is faint. Far from a star or under thick smog, noon itself is
  * as dim as an evening elsewhere, and lamps stand out at any hour. So the star may stand as high as any.
  */
@@ -40,7 +45,7 @@ const HIGHEST = 19;
  * Without air, nothing but the star lights the land, so what is in view still gets this share of its full light
  * on average. The eye closes for a star that is up, and below this the land is black.
  */
-const LAST_LIGHT = 0.1;
+const LAST_LIGHT = 0.14;
 /** In dust, the star goes down to the ridge: so far above it, and not higher than this, all in degrees. */
 const ON_RIDGE = { above: 1, highest: 9 } as const;
 
@@ -97,7 +102,11 @@ export function openingClock(place: Place): number | null {
     const ridge = horizonFrom(watcher, [x, y, z], towardAt(dusty));
     dusty = clamp(ridge + sineOf(ON_RIDGE.above), dusty, sineOf(ON_RIDGE.highest));
   }
-  const byAir = lerp(airless, lerp(sineOf(OPENS.clean), dusty, dust), dusk);
+  // A town that floats has its clouds below it.
+  const cover = look.floatHeight > 0 ? 0 : look.cloud.coverage;
+  const closed = smoothstep(DECK.from, DECK.closed, cover);
+  const open = lerp(airless, lerp(sineOf(OPENS.clean), dusty, dust), dusk);
+  const byAir = lerp(open, Math.max(open, sineOf(DECK.height)), closed);
   const noonLux = Math.max(1, luxOf(look, air, noon, 0, 1));
   const faint = smoothstep(Math.log(FAINT.from), Math.log(FAINT.whole), Math.log(noonLux));
   return clockAt(Math.min(noon, lerp(byAir, sineOf(HIGHEST), faint)));

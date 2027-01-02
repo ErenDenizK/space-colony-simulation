@@ -43,6 +43,12 @@ describe('the hour at which a world opens', () => {
     expect(titan.degrees).toBeGreaterThan(mars.degrees + 5);
   });
 
+  it('has a higher star under a closed deck of clouds than in clean air', () => {
+    // Half of the sky of Maren is clouds, and more than three quarters of that of the other one.
+    expect(opens(preset('maren'))!.degrees).toBeLessThan(0);
+    expect(opens(generatePlanet(99248))!.degrees).toBeGreaterThan(5);
+  });
+
   it('moves in small steps with the dust', () => {
     // The first grains make a sky out of nothing, so they count by their share, and later ones by themselves.
     const depths = [0.0015, 0.0022, 0.0033, 0.005, 0.0075, 0.011, 0.016, 0.024, 0.035];

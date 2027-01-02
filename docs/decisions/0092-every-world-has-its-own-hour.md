@@ -16,7 +16,8 @@ One number set the star 6 degrees below the horizon of every world, and it staye
 |---|---|---|
 | Clean air | 5 degrees below the horizon | The sky glows on, and clouds burn from below |
 | Dust or smog | 3 degrees up, or just on the ridge, if that is higher | Dust glows most around a star that is still there |
-| No air | Where the land in view still gets a tenth of its full light | Nothing glows after it, so the last light has to lie on the land. Hills and slopes decide, and not a fixed height (`last-light.ts`) |
+| A closed deck of clouds | Up to 10 degrees up | The deck hides the glow of a star that has set. Under a higher one it is slate, and lamps are lit |
+| No air | Where the land in view still gets a seventh of its full light | Nothing glows after it, so the last light has to lie on the land. Hills and slopes decide, and not a fixed height (`last-light.ts`) |
 | No air, and a giant in the picture that covers the star | Behind the giant | A ring of fire over lit windows |
 | A noon as faint as an evening elsewhere, far from a star or under smog | Up to 19 degrees up | Lower, the ground would be black, and lamps stand out at any hour |
 
