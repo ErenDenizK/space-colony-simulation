@@ -18,8 +18,6 @@ const JOINS = 3;
 const LETS_GO = 1.5;
 /** Nobody sets out for a door where they would wait longer than this, in seconds. */
 const MAY_WAIT = 6;
-/** Whoever comes down a ramp is out of the way so far after it, in meters. */
-const PAST_RAMP = 1.5;
 
 /** A place in the line before a door. */
 export interface InLine {
@@ -32,20 +30,10 @@ export interface InLine {
 /** The times of a walk, and the seconds since it began. */
 type Timed = TripTimes & { walk: Walk; t: number };
 
-function timed(walk: Walk, seconds: number): Timed {
-  const times = timesOf(walk.trip);
-  // No door shuts behind whoever comes out of a hold, and there is no room on the way to pass them.
-  const out = walk.from.isHold ? times.out + secondsWithin(walk, walk.trip.outMeters) : times.out;
-  return { ...times, out, ...{ walk, t: seconds - walk.began } };
-}
-const secondsWithin = ({ trip }: Walk, meters: number): number => (meters + PAST_RAMP) / trip.speed;
-
-/** Whether somebody is on the ramp or in the hold on their way in. */
-const isOnRamp = ({ walk, t, there }: Timed, { key, isHold }: Place): boolean =>
-  !!isHold &&
-  walk.to.key === key &&
-  t < there &&
-  there - t < secondsWithin(walk, walk.trip.inMeters);
+const timed = (walk: Walk, seconds: number): Timed => ({
+  ...timesOf(walk.trip),
+  ...{ walk, t: seconds - walk.began },
+});
 
 /** Whether somebody comes out of a door just now. */
 const comesOut = ({ walk, t, out }: Timed, { key }: Place): boolean =>
@@ -129,7 +117,6 @@ export class Doorways {
     const reaches = Math.max(0, trip.outMeters / trip.speed - LETS_GO);
     const isFree = others.every((one) => {
       if (comesOut(one, from) || gathers(one, from, reaches)) return false;
-      if (isOnRamp(one, from)) return false;
       // Whoever comes to this door goes first.
       return !goesIn(one, from) || takes < one.there - one.t - LETS_OUT / one.walk.trip.speed;
     });

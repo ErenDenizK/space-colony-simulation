@@ -50,8 +50,7 @@ export function deriveSeasons(parameters: PlanetParameters, inputs: SeasonInputs
   const lean = parameters.axialTiltDegrees;
   // More than 90 degrees means that the planet spins backward. Its seasons are those of the rest.
   const tilt = parameters.tidallyLocked ? 0 : (lean > 90 ? 180 - lean : lean) * DEGREES;
-  // Each half of a planet has the same year, half a year apart, and settlers land in their own spring.
-  const latitude = Math.min(Math.abs(parameters.siteAngleDegrees), 89) * DEGREES;
+  const latitude = Math.min(parameters.siteAngleDegrees, 89) * DEGREES;
 
   // The settlement leans away from the star most at midwinter.
   const declinationOf = (mean: number): number =>

@@ -1,7 +1,6 @@
 /** What the page may ask of the machine that it runs on. */
 
 import { QUALITIES, type Quality } from '../view/stage.ts';
-import { WEARS_LAND } from '../view/world.ts';
 import { isHeld } from './fingers.ts';
 
 /** Shortest side of a screen, in points, below which it is that of a phone. */
@@ -28,9 +27,3 @@ export function chooseQuality(options: URLSearchParams, isSparing = false): Qual
  */
 export const wantsWhole = (options: URLSearchParams): boolean =>
   options.get('pace') === 'no' || options.has('scale');
-
-/** Whether the land away from a town is drawn as water and slides have worn it: `?worn=1`, or `?worn=0`. */
-export function wearsLand(options: URLSearchParams): boolean {
-  const asked = options.get('worn');
-  return asked === null ? WEARS_LAND : asked !== '0';
-}

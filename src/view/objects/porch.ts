@@ -20,7 +20,6 @@ const CLOTH: Rgb = [0.4, 0.3, 0.17];
 /** Lengths of cloth beside each other that hang or lie as one, as shares of its width. */
 const SEAMS = [0.34, 0.67] as const;
 
-/** The porch, which goes up with its poles first and its cloth last. */
 export function porch(): RaisedModel {
   return raisedAlone((raising, isFine) => {
     const { width, depth, height, front } = PORCH;

@@ -1412,7 +1412,7 @@ export class Town {
       reach = Math.max(reach, Math.abs(p.x) + 40, Math.abs(p.z) + 40);
     }
     reach = Math.min(reach, 900);
-    this.own.uPoolArea.set(0, 0, reach, this.own.uPoolArea.w);
+    this.own.uPoolArea.set(0, 0, reach, 0);
     this.poolMesh?.geometry.dispose();
     this.poolMesh?.removeFromParent();
     const geometry = new InstancedBufferGeometry();
@@ -1449,11 +1449,6 @@ export class Town {
     this.tools.renderer.clear(true, false, false);
     this.tools.renderer.render(this.poolScene, FLAT);
     this.poolsDrawn = true;
-  }
-
-  /** How far the light of lamps on the ground comes from their side, from 0 to 1. See `lampSide` in `air.ts`. */
-  set lampsLean(share: number) {
-    this.own.uPoolArea.w = share;
   }
 
   /** Whether the finest map of the star reaches toward the eye. Without it, it lies as it did before. */

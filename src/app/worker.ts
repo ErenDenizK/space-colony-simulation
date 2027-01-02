@@ -5,7 +5,6 @@ import { continueColony, runColony, runColonyUntil } from '../core/colony/engine
 import { askedOf, type Question } from '../core/colony/questions.ts';
 import { writeReport, type Report } from '../core/colony/report.ts';
 import type { ColonyContext, ColonyState, Experiment } from '../core/colony/types.ts';
-import { placesFor, type Prospect } from '../core/land/prospects.ts';
 import type { Planet } from '../core/planet/parameters.ts';
 import { CannotGoOn, OwnLife, type Kept } from '../core/own.ts';
 import { lastStepDay, SharedLife, withWorkUnderWay, type SharedPlan } from '../core/shared.ts';
@@ -16,10 +15,7 @@ import { buildWorld, type WorldData, type WorldStep } from '../view/world.ts';
 import { packed, unpacked } from './packed.ts';
 
 export type Request =
-  /** `isWild` leaves the ground as it is, for a place at which nobody has built. */
-  | { kind: 'world'; planet: Planet; segments: number; wears: boolean; isWild: boolean }
-  /** The places that the program proposes on a planet, and what living there means. */
-  | { kind: 'places'; planet: Planet }
+  | { kind: 'world'; planet: Planet; segments: number }
   /** The patterns that all worlds share. */
   | { kind: 'patterns' }
   /** The air of a planet in storms. */
@@ -52,7 +48,6 @@ export type Response =
   /** What the worker does now. The answer itself is still to come. */
   | { kind: 'step'; step: WorldStep }
   | { kind: 'patterns'; patterns: Patterns }
-  | { kind: 'places'; places: Prospect[] }
   | { kind: 'storms'; storms: StormAir }
   | { kind: 'run'; state: ColonyState; report: Report }
   | { kind: 'shared'; state: ColonyState; report: Report; kept?: Packed | undefined }
@@ -157,8 +152,6 @@ scope.onmessage = ({ data }) => {
   try {
     if (data.kind === 'world') {
       const world = buildWorld(data.planet, data.segments, {
-        wears: data.wears,
-        isWild: data.isWild,
         tell: (step) => scope.postMessage({ kind: 'step', step }),
       });
       const { positions, normals, ground, cover, sea, holes, indices } = world.mesh;
@@ -168,9 +161,6 @@ scope.onmessage = ({ data }) => {
         ...(world.mesh.rivers ? [world.mesh.rivers.buffer] : []),
         ...(world.mesh.farIndices ? [world.mesh.farIndices.buffer] : []),
         ...(land ? [land.reached.buffer, land.holding.buffer] : []),
-        ...(world.worn
-          ? [world.worn.values, ...world.worn.lifts.flat()].map(({ buffer }) => buffer)
-          : []),
         ...(world.clouds ? [world.clouds.ranks.normals.buffer, world.clouds.even.buffer] : []),
         ...(world.lay ? [world.lay.values.buffer] : []),
         ...(world.layHalves ? [world.layHalves.buffer] : []),
@@ -181,9 +171,7 @@ scope.onmessage = ({ data }) => {
         patterns.noise.buffer,
         ...patterns.chop.map((one) => one.data.buffer),
       ]);
-    } else if (data.kind === 'places')
-      scope.postMessage({ kind: 'places', places: placesFor(data.planet) });
-    else if (data.kind === 'storms')
+    } else if (data.kind === 'storms')
       scope.postMessage({ kind: 'storms', storms: buildStormAir(data.look) });
     else if (data.kind === 'lucks') tryLucks(data);
     else if (data.kind === 'shared') void liveShared(data).catch(tellError);

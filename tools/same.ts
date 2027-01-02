@@ -15,7 +15,7 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { runColony } from '../src/core/colony/engine.ts';
-import type { ColonyParameters, ColonyState } from '../src/core/colony/types.ts';
+import type { ColonyParameters } from '../src/core/colony/types.ts';
 import { createExperiment } from '../src/core/experiment.ts';
 import { PRESETS, findPreset } from '../src/core/planet/presets.ts';
 
@@ -107,10 +107,8 @@ else {
         ...core.createExperiment(core.findPreset(job.world), job.seed, crew, job.years),
         ...(job.isGradual ? { founding: 'gradual' } : {}),
       });
-    // Rules before 20 do not read who lands, and later ones would send families where no ship flies.
-    const [was, state] = [before, { runColony, createExperiment, findPreset }].map(
-      (core) => live(core, { party: 'crew' }).state,
-    ) as [ColonyState, ColonyState];
+    const was = live(before, {}).state;
+    const { state } = live({ runColony, createExperiment, findPreset }, { party: 'crew' });
     parentPort!.postMessage({
       ...job,
       at: difference(was, state, 'state'),

@@ -76,6 +76,9 @@ import type { ModelMaterials } from './copies.ts';
 import {
   adaptedBy,
   adaptedToLowStar,
+  blueHeart,
+  closedForHeart,
+  HEART_SHOWN,
   lightOnWalls,
   openedFor,
   openSeaShare,
@@ -110,8 +113,6 @@ import { shoreIceOf, standsOnShore, type ShoreIce } from './open-sea.ts';
 import { rememberUnpacking } from './unpacking.ts';
 import { showUnseen, unseenUniforms } from './unseen.ts';
 import { CLOUD_SHADE_FRAGMENT } from './shaders/cloud-shade.ts';
-import { WORN_MAP_FRAGMENT } from './shaders/worn-land.ts';
-import { WornMap } from './worn-map.ts';
 import { lotsOf } from './shaders/cut.ts';
 import { LAND_FRAGMENT } from './shaders/land.ts';
 import { PAGE_VERTEX } from './shaders/pages.ts';
@@ -122,8 +123,6 @@ import { askForPlainest, decodeWith, onArrival } from './objects/library.ts';
 import { MOTIONS } from './objects/motions.ts';
 import { MAX_LAMPS, type ObjectModel } from './objects/model.ts';
 import { Town, NO_ROOM } from './town.ts';
-import { bareShare, blackDay, NO_BLACK_DAY, sidedNight, type BlackSky } from './black-sky.ts';
-import { BlackSkyDrawn } from './black-sky-drawn.ts';
 import {
   OBJECT_DEPTH_VERTEX,
   OBJECT_FRAGMENT,
@@ -176,7 +175,6 @@ import {
 import { landCorners } from './land-corners.ts';
 import { chopImages, NOISE_SIDE, noiseBlock, type ChopImage } from './patterns.ts';
 import { sendOnlyNew } from './only-new.ts';
-import { PlaceMarks } from './place-marks.ts';
 import { Programs } from './programs.ts';
 import { NOT_THINNED, sunk, sunkClouds, thinningAt, type Thinning } from './rim.ts';
 import { SWELL_WAVES } from './sea.ts';
@@ -212,7 +210,7 @@ import { bowAngles, bowBlur, deepAt, thinsAt, throughPart, throughWater } from '
 import { FAR_CUT, SURF_STEP, surfWidening } from './shore-mesh.ts';
 import { sandOf } from './sea-bed.ts';
 import { groundTable, TABLE_SIZE } from './ground-table.ts';
-import { directionFromSite, type SiteFrame, type Vector } from './terrain.ts';
+import { directionFromSite, type Vector } from './terrain.ts';
 import { MAX_VENTS, ventNumbers } from './vents.ts';
 import { afarPart, afarShare, drawersOf, type AfarPart } from './afar.ts';
 import { FINE_SEGMENTS, type WorldData } from './world.ts';
@@ -395,8 +393,6 @@ export interface Company {
   giant: { light: number; direction: Vector3 } | null;
   /** How the sky of fixed stars has turned. */
   turn: Matrix4;
-  /** The way that the plane of the orbits faces, in which the dust of the system lies too. */
-  plane: Vector3;
 }
 
 /** Two towns in one picture: the second one begins at this share of its width. */
@@ -430,6 +426,8 @@ const STORM_DIMMING = 0.42;
  */
 const RAIN_DIMMING = 0.34;
 const RAIN_CONTRAST = 0.2;
+/** Haze without grains. */
+const NOT_BENT: Rgb = [0, 0, 0];
 /** Share of the light of a usual cloud that the far deeper one of a storm lets through (estimate). */
 const STORM_LETS = 0.36;
 /** Lightning that the picture can hold at once. As `FLASHES` in the pass that draws the air. */
@@ -450,8 +448,6 @@ const FOCAL_LENGTH = 0.037;
 const NIGHT_BLUE: Rgb = [0.27, 0.48, 1.05];
 /** Strength of a lamp over a door or in a store, next to one in a room that has a window. */
 const PASSAGE_LAMP = 0.1;
-/** Brightness of the finer stars against those of today, because most of them are faint. Chosen by eye. */
-const FINER_STARS = 1.5;
 /** Contrast that the picture has at dusk in clear air, where lamps look as they should. */
 const CLEAR_CONTRAST = 1.32;
 /** Steam above molten rock, lit from below. */
@@ -823,9 +819,6 @@ export class Stage {
   private readonly weatherMap: WeatherMap;
   /** How clouds shade the ground of each town. */
   private readonly shades = new Map<Town, CloudShade>();
-  /** How the land away from the town has been worn, and where its hills shade it. */
-  private readonly worn = new WornMap();
-  private readonly wornMaterial: RawShaderMaterial;
   /** The map of the land around the settlement. */
   private layTexture: Texture | null = null;
   private readonly barScene = new Scene();
@@ -876,15 +869,9 @@ export class Stage {
   private readonly stars: Points;
   /** The disc of the galaxy, behind the stars. */
   private readonly galaxy: Mesh;
-  /** What takes the place of both where somebody asks for a black sky. */
-  private blackDrawn: BlackSkyDrawn | null = null;
-  private blackNow = NO_BLACK_DAY;
-  private way: BlackSky | null = null;
-  private bare = 0;
   private readonly bodies: Bodies;
   /** The settled world from far away. */
   private readonly point: Bodies;
-  private readonly placeMarks: PlaceMarks;
   /** Orbits, and the light and the shadows between the planets. */
   readonly causes: Causes;
   /** Spray above the surf. */
@@ -1003,7 +990,6 @@ export class Stage {
       this.weatherMap.forget();
       this.mirroredSky.forget();
       for (const shade of this.shades.values()) shade.forget();
-      this.worn.forget();
       MOTIONS.forget();
       this.pages?.forget();
       this.programs.forget();
@@ -1031,6 +1017,8 @@ export class Stage {
       uHaze: value(new Vector3()),
       uHazeAlbedo: value(new Vector3()),
       uHazeForward: value(new Vector3()),
+      uHazeBent: value(new Vector4()),
+      uHeartLimit: value(1),
       uStarDirection: value(this.starDirection),
       uStarLight: value(new Vector3()),
       uNight: value(new Vector3()),
@@ -1145,8 +1133,6 @@ export class Stage {
       uAfloat: value(ASHORE),
       uDecks: value(NO_DECKS),
       uLayHalf: value(0),
-      uWorn: value<Texture | null>(null),
-      uWornHalf: value(new Vector4()),
       uBedMap: value<Texture | null>(null),
       uBed: value(new Vector4()),
       uBedSand: value(new Vector4(0.08, 0.2, 0, 1)),
@@ -1263,8 +1249,7 @@ export class Stage {
       this.rimSpray,
     );
     this.shadowScene.add(this.terrainDepth, this.depths);
-    this.placeMarks = new PlaceMarks(this.shared);
-    this.barScene.add(this.lines, this.point.mesh, this.placeMarks.points);
+    this.barScene.add(this.lines, this.point.mesh);
     this.depthSample = this.objectDepth({ value: new Vector3(1, 1, 1) }, { value: new Vector4() });
     const [part, whole] = [true, false].map((hosted) =>
       this.objectMaterials({ hosted, width: 1, height: 1, depth: 1 }),
@@ -1288,7 +1273,6 @@ export class Stage {
     this.airMaterial = this.createAirMaterial();
     this.deckMaterial = this.createAirMaterial({ CLOUD_DECK: 1 });
     this.shadeMaterial = this.pass(CLOUD_SHADE_FRAGMENT, {});
-    this.wornMaterial = this.pass(WORN_MAP_FRAGMENT, this.worn.own);
     this.composeMaterial = this.pass(COMPOSE_FRAGMENT, {
       uScene: value<Texture | null>(null),
       uAway: value(0),
@@ -1500,7 +1484,6 @@ export class Stage {
   /** Shows another planet. `isSurveyed` tells whether people build their town on it by a plan. */
   setWorld(world: WorldData, isSurveyed = false): void {
     this.world = world;
-    this.bare = bareShare(world.look);
     this.moltenShows = isSurveyed ? MOLTEN_SHOWS.surveyed : MOLTEN_SHOWS.usual;
     // Of all volcanoes, the nearest one lights the sea.
     const near = world.vents.reduce<WorldData['vents'][number] | null>(
@@ -1592,7 +1575,7 @@ export class Stage {
     set('uGrain', new Vector3(look.grain.streaks, look.grain.pits, look.grain.nets));
     set('uBelts', new Vector2(look.belts.count, look.belts.contrast));
     const craters = new Craters(look);
-    craters.settle(frame.up, !world.isWild);
+    craters.settle(frame.up);
     this.craters = craters;
     this.nearFits = '';
     this.shoreIce = world.sea ? shoreIceOf(world.mesh.patches) : 'none';
@@ -1600,7 +1583,7 @@ export class Stage {
     this.fitGround(world);
     const { shares, filled, seed, flatter } = craters.numbers;
     set('uCraters', new Vector4(...shares, filled));
-    set('uCraterSeed', new Vector3(...seed, world.isWild ? -flatter : flatter));
+    set('uCraterSeed', new Vector3(...seed, flatter));
     const young = craters.withRays();
     set(
       'uRays',
@@ -1614,7 +1597,6 @@ export class Stage {
     this.layTexture = layTexture(world);
     set('uLay', this.layTexture);
     set('uLayHalf', world.lay?.half ?? 0);
-    this.worn.setLand(world.worn);
     (this.shared.uBedMap!.value as Texture | null)?.dispose();
     set('uBedMap', bedTexture(world.bed));
     const { bed } = world;
@@ -1947,7 +1929,7 @@ export class Stage {
       spray: tinySquares({ place: 4, chance: 4 }),
       floor: this.town.floor.tinyUses(),
       screen: tinyLike(wholeScreen()),
-      sky: this.skies.map((thing) => ({
+      sky: [this.stars, this.galaxy, this.bodies.mesh, this.causes.mesh].map((thing) => ({
         thing,
         corners: tinyLike(thing.geometry),
       })),
@@ -2022,7 +2004,6 @@ export class Stage {
       alone(this.composeMaterial, screen, composed),
       ...[...shared.sky, ...shared.light],
       ...(sea ? [alone(this.mirroredSky.material, screen, laid)] : []),
-      ...(world.worn ? [alone(this.wornMaterial, screen, laid)] : []),
       // The pages wait until all of these are done, and the ground does without them until then.
       ...(pages && pageMap ? [alone(pages.materialFor(pageMap), tiny.land, tiny.page)] : []),
       ...shared.floor,
@@ -2185,7 +2166,7 @@ export class Stage {
   }
 
   /** What every picture needs, and what the maps of a town are drawn with. */
-  private firstPrograms({ look, sea, clouds, worn }: WorldData): Material[] {
+  private firstPrograms({ look, sea, clouds }: WorldData): Material[] {
     const { materials: own, town, shores } = this;
     const dry = [own.terrain, own.smooth];
     return [
@@ -2195,10 +2176,11 @@ export class Stage {
       look.cloudWorld ? this.deckMaterial : this.airMaterial,
       ...(clouds ? this.weatherMap.materials : []),
       ...[this.shadeMaterial, this.composeMaterial, this.downMaterial, this.upMaterial],
-      ...(worn ? [this.wornMaterial] : []),
       ...[this.lensMaterial, this.developMaterial, this.finishMaterial, this.gatherMaterial],
       this.sharpenMaterial,
-      ...this.skies.map((one) => one.material as Material),
+      ...[this.stars, this.galaxy, this.bodies.mesh, this.causes.mesh].map(
+        (one) => one.material as Material,
+      ),
       ...(sea ? [this.mirroredSky.material] : []),
       ...[own.terrainDepth, this.depthSample, own.pools],
       ...town.programs,
@@ -2325,11 +2307,6 @@ export class Stage {
     if (!this.world) return;
     this.fitGround(this.world);
     this.layPages(this.world);
-  }
-
-  /** Puts small lights on the globe, given as directions from the middle of the planet. */
-  setMarks(places: readonly Vector[], frame: SiteFrame): void {
-    this.placeMarks.show(places, frame);
   }
 
   /** How many pages of the land are kept, and how many have been drawn so far. Null without any. */
@@ -3025,47 +3002,6 @@ export class Stage {
   private grayDays = true;
   /** How much brighter than in a night lamps are drawn now, see `brighterOn`. */
   private brighter = 1;
-  /** How one looks at the day of a world without air, see `black-sky.ts`. Null is the picture of today. */
-  get blackSky(): BlackSky | null {
-    return this.way;
-  }
-
-  set blackSky(way: BlackSky | null) {
-    if (way === this.way) return;
-    this.way = way;
-    this.isLidKnown = false;
-    if (way) this.drawBlackSky();
-  }
-
-  /**
-   * Whether lamps light the ground from their side by night, so that each ridge and print near the eye has a
-   * bright flank and a dark one. Without it, a pool of light lies on the ground like paint, as today.
-   */
-  get hasNearNight(): boolean {
-    return this.nearNight;
-  }
-
-  set hasNearNight(has: boolean) {
-    this.nearNight = has;
-    if (has) this.drawBlackSky();
-  }
-
-  private nearNight = false;
-
-  /** Nobody pays for that sky before somebody asks. Ask before the first world, and its programs are made ahead. */
-  private drawBlackSky(): void {
-    if (this.blackDrawn) return;
-    this.blackDrawn = new BlackSkyDrawn(this.shared);
-    this.blackDrawn.appear(false);
-    this.scene.add(...this.blackDrawn.meshes);
-  }
-
-  /** Everything that lies behind the land and the air. */
-  private get skies(): (Mesh | Points)[] {
-    const { stars, galaxy, bodies, causes, blackDrawn } = this;
-    return [stars, galaxy, bodies.mesh, causes.mesh, ...(blackDrawn?.meshes ?? [])];
-  }
-
   /** See `Town.hasNearShadows`. To compare pictures and their cost. */
   set hasNearShadows(has: boolean) {
     for (const town of this.towns) town.hasNearShadows = has;
@@ -3098,12 +3034,6 @@ export class Stage {
     this.isLidKnown = true;
     const { look, clouds, surface } = this.world;
     this.lid = NO_LID;
-    // No sky looks in at a window there, so a room that the star does not reach is dark at noon.
-    const burns = blackDay(this.way, this.bare, 1).burns;
-    if (burns > 0.5 && look.star) {
-      this.lid = { ...NO_LID, lamps: burns };
-      return;
-    }
     if (!this.hasGrayDays) return;
     if (!look.star) {
       this.lid = { ...NO_LID, lux: 0, lamps: lampsByDay(0, 0, false) };
@@ -3577,7 +3507,18 @@ export class Stage {
     const gloomy = lerp(1, LID.eye.settles * (1 - guards), deep);
     // Smog is a lid as well, and one that never opens.
     const smoggy = lerp(1, LID.smog.settles, this.smogLid);
-    const near = (key * dimmed * gloomy * smoggy * Math.PI) / (white * total);
+    // Only whoever looks toward a blue heart sees it, and everybody else has the evening as it always was.
+    const heart = star ? blueHeart(look, airs, sine, star.color) : { opens: 0, closes: 0 };
+    const sees = (1 - Math.max(closes, stands)) * (1 - height) * (1 - hides * (1 - aboveClouds));
+    const closed = closedForHeart(
+      heart.closes * sees,
+      this.starDirection.dot(new Vector3(...facing)),
+    );
+    (this.shared.uHazeBent!.value as Vector4).set(
+      ...(look.haze.bent?.forward ?? NOT_BENT),
+      heart.opens * sees,
+    );
+    const near = (key * dimmed * gloomy * smoggy * closed * Math.PI) / (white * total);
     // From orbit the lit side is in view, so the eye settles for it. Above the night there is none,
     // and the eye stays as wide as it is on the ground there.
     const orbit = star
@@ -3597,12 +3538,10 @@ export class Stage {
       (1 - this.daylight) *
       smoothstep(50, 450, altitude) *
       (1 - smoothstep(0.55, 0.95, height));
-    const black = blackDay(this.way, this.bare * (1 - toDay), this.daylight);
-    this.blackNow = black;
     const exposure =
       Math.exp(lerp(Math.log(near), Math.log(orbit), toDay)) *
       Math.exp(-2.6 * veil - 0.9 * smogged) *
-      2 ** (this.stops + black.stops);
+      2 ** this.stops;
     this.exposureNow = exposure;
     const develop = this.developMaterial.uniforms;
     const dusk = 0.8 * (1 - lowStar) * this.daylight;
@@ -3613,7 +3552,7 @@ export class Stage {
     );
     // Smog has lent its contrast already.
     const flat = closes * RAIN_CONTRAST * (1 - Math.min(1, smog));
-    const contrast = given + 2.7 * veil + flat * (1 - height) + black.contrast;
+    const contrast = given + 2.7 * veil + flat * (1 - height);
     const lowers = dusk * (1 - toDay);
     (develop.uContrast!.value as Vector2).set(contrast, lowers);
     // Contrast draws color out as well, except where a low star or smog has already given it enough.
@@ -3624,8 +3563,9 @@ export class Stage {
     // What the eye has adapted to stays; what is brighter or darker moves away from it. Before a low
     // star it closes further than it adapts, so that all of the land sinks below the lights in it.
     const adaptedTo = lerp(0.05, wide * lerp(1, lowStar, 0.4), this.daylight);
-    develop.uPivot!.value = lerp(adaptedTo * 0.62, ORBIT_PIVOT, toDay) * (1 - 1.1 * veil);
+    develop.uPivot!.value = lerp(adaptedTo * 0.62 * closed, ORBIT_PIVOT, toDay) * (1 - 1.1 * veil);
     this.shared.uExposure!.value = exposure;
+    this.shared.uHeartLimit!.value = HEART_SHOWN / exposure;
     this.sideTheSky(airs, sine, height, town);
     // Drops between a lamp and the eye turn a part of its light aside, by a little and often. The
     // thicker the air, the wider and the softer the light around everything bright.
@@ -3679,8 +3619,8 @@ export class Stage {
           (1 - this.daylight) * (1 - this.dazzled),
         );
     (this.shared.uNight!.value as Vector3).copy(vector(nightly, glow * gain));
-    this.shareNight(Math.PI * level * gain, height);
-    const lampLight = 0.0073 * Math.pow(open, 0.9) * lerp(1, 1.5, height) * black.lamps;
+    this.shareNight(Math.PI * level * gain);
+    const lampLight = 0.0073 * Math.pow(open, 0.9) * lerp(1, 1.5, height);
     // The eye settles for walls and slopes as well. This is what level ground gets, as the picture draws it.
     const { sky } = lightAtSite(look, this.world!.air, look.floatHeight, sine);
     const lets = letsBy(this.lid.deep);
@@ -3724,39 +3664,10 @@ export class Stage {
     // sky at dawn, and by day none of them is left.
     (this.stars.material as RawShaderMaterial).uniforms.uStars!.value =
       (7 / exposure) * Math.min(1.15, (2 * dark) / total);
-    this.blacken(exposure);
-  }
-
-  /** Tells the black sky how bright it is, and how much of its light lit ground sends on into the shade. */
-  private blacken(exposure: number): void {
-    const { shared, blackNow: black, blackDrawn } = this;
-    const { look } = this.world!;
-    const shows = blackDrawn !== null && (this.way !== null || this.nearNight);
-    this.stars.visible = this.galaxy.visible = !shows;
-    blackDrawn?.appear(shows);
-    if (!shows) return;
-    const night = shared.uNight!.value as Vector3;
-    // Where no way rules, stars and band are as bright as those of today would be.
-    const usual = 1 - black.rules;
-    const band = (night.x + night.y + night.z) * 0.36 * usual + black.band / exposure;
-    const stars = (this.stars.material as RawShaderMaterial).uniforms.uStars!;
-    stars.value = FINER_STARS * (stars.value as number) * usual + black.stars / exposure;
-    const light = shared.uStarLight!.value as Vector3;
-    light.multiply(vector(adaptedBy(WARM, black.cools)));
-    blackDrawn.show({
-      band,
-      star: look.star && {
-        radius: Math.tan(look.star.angularRadius),
-        light: light.toArray() as [number, number, number],
-        crown: black.crown,
-        pole: this.company?.plane ?? null,
-      },
-    });
-    if (look.star) (shared.uNightFrom!.value as Vector4).x = black.thrown;
   }
 
   /** Shares out the light that level ground gets by night: to what throws shadows, and to all the sky. */
-  private shareNight(level: number, height: number): void {
+  private shareNight(level: number): void {
     const { shared, nightLamp: lamp } = this;
     (shared.uNightFrom!.value as Vector4).set(
       this.world!.look.star ? 0 : 2,
@@ -3766,10 +3677,7 @@ export class Stage {
     );
     if (!lamp) return;
     const beam = shared.uNightBeam!.value as Vector4;
-    // Near the ground, what comes from one side tells its shape, and what comes from everywhere hides it.
-    const near = sidedNight(lamp.dome, this.nearNight ? 1 - height : 0);
-    (shared.uNightFrom!.value as Vector4).y *= near.dome;
-    const [r, g, b] = lamp.tint.map((c) => c * lamp.beam * level * near.beam);
+    const [r, g, b] = lamp.tint.map((c) => c * lamp.beam * level);
     beam.set(r!, g!, b!, Math.max(beam.w, this.town.shadesNight ? 1e-6 : 0));
     (shared.uNightSide!.value as Vector3).copy(lamp.side);
   }
@@ -4246,17 +4154,6 @@ export class Stage {
     shade.update(this.shared, (target) => this.draw(this.shadeMaterial, target));
   }
 
-  /** Finds out which of the worn land the star does not reach, if it has moved on. */
-  private shadeFar({ position }: EyePose): void {
-    const { shared, renderer } = this;
-    const height = position.distanceTo(shared.uCenter!.value as Vector3) - this.world!.look.radius;
-    this.worn.update(shared, height, (target, layer) => {
-      this.screen.material = this.wornMaterial;
-      renderer.setRenderTarget(target, layer);
-      renderer.render(this.screenScene, this.screenCamera);
-    });
-  }
-
   /**
    * Draws a frame. With a split, the settlement stands on the left of the border and the other
    * one on the right, on the same ground and under the same sky. `rests` says that nothing at all
@@ -4374,8 +4271,6 @@ export class Stage {
     camera.projectionMatrix.elements[8]! += eye.shift[0] * 2;
     camera.projectionMatrix.elements[9]! += eye.shift[1] * 2;
     camera.updateMatrixWorld();
-    // The pages read it, so it comes before them.
-    this.shadeFar(eye);
     this.waitsForPages = isPaged && !this.pages!.prepare(camera, perRadian / this.scale, this.town);
     this.readPages(isPaged);
     this.fitSurf(perRadian);
@@ -4416,8 +4311,6 @@ export class Stage {
     const stars = (this.stars.material as RawShaderMaterial).uniforms;
     stars.uStars!.value = lerp(stars.uStars!.value as number, 4.5 / this.exposureNow, outside);
     (stars.uRotation!.value as Matrix4).copy(sky);
-    const turnStars = (): void =>
-      this.blackDrawn?.turn(stars.uRotation!.value as Matrix4, stars.uStars!.value as number);
     const { company } = this;
     (shared.uSkyTurn!.value as Matrix4).identity();
     if (company) {
@@ -4436,7 +4329,6 @@ export class Stage {
       this.bodies.show(company.bodies, sight);
       this.point.show([company.own], sight, 1 - smoothstep(POINT.to, POINT.from, size));
     }
-    turnStars();
     this.causes.show(company?.causes ?? null, center, look.radius, 0.62 / this.exposureNow);
     this.point.mesh.visible = company !== null && size < POINT.from;
     this.terrain.visible = near;
@@ -4456,7 +4348,6 @@ export class Stage {
         target.scissorTest = parts.length > 1;
         target.scissor.set(left, 0, Math.round(to * target.width) - left, target.height);
         town.hold();
-        town.lampsLean = this.hasNearNight ? (1 - this.daylight) * (1 - eye.height) : 0;
         this.breathe(town);
         if (this.world?.sea) this.mirroredSky.prepare(renderer);
         this.float(town);
@@ -4515,7 +4406,6 @@ export class Stage {
       renderer.setRenderTarget(image);
       renderer.clear(false, true, false);
       const late = this.leaveOut(this.barScene);
-      this.placeMarks.adapt(this.exposureNow);
       renderer.render(this.barScene, camera);
       for (const one of late) one.visible = true;
     });

@@ -191,10 +191,6 @@ The price: a view from far to the side would look coarse. A settlement that move
 
 Details below the size of a triangle come from the shader: ripples, cracks in frozen ground, and streaks of dust. Each fades out before it gets smaller than a pixel.
 
-### The land that has worn
-
-Switched off, and on with `?worn=1` ([decision 0105](decisions/0105-the-land-has-worn.md)). `worn-land.ts` lets water run over three square maps around the town when a world is made, the widest first, and `erosion.ts` holds what water, slides, and soil do to one square. `Terrain.sample` adds what the maps have changed, so the mesh and everything that stands on the ground follow. `worn-map.ts` keeps the same land on the graphics card, with the share of the star's light that far hills leave, and `shaders/worn-land.ts` bends the light of the ground by it.
-
 ### The land from far above
 
 An eye above 14 km sees no ripple and no stone, only what kind of ground lies where. `afar.ts` gives each tone a cause: dust on level, open land, rock on slopes and crests, the second kind of ground of a world in its hollows, and wet land where a sea and clouds bring rain. `lieOf` ranks every corner of the mesh by how low it lies, and `tonesOf` shares the ground out so that the land as a whole sends back the light that the simulation reckons with. `shaders/afar.ts` draws it with the same formula, and `test/view/afar.test.ts` compares the two. Between 14 and 4 km (`uAfar`), the detailed ground takes over, first right below the eye and last at the horizon. Below 4 km nothing of this is drawn.
@@ -427,8 +423,6 @@ A floating town hangs in the way itself. There, `bendAround` looks for a detour 
 ### The sky
 
 `system.ts` places the star, the neighbors, home, a giant, and the ships around the settled world, in radii of that world. `company.ts` turns those places into bodies with a size, a color, and light. `bodies.ts` draws all of them in one call. A body is a square that faces the eye, and its shader cuts a lit ball out of it. The bodies are drawn after the fixed stars and as far away as anything can be, so hills and roofs cover them and the air lies in front of them. A body never gets smaller than a point, and no size exists at which a disc turns into one.
-
-`black-sky.ts` holds three ways to look at the day of a world without air, and `black-sky-drawn.ts` draws the sky for them: stars, the band of the galaxy, dust in the plane of the orbits, and the crown of the star. `sky=glare`, `sky=stars`, or `sky=lamps` in the address asks for one, and `night=near` lets lamps and starlight shape the ground close by. Without them, the picture is as it was ([0101](decisions/0101-a-black-sky-to-choose-from.md)).
 
 A giant that covers the star takes away its light everywhere at once, because its shadow is far larger than the moon. By night it throws the shadows, and where no giant shines, the band of stars does. [Decision 0070](decisions/0070-light-of-the-night.md) says what of that light is measured and what is chosen.
 

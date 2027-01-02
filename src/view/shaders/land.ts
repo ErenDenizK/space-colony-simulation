@@ -10,7 +10,6 @@ import { FIND_KEY } from './night-light.ts';
 import { LEVELED, ON_MAP, PAGES } from './pages.ts';
 import { BESIDE_SEA, SURF } from './sea.ts';
 import { GROUND, MOLTEN } from './terrain.ts';
-import { WORN, WORN_KEEPS } from './worn-land.ts';
 
 /** Goes with `TERRAIN_VERTEX`. */
 export const LAND_FRAGMENT = /* glsl */ `
@@ -23,7 +22,6 @@ ${CRATERS}
 ${LEVELED}
 ${ON_MAP}
 ${PAGES}
-${WORN}
 #ifdef DRY
 ${SURF}
 ${BESIDE_SEA}
@@ -76,14 +74,11 @@ void main() {
 #endif
   float away = length(toEye);
   vec3 eye = toEye / away;
+  vec3 broad = normalize(vNormal); // the ground without anything smaller than its triangles
 
   vec2 at = onMap(vPosition);
   vec2 dx = dFdx(at);
   vec2 dy = dFdy(at);
-  vec2 mapped = onWorn(up);
-  WornAt aged = wornAt(mapped, dFdx(mapped), dFdy(mapped));
-  aged.share *= smoothstep(0.0, 4.0, vSea);
-  vec3 broad = wornNormal(normalize(vNormal), up, aged); // the ground without anything smaller than what is known of its shape
   Page page = landOf(at, dx, dy);
   vec3 held = broad; // the same with what the sea takes from it
 #ifdef DRY
@@ -97,8 +92,7 @@ void main() {
 #endif
   // Halfway down, hills are too gentle to read. Drawn steeper, as on a map, they give the land its shape.
   float region = smoothstep(700.0, 2400.0, away) * (1.0 - smoothstep(9000.0, 24000.0, away));
-  // Where the land has been worn, it has hills of its own.
-  vec2 rises = page.rises * (1.0 + 1.5 * region * (1.0 - ${WORN_KEEPS} * aged.share));
+  vec2 rises = page.rises * (1.0 + 1.5 * region);
   vec3 n = unleveled(normalize(vec3(-rises.x, 1.0, -rises.y)), up);
   float afar = afarAt(away);
   // From orbit a wall is thinner than a pixel. Its light would break up into dashes.
@@ -139,7 +133,7 @@ void main() {
   vec3 color = page.color * grainsAt(at, skin.foot, skin.snow);
   float wide_ = length(vec2(dFdx(vRiver.x), dFdy(vRiver.x)));
   if (afar > 0.0) {
-    Afar land = landAfar(planet, up, normalize(vNormal), vGround, vCover.w, away / uPixelsPerRadian, afar);
+    Afar land = landAfar(planet, up, broad, vGround, vCover.w, away / uPixelsPerRadian, afar);
     land.color = rivered(land.color, vRiver, away / uPixelsPerRadian, wide_);
 #ifdef CRATERS
     float thrown = 0.8;
@@ -149,8 +143,7 @@ void main() {
     // The pages have the rays in them already.
     if (uRays[0].w > 0.0) land.color = mix(land.color, min(land.color * 1.3 + 0.1, 0.72), thrown * raysAfar(planet, away / uPixelsPerRadian));
 #endif
-    color = mix(color, wornTone(land.color, aged), afar);
-    land.n = wornFar(normalize(vNormal), land.n, up, aged);
+    color = mix(color, land.color, afar);
     n = normalize(mix(n, land.n, afar));
     seenAfar(skin, land, afar);
   }
@@ -168,9 +161,7 @@ void main() {
   n = leaned(n, up, craters.slope);
   filled = -up * vHole;
   facet = cross(dFdx(vPosition), dFdy(vPosition));
-  // At night another lamp throws the shadows.
-  if (key.night <= 0.0) farLit = mix(1.0, aged.lit, aged.share);
-  Light light = lightAt(vPosition + up * vRaise, n, mix(page.open, 1.0, afar) * wornOpen(aged) * standingShade(vPosition) * craters.open, uPlain);
+  Light light = lightAt(vPosition + up * vRaise, n, mix(page.open, 1.0, afar) * standingShade(vPosition) * craters.open, uPlain);
   holeLight(craters, 1.0, uPlain, altitude, dot(up, uStarDirection), color, light);
   vec3 result = answered(skin, color, vPosition, n, up, eye, light);
 #ifdef VENTS
