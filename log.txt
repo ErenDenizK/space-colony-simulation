@@ -1,12 +1,11 @@
-{"name":"Mars","worldMs":3341,"runMs":35,"outcome":{"kind":"abandoned","day":1560,"event":60},"structures":36}
-mars-end {"ms":94,"eye":[-3661955728,2471222905,6151482134],"star":-0.5,"gray":[0,1,0,209.51,0,1],"error":0,"triangles":26,"calls":21,"textures":6,"pages":{"kept":0,"drawn":0}}
-{"name":"Maren","worldMs":4883,"runMs":149,"outcome":{"kind":"alive","day":14600,"event":577},"structures":47}
-maren-end {"ms":97,"eye":[-1648521823,-375914741,-2482585293],"star":-0.58,"gray":[0.06,1,0,14.11,0,1],"error":0,"triangles":48,"calls":45,"textures":6,"pages":{"kept":0,"drawn":0}}
-{"name":"TRAPPIST-1e","worldMs":4949,"runMs":123,"outcome":{"kind":"alive","day":14600,"event":426},"structures":32}
-trappist-1e-end {"ms":76,"eye":[-77449963,214810692,18799966],"star":0.16,"gray":[0.63,0.71,0,2786.9,0.98,1],"error":0,"triangles":58,"calls":45,"textures":6,"pages":{"kept":0,"drawn":0}}
-{"name":"Titan","worldMs":2619,"runMs":267,"outcome":{"kind":"alive","day":14600,"event":1504},"structures":143}
-titan-end {"ms":79,"eye":[-53287578,37691273070,-46937996120],"star":-0.23,"gray":[0,1,0,7.27,0,1],"error":0,"triangles":26,"calls":21,"textures":6,"pages":{"kept":0,"drawn":0}}
-{"name":"The starless planet","worldMs":5812,"runMs":230,"outcome":{"kind":"alive","day":14600,"event":1373},"structures":90}
-starless-end {"ms":59,"eye":[108434538,314181746,396158591],"star":1,"gray":[0,0,0,0,1,1],"error":0,"triangles":43,"calls":43,"textures":6,"pages":{"kept":0,"drawn":0}}
-{"name":"Ornor","worldMs":2797,"runMs":224,"outcome":{"kind":"alive","day":14600,"event":1208},"structures":93}
-42-end {"ms":83,"eye":[-1506223015,2798604677,2290496539],"star":-0.42,"gray":[0,1,0,245.69,0,1],"error":0,"triangles":28,"calls":21,"textures":6,"pages":{"kept":0,"drawn":0}}
+{"name":"Mars","worldMs":4360,"runMs":929,"outcome":{"kind":"alive","day":21900,"event":6979},"structures":683}
+hill-calm {"ms":61,"eye":[356,16,47],"star":0.12,"gray":[0,0.86,0,4077.86,0.71,1],"error":0,"triangles":11268699,"calls":942,"textures":14,"pages":{"kept":644,"drawn":927}}
+rest-calm {"ms":65,"eye":[373,25,7],"star":0.12,"gray":[0,0.86,0,4077.86,0.71,1],"error":0,"triangles":11516870,"calls":973,"textures":14,"pages":{"kept":756,"drawn":1039}}
+rest-today {"ms":78,"eye":[373,25,7],"star":0.12,"gray":[0,0.86,0,1828.46,1,1.18],"error":0,"triangles":2113639,"calls":393,"textures":14,"pages":{"kept":756,"drawn":1039}}
+hill-w1 {"ms":117,"eye":[356,16,47],"star":0.12,"gray":[0,0.86,0,4077.86,0.71,1],"front":{"way":1.5471975511965976,"height":350.92729958740784,"sight":4853.165768852379},"error":0,"triangles":5971548,"calls":669,"textures":14,"pages":{"kept":756,"drawn":1050}}
+rest-w1 {"ms":105,"eye":[373,25,7],"star":0.12,"gray":[0,0.86,0,4077.86,0.71,1],"front":{"way":1.5471975511965976,"height":350.92729958740784,"sight":4853.165768852379},"error":0,"triangles":5712492,"calls":588,"textures":14,"pages":{"kept":756,"drawn":1050}}
+rest-n1 {"ms":62,"eye":[373,25,7],"star":0.12,"gray":[0,0.86,0,4077.86,0.71,1],"front":{"way":1.5471975511965976,"height":596.5764092985934,"sight":6327.75399062992},"error":0,"triangles":3311424,"calls":515,"textures":14,"pages":{"kept":756,"drawn":1050}}
+rest-r1 {"ms":64,"eye":[373,25,7],"star":0.12,"gray":[0,0.86,0,4077.86,0.71,1],"front":{"way":1.5471975511965976,"height":17.54636497937039,"sight":4853.165768852379},"error":0,"triangles":5137085,"calls":621,"textures":14,"pages":{"kept":756,"drawn":1050}}
+rest-w2 {"ms":75,"eye":[373,25,7],"star":0.12,"gray":[0,0.86,0,1884.97,1,1.13],"front":{"way":1.5471975511965976,"height":350.92729958740784,"sight":4853.165768852379},"error":0,"triangles":2156577,"calls":407,"textures":14,"pages":{"kept":756,"drawn":1050}}
+above-w {"ms":64,"eye":[1218,1845,2432],"star":0.12,"gray":[0,0.86,0,4077.86,0.71,1],"front":{"way":1.5471975511965976,"height":350.92729958740784,"sight":4853.165768852379},"error":0,"triangles":2251121,"calls":253,"textures":14,"pages":{"kept":1024,"drawn":1334}}
+space-w {"ms":177,"eye":[6147,25595,20478],"star":0.12,"gray":[0,0.86,0,4077.86,0.71,1],"front":{"way":1.5471975511965976,"height":350.92729958740784,"sight":4853.165768852379},"error":0,"triangles":5078294,"calls":637,"textures":14,"pages":{"kept":1024,"drawn":1460}}
