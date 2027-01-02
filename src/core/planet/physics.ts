@@ -256,7 +256,7 @@ function plantLightShare(temperatureKelvin: number): number {
 }
 
 /** Warmth of the triple point, above which a gas that condenses runs (textbook values). */
-const MELTING_KELVIN: AirMix = { co2: 216.6, n2: 63.15, o2: 54.36, h2: 13.8, ch4: 90.69 };
+export const MELTING_KELVIN: AirMix = { co2: 216.6, n2: 63.15, o2: 54.36, h2: 13.8, ch4: 90.69 };
 
 /** Vapor pressure of a gas over its own ice, in bar. Infinite where it cannot freeze. */
 export function frostPressureBar(gas: GasName, temperatureKelvin: number): number {

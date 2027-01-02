@@ -1,7 +1,7 @@
 /** What follows from the values of a planet, as short rows that anyone can read. */
 
 import { spokenDays } from '../core/colony/colony.ts';
-import { describeBelow } from '../core/planet/below.ts';
+import { findMolten } from '../core/planet/below.ts';
 import type { PlanetParameters } from '../core/planet/parameters.ts';
 import type { PlanetFacts } from '../core/planet/physics.ts';
 import { spoken } from './dom.ts';
@@ -42,7 +42,12 @@ function neighborRows(facts: PlanetFacts): [string, string][] {
     if (giant.eclipseHours > 0 && giant.heightDegrees > 0)
       rows.push(['Longest eclipse', counted(giant.eclipseHours, 'hour')]);
   }
-  if (describeBelow(facts)) rows.push(['Molten rock', `${spoken(facts.moltenKilometers)} km down`]);
+  const molten = findMolten(facts);
+  if (molten)
+    rows.push([
+      molten.what === 'rock' ? 'Molten rock' : 'Water under the ice',
+      `${spoken(molten.kilometers)} km down`,
+    ]);
   if (supply) {
     rows.push(['Ships', `Every ${spokenDays(supply.intervalDays)}`]);
     rows.push(['Flight from home', spokenDays(supply.flightDays)]);

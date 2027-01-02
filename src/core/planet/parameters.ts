@@ -162,7 +162,7 @@ export const PARAMETER_DEFINITIONS: readonly ParameterDefinition[] = [
     unit: 'solar masses',
     minimum: 0,
     maximum: 1.6,
-    effect: 'Brightness, color, and flares. Zero removes the star.',
+    effect: 'Brightness, color, and flares. Below 0.075, there is no star.',
     group: 'star',
   },
   {
