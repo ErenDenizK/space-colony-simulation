@@ -69,7 +69,7 @@ Measured in node, without a card, in Mars towns on a machine with four cores.
 
 ## What a check by somebody else found
 
-They had not built it, and tried to break it. Without the switch, they found nothing that changes. In the new looks, they found nine faults in poses, shade, and cost, and all nine are repaired. The worst: in two minutes of a real evening with up to 22 people, hands jumped 98 times by more than 6 cm, and heads 65 times by more than 0.08 rad. With the same script it is now none of either.
+They had not built it, and tried to break it. Without the switch, they found nothing that changes. Two pictures of today's people, drawn before and after, are the same to the last pixel. In the new looks, they found nine faults in poses, shade, and cost, and all nine are repaired. The worst: in two minutes of a real evening with up to 22 people, hands jumped 98 times by more than 6 cm, and heads 65 times by more than 0.08 rad. With the same script it is now none of either.
 
 ## Consequences
 
