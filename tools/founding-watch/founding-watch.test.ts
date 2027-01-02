@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ObjectKind } from '../../src/view/objects/catalog.ts';
 import type { Frame } from '../../src/view/objects/frame.ts';
 import type { Placement } from '../../src/view/settlement.ts';
+import { afterActs } from '../../src/view/objects/raising.ts';
 import { actsIn, awayFromLine, wallsOf } from './eye.ts';
 import { Ledger } from './ledger.ts';
 import { Solid } from './solids.ts';
@@ -114,7 +115,7 @@ describe('the walls of a scaffold', () => {
 
   it('go up act by act', () => {
     expect(actsIn(0, 20)).toBe(0);
-    expect(actsIn((2 * 7) / 63, 20)).toBe(7);
+    expect(actsIn(afterActs(7, 20), 20)).toBe(7);
     expect(actsIn(1, 20)).toBe(20);
   });
 });
