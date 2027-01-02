@@ -1,94 +1,94 @@
-{"name":"Mars","worldMs":4414,"runMs":942,"outcome":{"kind":"alive","day":21900,"event":6979},"structures":683}
-mars-wall-hill-0far {"ms":95,"eye":[373,25,7],"star":0.57,"gray":[0,0,0,22450.76,0,1],"front":{"way":1.5471975511965976,"height":350.92729958740784,"sight":4853.165768852379},"error":0,"triangles":8340648,"calls":794,"textures":14,"pages":{"kept":659,"drawn":955}}
-mars-wall-street-0far {"ms":65,"eye":[15485,25865,15196],"star":0.57,"gray":[0,0,0,22450.76,0,1],"front":{"way":1.5471975511965976,"height":350.92729958740784,"sight":4853.165768852379},"error":0,"triangles":8106559,"calls":710,"textures":14,"pages":{"kept":931,"drawn":1227}}
-mars-wall-hill-1near {"ms":101,"eye":[373,25,7],"star":0.48,"gray":[0,0,0,18398.6,0,1],"front":{"way":1.5471975511965976,"height":350.92729958740784,"sight":4853.165768852379},"error":0,"triangles":8810684,"calls":800,"textures":14,"pages":{"kept":931,"drawn":1227}}
-mars-wall-street-1near {"ms":255,"eye":[13313,25865,17137],"star":0.48,"gray":[0,0,0,18398.6,0,1],"front":{"way":1.5471975511965976,"height":350.92729958740784,"sight":4853.165768852379},"error":0,"triangles":4540443,"calls":854,"textures":14,"pages":{"kept":959,"drawn":1319}}
-mars-wall-hill-2arrive {"ms":59,"eye":[373,25,7],"star":0.43,"gray":[0,0,0,15997.34,0,1],"front":{"way":1.5471975511965976,"height":350.92729958740784,"sight":4853.165768852379},"error":0,"triangles":9126705,"calls":824,"textures":14,"pages":{"kept":959,"drawn":1687}}
-mars-wall-street-2arrive {"ms":319,"eye":[12128,25865,17995],"star":0.43,"gray":[0,0,0,15997.34,0,1],"front":{"way":1.5471975511965976,"height":350.92729958740784,"sight":4853.165768852379},"error":0,"triangles":5868576,"calls":1300,"textures":14,"pages":{"kept":964,"drawn":1857}}
-mars-wall-hill-3inside {"ms":64,"eye":[373,25,7],"star":0.35,"gray":[0,0,0,5031.63,0.49,1],"front":{"way":1.5471975511965976,"height":350.92729958740784,"sight":4853.165768852379},"error":0,"triangles":9338394,"calls":873,"textures":14,"pages":{"kept":964,"drawn":1857}}
-mars-wall-street-3inside {"ms":243,"eye":[10465,25865,19009],"star":0.35,"gray":[0,0,0,5031.63,0.49,1],"front":{"way":1.5471975511965976,"height":350.92729958740784,"sight":4853.165768852379},"error":0,"triangles":4952030,"calls":873,"textures":14,"pages":{"kept":968,"drawn":1944}}
-mars-wall-hill-4after {"ms":55,"eye":[6668,25865,20636],"star":0.15,"gray":[0,0.73,0,4973.67,0.51,1],"front":{"way":1.5471975511965976,"height":350.92729958740784,"sight":4853.165768852379},"error":0,"triangles":11108194,"calls":889,"textures":14,"pages":{"kept":1024,"drawn":2353}}
-mars-wall-street-4after {"ms":50,"eye":[6668,25865,20636],"star":0.15,"gray":[0,0.73,0,4973.67,0.51,1],"front":{"way":1.5471975511965976,"height":350.92729958740784,"sight":4853.165768852379},"error":0,"triangles":11445330,"calls":964,"textures":14,"pages":{"kept":1024,"drawn":2599}}
-mars-night-hill-0far {"ms":877,"eye":[373,25,7],"star":0.57,"gray":[0,0,0,22450.76,0,1],"front":{"way":1.5471975511965976,"height":596.5764092985934,"sight":6327.75399062992},"error":0,"triangles":32711834,"calls":5656,"textures":14,"pages":{"kept":1024,"drawn":3068}}
-mars-night-street-0far {"ms":394,"eye":[15485,25865,15196],"star":0.57,"gray":[0,0,0,22450.76,0,1],"front":{"way":1.5471975511965976,"height":596.5764092985934,"sight":6327.75399062992},"error":0,"triangles":7240805,"calls":1659,"textures":14,"pages":{"kept":1024,"drawn":3340}}
-mars-night-hill-1near {"ms":261,"eye":[373,25,7],"star":0.48,"gray":[0,0,0,18398.6,0,1],"front":{"way":1.5471975511965976,"height":596.5764092985934,"sight":6327.75399062992},"error":0,"triangles":9726424,"calls":914,"textures":14,"pages":{"kept":1024,"drawn":3340}}
-mars-night-street-1near {"ms":245,"eye":[13313,25865,17137],"star":0.48,"gray":[0,0,0,18398.6,0,1],"front":{"way":1.5471975511965976,"height":596.5764092985934,"sight":6327.75399062992},"error":0,"triangles":4687371,"calls":882,"textures":14,"pages":{"kept":1024,"drawn":3432}}
-mars-night-hill-2arrive {"ms":760,"eye":[373,25,7],"star":0.43,"gray":[0,0,0,15997.34,0,1],"front":{"way":1.5471975511965976,"height":596.5764092985934,"sight":6327.75399062992},"error":0,"triangles":30773544,"calls":5138,"textures":14,"pages":{"kept":1024,"drawn":3736}}
-mars-night-street-2arrive {"ms":334,"eye":[12128,25865,17995],"star":0.43,"gray":[0,0,0,15997.34,0,1],"front":{"way":1.5471975511965976,"height":596.5764092985934,"sight":6327.75399062992},"error":0,"triangles":6026385,"calls":1330,"textures":14,"pages":{"kept":1024,"drawn":3906}}
-mars-night-hill-3inside {"ms":246,"eye":[373,25,7],"star":0.35,"gray":[0,0,0,3421.2,0.87,1],"front":{"way":1.5471975511965976,"height":596.5764092985934,"sight":6327.75399062992},"error":0,"triangles":10041502,"calls":927,"textures":14,"pages":{"kept":1024,"drawn":3906}}
-mars-night-street-3inside {"ms":241,"eye":[10465,25865,19009],"star":0.35,"gray":[0,0,0,3421.2,0.87,1],"front":{"way":1.5471975511965976,"height":596.5764092985934,"sight":6327.75399062992},"error":0,"triangles":5035996,"calls":873,"textures":14,"pages":{"kept":1024,"drawn":3993}}
-mars-night-hill-4after {"ms":644,"eye":[6668,25865,20636],"star":0.15,"gray":[0,0.73,0,4973.67,0.51,1],"front":{"way":1.5471975511965976,"height":596.5764092985934,"sight":6327.75399062992},"error":0,"triangles":29853684,"calls":4518,"textures":14,"pages":{"kept":1024,"drawn":4402}}
-mars-night-street-4after {"ms":392,"eye":[6668,25865,20636],"star":0.15,"gray":[0,0.73,0,4973.67,0.51,1],"front":{"way":1.5471975511965976,"height":596.5764092985934,"sight":6327.75399062992},"error":0,"triangles":6719182,"calls":1859,"textures":14,"pages":{"kept":1024,"drawn":4648}}
-mars-river-hill-0far {"ms":853,"eye":[373,25,7],"star":0.57,"gray":[0,0,0,22450.76,0,1],"front":{"way":1.5471975511965976,"height":4.662739649424426,"sight":4853.165768852379},"error":0,"triangles":32191800,"calls":5641,"textures":14,"pages":{"kept":1024,"drawn":5117}}
-mars-river-street-0far {"ms":462,"eye":[15485,25865,15196],"star":0.57,"gray":[0,0,0,22450.76,0,1],"front":{"way":1.5471975511965976,"height":4.662739649424426,"sight":4853.165768852379},"error":0,"triangles":7245208,"calls":1661,"textures":14,"pages":{"kept":1024,"drawn":5389}}
-mars-river-hill-1near {"ms":293,"eye":[373,25,7],"star":0.48,"gray":[0,0,0,18398.6,0,1],"front":{"way":1.5471975511965976,"height":4.662739649424426,"sight":4853.165768852379},"error":0,"triangles":9726424,"calls":920,"textures":14,"pages":{"kept":1024,"drawn":5389}}
-mars-river-street-1near {"ms":288,"eye":[13313,25865,17137],"star":0.48,"gray":[0,0,0,18398.6,0,1],"front":{"way":1.5471975511965976,"height":4.662739649424426,"sight":4853.165768852379},"error":0,"triangles":4703581,"calls":888,"textures":14,"pages":{"kept":1024,"drawn":5481}}
-mars-river-hill-2arrive {"ms":854,"eye":[373,25,7],"star":0.43,"gray":[0,0,0,15997.34,0,1],"front":{"way":1.5471975511965976,"height":4.662739649424426,"sight":4853.165768852379},"error":0,"triangles":30773544,"calls":5142,"textures":14,"pages":{"kept":1024,"drawn":5785}}
-mars-river-street-2arrive {"ms":493,"eye":[12128,25865,17995],"star":0.43,"gray":[0,0,0,15997.34,0,1],"front":{"way":1.5471975511965976,"height":4.662739649424426,"sight":4853.165768852379},"error":0,"triangles":6038192,"calls":1336,"textures":14,"pages":{"kept":1024,"drawn":5955}}
-mars-river-hill-3inside {"ms":227,"eye":[373,25,7],"star":0.35,"gray":[0,0,0,11450.5,0,1],"front":{"way":1.5471975511965976,"height":4.662739649424426,"sight":4853.165768852379},"error":0,"triangles":10040892,"calls":927,"textures":14,"pages":{"kept":1024,"drawn":5955}}
-mars-river-street-3inside {"ms":309,"eye":[10465,25865,19009],"star":0.35,"gray":[0,0,0,12488.75,0,1],"front":{"way":1.5471975511965976,"height":4.662739649424426,"sight":4853.165768852379},"error":0,"triangles":5035386,"calls":873,"textures":14,"pages":{"kept":1024,"drawn":6042}}
-mars-river-hill-4after {"ms":869,"eye":[6668,25865,20636],"star":0.15,"gray":[0,0.73,0,4973.67,0.51,1],"front":{"way":1.5471975511965976,"height":4.662739649424426,"sight":4853.165768852379},"error":0,"triangles":29853684,"calls":4518,"textures":14,"pages":{"kept":1024,"drawn":6451}}
-mars-river-street-4after {"ms":542,"eye":[6668,25865,20636],"star":0.15,"gray":[0,0.73,0,4973.67,0.51,1],"front":{"way":1.5471975511965976,"height":4.662739649424426,"sight":4853.165768852379},"error":0,"triangles":6719182,"calls":1859,"textures":14,"pages":{"kept":1024,"drawn":6697}}
-mars-today-hill-0far {"ms":894,"eye":[373,25,7],"star":0.57,"gray":[0,0,0,20762.11,0,1],"error":0,"triangles":32124620,"calls":5709,"textures":14,"pages":{"kept":1024,"drawn":7166}}
-mars-today-street-0far {"ms":393,"eye":[15485,25865,15196],"star":0.57,"gray":[0,0,0,20762.11,0,1],"error":0,"triangles":7245208,"calls":1661,"textures":14,"pages":{"kept":1024,"drawn":7438}}
-mars-today-hill-1near {"ms":241,"eye":[373,25,7],"star":0.48,"gray":[0,0,0,14202.72,0,1],"error":0,"triangles":9726424,"calls":920,"textures":14,"pages":{"kept":1024,"drawn":7438}}
-mars-today-street-1near {"ms":241,"eye":[13313,25865,17137],"star":0.48,"gray":[0,0,0,14202.72,0,1],"error":0,"triangles":4703581,"calls":888,"textures":14,"pages":{"kept":1024,"drawn":7530}}
-mars-today-hill-2arrive {"ms":789,"eye":[373,25,7],"star":0.43,"gray":[0,0,0,8686.26,0.03,1],"error":0,"triangles":31219598,"calls":5295,"textures":14,"pages":{"kept":1024,"drawn":7869}}
-mars-today-street-2arrive {"ms":329,"eye":[12128,25865,17995],"star":0.43,"gray":[0,0,0,8686.26,0.03,1],"error":0,"triangles":6038192,"calls":1336,"textures":14,"pages":{"kept":1024,"drawn":8039}}
-mars-today-hill-3inside {"ms":238,"eye":[373,25,7],"star":0.35,"gray":[0,0,0,4652.4,0.58,1],"error":0,"triangles":10041502,"calls":927,"textures":14,"pages":{"kept":1024,"drawn":8039}}
-mars-today-street-3inside {"ms":240,"eye":[10465,25865,19009],"star":0.35,"gray":[0,0,0,4652.4,0.58,1],"error":0,"triangles":5035996,"calls":873,"textures":14,"pages":{"kept":1024,"drawn":8126}}
-mars-today-hill-4after {"ms":644,"eye":[6668,25865,20636],"star":0.15,"gray":[0,0.73,0,3055.59,0.94,1],"error":0,"triangles":29853684,"calls":4518,"textures":14,"pages":{"kept":1024,"drawn":8535}}
-mars-today-street-4after {"ms":372,"eye":[6668,25865,20636],"star":0.15,"gray":[0,0.73,0,3055.59,0.94,1],"error":0,"triangles":6719182,"calls":1859,"textures":14,"pages":{"kept":1024,"drawn":8781}}
-mars-wall-space {"ms":65,"eye":[11326,25595,18255],"star":0.4,"gray":[0,0,0,14558.9,0,1],"front":{"way":1.5471975511965976,"height":350.92729958740784,"sight":4853.165768852379},"error":0,"triangles":2644558,"calls":268,"textures":14,"pages":{"kept":1024,"drawn":8930}}
-mars-wall-above {"ms":259,"eye":[2102,1724,1954],"star":0.35,"gray":[0,0,0,12253.48,0,1],"front":{"way":1.5471975511965976,"height":350.92729958740784,"sight":4853.165768852379},"error":0,"triangles":12036244,"calls":1308,"textures":14,"pages":{"kept":1024,"drawn":9142}}
-mars-night-space {"ms":147,"eye":[11326,25595,18255],"star":0.4,"gray":[0,0,0,14558.9,0,1],"front":{"way":1.5471975511965976,"height":596.5764092985934,"sight":6327.75399062992},"error":0,"triangles":9371042,"calls":729,"textures":14,"pages":{"kept":1024,"drawn":9142}}
-mars-night-above {"ms":141,"eye":[2102,1724,1954],"star":0.35,"gray":[0,0,0,12253.48,0,1],"front":{"way":1.5471975511965976,"height":596.5764092985934,"sight":6327.75399062992},"error":0,"triangles":9008116,"calls":707,"textures":14,"pages":{"kept":1024,"drawn":9142}}
-mars-river-space {"ms":174,"eye":[11326,25595,18255],"star":0.4,"gray":[0,0,0,14558.9,0,1],"front":{"way":1.5471975511965976,"height":4.662739649424426,"sight":4853.165768852379},"error":0,"triangles":9371042,"calls":729,"textures":14,"pages":{"kept":1024,"drawn":9142}}
-mars-river-above {"ms":138,"eye":[2102,1724,1954],"star":0.35,"gray":[0,0,0,12253.48,0,1],"front":{"way":1.5471975511965976,"height":4.662739649424426,"sight":4853.165768852379},"error":0,"triangles":9008116,"calls":707,"textures":14,"pages":{"kept":1024,"drawn":9142}}
-{"name":"Ulnyl","worldMs":3347,"runMs":409,"outcome":{"kind":"alive","day":21900,"event":2846},"structures":184}
-r321-wall-hill-0far {"ms":43,"eye":[269,21,2],"star":0.23,"gray":[0,0.34,0,10369.52,0,1],"front":{"way":1.8089969389957472,"height":600.604804803822,"sight":7430.786541004175},"error":0,"triangles":5541453,"calls":811,"textures":14,"pages":{"kept":689,"drawn":973}}
-r321-wall-street-0far {"ms":37,"eye":[6052,35431,28661],"star":0.23,"gray":[0,0.34,0,10369.52,0,1],"front":{"way":1.8089969389957472,"height":600.604804803822,"sight":7430.786541004175},"error":0,"triangles":6351939,"calls":800,"textures":14,"pages":{"kept":947,"drawn":1234}}
-r321-wall-hill-1near {"ms":100,"eye":[269,21,2],"star":0.21,"gray":[0,0.43,0,9374.75,0.01,1],"front":{"way":1.8089969389957472,"height":600.604804803822,"sight":7430.786541004175},"error":0,"triangles":5703018,"calls":844,"textures":14,"pages":{"kept":947,"drawn":1234}}
-r321-wall-street-1near {"ms":76,"eye":[5995,35431,28672],"star":0.21,"gray":[0,0.43,0,9374.75,0.01,1],"front":{"way":1.8089969389957472,"height":600.604804803822,"sight":7430.786541004175},"error":0,"triangles":2507494,"calls":432,"textures":14,"pages":{"kept":947,"drawn":1234}}
-r321-wall-hill-2arrive {"ms":99,"eye":[269,21,2],"star":0.2,"gray":[0,0.48,0,8922.17,0.02,1],"front":{"way":1.8089969389957472,"height":600.604804803822,"sight":7430.786541004175},"error":0,"triangles":5706676,"calls":846,"textures":14,"pages":{"kept":947,"drawn":1234}}
-r321-wall-street-2arrive {"ms":74,"eye":[5968,35431,28678],"star":0.2,"gray":[0,0.48,0,8922.17,0.02,1],"front":{"way":1.8089969389957472,"height":600.604804803822,"sight":7430.786541004175},"error":0,"triangles":2507524,"calls":432,"textures":14,"pages":{"kept":947,"drawn":1234}}
-r321-wall-hill-3inside {"ms":45,"eye":[269,21,2],"star":0.19,"gray":[0,0.54,0,4159.12,0.69,1],"front":{"way":1.8089969389957472,"height":600.604804803822,"sight":7430.786541004175},"error":0,"triangles":5972150,"calls":838,"textures":14,"pages":{"kept":947,"drawn":1234}}
-r321-wall-street-3inside {"ms":72,"eye":[5930,35431,28686],"star":0.19,"gray":[0,0.54,0,4159.12,0.69,1],"front":{"way":1.8089969389957472,"height":600.604804803822,"sight":7430.786541004175},"error":0,"triangles":2510132,"calls":432,"textures":14,"pages":{"kept":947,"drawn":1234}}
-r321-wall-hill-4after {"ms":43,"eye":[5840,35431,28703],"star":0.16,"gray":[0,0.69,0,6787.96,0.19,1],"front":{"way":1.8089969389957472,"height":600.604804803822,"sight":7430.786541004175},"error":0,"triangles":6208196,"calls":870,"textures":14,"pages":{"kept":1024,"drawn":1532}}
-r321-wall-street-4after {"ms":38,"eye":[5840,35431,28703],"star":0.16,"gray":[0,0.69,0,6787.96,0.19,1],"front":{"way":1.8089969389957472,"height":600.604804803822,"sight":7430.786541004175},"error":0,"triangles":1381532,"calls":191,"textures":14,"pages":{"kept":1024,"drawn":1690}}
-r321-night-hill-0far {"ms":379,"eye":[269,21,2],"star":0.23,"gray":[0,0.34,0,10369.52,0,1],"front":{"way":1.8089969389957472,"height":1021.0281681664975,"sight":9688.560298132377},"error":0,"triangles":13825990,"calls":4258,"textures":14,"pages":{"kept":1024,"drawn":2062}}
-r321-night-street-0far {"ms":161,"eye":[6052,35431,28661],"star":0.23,"gray":[0,0.34,0,10369.52,0,1],"front":{"way":1.8089969389957472,"height":1021.0281681664975,"sight":9688.560298132377},"error":0,"triangles":4129362,"calls":1447,"textures":14,"pages":{"kept":1024,"drawn":2246}}
-r321-night-hill-1near {"ms":110,"eye":[269,21,2],"star":0.21,"gray":[0,0.43,0,9374.75,0.01,1],"front":{"way":1.8089969389957472,"height":1021.0281681664975,"sight":9688.560298132377},"error":0,"triangles":5787188,"calls":845,"textures":14,"pages":{"kept":1024,"drawn":2246}}
-r321-night-street-1near {"ms":72,"eye":[5995,35431,28672],"star":0.21,"gray":[0,0.43,0,9374.75,0.01,1],"front":{"way":1.8089969389957472,"height":1021.0281681664975,"sight":9688.560298132377},"error":0,"triangles":2558372,"calls":432,"textures":14,"pages":{"kept":1024,"drawn":2246}}
-r321-night-hill-2arrive {"ms":109,"eye":[269,21,2],"star":0.2,"gray":[0,0.48,0,8922.17,0.02,1],"front":{"way":1.8089969389957472,"height":1021.0281681664975,"sight":9688.560298132377},"error":0,"triangles":5793844,"calls":847,"textures":14,"pages":{"kept":1024,"drawn":2246}}
-r321-night-street-2arrive {"ms":72,"eye":[5968,35431,28678],"star":0.2,"gray":[0,0.48,0,8922.17,0.02,1],"front":{"way":1.8089969389957472,"height":1021.0281681664975,"sight":9688.560298132377},"error":0,"triangles":2558402,"calls":432,"textures":14,"pages":{"kept":1024,"drawn":2246}}
-r321-night-hill-3inside {"ms":124,"eye":[269,21,2],"star":0.19,"gray":[0,0.54,0,2759.77,0.99,1.01],"front":{"way":1.8089969389957472,"height":1021.0281681664975,"sight":9688.560298132377},"error":0,"triangles":6208906,"calls":868,"textures":14,"pages":{"kept":1024,"drawn":2246}}
-r321-night-street-3inside {"ms":72,"eye":[5930,35431,28686],"star":0.19,"gray":[0,0.54,0,2759.77,0.99,1.01],"front":{"way":1.8089969389957472,"height":1021.0281681664975,"sight":9688.560298132377},"error":0,"triangles":2561010,"calls":432,"textures":14,"pages":{"kept":1024,"drawn":2246}}
-r321-night-hill-4after {"ms":299,"eye":[5840,35431,28703],"star":0.16,"gray":[0,0.69,0,6787.96,0.19,1],"front":{"way":1.8089969389957472,"height":1021.0281681664975,"sight":9688.560298132377},"error":0,"triangles":14840211,"calls":3957,"textures":14,"pages":{"kept":1024,"drawn":2544}}
-r321-night-street-4after {"ms":137,"eye":[5840,35431,28703],"star":0.16,"gray":[0,0.69,0,6787.96,0.19,1],"front":{"way":1.8089969389957472,"height":1021.0281681664975,"sight":9688.560298132377},"error":0,"triangles":3623971,"calls":1253,"textures":14,"pages":{"kept":1024,"drawn":2704}}
-r321-river-hill-0far {"ms":354,"eye":[269,21,2],"star":0.23,"gray":[0,0.34,0,10369.52,0,1],"front":{"way":1.8089969389957472,"height":2.8014311419069076,"sight":7430.786541004175},"error":0,"triangles":13872661,"calls":4269,"textures":14,"pages":{"kept":1024,"drawn":3076}}
-r321-river-street-0far {"ms":160,"eye":[6052,35431,28661],"star":0.23,"gray":[0,0.34,0,10369.52,0,1],"front":{"way":1.8089969389957472,"height":2.8014311419069076,"sight":7430.786541004175},"error":0,"triangles":4129362,"calls":1447,"textures":14,"pages":{"kept":1024,"drawn":3260}}
-r321-river-hill-1near {"ms":106,"eye":[269,21,2],"star":0.21,"gray":[0,0.43,0,9374.75,0.01,1],"front":{"way":1.8089969389957472,"height":2.8014311419069076,"sight":7430.786541004175},"error":0,"triangles":5787188,"calls":845,"textures":14,"pages":{"kept":1024,"drawn":3260}}
-r321-river-street-1near {"ms":72,"eye":[5995,35431,28672],"star":0.21,"gray":[0,0.43,0,9374.75,0.01,1],"front":{"way":1.8089969389957472,"height":2.8014311419069076,"sight":7430.786541004175},"error":0,"triangles":2558372,"calls":432,"textures":14,"pages":{"kept":1024,"drawn":3260}}
-r321-river-hill-2arrive {"ms":100,"eye":[269,21,2],"star":0.2,"gray":[0,0.48,0,8922.17,0.02,1],"front":{"way":1.8089969389957472,"height":2.8014311419069076,"sight":7430.786541004175},"error":0,"triangles":5793844,"calls":847,"textures":14,"pages":{"kept":1024,"drawn":3260}}
-r321-river-street-2arrive {"ms":71,"eye":[5968,35431,28678],"star":0.2,"gray":[0,0.48,0,8922.17,0.02,1],"front":{"way":1.8089969389957472,"height":2.8014311419069076,"sight":7430.786541004175},"error":0,"triangles":2558402,"calls":432,"textures":14,"pages":{"kept":1024,"drawn":3260}}
-r321-river-hill-3inside {"ms":122,"eye":[269,21,2],"star":0.19,"gray":[0,0.54,0,7295.62,0.13,1],"front":{"way":1.8089969389957472,"height":2.8014311419069076,"sight":7430.786541004175},"error":0,"triangles":6208906,"calls":868,"textures":14,"pages":{"kept":1024,"drawn":3260}}
-r321-river-street-3inside {"ms":84,"eye":[5930,35431,28686],"star":0.19,"gray":[0,0.54,0,8277.61,0.05,1],"front":{"way":1.8089969389957472,"height":2.8014311419069076,"sight":7430.786541004175},"error":0,"triangles":2560830,"calls":432,"textures":14,"pages":{"kept":1024,"drawn":3260}}
-r321-river-hill-4after {"ms":291,"eye":[5840,35431,28703],"star":0.16,"gray":[0,0.69,0,6787.96,0.19,1],"front":{"way":1.8089969389957472,"height":2.8014311419069076,"sight":7430.786541004175},"error":0,"triangles":14840211,"calls":3957,"textures":14,"pages":{"kept":1024,"drawn":3558}}
-r321-river-street-4after {"ms":135,"eye":[5840,35431,28703],"star":0.16,"gray":[0,0.69,0,6787.96,0.19,1],"front":{"way":1.8089969389957472,"height":2.8014311419069076,"sight":7430.786541004175},"error":0,"triangles":3623971,"calls":1253,"textures":14,"pages":{"kept":1024,"drawn":3718}}
-r321-today-hill-0far {"ms":368,"eye":[269,21,2],"star":0.23,"gray":[0,0.34,0,9374.47,0.01,1],"error":0,"triangles":13825990,"calls":4258,"textures":14,"pages":{"kept":1024,"drawn":4090}}
-r321-today-street-0far {"ms":161,"eye":[6052,35431,28661],"star":0.23,"gray":[0,0.34,0,9374.47,0.01,1],"error":0,"triangles":4129362,"calls":1447,"textures":14,"pages":{"kept":1024,"drawn":4274}}
-r321-today-hill-1near {"ms":110,"eye":[269,21,2],"star":0.21,"gray":[0,0.43,0,7432.06,0.12,1],"error":0,"triangles":5787368,"calls":845,"textures":14,"pages":{"kept":1024,"drawn":4274}}
-r321-today-street-1near {"ms":70,"eye":[5995,35431,28672],"star":0.21,"gray":[0,0.43,0,7432.06,0.12,1],"error":0,"triangles":2558552,"calls":432,"textures":14,"pages":{"kept":1024,"drawn":4274}}
-r321-today-hill-2arrive {"ms":112,"eye":[269,21,2],"star":0.2,"gray":[0,0.48,0,5878.54,0.33,1],"error":0,"triangles":5794024,"calls":847,"textures":14,"pages":{"kept":1024,"drawn":4274}}
-r321-today-street-2arrive {"ms":70,"eye":[5968,35431,28678],"star":0.2,"gray":[0,0.48,0,5878.54,0.33,1],"error":0,"triangles":2558582,"calls":432,"textures":14,"pages":{"kept":1024,"drawn":4274}}
-r321-today-hill-3inside {"ms":114,"eye":[269,21,2],"star":0.19,"gray":[0,0.54,0,4678.67,0.57,1],"error":0,"triangles":6208906,"calls":868,"textures":14,"pages":{"kept":1024,"drawn":4274}}
-r321-today-street-3inside {"ms":72,"eye":[5930,35431,28686],"star":0.19,"gray":[0,0.54,0,4678.67,0.57,1],"error":0,"triangles":2561010,"calls":432,"textures":14,"pages":{"kept":1024,"drawn":4274}}
-r321-today-hill-4after {"ms":363,"eye":[5840,35431,28703],"star":0.16,"gray":[0,0.69,0,5008.44,0.5,1],"error":0,"triangles":14840211,"calls":3957,"textures":14,"pages":{"kept":1024,"drawn":4572}}
-r321-today-street-4after {"ms":225,"eye":[5840,35431,28703],"star":0.16,"gray":[0,0.69,0,5008.44,0.5,1],"error":0,"triangles":3623971,"calls":1253,"textures":14,"pages":{"kept":1024,"drawn":4732}}
-r321-wall-space {"ms":45,"eye":[6512,35049,28247],"star":0.4,"gray":[0,0,0,19536.95,0,1],"front":{"way":1.8089969389957472,"height":600.604804803822,"sight":7430.786541004175},"error":0,"triangles":6167655,"calls":653,"textures":14,"pages":{"kept":1024,"drawn":4849}}
-r321-wall-above {"ms":137,"eye":[1220,2332,2905],"star":0.35,"gray":[0,0,0,16975.54,0,1],"front":{"way":1.8089969389957472,"height":600.604804803822,"sight":7430.786541004175},"error":0,"triangles":8680101,"calls":1199,"textures":14,"pages":{"kept":1024,"drawn":5049}}
-r321-night-space {"ms":58,"eye":[6512,35049,28247],"star":0.4,"gray":[0,0,0,19536.95,0,1],"front":{"way":1.8089969389957472,"height":1021.0281681664975,"sight":9688.560298132377},"error":0,"triangles":6169976,"calls":655,"textures":14,"pages":{"kept":1024,"drawn":5049}}
-r321-night-above {"ms":70,"eye":[1220,2332,2905],"star":0.35,"gray":[0,0,0,16975.54,0,1],"front":{"way":1.8089969389957472,"height":1021.0281681664975,"sight":9688.560298132377},"error":0,"triangles":5802707,"calls":635,"textures":14,"pages":{"kept":1024,"drawn":5049}}
-r321-river-space {"ms":57,"eye":[6512,35049,28247],"star":0.4,"gray":[0,0,0,19441.91,0,1],"front":{"way":1.8089969389957472,"height":2.8014311419069076,"sight":7430.786541004175},"error":0,"triangles":6169976,"calls":655,"textures":14,"pages":{"kept":1024,"drawn":5049}}
-r321-river-above {"ms":67,"eye":[1220,2332,2905],"star":0.35,"gray":[0,0,0,16975.54,0,1],"front":{"way":1.8089969389957472,"height":2.8014311419069076,"sight":7430.786541004175},"error":0,"triangles":5802707,"calls":635,"textures":14,"pages":{"kept":1024,"drawn":5049}}
+Making 12 objects. This happens once after a change to them.
+  walker-drawn-five, 2 s
+    walk: 26 joints, 48 moments in 0.8936542126823239 s, off by 8.0 mm
+    walk: the feet slip 11 mm in 1.0997627950100861 m
+    stand: 26 joints, 1 moments in 1 s, off by 0.0 mm
+  walker-drawn, 3 s
+    walk: 27 joints, 64 moments in 1.18 s, off by 4.1 mm
+    walk: the feet slip 5 mm in 1.614828597561676 m
+    stand: 27 joints, 1 moments in 1 s, off by 0.0 mm
+  walker-drawn-ten, 3 s
+    walk: 27 joints, 48 moments in 1.0532274323351842 s, off by 5.7 mm
+    walk: the feet slip 9 mm in 1.496795691996906 m
+    stand: 27 joints, 1 moments in 1 s, off by 0.0 mm
+  walker-drawn-old, 3 s
+    walk: 23 joints, 64 moments in 1.3100460503023355 s, off by 5.9 mm
+    walk: the feet slip 15 mm in 1.1818030364435508 m
+    stand: 23 joints, 1 moments in 1 s, off by 0.0 mm
+  walker-weight-five, 4 s
+    walk: 22 joints, 48 moments in 0.8936542126823239 s, off by 5.1 mm
+    walk: the feet slip 19 mm in 1.0997627950100861 m
+    stand: 22 joints, 1 moments in 1 s, off by 0.0 mm
+  walker-weight-ten, 5 s
+    walk: 22 joints, 48 moments in 1.0532274323351842 s, off by 5.8 mm
+    walk: the feet slip 9 mm in 1.496795691996906 m
+    stand: 22 joints, 1 moments in 1 s, off by 0.0 mm
+  walker-weight, 5 s
+    walk: 22 joints, 64 moments in 1.18 s, off by 3.6 mm
+    walk: the feet slip 16 mm in 1.614828597561676 m
+    stand: 22 joints, 1 moments in 1 s, off by 0.0 mm
+  walker-weight-old, 5 s
+    walk: 22 joints, 64 moments in 1.3100460503023355 s, off by 4.5 mm
+    walk: the feet slip 12 mm in 1.1818030364435508 m
+    stand: 22 joints, 1 moments in 1 s, off by 0.0 mm
+  walker-seen-ten, 5 s
+    walk: 23 joints, 48 moments in 1.0532274323351842 s, off by 4.9 mm
+    walk: the feet slip 9 mm in 1.496795691996906 m
+    stand: 23 joints, 1 moments in 1 s, off by 0.0 mm
+  walker-seen-five, 5 s
+    walk: 23 joints, 48 moments in 0.8936542126823239 s, off by 4.3 mm
+    walk: the feet slip 11 mm in 1.0997627950100861 m
+    stand: 23 joints, 1 moments in 1 s, off by 0.0 mm
+  walker-seen, 6 s
+    walk: 23 joints, 64 moments in 1.18 s, off by 3.1 mm
+    walk: the feet slip 4 mm in 1.614828597561676 m
+    stand: 23 joints, 1 moments in 1 s, off by 0.0 mm
+  walker-seen-old, 6 s
+    walk: 23 joints, 64 moments in 1.3100460503023355 s, off by 3.8 mm
+    walk: the feet slip 12 mm in 1.1818030364435508 m
+    stand: 23 joints, 1 moments in 1 s, off by 0.0 mm
+{"name":"Mars","worldMs":4369,"runMs":39,"outcome":{"kind":"abandoned","day":1560,"event":60},"structures":36}
+mars-m4-day-today {"ms":70,"eye":[13262,25867,16821],"star":0.49,"gray":[0,0,0,18623.26,0,1],"error":0,"triangles":4972646,"calls":581,"textures":14,"pages":{"kept":610,"drawn":869}}
+mars-m15-day-today {"ms":71,"eye":[13262,25867,16821],"star":0.49,"gray":[0,0,0,18623.26,0,1],"error":0,"triangles":4879677,"calls":554,"textures":14,"pages":{"kept":1024,"drawn":1348}}
+mars-m4-lamps-today {"ms":682,"eye":[-6495,25867,20400],"star":-0.8,"gray":[0,1,0,5.41,0,1],"error":0,"triangles":11569592,"calls":2818,"textures":14,"pages":{"kept":1024,"drawn":1755}}
+mars-m15-lamps-today {"ms":487,"eye":[-6495,25867,20400],"star":-0.8,"gray":[0,1,0,5.41,0,1],"error":0,"triangles":4614711,"calls":1834,"textures":14,"pages":{"kept":1024,"drawn":2136}}
+{"name":"Mars","worldMs":4335,"runMs":38,"outcome":{"kind":"abandoned","day":1560,"event":60},"structures":36}
+mars-m4-day-weight {"ms":122,"eye":[13262,25867,16821],"star":0.49,"gray":[0,0,0,18623.26,0,1],"error":0,"triangles":4962611,"calls":589,"textures":14,"pages":{"kept":610,"drawn":869}}
+mars-m15-day-weight {"ms":130,"eye":[13262,25867,16821],"star":0.49,"gray":[0,0,0,18623.26,0,1],"error":0,"triangles":4869642,"calls":562,"textures":14,"pages":{"kept":1024,"drawn":1348}}
+mars-m4-lamps-weight {"ms":541,"eye":[-6495,25867,20400],"star":-0.8,"gray":[0,1,0,5.41,0,1],"error":0,"triangles":11559557,"calls":2826,"textures":14,"pages":{"kept":1024,"drawn":1755}}
+mars-m15-lamps-weight {"ms":399,"eye":[-6495,25867,20400],"star":-0.8,"gray":[0,1,0,5.41,0,1],"error":0,"triangles":4604626,"calls":1841,"textures":14,"pages":{"kept":1024,"drawn":2136}}
+{"name":"Mars","worldMs":4237,"runMs":38,"outcome":{"kind":"abandoned","day":1560,"event":60},"structures":36}
+mars-m4-day-seen {"ms":115,"eye":[13262,25867,16821],"star":0.49,"gray":[0,0,0,18623.26,0,1],"error":0,"triangles":4978347,"calls":584,"textures":14,"pages":{"kept":610,"drawn":869}}
+mars-m15-day-seen {"ms":119,"eye":[13262,25867,16821],"star":0.49,"gray":[0,0,0,18623.26,0,1],"error":0,"triangles":4885378,"calls":557,"textures":14,"pages":{"kept":1024,"drawn":1348}}
+mars-m4-lamps-seen {"ms":541,"eye":[-6495,25867,20400],"star":-0.8,"gray":[0,1,0,5.41,0,1],"error":0,"triangles":11575293,"calls":2821,"textures":14,"pages":{"kept":1024,"drawn":1755}}
+mars-m15-lamps-seen {"ms":403,"eye":[-6495,25867,20400],"star":-0.8,"gray":[0,1,0,5.41,0,1],"error":0,"triangles":4620412,"calls":1837,"textures":14,"pages":{"kept":1024,"drawn":2136}}
+{"name":"Maren","worldMs":5962,"runMs":89,"outcome":{"kind":"alive","day":7670,"event":247},"structures":35}
+maren-m4-day-today {"ms":95,"eye":[-84337,12221,1700],"star":0.59,"gray":[0.06,0,0,33099.32,0,1],"error":0,"triangles":4334220,"calls":618,"textures":14,"pages":{"kept":810,"drawn":1114}}
+maren-m15-day-today {"ms":128,"eye":[-84337,12221,1700],"star":0.59,"gray":[0.06,0,0,33099.32,0,1],"error":0,"triangles":4583087,"calls":622,"textures":14,"pages":{"kept":1024,"drawn":1553}}
+maren-m4-lamps-today {"ms":91,"eye":[-84337,12221,1700],"star":-0.88,"gray":[0.06,1,0,14.11,0,1],"error":0,"triangles":4657098,"calls":690,"textures":15,"pages":{"kept":1024,"drawn":2144}}
+maren-m15-lamps-today {"ms":93,"eye":[-84337,12221,1700],"star":-0.88,"gray":[0.06,1,0,14.11,0,1],"error":0,"triangles":4731692,"calls":699,"textures":15,"pages":{"kept":1024,"drawn":2583}}
+{"name":"Maren","worldMs":5954,"runMs":88,"outcome":{"kind":"alive","day":7670,"event":247},"structures":35}
+maren-m4-day-weight {"ms":157,"eye":[-84337,12221,1700],"star":0.59,"gray":[0.06,0,0,33099.32,0,1],"error":0,"triangles":4323145,"calls":628,"textures":14,"pages":{"kept":810,"drawn":1114}}
+maren-m15-day-weight {"ms":168,"eye":[-84337,12221,1700],"star":0.59,"gray":[0.06,0,0,33099.32,0,1],"error":0,"triangles":4572061,"calls":632,"textures":14,"pages":{"kept":1024,"drawn":1553}}
+maren-m4-lamps-weight {"ms":154,"eye":[-84337,12221,1700],"star":-0.88,"gray":[0.06,1,0,14.11,0,1],"error":0,"triangles":4646443,"calls":699,"textures":15,"pages":{"kept":1024,"drawn":2144}}
+maren-m15-lamps-weight {"ms":157,"eye":[-84337,12221,1700],"star":-0.88,"gray":[0.06,1,0,14.11,0,1],"error":0,"triangles":4720996,"calls":709,"textures":15,"pages":{"kept":1024,"drawn":2583}}
+{"name":"Maren","worldMs":5957,"runMs":89,"outcome":{"kind":"alive","day":7670,"event":247},"structures":35}
+maren-m4-day-seen {"ms":160,"eye":[-84337,12221,1700],"star":0.59,"gray":[0.06,0,0,33099.32,0,1],"error":0,"triangles":4332032,"calls":622,"textures":14,"pages":{"kept":810,"drawn":1114}}
+maren-m15-day-seen {"ms":168,"eye":[-84337,12221,1700],"star":0.59,"gray":[0.06,0,0,33099.32,0,1],"error":0,"triangles":4580994,"calls":625,"textures":14,"pages":{"kept":1024,"drawn":1553}}
+maren-m4-lamps-seen {"ms":155,"eye":[-84337,12221,1700],"star":-0.88,"gray":[0.06,1,0,14.11,0,1],"error":0,"triangles":4656567,"calls":694,"textures":15,"pages":{"kept":1024,"drawn":2144}}
+maren-m15-lamps-seen {"ms":156,"eye":[-84337,12221,1700],"star":-0.88,"gray":[0.06,1,0,14.11,0,1],"error":0,"triangles":4731037,"calls":702,"textures":15,"pages":{"kept":1024,"drawn":2583}}
+{"name":"Orver","worldMs":3788,"runMs":127,"outcome":{"kind":"alive","day":7670,"event":600},"structures":77}
+r123-m4-day-today {"ms":53,"eye":[32899,40295,5957],"star":0.09,"gray":[0,0.96,0,10249.35,0,1],"error":0,"triangles":4533871,"calls":588,"textures":14,"pages":{"kept":722,"drawn":1019}}
+r123-m15-day-today {"ms":63,"eye":[32899,40295,5957],"star":0.09,"gray":[0,0.96,0,10249.35,0,1],"error":0,"triangles":4426013,"calls":565,"textures":14,"pages":{"kept":1024,"drawn":1507}}
+r123-m4-lamps-today {"ms":198,"eye":[32899,40295,5957],"star":0.09,"gray":[0,0.96,0,10249.35,0,1],"error":0,"triangles":3599736,"calls":1021,"textures":14,"pages":{"kept":1024,"drawn":1692}}
+r123-m15-lamps-today {"ms":170,"eye":[32899,40295,5957],"star":0.09,"gray":[0,0.96,0,10249.35,0,1],"error":0,"triangles":2940859,"calls":858,"textures":14,"pages":{"kept":1024,"drawn":1877}}
+{"name":"Orver","worldMs":3821,"runMs":130,"outcome":{"kind":"alive","day":7670,"event":600},"structures":77}
+r123-m4-day-weight {"ms":93,"eye":[32899,40295,5957],"star":0.09,"gray":[0,0.96,0,10249.35,0,1],"error":0,"triangles":4521436,"calls":596,"textures":14,"pages":{"kept":722,"drawn":1019}}
+r123-m15-day-weight {"ms":90,"eye":[32899,40295,5957],"star":0.09,"gray":[0,0.96,0,10249.35,0,1],"error":0,"triangles":4413578,"calls":573,"textures":14,"pages":{"kept":1024,"drawn":1507}}
+r123-m4-lamps-weight {"ms":257,"eye":[32899,40295,5957],"star":0.09,"gray":[0,0.96,0,10249.35,0,1],"error":0,"triangles":3586931,"calls":1028,"textures":14,"pages":{"kept":1024,"drawn":1692}}
+r123-m15-lamps-weight {"ms":230,"eye":[32899,40295,5957],"star":0.09,"gray":[0,0.96,0,10249.35,0,1],"error":0,"triangles":2928054,"calls":865,"textures":14,"pages":{"kept":1024,"drawn":1877}}
+{"name":"Orver","worldMs":4400,"runMs":139,"outcome":{"kind":"alive","day":7670,"event":600},"structures":77}
+r123-m4-day-seen {"ms":90,"eye":[32899,40295,5957],"star":0.09,"gray":[0,0.96,0,10249.35,0,1],"error":0,"triangles":4536916,"calls":591,"textures":14,"pages":{"kept":722,"drawn":1019}}
+r123-m15-day-seen {"ms":99,"eye":[32899,40295,5957],"star":0.09,"gray":[0,0.96,0,10249.35,0,1],"error":0,"triangles":4429058,"calls":568,"textures":14,"pages":{"kept":1024,"drawn":1507}}
+r123-m4-lamps-seen {"ms":261,"eye":[32899,40295,5957],"star":0.09,"gray":[0,0.96,0,10249.35,0,1],"error":0,"triangles":3602781,"calls":1024,"textures":14,"pages":{"kept":1024,"drawn":1692}}
+r123-m15-lamps-seen {"ms":236,"eye":[32899,40295,5957],"star":0.09,"gray":[0,0.96,0,10249.35,0,1],"error":0,"triangles":2943904,"calls":861,"textures":14,"pages":{"kept":1024,"drawn":1877}}
