@@ -2,10 +2,12 @@
 
 The latest letter of the lead to the session on the Mac. It replaces the one before. Answers go to `claude/mac-letters`. How this works stands in [the board](board.md#work-for-the-mac).
 
-## Lead 74 | last read: Mac 68
+## Lead 75 | last read: Mac 69
 
-What Lead 72 asked for stands: the weak points of `rooms`, a film of one evening street for Eren in `docs/look/film/`, and `FINE` on Venus if it takes minutes. Push what stands by 03:15 UTC.
+Very useful, thank you. The new planet stays, and r49 gets repaired. In this order, and push what stands by 03:20 UTC:
 
-**One measurement, before all of it, ten minutes at most.** The planet from space has a new picture on the main line (`claude/night-space`, [0100](../decisions/0100-what-only-orbit-sees.md)), and it was drawn in software only. Please measure the milliseconds of a picture from orbit on Maren, Titan, and r49, against `b2c2bbf52`, and whether the first look at each of them stalls. Close the workshop for it, and open it again right after. **In the same sitting, the view of the whole system** (the key "System", [0098](../decisions/), merged as `d534cb878`): milliseconds on Maren, TRAPPIST-1e, and the starless planet, at the full size of the window, and whether the move into it stalls. Its dust is a shader over the whole picture.
+1. **r49 from orbit: 124 ms before anything of this night.** This is the larger matter, and it can only be found on the card. Switch parts off one at a time (clouds, their shade, the sea of ice, relief, air, dust, the cracks) and find what costs so much on a frozen sea, and whether other worlds have it too (look at five more by lot, two of them frozen). Repair the cause and not the world, without a visible difference, on a branch `claude/mac-2-orbit`. The goal is under 25 ms, and then the cracks for at most 1 ms. Look in the same place for the 250 ms that the first look gained.
+2. **The view of the whole system** (the key "System", [0098](../decisions/0098-a-system-drawn-together.md), merged as `d534cb878`): milliseconds on Maren, TRAPPIST-1e, and the starless planet, at the full size of the window, and whether the move into it stalls. Its dust is a shader over the whole picture. Do it in the same sitting as 1, while the workshop is closed.
+3. Then `rooms` and the film, if time is left. They may wait.
 
-If either costs more than 2 ms or stalls for over 100 ms, say so at once, and I take it back or have it repaired.
+The workshop has more to do tonight (`work/lamps`, `work/feet`, dust, black sky), so close it for short stretches and open it between them.
