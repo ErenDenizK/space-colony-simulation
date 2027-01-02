@@ -320,15 +320,18 @@ function choosePattern(planet: Planet, facts: PlanetFacts): Pattern {
 }
 
 /**
- * Depth of the gas overhead in the picture. Beyond about one, a sky is pale all over and more gas
- * hardly changes it. But the air of the picture is a tenth as high as real air, so a level look
- * crosses ten times too much of it, and a town 200 m away would drown in 20 bar. In nature one sees
- * for kilometers there.
+ * Optical depth overhead as the picture shows it. Beyond about one, a sky is pale all over, and more
+ * of it hardly changes that. But the air of the picture is a tenth as high as real air, so a level
+ * look crosses ten times too much of it, and a town 200 m away would drown in 20 bar or in heavy
+ * dust. In nature one sees for kilometers there.
  */
-function skyDepth(real: number): number {
-  const { clear, most } = { clear: 1.2, most: 2.2 };
+function skyDepth(real: number, { clear, most }: { clear: number; most: number }): number {
   return real <= clear ? real : most - (most - clear) * exp((clear - real) / (most - clear));
 }
+/** Titan, with the densest clear air of the presets, has 1.15 in green. */
+const GAS_SHOWN = { clear: 1.2, most: 2.2 };
+/** The dustiest calm air among them has 0.6. */
+const HAZE_SHOWN = { clear: 0.8, most: 1.7 };
 
 export function createLook(planet: Planet, facts: PlanetFacts): Look {
   const parameters = planet.parameters;
@@ -357,7 +360,7 @@ export function createLook(planet: Planet, facts: PlanetFacts): Look {
     scaleHeight: gasHeight,
     extinction: scale(
       facts.rayleighOpticalDepth,
-      (floating ? 1 : skyDepth(overhead) / Math.max(overhead, 1e-9)) / gasHeight,
+      (floating ? 1 : skyDepth(overhead, GAS_SHOWN) / Math.max(overhead, 1e-9)) / gasHeight,
     ),
     albedo: [1, 1, 1],
     forward: [0, 0, 0],
@@ -417,7 +420,7 @@ export function createLook(planet: Planet, facts: PlanetFacts): Look {
   // Level sight lines cross far more haze here than on a real planet for the same depth
   // overhead, because the picture's air is so shallow. A share of it is left out for that.
   const shown = floating ? 0.45 : 0.62;
-  const hazeDepth = facts.hazeOpticalDepth * shown;
+  const hazeDepth = skyDepth(facts.hazeOpticalDepth, HAZE_SHOWN) * shown;
   const haze = withSmog(
     {
       scaleHeight: hazeHeight,
