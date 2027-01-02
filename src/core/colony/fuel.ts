@@ -29,10 +29,9 @@ export const FUEL_LASTS: EventCause = {
 const LAST_FUEL = 'In two years the last reactor goes dark.';
 
 /** Why no fuel comes any more: the day on which the ships ended, if there were any. */
-export function fuelEnds({ supply }: ColonyState): EventCause[] {
-  return supply.nextShipDay === null && supply.trouble !== null
-    ? [{ event: supply.trouble }, FUEL_LASTS]
-    : [FUEL_LASTS];
+export function fuelEnds(state: ColonyState): EventCause[] {
+  const end = eventsOf(state, 'support-changed').at(-1);
+  return state.supply.nextShipDay === null && end ? [{ event: end.id }, FUEL_LASTS] : [FUEL_LASTS];
 }
 
 /**

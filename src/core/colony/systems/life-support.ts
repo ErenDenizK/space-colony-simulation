@@ -29,7 +29,7 @@ import {
 import { mainLoss } from '../burden.ts';
 import { AIR_WON_BACK, peopleAboard } from '../home-ship.ts';
 import { blameLapse, praiseRule, sealedDays, SEALED_SPOILS } from '../rules.ts';
-import { longestOutage, outageCauses, updateShortage } from '../trouble.ts';
+import { lastLoss, longestOutage, outageCauses, updateShortage } from '../trouble.ts';
 import {
   DAYS_PER_YEAR,
   STEP_DAYS,
@@ -294,6 +294,7 @@ function reportShortages(context: ColonyContext, daily: DailyNeeds, missing: Mis
       ...outageCauses(state, ['oxygen-plant']),
       ...weakPower(),
       ...(state.stocks.water < daily.water * 3 ? shortageCause(state, 'water') : []),
+      ...lastLoss(state, ['oxygen-plant']),
       ...longestOutage(state, ['oxygen-plant']),
     ],
     otherwise: 'More people breathe here than the oxygen plants can supply.',
@@ -308,6 +309,7 @@ function reportShortages(context: ColonyContext, daily: DailyNeeds, missing: Mis
       ...outageCauses(state, ['water-plant']),
       ...weakPower(),
       ...(state.site.waterEffort > 1.4 ? recentEvents(state, ['deposit'], 4000, 1) : []),
+      ...lastLoss(state, ['water-plant']),
       ...longestOutage(state, ['water-plant']),
     ],
     otherwise: 'The water plants cannot win as much as the colony uses.',
@@ -357,6 +359,7 @@ function blameForHunger(context: ColonyContext, daily: DailyNeeds): EventCause[]
         ...(state.air.noNewRooms === null ? [] : [{ event: state.air.noNewRooms }]),
         ...outageCauses(state, ['greenhouse']),
         ...shortageCause(state, 'parts'),
+        ...lastLoss(state, ['greenhouse']),
         {
           fact: `${countOf(working, 'greenhouse still feeds', 'greenhouses still feed')} ${living(state).length} people.`,
         },

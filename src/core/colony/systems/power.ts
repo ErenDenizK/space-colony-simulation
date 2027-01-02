@@ -69,12 +69,14 @@ export function powerCauses(state: ColonyState): EventCause[] {
   }
   const since = { event: shortage.event };
   return blow && blow.count >= 0.25 * (running + blow.count)
-    ? [...fuelLost(state), { event: blow.id }, since]
+    ? [...fuelLost(state, [{ event: blow.id }]), since]
     : [...fuelLost(state), since];
 }
 
 /** Years in which a town still misses the power of a reactor that has burned its fuel (invented). */
 const MISSED_YEARS = 15;
+/** Days after the last one went dark in which its fuel still comes first (invented). */
+const FUEL_TOLD_DAYS = 300;
 /** Days before the first one went dark in which others were built in its place (invented). */
 const REPLACED_BEFORE_DAYS = 550;
 /** Share of the power that is needed from which on the lost fuel is the reason (invented). */
@@ -84,23 +86,37 @@ const MISSED_SHARE = 0.25;
  * The last reactor that went dark for want of fuel, where those that nobody could replace gave
  * much of what is needed now. One empty reactor beside twelve solar fields is no reason.
  */
-function fuelLost(state: ColonyState): EventCause[] {
+function fuelLost(state: ColonyState, later: EventCause[] = []): EventCause[] {
+  const fuel = lastSpent(state);
+  const [blow] = later;
+  if (!fuel || !blow || !('event' in blow)) return [...(fuel ? [fuel.cause] : []), ...later];
+  // A town that had power enough after its reactors went out was hit by what came next.
+  const isOver = state.log[blow.event]!.day > fuel.day + FUEL_TOLD_DAYS;
+  return isOver ? [...later, fuel.cause] : [fuel.cause, ...later];
+}
+
+function lastSpent(state: ColonyState): { day: number; cause: EventCause } | null {
   // Full reactors that stand in their crates are waiting for something else.
-  if (state.supply.reactorKits >= 1) return shortageCause(state, 'parts');
+  if (state.supply.reactorKits >= 1) {
+    const [cause] = shortageCause(state, 'parts');
+    return cause ? { day: state.clock.day, cause } : null;
+  }
   const since = state.clock.day - MISSED_YEARS * DAYS_PER_YEAR;
   // Nothing but its fuel wears a reactor out. Whatever else ends one is given another name.
   const spent = state.structures.flatMap(({ kind, status, brokenBy }) => {
     const event = kind === 'reactor' && status === 'ruined' ? state.log[brokenBy ?? -1] : undefined;
     return event?.kind === 'worn-out' && event.day >= since ? [event] : [];
   });
-  if (spent.length === 0) return [];
+  if (spent.length === 0) return null;
   const last = spent.reduce((a, b) => (b.day >= a.day ? b : a));
   const first = Math.min(...spent.map(({ day }) => day));
   const replaced = structuresOf(state, 'reactor').filter(
     ({ builtDay }) => builtDay >= first - REPLACED_BEFORE_DAYS,
   );
   const missing = (spent.length - replaced.length) * REACTOR_KILOWATTS;
-  return missing > MISSED_SHARE * state.power.demand ? [{ event: last.id }] : [];
+  return missing > MISSED_SHARE * state.power.demand
+    ? { day: last.day, cause: { event: last.id } }
+    : null;
 }
 
 /** Mean output of one new generator on this world, in kilowatts. */
@@ -314,7 +330,7 @@ function describeWeakPower(context: ColonyContext, demand: number, generation: n
 
 function explainPowerShortage(context: ColonyContext): EventCause[] {
   const { state, facts } = context;
-  const causes = [...fuelLost(state), ...outageCauses(state, [...GENERATORS, 'battery-bank'])];
+  const causes = fuelLost(state, outageCauses(state, [...GENERATORS, 'battery-bank']));
   if (state.environment.storm && facts.site.panelLight > 0) {
     if (structuresOf(state, 'solar-field').length > 0) {
       causes.unshift({ event: state.environment.storm.event });

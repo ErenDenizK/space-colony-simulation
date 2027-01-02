@@ -179,9 +179,17 @@ export function traceCauses(state: ColonyState, start: number): CauseStep[] {
   const steps: CauseStep[] = [];
   const visited = new Set<number>();
   let current = state.log[start];
+  /** Spares that run out again within a year or two never lasted. The first time has the reason. */
+  const firstTime = (event: ColonyEvent): ColonyEvent => {
+    const { kind, shortage } = event;
+    if (kind !== 'shortage' || (shortage !== 'parts' && shortage !== 'electronics')) return event;
+    const first = wornSince(state, event.day, shortage, AGAIN)?.first;
+    return first && !visited.has(first.id) ? first : event;
+  };
   while (current && !visited.has(current.id)) {
     const previous = steps.at(-1);
-    const event: ColonyEvent = current;
+    const event: ColonyEvent = firstTime(current);
+    if (event !== current) visited.add(current.id);
     // Skip steps that would only repeat the last one, such as one more death by the same cause.
     const sameKind =
       previous?.event !== undefined &&
@@ -252,25 +260,35 @@ const LONG_SHORTAGE = 2 * DAYS_PER_YEAR;
 /** Shortages of spares with fewer days than this between them are one long shortage. */
 const SHORTAGE_GAP = 4 * DAYS_PER_YEAR;
 
+/** Spares that are back for less than this are not back. */
+const AGAIN = 1.5 * DAYS_PER_YEAR;
+
 /** Where the shortage of spares began that a colony never got over before a certain day. */
-function wornSince(state: ColonyState, until: number): { first: ColonyEvent; text: string } | null {
+function wornSince(
+  state: ColonyState,
+  until: number,
+  kind: ShortageKind = 'parts',
+  gap = SHORTAGE_GAP,
+): { first: ColonyEvent; text: string } | null {
   let first: ColonyEvent | null = null;
   let ended = -Infinity;
   for (const event of state.log) {
     if (event.day >= until) break;
-    if (event.shortage !== 'parts') continue;
+    if (event.shortage !== kind) continue;
     if (event.kind === 'shortage-ended') ended = event.day;
     else {
-      if (event.day - ended > SHORTAGE_GAP) first = event;
+      if (event.day - ended > gap) first = event;
       ended = Infinity;
     }
   }
-  if (!first || until - ended > SHORTAGE_GAP) return null;
+  if (!first || until - ended > gap) return null;
   return { first, text: first.text };
 }
 
+/** Days after which what a town has come through is no longer the reason for its end (invented). */
+const LONG_LIVED = 15 * DAYS_PER_YEAR;
 /** Share of the best years' people whose loss in one blow has to be on the trail of an end. */
-const DECISIVE = 0.4;
+const DECISIVE = 0.3;
 
 /**
  * Leads the trail through the blow that took most people, where it only tells how the last of them
@@ -317,7 +335,11 @@ function traceEnding(state: ColonyState, end: number): CauseStep[] {
     const known = new Set(chain.map((step) => step.event));
     const earlier = greatestLosses(state, root.day).find(
       ({ first, count }) =>
-        first.day < root.day && !known.has(first.id) && count >= Math.max(4, (peak - left) * 0.3),
+        first.day < root.day &&
+        // Losses that the town lived with for so long did not end it.
+        first.day > root.day - LONG_LIVED &&
+        !known.has(first.id) &&
+        count >= Math.max(4, (peak - left) * 0.3),
     );
     // Where nobody died in a blow, people grew old and few, and the machines felt it first.
     const step = earlier ?? wornSince(state, root.day);
