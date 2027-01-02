@@ -84,7 +84,7 @@ const withArticle = (word: string): string => `${/^[aeiou]/.test(word) ? 'an' : 
 /** What the leader did instead, as the end of a sentence about them. */
 export function refusalOf(dispute: Dispute): string {
   const { instead, kind, asked } = dispute;
-  if (instead === 'things as they are') return 'left things as they were';
+  if (instead === 'things as they are') return 'decided against it';
   if (instead === 'the same ration for everybody') return 'gave everybody the same ration';
   if (instead === 'staying') return 'decided to stay';
   if (instead === 'what the town has') return 'decided to do without';
@@ -144,6 +144,8 @@ export function stillMissing(state: ColonyState, dispute: Dispute): string | nul
   const had = hadThen(dispute);
   if (status === 'begun') return 'people are building one now';
   if (status === 'planned') return 'one is planned now, but nobody has begun it';
+  // Nobody counts the houses of a town.
+  if (had !== null && had > 5) return null;
   if (had !== null) return `there ${had === 1 ? 'is' : 'are'} still only ${inWords(had)}`;
   return standing(state, kind).length === 0 ? `there is still no ${label}` : null;
 }

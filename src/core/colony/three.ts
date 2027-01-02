@@ -19,7 +19,7 @@ export const ALL_KNOWN_BY_DAY = 160;
 /** What happens to somebody is a story of its own from this worth on (invented). */
 const A_STORY = 3;
 /** For so many years, a place is safe once there was a story to tell (invented). */
-const SAFE_YEARS = 2;
+const SAFE_YEARS = 3;
 /** After that, it goes to one whose story weighs so much more today (invented). */
 const MUCH_MORE = 2;
 /** Whoever had nobody for a shorter time than this had only just arrived. */
