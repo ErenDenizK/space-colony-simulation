@@ -16,6 +16,8 @@ export interface Watcher {
 /** Looks to both sides of the heading, in radians, and how far along each, in meters. */
 const ASIDE = [-0.48, -0.32, -0.16, 0, 0.16, 0.32, 0.48] as const;
 const AHEAD = { from: 60, to: 9000, grows: 1.5 } as const;
+/** How far below the horizon the picture ends, as a slope. */
+const LOWEST = 0.3;
 /** How far toward the star something may stand in its way, in meters. */
 const SHADES = { from: 40, to: 12_000, grows: 1.35 } as const;
 /** Hills and not stones count, so the ground is asked for as coarsely as this share of the distance. */
@@ -37,24 +39,34 @@ export function horizonFrom(
 }
 
 /**
- * Sines of the heights at which the star leaves each place of the land in view, the lowest one first. So
- * the one a quarter of the way through the list leaves a quarter of that land in its light.
+ * Sine of the height at which the star still lights so large a share of the land in view. What fills much of
+ * the picture counts for much, so a far ridge alone is not enough.
  */
-export function leavesLand(watcher: Watcher, toward: number): number[] {
+export function lastLightOn(watcher: Watcher, toward: number, share: number): number {
   const { x, y, z, heading, ground } = watcher;
-  const sines: number[] = [];
+  const places: { sine: number; fills: number }[] = [];
   for (const aside of ASIDE) {
     const [east, south] = [Math.sin(heading + aside), Math.cos(heading + aside)];
-    let steepest = -Infinity;
+    let steepest = -LOWEST;
     for (let far: number = AHEAD.from; far < AHEAD.to; far *= AHEAD.grows) {
       const at = [x + east * far, z + south * far] as const;
       const high = ground(...at, far * COARSE);
       const slope = (high - y) / far;
-      // What lies behind something nearer is not in the picture.
-      if (slope < steepest) continue;
+      // What lies behind something nearer, or below the picture, is not in it.
+      if (slope <= steepest) continue;
+      places.push({
+        sine: horizonFrom(watcher, [at[0], high + 2, at[1]], toward),
+        fills: slope - steepest,
+      });
       steepest = slope;
-      sines.push(horizonFrom(watcher, [at[0], high + 2, at[1]], toward));
     }
   }
-  return sines.sort((a, b) => a - b);
+  places.sort((a, b) => a.sine - b.sine);
+  const whole = places.reduce((sum, { fills }) => sum + fills, 0);
+  let lit = 0;
+  for (const { sine, fills } of places) {
+    lit += fills;
+    if (lit >= share * whole) return sine;
+  }
+  return 0;
 }

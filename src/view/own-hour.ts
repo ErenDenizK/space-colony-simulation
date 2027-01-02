@@ -11,7 +11,7 @@ import { clamp, lerp, smoothstep } from '../core/math.ts';
 import type { PlanetParameters } from '../core/planet/parameters.ts';
 import type { PlanetFacts } from '../core/planet/physics.ts';
 import { lightAtSite } from './air.ts';
-import { horizonFrom, leavesLand, type Watcher } from './last-light.ts';
+import { horizonFrom, lastLightOn, type Watcher } from './last-light.ts';
 import { luxOf } from './lid.ts';
 import { eclipseClock, starDirection, trueDirection } from './sky.ts';
 import type { WorldData } from './world.ts';
@@ -88,8 +88,7 @@ export function openingClock(place: Place): number | null {
   let dusty = sineOf(OPENS.dusty);
   const dust = smoothstep(DUST.from, DUST.to, facts.site.hazeAbove);
   if (watcher && dusk < 1) {
-    const leaves = leavesLand(watcher, towardAt(airless));
-    const last = leaves[Math.floor(LAST_LIGHT.share * leaves.length)] ?? 0;
+    const last = lastLightOn(watcher, towardAt(airless), LAST_LIGHT.share);
     airless = clamp(last, airless, sineOf(LAST_LIGHT.highest));
   }
   if (watcher && dust > 0) {
