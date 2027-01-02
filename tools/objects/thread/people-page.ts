@@ -1,5 +1,3 @@
-/// <reference path="../../../src/objects.d.ts" />
-
 /** The page of `people.ts`: figures in a row, on bare ground, in plain light. */
 
 import {

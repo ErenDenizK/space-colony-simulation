@@ -7,6 +7,7 @@ import {
   AddEquation,
   BufferAttribute,
   CustomBlending,
+  DoubleSide,
   DynamicDrawUsage,
   GLSL3,
   InstancedBufferAttribute,
@@ -56,8 +57,8 @@ export interface Feet {
 /** Most spots of shade: one for the body and two for the soles of each of 64 people. */
 const MOST = 64 * 3;
 /** Share of the light that is gone in the middle of a spot, and half its size in meters. */
-const BODY = { dark: 0.42, wide: 0.52, long: 0.46 };
-const SOLE = { dark: 0.72, wide: 0.13, long: 0.235 };
+const BODY = { dark: 0.46, wide: 0.55, long: 0.5 };
+const SOLE = { dark: 0.78, wide: 0.17, long: 0.28 };
 /** A sole this high above the ground throws no shade of its own any more, in meters. */
 const LEAVES = 0.16;
 
@@ -69,6 +70,8 @@ export function footShadeMaterial(shared: Record<string, IUniform>): RawShaderMa
     uniforms: shared,
     transparent: true,
     depthWrite: false,
+    // Both sides, because a spot has none that is turned to the eye by itself.
+    side: DoubleSide,
     // Takes light from what is there, and leaves alone what the picture knows about the sky.
     blending: CustomBlending,
     blendEquation: AddEquation,

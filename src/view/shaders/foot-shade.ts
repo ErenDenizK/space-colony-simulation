@@ -40,7 +40,8 @@ in vec2 vAt;
 in float vDark;
 layout(location = 0) out vec4 outColor;
 void main() {
-  float near = 1.0 - smoothstep(0.0, 1.0, length(vAt));
-  outColor = vec4(0.0, 0.0, 0.0, vDark * near * (0.4 + 0.6 * near));
+  // The sole itself covers the middle, so what one sees of it has to be dark up to its edge.
+  float near = 1.0 - smoothstep(0.25, 1.0, length(vAt));
+  outColor = vec4(0.0, 0.0, 0.0, vDark * near);
 }
 `;

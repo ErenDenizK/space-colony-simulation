@@ -1,3 +1,4 @@
+import { DoubleSide } from 'three';
 import { describe, expect, it } from 'vitest';
 import { FootShade, footShadeMaterial, type Sole } from '../../src/view/foot-shade.ts';
 
@@ -11,6 +12,10 @@ const laid = (shade: FootShade, row: number, name: string): number[] => {
 };
 
 describe('shade at the feet', () => {
+  it('can be seen from above, whichever way its corners go around', () => {
+    expect(footShadeMaterial({}).side).toBe(DoubleSide);
+  });
+
   it('is not there as long as nobody is', () => {
     const shade = new FootShade(footShadeMaterial({}));
     shade.lay([], []);
