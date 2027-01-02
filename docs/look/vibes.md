@@ -46,6 +46,15 @@ Night without a moon, eight hundred meters outside the town. The town is a low g
 - **Cause:** night, frost, prints that wind covers, and lamps exist. Masts that fail and are repaired do not.
 - **Why it matters:** near ground by night is our weakest picture, and here it is the main character.
 
+### Dust: the wall that swallows the evening
+
+Eren asked for this one himself: a storm of sand, gloomy and dark, and the light of one house stands for a settlement beside how terrible and how invisible all around it is. Evening over a dry town. Behind the hills stands a second, higher line, and its rim burns in the low star. An hour later it has taken the hills. The star goes into it, the shade runs over the roofs, and lamps that nobody had noticed begin to count. Then it is there. One window burns, the wall beside it is red-brown, and where the next house was is nothing. Somebody on the hill still sits on the crate. When the dust lets go, the last light comes in from behind and falls on the back of the wall, which goes on over the plain.
+
+- **First, second, last:** the burning rim, the one window, the back that leaves.
+- **Why it will look good:** most of the picture is held back, and the smallest light wins. The same body is dark when it comes and bright when it goes, because the star has changed sides.
+- **Cause:** wind, loose ground, and the storms of the record ([0096](../decisions/0096-a-wall-of-dust.md)).
+- **What became of it:** drawn in three directions behind a switch on 2 January 2027. Eren has not seen them yet.
+
 ### A day without air, told three times
 
 They belong to [decision 0101](../decisions/0101-a-black-sky-to-choose-from.md), and all three are built and off. It is one world, one street, and one hour, and only what the eye has settled for differs.

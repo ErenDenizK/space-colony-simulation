@@ -29,6 +29,7 @@ import { generatePlanet } from '../core/planet/generate.ts';
 import type { Planet, PlanetParameters } from '../core/planet/parameters.ts';
 import { derivePlanet, type PlanetFacts } from '../core/planet/physics.ts';
 import { FIRST_WORLD, PRESETS, findPreset } from '../core/planet/presets.ts';
+import { DUST_KINDS } from '../view/dust-front.ts';
 import { blackSkyOf } from '../view/black-sky.ts';
 import type { Asked, Pointer } from '../view/asking.ts';
 import { chooseFigures } from '../view/figures.ts';
@@ -407,6 +408,8 @@ export class Visit {
     // An object has arrived in more detail.
     this.view = new ColonyView(canvas, this.quality, () => this.redraw());
     this.view.stage.keepLand(options.get('land') !== 'pixels');
+    // A trial with three directions. Without the word in the address, every storm is as before.
+    this.view.dustFront = DUST_KINDS.find((kind) => kind === options.get('front')) ?? null;
     // Ways to look at a world without air, and at ground by night, from which the owner has yet to choose.
     this.view.stage.blackSky = blackSkyOf(options.get('sky'));
     this.view.stage.hasNearNight = options.get('night') === 'near';
