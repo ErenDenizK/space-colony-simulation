@@ -343,10 +343,8 @@ export class Household {
     // a child.
     if (present.lodger.act || touchAt(this.company, [], time)?.bond.giver === who) return SEATED;
     const touchedAt = (at: number): boolean => this.isTouched(who, at);
-    const { tableMeters, restless = 1 } = this.company.room;
-    const hasTable = tableMeters !== undefined;
-    const { temper } = present;
-    return seatAt({ figure: rig.figure, temper, seed, time, hasTable, restless, touchedAt });
+    const hasTable = this.company.room.tableMeters !== undefined;
+    return seatAt({ figure: rig.figure, temper: present.temper, seed, time, hasTable, touchedAt });
   }
 
   /** The face of somebody, in the space of another one, also while they get up. */

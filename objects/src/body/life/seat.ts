@@ -46,8 +46,6 @@ export interface Sitting {
   time: number;
   /** A table over the knees, which has to be pushed away before anybody can get up. */
   hasTable: boolean;
-  /** See `LifeRoom.restless`. */
-  restless: number;
   /** Whether they hold on to somebody then, or somebody to them. */
   touchedAt: (time: number) => boolean;
 }
@@ -75,14 +73,13 @@ interface Rising {
   lower: number;
 }
 
-function risingAt({ temper, seed, time, restless, touchedAt }: Sitting): Rising | null {
+function risingAt({ temper, seed, time, touchedAt }: Sitting): Rising | null {
   const { slow, lift, fall, old, sink, load, light } = temper;
   const slot = slotAt(time, 38 * (0.5 + 0.5 * slow) * (0.6 + 0.4 * temper.pause), seed ^ 0x3e1);
   const { index, into, seconds, start } = slot;
   const roll = (question: number): number => chance(seed ^ (0x3e2 + question), index);
   // Whoever has little strength left thinks twice, and so does a heavy body.
-  const wish = 0.9 - 0.4 * sink - 0.25 * Math.min(1, load) + 0.1 * light;
-  if (roll(1) > wish * restless) return null;
+  if (roll(1) > 0.9 - 0.4 * sink - 0.25 * Math.min(1, load) + 0.1 * light) return null;
   const way = {
     swing: 0.75 * slow * (1 + 0.7 * old) * (1 + 0.3 * Math.min(1, load)),
     legs: 1.05 * slow * lift,

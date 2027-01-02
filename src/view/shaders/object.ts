@@ -17,6 +17,7 @@ import { NEAR_AIR, RAY } from './passes.ts';
 import { RIDING } from './riding.ts';
 import { ROCK } from './rock.ts';
 import { DECK } from './deck.ts';
+import { LOOSE } from './standing.ts';
 import { BLACKENED, CRACK_LINE, SETTLED_MAP } from './settled.ts';
 import { GROUND } from './terrain.ts';
 
@@ -241,6 +242,7 @@ ${DYE}
 #if !defined(BAR) && !defined(FILM) && !defined(HOSTED)
 #define SOILED
 ${SETTLED_MAP}
+${LOOSE}
 #endif
 /**
  * The cloth of a suit in its dye. Canvas is the only thing on it that is light and a little yellow.
@@ -330,6 +332,7 @@ void main() {
 #ifdef SOILED
   // Their steps know the open ground. This is what wind and feet have made of it since.
   if (isAfoot()) world.y += settledLift(instanceMatrix[3].xz);
+  else if (liesLoose(state.x)) world.xyz = strewnAt(world.xyz, instanceMatrix, state.x);
 #endif
   if (finish == 1 && uLayHalf > 0.0) {
     // Soil lies on the ground as it is, uphill and downhill.
@@ -431,7 +434,7 @@ float hoar; // frost on the walls
 
 float grayOf(vec3 color) { return dot(color, vec3(0.3, 0.55, 0.15)); }
 
-/** How high the foot of this copy stands above the ground, in meters. See raised.ts. */
+/** How high the foot of this copy stands above the ground, in meters. See raised.ts. Loose stones lie on it. */
 float standsAt() { return (vState.x - floor(vState.x + 0.5)) * ${RAISED_ROW.toFixed(1)}; }
 
 /** Whether people have carried this part of a building away. The walls go sheet by sheet. */
@@ -1148,6 +1151,7 @@ ${GOING_UP}
 ${LAY}
 ${MOTION}
 ${SETTLED_MAP}
+${LOOSE}
 void main() {
   // Heaped soil keeps its first height here. Its shadow hardly differs.
   float wreck = wearOf(state.y).y;
@@ -1168,6 +1172,7 @@ void main() {
   if (apron < 1.0) at = putOut(at, finishOf() == 1, apron);
   vec4 world = instanceMatrix * vec4(at, 1.0);
   if (isAfoot()) world.y += settledLift(instanceMatrix[3].xz);
+  else if (liesLoose(state.x)) world.xyz = strewnAt(world.xyz, instanceMatrix, state.x);
   float lies = instanceMatrix[3].y;
   // A thin skirt of soil lies below the ground that wind and feet have shaped since.
   if (finishOf() == 1) world.y += layAt(world.xz, lies) - layAt(instanceMatrix[3].xz, lies) - 0.7 * (1.0 - smoothstep(0.1, 0.6, at.y));
