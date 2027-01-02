@@ -32,8 +32,6 @@ export interface LifeRoom {
   eye: V3;
   /** Height of a table top that people can reach where they sit, if there is one. */
   tableMeters?: number;
-  /** How often they get up from their seats, against how often they could. Left out, it is 1. */
-  restless?: number;
 }
 
 /** What one lodger knows about the others. */

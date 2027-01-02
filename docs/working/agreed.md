@@ -12,12 +12,6 @@ A search compared all of it with the files on 26 December 2026. No test was run 
 
 | What | What he needs for it |
 |---|---|
-| **When many leave together, whom does the page name as the last?** Today it is the oldest. It could be the last child | One sentence, with [the picture](../look/last-lamp.jpg) |
-| **Does the search for the turning point begin by itself, or wait for a touch?** Today by itself | The same picture |
-| **May Titan show belts from space?** The real one is nearly blank | [The pairs](../look/orbit-0102.jpg) |
-| **Dust between the planets:** is it too dense? And does the ring of hours stay all the time? | [Maren](../look/system-maren.jpg) |
-| **Each world opens at its own hour, and the light goes on by itself.** Does he like the harsh last light on a world without air, where sunlight drowns the lamps? | [The pairs](../look/own-hours-before-and-after.jpg) |
-| **Sound:** may it come to the page, off at first? | He has three recordings since 2 January, and five better ones follow |
 | **Switch GitHub Pages on, then try the first build for ten minutes on the iPad.** In the settings of the repository, under Pages: branch `pages`, folder `/ (root)` | Not yet. On 28 December the build missed its gate by a little, and he decided to wait: the technique gets better first, then comes the build. Next look at it: when the [shore](board.md#work-for-the-mac) costs less |
 | **His eye on night, Mars, and the window,** once he enters. Is each going the right way? | The build. He was asked about each in a picture and has not answered. Not asked again one by one |
 | **His one or two new mechanics.** He said on 28 December that they had come to him | One question: was it the idea of events and people who lean, or is there another? |

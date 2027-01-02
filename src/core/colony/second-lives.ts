@@ -133,23 +133,6 @@ export class Past {
       : { livesOn: true, day: goal, end: null };
   }
 
-  /**
-   * The same town without one event, and with the same luck in everything else. It lives on a year
-   * at a time, so that somebody can watch. The first state is that of the day before, and every one
-   * is the same object, further on. Empty where nobody can take the event out.
-   */
-  *without(event: number, until: number): Generator<ColonyState, void> {
-    const { state } = this.whole;
-    const undoing = undoingOf(state, state.log[event]!);
-    if (!undoing) return;
-    const context = this.reach(undoing.day, undoing.event, null);
-    yield context.state;
-    while (!context.state.outcome && context.state.clock.day + STEP_DAYS <= until) {
-      livingUntil(context, Math.min(until, context.state.clock.day + DAYS_PER_YEAR));
-      yield context.state;
-    }
-  }
-
   private beginningOf({ day, without, landing }: Errand): ColonyContext {
     const key = `${day} ${without} ${landing}`;
     const known = this.beginnings.get(key);

@@ -66,7 +66,7 @@ export async function goDown(
   // The still picture shows another hour. The star moves on only once the live one stands there.
   await until(() => visit.view.slide === 0 && !window.arrival?.isUp);
   const light = Number(options.get('light'));
-  if (light > 0) visit.passTo(light, true);
+  if (light > 0) visit.passTo(light);
   // With `still`, the eye stays in orbit. This is what the key of the town does.
   if (at !== 'space' && !options.has('if') && !options.has('life')) visit.goTo(at);
 }

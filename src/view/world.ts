@@ -8,7 +8,7 @@ import { buildAirTables, type AirTables } from './air.ts';
 import { frontAloft } from './aloft.ts';
 import { buildCloudMap, type CloudMap } from './clouds.ts';
 import { ADAPTATION, adaptedBy, exposureInSpace, lightOnWalls, WHITE_SINE } from './exposure.ts';
-import { createLook, type Look, type Rgb, type Trials } from './look.ts';
+import { createLook, type Look, type Rgb } from './look.ts';
 import { lerp, smoothstep } from '../core/math.ts';
 import { pageMapOf, type PageMap } from './page-map.ts';
 import { tonesOf, type LandTones } from './afar.ts';
@@ -107,15 +107,11 @@ export type WorldStep = 'place' | 'air' | 'site' | 'land' | 'surf' | 'clouds';
 export function buildWorld(
   planet: Planet,
   segments: number,
-  {
-    tide,
-    trials,
-    tell = () => {},
-  }: { tide?: Tide; trials?: Trials; tell?: (step: WorldStep) => void } = {},
+  { tide, tell = () => {} }: { tide?: Tide; tell?: (step: WorldStep) => void } = {},
 ): WorldData {
   tell('place');
   const facts = derivePlanet(planet.parameters);
-  const look = createLook(planet, facts, trials);
+  const look = createLook(planet, facts);
   const terrain = new Terrain(look);
   const { siteAngleDegrees, tidallyLocked } = planet.parameters;
   const giant = giantBearing(planet.parameters, facts);
@@ -183,7 +179,7 @@ export function buildWorld(
     exposureInSpace: exposureInSpace(look, tidallyLocked),
     frame,
     heights: heightsOf(terrain),
-    mesh: rings.rivers ? { ...sorted, rivers: rings.rivers } : sorted,
+    mesh: sorted,
     pageMap:
       look.cloudWorld || look.landless
         ? null
@@ -380,18 +376,9 @@ export function terrainOf(world: WorldData): Terrain {
   return terrain;
 }
 
-/**
- * Height of the ground at a place near the settlement, in the settlement's own frame. With a wider `spacing`,
- * in meters, it leaves out what is smaller and takes less time.
- */
-export function groundAt(
-  world: WorldData,
-  terrain: Terrain,
-  x: number,
-  z: number,
-  spacing = 2,
-): number {
-  return heightAt(terrain, world.frame, x, z, spacing);
+/** Height of the ground at a place near the settlement, in the settlement's own frame. */
+export function groundAt(world: WorldData, terrain: Terrain, x: number, z: number): number {
+  return heightAt(terrain, world.frame, x, z, 2);
 }
 
 function heightAt(
