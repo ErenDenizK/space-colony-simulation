@@ -156,7 +156,7 @@ Wanted, and in no strict order inside a group.
 | | Work | What it means, and where it stands |
 |---|---|---|
 | R49 | **Judge the 48 views again,** and more by lot | Blind, after R2 and R10, against the new floor. It says what to do next. Every picture that Eren loved is kept as a frame that no merge may spoil |
-| R51 | **The planet from space** (C16) | Coasts and shallows, fine contrast in two skies, a round edge without air. The new state wins on every world ([design](look/planet-from-space.md)). Land of true size was tried and lost, 1 to 5 |
+| R51 | **The planet from space** (C16) | Coasts, shallows, rivers, regions of dust, cracks in ice, and belts in haze are built and wait for the merge ([0100](decisions/0100-what-only-orbit-sees.md)). Left: more to see on worlds of sea alone, clouds whose edges look blocky, a round edge without air ([design](look/planet-from-space.md)). Land of true size was tried and lost, 1 to 5 |
 | R52 | **The same place agrees from near and from afar** (C28, C29) | One look at several worlds from space, from the air, and from the street, with a list of what does not agree |
 | R53 | **Night close to the ground** (C26) | Without a lamp, near ground stays the weakest |
 | R54 | **Small things that look careless** (C17, C18) | Heat wells that hang on slopes, plates of rock, dots along a strap, cloth and metal that answer to light, snow on TRAPPIST-1e from above, coarse stalagmites, the door of a shelter, the corner in the coast of Maren, and [what a stranger saw](working/board.md#what-a-stranger-saw-in-the-first-build) |
