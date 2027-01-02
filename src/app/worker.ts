@@ -17,7 +17,7 @@ import { packed, unpacked } from './packed.ts';
 
 export type Request =
   /** `isWild` leaves the ground as it is, for a place at which nobody has built. */
-  | { kind: 'world'; planet: Planet; segments: number; isWild: boolean }
+  | { kind: 'world'; planet: Planet; segments: number; wears: boolean; isWild: boolean }
   /** The places that the program proposes on a planet, and what living there means. */
   | { kind: 'places'; planet: Planet }
   /** The patterns that all worlds share. */
@@ -163,6 +163,7 @@ scope.onmessage = ({ data }) => {
   try {
     if (data.kind === 'world') {
       const world = buildWorld(data.planet, data.segments, {
+        wears: data.wears,
         isWild: data.isWild,
         tell: (step) => scope.postMessage({ kind: 'step', step }),
       });
@@ -173,6 +174,9 @@ scope.onmessage = ({ data }) => {
         ...(world.mesh.rivers ? [world.mesh.rivers.buffer] : []),
         ...(world.mesh.farIndices ? [world.mesh.farIndices.buffer] : []),
         ...(land ? [land.reached.buffer, land.holding.buffer] : []),
+        ...(world.worn
+          ? [world.worn.values, ...world.worn.lifts.flat()].map(({ buffer }) => buffer)
+          : []),
         ...(world.clouds ? [world.clouds.ranks.normals.buffer, world.clouds.even.buffer] : []),
         ...(world.lay ? [world.lay.values.buffer] : []),
         ...(world.layHalves ? [world.layHalves.buffer] : []),

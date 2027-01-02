@@ -27,6 +27,7 @@ import { chooseSite, siteAt, type Site } from './site.ts';
 import { giantBearing, starDirection } from './sky.ts';
 import { bedAt, bedHalf, layBed, lower, type SeaBed } from './sea-bed.ts';
 import { surfaceOf, type Surface } from './surface.ts';
+import { changeOf, wearLand, type WornLand } from './worn-land.ts';
 import { tideAtSite } from '../core/planet/tide-at.ts';
 import {
   LAVA_LAKE,
@@ -40,6 +41,9 @@ import {
 
 /** Radius of the level ground under a settlement, and where it runs out, in meters. */
 const PAD = { inner: 190, outer: 430 };
+
+/** Whether the land away from the town is worn. Off, every picture is as before. */
+export const WEARS_LAND = false;
 
 /** Meshes with at least so many segments get smaller triangles in the surf. */
 export const FINE_SEGMENTS = 500;
@@ -90,6 +94,8 @@ export interface WorldData {
   lay: Lay | null;
   /** The values of that land in the half numbers that the graphics card wants. */
   layHalves: Uint16Array<ArrayBuffer> | null;
+  /** The land as wind, water, and slides have worn it, or null where it is not. See `worn-land.ts`. */
+  worn: WornLand | null;
   /** What the tide bares, or null. A trial. */
   bed: SeaBed | null;
   /** Whether the ground is as nature made it, because nobody has built there yet. */
@@ -109,6 +115,8 @@ export type WorldStep = 'place' | 'air' | 'site' | 'land' | 'surf' | 'clouds';
 /** What a picture may ask for besides the planet. */
 export interface WorldWishes {
   tide?: Tide;
+  /** Whether water and slides have worn the land away from the town. See `worn-land.ts`. */
+  wears?: boolean;
   /** Leaves the ground as it is, for a place at which nobody has built. */
   isWild?: boolean;
   /** Hears of each step as it begins. */
@@ -119,7 +127,7 @@ export interface WorldWishes {
 export function buildWorld(
   planet: Planet,
   segments: number,
-  { tide, isWild = false, tell = () => {} }: WorldWishes = {},
+  { tide, wears = WEARS_LAND, isWild = false, tell = () => {} }: WorldWishes = {},
 ): WorldData {
   tell('place');
   const facts = derivePlanet(planet.parameters);
@@ -165,6 +173,8 @@ export function buildWorld(
       ? null
       : layAround(terrain, frame, sea);
   if (!look.cloudWorld) tell('land');
+  const worn = wears ? wearLand(terrain, frame) : null;
+  if (worn) terrain.change = changeOf(worn, frame, look);
   // The picture draws clouds without a mesh. See `shaders/cloud-deck.ts`.
   const rings = buildTerrainMesh(terrain, frame, look.cloudWorld ? LEAST_SEGMENTS : segments);
   const breaks = sea !== null && lay !== null && segments >= FINE_SEGMENTS;
@@ -209,6 +219,7 @@ export function buildWorld(
     ice,
     seaRadius: look.radius + terrain.seaLevel - ebb,
     bed,
+    worn,
     front,
     against,
     isWild,
@@ -392,6 +403,7 @@ export function terrainOf(world: WorldData): Terrain {
   else if (!world.look.cloudWorld) terrain.prepare(world.frame.up, PAD.inner, PAD.outer);
   if (world.vents[0]) terrain.moveVolcano(world.vents[0]);
   if (world.bed) terrain.bed = { map: world.bed, frame: world.frame };
+  if (world.worn) terrain.change = changeOf(world.worn, world.frame, world.look);
   return terrain;
 }
 

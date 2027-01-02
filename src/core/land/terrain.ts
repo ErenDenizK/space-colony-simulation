@@ -269,6 +269,11 @@ export class Terrain<Shape extends LandShape = LandShape> {
   private frame: SiteFrame | null = null;
   /** What the tide bares in front of the town, and how far it has fallen now. */
   bed: { map: TideBed; frame: SiteFrame } | null = null;
+  /**
+   * What the picture changes of this land, or null for the land as it is: meters for a direction, a distance
+   * between samples, and a height above the sea, both in meters.
+   */
+  change: ((d: Vector, spacing: number, above: number) => number) | null = null;
   private buttes: readonly Butte[] = [];
   /** Meters from the lowest wall to the last place that was asked for, below 0 before its foot. */
   private outside = -Infinity;
@@ -1257,6 +1262,7 @@ export class Terrain<Shape extends LandShape = LandShape> {
     // Whoever looks for a place to settle asks about craters separately, in `site.ts`.
     let crater = pad || this.wild ? this.craters.heightAt(d, spacing) : 0;
     height += crater;
+    if (this.change) height += this.change(d, spacing, height - this.seaLevel);
     const sea = this.look.sea.kind;
     let aboveSea = height - this.seaLevel;
     if (sea !== 'none') aboveSea = shelved(aboveSea);
