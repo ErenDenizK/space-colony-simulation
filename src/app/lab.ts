@@ -100,7 +100,7 @@ export interface LabShot {
   storm?: number;
   /** From here on, pictures have this share of the size, where the call of the planet had one too. */
   scale?: number;
-  /** Lamps burn on a dull day, and a closed deck of clouds is a dark lid. Without it, the picture as before. */
+  /** False takes away the lamps of dull days and the dark lid of a closed deck, to compare. */
   grayDay?: boolean;
   /** Without it, the finest map of shadows lies where it did before it reached toward the eye. */
   nearShadows?: boolean;
@@ -414,7 +414,7 @@ export const lab = {
         : clockOf(shot, planet);
     const t0 = performance.now();
     if (view.camera.isFree) view.camera.leave();
-    view.stage.hasGrayDays = shot.grayDay ?? false;
+    view.stage.hasGrayDays = shot.grayDay ?? true;
     view.livesAt = shot.paced && shot.day !== undefined ? () => shot.day! : null;
     // From orbit, the eye is at its next place at once instead of walking there.
     if (!shot.lives) view.position = 0;
@@ -570,7 +570,7 @@ export const lab = {
       ...(own?.hand && { hand: `${view.camera.at.scale}, ${own.hand.size.toFixed(1)} m` }),
       ...(found && { found, above: Math.round(eyeAbove(pose ?? own) * 10) / 10 }),
       star: Math.round(starDirection(planet.parameters, facts, clock).y * 100) / 100,
-      ...(shot.grayDay && { gray: view.stage.darkness }),
+      ...(shot.grayDay !== false && { gray: view.stage.darkness }),
       ...(shot.day !== undefined && {
         clock: Math.round(clock * 1000) / 1000,
         rain: Math.round(view.stage.rainOver(view.stage.town) * 10) / 10,
