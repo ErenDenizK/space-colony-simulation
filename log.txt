@@ -1,99 +1,13 @@
-{"name":"Mars","worldMs":4318,"runMs":372,"outcome":{"kind":"alive","day":14600,"event":2107},"structures":299}
-id-mars-hill-lamps {"ms":49,"eye":[5622,25867,20709],"star":0.1,"gray":[0,0.94,0,3468.54,0.86,1],"error":0,"triangles":6278061,"calls":1034,"textures":14,"pages":{"kept":531,"drawn":703}}
-id-mars-rest-lamps {"ms":47,"eye":[231,15,-23],"star":0.1,"gray":[0,0.94,0,3468.54,0.86,1],"error":0,"triangles":6600476,"calls":1029,"textures":14,"pages":{"kept":796,"drawn":971}}
-id-mars-storm-lamps {"ms":97,"eye":[5622,25867,20709],"star":0.1,"gray":[0,0.94,0,1609.64,1,1.22],"error":0,"triangles":2843277,"calls":640,"textures":14,"pages":{"kept":796,"drawn":971}}
-id-mars-night-lamps {"ms":54,"eye":[-1846,25867,21338],"star":-0.61,"gray":[0,1,0,0.92,0,1],"error":0,"triangles":6101038,"calls":1005,"textures":14,"pages":{"kept":796,"drawn":1243}}
-id-mars-space-lamps {"ms":45,"eye":[5566,25598,20499],"star":0.1,"gray":[0,0.94,0,1609.64,1,1],"error":0,"triangles":1808401,"calls":285,"textures":14,"pages":{"kept":940,"drawn":1387}}
-id-mars-above-lamps {"ms":203,"eye":[1022,1849,2348],"star":0.1,"gray":[0,0.94,0,1609.64,1,1],"error":0,"triangles":4835294,"calls":935,"textures":14,"pages":{"kept":1024,"drawn":1609}}
-{"name":"Orver","worldMs":3962,"runMs":258,"outcome":{"kind":"alive","day":14600,"event":1329},"structures":87}
-id-r123-lamps {"ms":37,"eye":[32784,40295,6075],"star":0.09,"gray":[0,0.96,0,10249.35,0,1],"error":0,"triangles":4590847,"calls":589,"textures":14,"pages":{"kept":579,"drawn":664}}
-{"name":"Titan","worldMs":3618,"runMs":344,"outcome":{"kind":"alive","day":14600,"event":1533},"structures":144}
-id-titan-lamps {"ms":47,"eye":[-141,15,-235],"star":0.1,"gray":[0,0.93,0,32.32,1,2.19],"error":0,"triangles":5006384,"calls":662,"textures":14,"pages":{"kept":608,"drawn":792}}
-{"name":"Maren","worldMs":6141,"runMs":176,"outcome":{"kind":"alive","day":14600,"event":653},"structures":56}
-id-maren-lamps {"ms":69,"eye":[-349,5,-179],"star":0.1,"gray":[0,0.92,0,675.72,1,3.65],"error":0,"triangles":4413832,"calls":733,"textures":14,"pages":{"kept":543,"drawn":629}}
-{"name":"Ulgora","worldMs":3701,"runMs":216,"outcome":{"kind":"abandoned","day":9640,"event":1133},"structures":95}
-id-r221-lamps {"ms":97,"eye":[4838,30068,24357],"star":0.09,"gray":[0,0.94,0,47.92,1,2.74],"error":0,"triangles":5120089,"calls":758,"textures":14,"pages":{"kept":529,"drawn":726}}
-{"name":"Mars","worldMs":4448,"runMs":378,"outcome":{"kind":"alive","day":14600,"event":2107},"structures":299}
-ev0-off {"ms":116,"eye":[9321,25866,19333],"star":0.3,"gray":[0,0.06,0,10432.82,0,1],"error":0,"triangles":6137213,"calls":944,"textures":14,"pages":{"kept":531,"drawn":703}}
-ev1-off {"ms":50,"eye":[7408,25866,20146],"star":0.2,"gray":[0,0.49,0,6597.21,0.22,1],"error":0,"triangles":6079416,"calls":939,"textures":14,"pages":{"kept":531,"drawn":975}}
-ev2-off {"ms":52,"eye":[4458,25866,20998],"star":0.04,"gray":[0,1,0,2213.63,1,1.08],"error":0,"triangles":6116440,"calls":974,"textures":14,"pages":{"kept":531,"drawn":1247}}
-ev3-off {"ms":46,"eye":[3822,25866,21124],"star":0,"gray":[0,1,0,1660.46,0.84,1.25],"error":0,"triangles":2718244,"calls":599,"textures":14,"pages":{"kept":531,"drawn":1247}}
-ev4-off {"ms":464,"eye":[3396,25866,21196],"star":-0.06,"gray":[0,1,0,1095.9,0,1],"error":0,"triangles":13406444,"calls":4443,"textures":14,"pages":{"kept":531,"drawn":1519}}
-ev5-off {"ms":50,"eye":[2754,25866,21289],"star":-0.15,"gray":[0,1,0,509.82,0,1],"error":0,"triangles":6070609,"calls":974,"textures":14,"pages":{"kept":531,"drawn":1519}}
-ev6-off {"ms":59,"eye":[2106,25866,21363],"star":-0.23,"gray":[0,1,0,216.86,0,1],"error":0,"triangles":6021106,"calls":942,"textures":14,"pages":{"kept":531,"drawn":1519}}
-ev7-off {"ms":64,"eye":[-1956,25866,21375],"star":-0.61,"gray":[0,1,0,5.41,0,1],"error":0,"triangles":5971490,"calls":964,"textures":14,"pages":{"kept":531,"drawn":1519}}
-storm0.5-off {"ms":467,"eye":[5512,25866,20746],"star":0.1,"gray":[0,0.94,0,2981.58,0.96,1],"error":0,"triangles":13540001,"calls":4484,"textures":14,"pages":{"kept":531,"drawn":1791}}
-storm1-off {"ms":47,"eye":[5512,25866,20746],"star":0.1,"gray":[0,0.94,0,2702.92,0.99,1.01],"error":0,"triangles":2989726,"calls":546,"textures":14,"pages":{"kept":531,"drawn":1791}}
-storm2-off {"ms":46,"eye":[5512,25866,20746],"star":0.1,"gray":[0,0.94,0,2292.4,1,1.06],"error":0,"triangles":1269942,"calls":382,"textures":14,"pages":{"kept":531,"drawn":1791}}
-walker-off {"ms":43,"eye":[5512,25866,20746],"star":0.1,"gray":[0,0.94,0,2292.4,1,1.06],"error":0,"triangles":6581147,"calls":953,"textures":14,"pages":{"kept":790,"drawn":2056}}
-window-off {"ms":44,"eye":[5512,25866,20746],"star":0.1,"gray":[0,0.94,0,2292.4,1,1.14],"error":0,"triangles":6935484,"calls":846,"textures":14,"pages":{"kept":1024,"drawn":2545}}
-window2-off {"ms":37,"eye":[5512,25866,20746],"star":0.1,"gray":[0,0.94,0,2292.4,1,1.06],"error":0,"triangles":7164362,"calls":924,"textures":14,"pages":{"kept":1024,"drawn":2913}}
-above-off {"ms":56,"eye":[1010,1788,2392],"star":0.1,"gray":[0,0.94,0,2292.4,1,1],"error":0,"triangles":1505543,"calls":247,"textures":14,"pages":{"kept":1024,"drawn":3139}}
-above2-off {"ms":54,"eye":[127,10,107],"star":0.1,"gray":[0,0.94,0,2292.4,1,1.06],"error":0,"triangles":8443535,"calls":1024,"textures":15,"pages":{"kept":1024,"drawn":3575}}
-{"name":"Arris","worldMs":3953,"runMs":267,"outcome":{"kind":"alive","day":14600,"event":1770},"structures":198}
-r9-toward-off {"ms":44,"eye":[3914,27411,-22339],"star":0.09,"gray":[0,0.94,0,3757.34,0.79,1],"error":0,"triangles":4970315,"calls":896,"textures":14,"pages":{"kept":519,"drawn":684}}
-r9-rest-off {"ms":44,"eye":[195,15,-112],"star":0.09,"gray":[0,0.94,0,3757.34,0.79,1],"error":0,"triangles":5064294,"calls":913,"textures":14,"pages":{"kept":883,"drawn":1048}}
-{"name":"Ultes","worldMs":3714,"runMs":644,"outcome":{"kind":"alive","day":14600,"event":3429},"structures":453}
-r33-toward-off {"ms":81,"eye":[28438,34726,5137],"star":0.46,"gray":[0,0,0,19828.14,0,1],"error":0,"triangles":5384851,"calls":662,"textures":14,"pages":{"kept":564,"drawn":834}}
-r33-rest-off {"ms":90,"eye":[348,41,291],"star":0.46,"gray":[0,0,0,19828.14,0,1],"error":0,"triangles":5670674,"calls":699,"textures":14,"pages":{"kept":1024,"drawn":1342}}
-{"name":"Tarive","worldMs":3980,"runMs":457,"outcome":{"kind":"alive","day":14600,"event":2491},"structures":383}
-r124-toward-off {"ms":74,"eye":[3786,24424,19868],"star":0.09,"gray":[0,0.94,0,2567.05,1,1.03],"error":0,"triangles":7155083,"calls":1026,"textures":14,"pages":{"kept":526,"drawn":735}}
-{"name":"Ilduver","worldMs":7690,"runMs":180,"outcome":{"kind":"died-out","day":10660,"event":626},"structures":70}
-r85-toward-off {"ms":97,"eye":[4326,39467,-32313],"star":0.1,"gray":[0,0.93,0,410.28,1,2.24],"error":0,"triangles":4998508,"calls":784,"textures":14,"pages":{"kept":469,"drawn":622}}
-r85-rest-off {"ms":91,"eye":[52,11,201],"star":0.1,"gray":[0,0.93,0,410.28,1,3.47],"error":0,"triangles":5290982,"calls":744,"textures":14,"pages":{"kept":927,"drawn":1080}}
-{"name":"Ebdus","worldMs":6626,"runMs":251,"outcome":{"kind":"died-out","day":13530,"event":1170},"structures":71}
-r56-toward-off {"ms":121,"eye":[5745,41983,-34334],"star":0.09,"gray":[0.98,0.94,0,11.01,1,1.35],"error":0,"triangles":4448602,"calls":775,"textures":14,"pages":{"kept":444,"drawn":636}}
-{"name":"Dalar","worldMs":6796,"runMs":225,"outcome":{"kind":"alive","day":14600,"event":700},"structures":86}
-r51-toward-off {"ms":197,"eye":[6266,40614,32968],"star":0.09,"gray":[1,0,1,90.19,1,1.17],"error":0,"triangles":4339319,"calls":703,"textures":14,"pages":{"kept":462,"drawn":585}}
-{"name":"Datedura","worldMs":6385,"runMs":468,"outcome":{"kind":"alive","day":14600,"event":1970},"structures":259}
-r122-toward-off {"ms":76,"eye":[3988,22994,18641],"star":0.11,"gray":[0,0.91,0,39.27,1,1.92],"error":0,"triangles":5217535,"calls":756,"textures":14,"pages":{"kept":334,"drawn":550}}
-{"name":"Arlath","worldMs":3451,"runMs":234,"outcome":{"kind":"alive","day":14600,"event":1228},"structures":93}
-r246-toward-off {"ms":108,"eye":[6446,33510,27024],"star":0.09,"gray":[0,0.94,0,6135.52,0.28,1],"error":0,"triangles":4927908,"calls":683,"textures":14,"pages":{"kept":508,"drawn":681}}
-{"name":"Ilshashask","worldMs":4065,"runMs":262,"outcome":{"kind":"alive","day":14600,"event":1157},"structures":112}
-r65-toward-off {"ms":107,"eye":[5646,39081,-31923],"star":0.09,"gray":[0,0.94,0,6286.3,0.26,1],"error":0,"triangles":4810508,"calls":736,"textures":14,"pages":{"kept":526,"drawn":709}}
-{"name":"Ulgora","worldMs":3758,"runMs":216,"outcome":{"kind":"abandoned","day":9640,"event":1133},"structures":95}
-r221-toward-off {"ms":103,"eye":[4838,30068,24357],"star":0.09,"gray":[0,0.94,0,47.92,1,2.74],"error":0,"triangles":5120089,"calls":758,"textures":14,"pages":{"kept":529,"drawn":726}}
-{"name":"Roridur","worldMs":4333,"runMs":62,"outcome":{"kind":"died-out","day":2380,"event":119},"structures":23}
-r40-toward-off {"ms":53,"eye":[-87440,12744,9289],"star":0.09,"gray":[0,0.94,0,2273.53,1,1.08],"error":0,"triangles":4399477,"calls":640,"textures":14,"pages":{"kept":443,"drawn":561}}
-{"name":"Mars","worldMs":4395,"runMs":391,"outcome":{"kind":"alive","day":14600,"event":2107},"structures":299}
-ev0-arr {"ms":120,"eye":[9321,25866,19333],"star":0.3,"gray":[0,0.06,0,10503.52,0,1],"error":0,"triangles":6137213,"calls":944,"textures":14,"pages":{"kept":531,"drawn":703}}
-ev1-arr {"ms":61,"eye":[7408,25866,20146],"star":0.2,"gray":[0,0.49,0,6505.64,0.23,1],"error":0,"triangles":6079416,"calls":939,"textures":14,"pages":{"kept":531,"drawn":975}}
-ev2-arr {"ms":79,"eye":[4458,25866,20998],"star":0.04,"gray":[0,1,0,1994.41,1,1.01],"error":0,"triangles":6116440,"calls":974,"textures":14,"pages":{"kept":531,"drawn":1247}}
-ev3-arr {"ms":56,"eye":[3822,25866,21124],"star":0,"gray":[0,1,0,1456.85,0.84,1],"error":0,"triangles":2718244,"calls":599,"textures":14,"pages":{"kept":531,"drawn":1247}}
-ev4-arr {"ms":701,"eye":[3396,25866,21196],"star":-0.06,"gray":[0,1,0,942.82,0,1],"error":0,"triangles":13406444,"calls":4443,"textures":14,"pages":{"kept":531,"drawn":1519}}
-ev5-arr {"ms":69,"eye":[2754,25866,21289],"star":-0.15,"gray":[0,1,0,431.61,0,1],"error":0,"triangles":6070609,"calls":974,"textures":14,"pages":{"kept":531,"drawn":1519}}
-ev6-arr {"ms":82,"eye":[2106,25866,21363],"star":-0.23,"gray":[0,1,0,183.78,0,1],"error":0,"triangles":6021106,"calls":942,"textures":14,"pages":{"kept":531,"drawn":1519}}
-ev7-arr {"ms":87,"eye":[-1956,25866,21375],"star":-0.61,"gray":[0,1,0,4.56,0,1],"error":0,"triangles":5971490,"calls":964,"textures":14,"pages":{"kept":531,"drawn":1519}}
-storm0.5-arr {"ms":669,"eye":[5512,25866,20746],"star":0.1,"gray":[0,0.94,0,2819.63,0.98,1],"error":0,"triangles":13540001,"calls":4484,"textures":14,"pages":{"kept":531,"drawn":1791}}
-storm1-arr {"ms":59,"eye":[5512,25866,20746],"star":0.1,"gray":[0,0.94,0,2586.96,1,1.02],"error":0,"triangles":2989726,"calls":546,"textures":14,"pages":{"kept":531,"drawn":1791}}
-storm2-arr {"ms":49,"eye":[5512,25866,20746],"star":0.1,"gray":[0,0.94,0,2226.94,1,1.07],"error":0,"triangles":1269942,"calls":382,"textures":14,"pages":{"kept":531,"drawn":1791}}
-walker-arr {"ms":44,"eye":[5512,25866,20746],"star":0.1,"gray":[0,0.94,0,2226.94,1,1.07],"error":0,"triangles":6581147,"calls":953,"textures":14,"pages":{"kept":790,"drawn":2056}}
-window-arr {"ms":44,"eye":[5512,25866,20746],"star":0.1,"gray":[0,0.94,0,2226.94,1,1.18],"error":0,"triangles":6935484,"calls":846,"textures":14,"pages":{"kept":1024,"drawn":2545}}
-window2-arr {"ms":41,"eye":[5512,25866,20746],"star":0.1,"gray":[0,0.94,0,2226.94,1,1.07],"error":0,"triangles":7164362,"calls":924,"textures":14,"pages":{"kept":1024,"drawn":2913}}
-above-arr {"ms":53,"eye":[1010,1788,2392],"star":0.1,"gray":[0,0.94,0,2226.94,1,1],"error":0,"triangles":1505543,"calls":247,"textures":14,"pages":{"kept":1024,"drawn":3139}}
-above2-arr {"ms":52,"eye":[127,10,107],"star":0.1,"gray":[0,0.94,0,2226.94,1,1.08],"error":0,"triangles":8443535,"calls":1024,"textures":15,"pages":{"kept":1024,"drawn":3575}}
-{"name":"Arris","worldMs":3907,"runMs":295,"outcome":{"kind":"alive","day":14600,"event":1770},"structures":198}
-r9-toward-arr {"ms":50,"eye":[3914,27411,-22339],"star":0.09,"gray":[0,0.94,0,3686.04,0.81,1],"error":0,"triangles":4970315,"calls":896,"textures":14,"pages":{"kept":519,"drawn":684}}
-r9-rest-arr {"ms":51,"eye":[195,15,-112],"star":0.09,"gray":[0,0.94,0,3686.04,0.81,1],"error":0,"triangles":5064294,"calls":913,"textures":14,"pages":{"kept":883,"drawn":1048}}
-{"name":"Ultes","worldMs":3596,"runMs":658,"outcome":{"kind":"alive","day":14600,"event":3429},"structures":453}
-r33-toward-arr {"ms":48,"eye":[28438,34726,5137],"star":0.46,"gray":[0,0,0,20065.72,0,1],"error":0,"triangles":5384851,"calls":662,"textures":14,"pages":{"kept":564,"drawn":834}}
-r33-rest-arr {"ms":48,"eye":[348,41,291],"star":0.46,"gray":[0,0,0,20065.72,0,1],"error":0,"triangles":5670674,"calls":699,"textures":14,"pages":{"kept":1024,"drawn":1342}}
-{"name":"Tarive","worldMs":3863,"runMs":456,"outcome":{"kind":"alive","day":14600,"event":2491},"structures":383}
-r124-toward-arr {"ms":54,"eye":[3786,24424,19868],"star":0.09,"gray":[0,0.94,0,2518.46,1,1.02],"error":0,"triangles":7155083,"calls":1026,"textures":14,"pages":{"kept":526,"drawn":735}}
-{"name":"Ilduver","worldMs":7600,"runMs":188,"outcome":{"kind":"died-out","day":10660,"event":626},"structures":70}
-r85-toward-arr {"ms":64,"eye":[4326,39467,-32313],"star":0.1,"gray":[0,0.93,0,407.63,1,2.25],"error":0,"triangles":4998508,"calls":784,"textures":14,"pages":{"kept":469,"drawn":622}}
-r85-rest-arr {"ms":70,"eye":[52,11,201],"star":0.1,"gray":[0,0.93,0,407.63,1,3.47],"error":0,"triangles":5290982,"calls":744,"textures":14,"pages":{"kept":927,"drawn":1080}}
-{"name":"Ebdus","worldMs":6481,"runMs":248,"outcome":{"kind":"died-out","day":13530,"event":1170},"structures":71}
-r56-toward-arr {"ms":129,"eye":[5745,41983,-34334],"star":0.09,"gray":[0.98,0.94,0,10.98,1,1.35],"error":0,"triangles":4448602,"calls":775,"textures":14,"pages":{"kept":444,"drawn":636}}
-{"name":"Dalar","worldMs":6641,"runMs":226,"outcome":{"kind":"alive","day":14600,"event":700},"structures":86}
-r51-toward-arr {"ms":133,"eye":[6266,40614,32968],"star":0.09,"gray":[1,0,1,89.78,1,1.17],"error":0,"triangles":4339319,"calls":703,"textures":14,"pages":{"kept":462,"drawn":585}}
-{"name":"Datedura","worldMs":6253,"runMs":461,"outcome":{"kind":"alive","day":14600,"event":1970},"structures":259}
-r122-toward-arr {"ms":66,"eye":[3988,22994,18641],"star":0.11,"gray":[0,0.91,0,39.08,1,1.92],"error":0,"triangles":5217535,"calls":756,"textures":14,"pages":{"kept":334,"drawn":550}}
-{"name":"Arlath","worldMs":3300,"runMs":231,"outcome":{"kind":"alive","day":14600,"event":1228},"structures":93}
-r246-toward-arr {"ms":110,"eye":[6446,33510,27024],"star":0.09,"gray":[0,0.94,0,6004.36,0.31,1],"error":0,"triangles":4927908,"calls":683,"textures":14,"pages":{"kept":508,"drawn":681}}
-{"name":"Ilshashask","worldMs":3905,"runMs":265,"outcome":{"kind":"alive","day":14600,"event":1157},"structures":112}
-r65-toward-arr {"ms":105,"eye":[5646,39081,-31923],"star":0.09,"gray":[0,0.94,0,6126.4,0.29,1],"error":0,"triangles":4810508,"calls":736,"textures":14,"pages":{"kept":526,"drawn":709}}
-{"name":"Ulgora","worldMs":3631,"runMs":216,"outcome":{"kind":"abandoned","day":9640,"event":1133},"structures":95}
-r221-toward-arr {"ms":103,"eye":[4838,30068,24357],"star":0.09,"gray":[0,0.94,0,46.04,1,2.73],"error":0,"triangles":5120089,"calls":758,"textures":14,"pages":{"kept":529,"drawn":726}}
-{"name":"Roridur","worldMs":4602,"runMs":57,"outcome":{"kind":"died-out","day":2380,"event":119},"structures":23}
-r40-toward-arr {"ms":37,"eye":[-87440,12744,9289],"star":0.09,"gray":[0,0.94,0,2058.03,1,1.05],"error":0,"triangles":4399477,"calls":640,"textures":14,"pages":{"kept":443,"drawn":561}}
+{"name":"Maren","worldMs":6376,"runMs":4,"outcome":null,"structures":11}
+greenhouse-216 {"ms":71,"eye":[-12,2,11],"star":0.68,"gray":[0,0,0,39141.52,0,1],"error":0,"triangles":3751145,"calls":760,"textures":14,"pages":{"kept":610,"drawn":610}}
+{"name":"Maren","worldMs":6356,"runMs":11,"outcome":null,"structures":4}
+oxygen-7 {"ms":36,"eye":[-3,2,3],"star":0.92,"gray":[0.72,0,0.01,27790.58,0,1],"error":0,"triangles":3158263,"calls":547,"textures":14,"pages":{"kept":746,"drawn":746}}
+{"name":"Maren","worldMs":6359,"runMs":3,"outcome":null,"structures":20}
+4:46:18 AM [vite] (client) [console.error] 552802 pixels are darker than black or not a number.
+[error] 552802 pixels are darker than black or not a number.
+4:46:18 AM [vite] (client) [console.error] 546972 pixels are darker than black or not a number.
+[error] 546972 pixels are darker than black or not a number.
+4:46:18 AM [vite] (client) [console.error] 546851 pixels are darker than black or not a number.
+[error] 546851 pixels are darker than black or not a number.
+4:46:18 AM [vite] (client) [console.error] 546851 pixels are darker than black or not a number.
+foundry-484 {"ms":48,"eye":[-58,1,-1],"star":-0.93,"gray":[0.98,0.85,0,1.36,0,1],"error":0,"triangles":3849161,"calls":700,"textures":14,"pages":{"kept":711,"drawn":711}}
