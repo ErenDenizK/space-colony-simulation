@@ -31,6 +31,7 @@ export interface Load {
   /** Whether it is carried with its beginning at the upper end, because that will be higher. */
   isTurned?: boolean;
 }
+/** Somebody who carries a thing, and the height at which they stand. */
 export type Bearer = Pick<Outsider, 'x' | 'z' | 'heading'> & { y: number };
 
 /**

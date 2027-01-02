@@ -301,6 +301,7 @@ const hasDolly = ({ loads }: Job): boolean => loads.some(({ style }) => style ==
 const pairs = (line: ArrayLike<number>): Spot[] =>
   Array.from({ length: line.length / 2 }, (_, i): Spot => [line[2 * i]!, line[2 * i + 1]!]);
 
+/** Everybody who builds act by act, with all that they have in their hands or have put down. */
 export class Works {
   private readonly sites = new Map<number, Site>();
   private readonly jobs = new Map<number, Job>();

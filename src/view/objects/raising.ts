@@ -137,6 +137,7 @@ interface Part extends Turn {
   ends: readonly [Point, Point] | null;
 }
 
+/** Collects the parts of a thing, and draws them so that each goes up in its turn. */
 export class Raising {
   shape = new Shape();
   /** The mesh of all parts, once `build` has drawn it. */

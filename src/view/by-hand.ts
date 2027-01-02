@@ -43,6 +43,7 @@ export interface Part {
   porch: PorchAt;
 }
 
+/** How people build one kind of building. */
 export interface HandWork {
   stages: Stages;
   parts: readonly Part[];

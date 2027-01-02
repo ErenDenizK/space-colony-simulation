@@ -74,6 +74,7 @@ const LEAST_FULL = 8;
  * nobody has to get past it.
  */
 export const RACKS_IN_ROW = 6;
+/** So many racks stand in the row farthest from the gate. */
 export const RACKS_AT_BACK = RACKS_IN_ROW + 1;
 
 /**

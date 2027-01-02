@@ -49,10 +49,12 @@ export interface Pose {
   up: number;
   face: number;
 }
+/** A panel or a part of a frame that is on no rack. */
 export interface Piece {
   readonly variant: number;
   pose: Pose;
 }
+/** A cart for panels, or a wagon with all that a scaffold is made of. */
 export interface Cart {
   readonly kind: 'cart' | 'gear-wagon';
   x: number;
@@ -87,6 +89,7 @@ const sizeOf = (cart: Pick<Cart, 'kind'>): Pick<Block, 'width' | 'depth'> => ({
 /** From somebody who pulls a cart to its middle. */
 export const reachOf = (cart: Pick<Cart, 'kind'>): number => barOf(cart) + BEHIND;
 
+/** The carts and wagons of a town, in the yard and at its sites. */
 export class Carts {
   readonly all: Cart[] = [];
 

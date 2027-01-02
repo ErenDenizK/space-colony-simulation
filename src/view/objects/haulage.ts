@@ -92,15 +92,18 @@ export const WAGON = {
 } as const;
 /** Most bars and most rolls of cloth that lie on one. */
 export const MOST_STICKS_LYING = 90;
+/** Most rolls of cloth on one. */
 export const MOST_ROLLS = 30;
 /** Bars lie in rows of so many, and so far apart, in meters. */
 const LYING = { row: 9, apart: 0.058, rise: 0.05, long: 3.5 };
 /** A roll of cloth, in meters, and in how many steps it gets thinner while it is unrolled. */
 export const ROLL_LONG = 1.5;
 const ROLL_RADIUS = 0.078;
+/** So many versions of a roll there are, from a thick one to a thin one. */
 export const ROLL_STEPS = 8;
 const LINEN: Rgb = [0.4, 0.335, 0.235];
 
+/** The wagon alone. What lies on it is drawn apart, because people take it off. */
 export function gearWagon(): ObjectModel {
   const random = new RandomStream('gear wagon');
   const shape = new Shape();
@@ -204,6 +207,7 @@ export function clothRoll(step: number): ObjectModel {
 export const RAKE_LONG = 1.75;
 /** How long each part of a fork is, in meters, and how many there are. */
 export const FORK_LONG = 1.95;
+/** So many parts reach the roof of a foundry. For lower bars, they stay in each other. */
 export const FORK_PARTS = 6;
 /** One of the parts of a fork that slide in each other, from the lowest one up. */
 export function forkPart(part: number): ObjectModel {
@@ -235,6 +239,7 @@ export function rake(): ObjectModel {
  * below a cart or a wagon while nobody needs it. In meters.
  */
 export const DOLLY = { long: 1, width: 0.3, up: 0.15, below: 0.05 } as const;
+/** The dolly on which somebody rolls a panel. */
 export function dolly(): ObjectModel {
   const shape = new Shape();
   const { long, width, up } = DOLLY;
@@ -256,6 +261,7 @@ export function dolly(): ObjectModel {
 
 /** A rammer to make the soil firm around a pole. Its iron foot begins at the origin. In meters. */
 export const RAMMER_LONG = 1.4;
+/** The rammer with which somebody packs the soil at a pole. */
 export function rammer(): ObjectModel {
   const shape = new Shape();
   shape.use({ color: WOOD, gloss: 0.12 }).bar([0.1, 0, 0], [RAMMER_LONG, 0, 0], 0.021, 7);
