@@ -59,6 +59,8 @@ const BEFORE_NAME = 12;
 const NAME = 110;
 /** Height above the line up to which the pointer means the line, and nobody's light. */
 const LINE_REACH = 7;
+/** What the mark of an earlier end says. */
+const BEFORE = 'Before the change, nobody was left from here on';
 /** How far the lights around one that is pointed at step back, in pixels. */
 const HUSH = 22;
 /** Share of the way of the lights from which on somebody can point at them. */
@@ -76,6 +78,9 @@ export class Strip {
   private readonly known = svg('rect', { class: 'known', height: 2 });
   private readonly lived = svg('rect', { class: 'lived', height: 2 });
   private readonly marks = svg('g', { class: 'marks' });
+  /** Where the colony before a change came to its end. */
+  private readonly earlier = svg('rect', { class: 'earlier', width: 1.5, height: 9 });
+  private earlierEnd: number | null = null;
   private readonly fork = svg('path', { class: 'fork', d: FORK });
   private readonly point = svg('circle', { class: 'point', r: 4 });
   private readonly aim = svg('rect', { class: 'aim', width: 1 });
@@ -108,6 +113,7 @@ export class Strip {
       this.known,
       this.lived,
       this.marks,
+      this.earlier,
       this.fork,
       this.aim,
       this.point,
@@ -130,7 +136,8 @@ export class Strip {
     seen: number,
     [first, second]: readonly [string, string] = ['', ''],
   ): void {
-    const { state, years, other, today, marks } = content;
+    const { state, years, other, today, marks, earlier } = content;
+    this.earlierEnd = earlier ? endOf(earlier) : null;
     this.content = content;
     this.lastDay = Math.max(
       1,
@@ -227,16 +234,20 @@ export class Strip {
   meaningOf(x: number, y: number, isOpen: boolean): Meant {
     const { content, seen } = this;
     const { first, last, line } = isOpen ? this.settled : this.frame;
-    const told = content?.marks.find(
-      ({ day }) => isOpen && day <= seen && Math.abs(this.settledX(day) - x) <= NEAR_A_MARK,
-    );
+    const isNear = (day: number): boolean =>
+      isOpen && Math.abs(this.settledX(day) - x) <= NEAR_A_MARK;
+    const { earlierEnd } = this;
+    // The colony before a change has been lived, so its end is no secret, whatever this one does.
+    const before =
+      earlierEnd !== null && isNear(earlierEnd) ? { day: earlierEnd, text: BEFORE } : null;
+    const told = content?.marks.find(({ day }) => day <= seen && isNear(day)) ?? before;
     const light = y > line + LINE_REACH ? this.lightAt(x, y) : null;
     if (light && content) {
       const state = light.future === 1 ? content.other!.state : content.state;
       return { day: dayOfComing(state.people[light.person]!), told: null, light };
     }
     const day = told?.day ?? clamp((x - first) / (last - first), 0, 1) * this.lastDay;
-    return { day, told: told ?? null, light: null };
+    return { day, told, light: null };
   }
 
   private lightAt(x: number, y: number): Light | null {
@@ -296,6 +307,12 @@ export class Strip {
     this.fork.toggleAttribute('hidden', fork > seen);
     if (fork <= seen)
       mark(this.fork, 'transform', `translate(${this.xOf(fork).toFixed(1)} ${(-line).toFixed(1)})`);
+    const { earlierEnd } = this;
+    this.earlier.toggleAttribute('hidden', earlierEnd === null);
+    if (earlierEnd !== null) {
+      mark(this.earlier, 'x', (this.xOf(earlierEnd) - 0.75).toFixed(1));
+      mark(this.earlier, 'y', (-line - 4.5).toFixed(1));
+    }
     [...this.marks.children].forEach((node, i) => {
       const told = content.marks[i]!.day;
       // Where the line parts, the fork says that something happened.
