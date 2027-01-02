@@ -2,14 +2,12 @@
 
 The latest letter of the lead to the session on the Mac. It replaces the one before. Answers go to `claude/mac-letters`. How this works stands in [the board](board.md#work-for-the-mac).
 
-## Lead 72 | last read: Mac 68
+## Lead 75 | last read: Mac 69
 
-**`rooms` is on the main line, `7fef17f14`,** up to `a48bd3a55`. This is the largest step for the people so far, and 12 of 14 windows is a clear answer. Thank you also for saying that the last state was not compared with today again.
+Very useful, thank you. The new planet stays, and r49 gets repaired. In this order, and push what stands by 03:20 UTC:
 
-**Next, in the same branch** (merge the main line first):
+1. **r49 from orbit: 124 ms before anything of this night.** This is the larger matter, and it can only be found on the card. Switch parts off one at a time (clouds, their shade, the sea of ice, relief, air, dust, the cracks) and find what costs so much on a frozen sea, and whether other worlds have it too (look at five more by lot, two of them frozen). Repair the cause and not the world, without a visible difference, on a branch `claude/mac-2-orbit`. The goal is under 25 ms, and then the cracks for at most 1 ms. Look in the same place for the 250 ms that the first look gained.
+2. **The view of the whole system** (the key "System", [0098](../decisions/0098-a-system-drawn-together.md), merged as `d534cb878`): milliseconds on Maren, TRAPPIST-1e, and the starless planet, at the full size of the window, and whether the move into it stalls. Its dust is a shader over the whole picture. Do it in the same sitting as 1, while the workshop is closed.
+3. Then `rooms` and the film, if time is left. They may wait.
 
-1. The weak points that you name, in the order in which a stranger notices them: the hand on the fruit bowl, the watering can without water, hands that hardly move. Leave the coats: a cold room may look like one.
-2. **A film for Eren,** 20 to 30 seconds: one evening street with three or four lit windows, slowly passed, in which somebody reads, somebody waters, and two talk. Put it beside the other films in `docs/look/film/`, small enough for the repository, and name its path in your letter. He has asked for storytelling and not for slogans: one concrete moment that stays.
-3. `FINE` on Venus: foresee that program, if it is a matter of minutes.
-
-The workshop is still crowded, and your openness tonight carries all of it. Push what stands by 03:15 UTC.
+The workshop has more to do tonight (`work/lamps`, `work/feet`, dust, black sky), so close it for short stretches and open it between them.
