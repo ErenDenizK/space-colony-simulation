@@ -60,6 +60,7 @@ import { lookedAt, poseOn, type Tripod } from './tripod.ts';
 import { WALKERS_REACH } from './walkers.ts';
 import { FlyingStar } from './flying-star.ts';
 import { clearDayFrom } from './clear-day.ts';
+import { openingClock } from './own-hour.ts';
 import { Rains } from './rains.ts';
 import { knownStorms, stormDepthOn, type StormAir, type StormRecord } from './weather.ts';
 import { groundAt, terrainOf, type WorldData } from './world.ts';
@@ -1101,6 +1102,30 @@ export class ColonyView {
     const { world, facts } = place;
     const record = this.recordOver(first);
     return clearDayFrom({ world, facts, seed, record, heading: outlook.heading }, day, within);
+  }
+
+  /** The hour at which this world opens, or null where no hour differs from another. See `own-hour.ts`. */
+  get openingClock(): number | null {
+    const { place } = this;
+    if (!place) return null;
+    const { world, facts, planet, terrain } = place;
+    const stand = this.colonies[0]?.lookout();
+    const watcher = stand && {
+      x: stand.eye.x,
+      y: stand.eye.y,
+      z: stand.eye.z,
+      heading: Math.atan2(stand.target.x - stand.eye.x, stand.target.z - stand.eye.z),
+      // Over a sea or above the clouds there is no land that could take the light.
+      ground: (x: number, z: number, spacing: number) =>
+        world.look.landless || world.look.cloudWorld ? 0 : groundAt(world, terrain, x, z, spacing),
+    };
+    return openingClock({
+      parameters: planet.parameters,
+      facts,
+      world,
+      watcher: watcher ?? null,
+      seesGiant: this.around?.sky != null,
+    });
   }
 
   /** Lets the storms of the shown day rain. Returns whether the picture has to be drawn again. */
