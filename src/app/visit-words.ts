@@ -193,6 +193,10 @@ function afterwards(absence: Absence, person: Person): string {
 }
 
 /** What became of the person whose window somebody had looked into, or null if nothing did. */
+/** The last vote up to a day. Whoever won an earlier one leads no more. */
+const lastVoteOf = ({ state, to }: Absence): ColonyEvent | undefined =>
+  state.log.findLast(({ kind, day }) => kind === 'election' && day <= to);
+
 function changeFor(absence: Absence, person: Person): string | null {
   const { state, from, to, told } = absence;
   const known = `${person.name}, whose window you looked into,`;
@@ -228,12 +232,8 @@ function changeFor(absence: Absence, person: Person): string | null {
     told.add(mate.id);
     return `${known} and ${mate.name} are a couple now.`;
   }
-  if (
-    state.log.some(
-      ({ kind, day, people }) =>
-        kind === 'election' && during(absence, day) && people[0] === person.id,
-    )
-  )
+  const vote = lastVoteOf(absence);
+  if (vote && during(absence, vote.day) && vote.people[0] === person.id)
     return `${known} leads the council now.`;
   const grandchild = peopleOf(
     state,
@@ -479,12 +479,15 @@ function newsOf(absence: Absence): Line[] {
   const { state, from, to, told, blows } = absence;
   const known = (event: ColonyEvent): boolean =>
     event.people.length > 0 && event.people.every((id) => told.has(id));
+  const lastVote = lastVoteOf(absence);
   const all = state.log.filter(
     (event) =>
       during(absence, event.day) &&
       event.weight > (SMALL_NEWS.has(event.kind) ? 0 : 1) &&
       !NO_NEWS.has(event.kind) &&
       !blows.has(event.id) &&
+      // Only the last one who was elected leads.
+      !(event.kind === 'election' && event !== lastVote) &&
       // Whoever dies alone is named below.
       !(event.kind === 'death' && event.people.length < 2) &&
       !known(event),
