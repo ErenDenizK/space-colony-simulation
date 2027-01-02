@@ -76,7 +76,7 @@ const QUIET_STEP = 1;
 const NEVER_IN_THE_WAY: ReadonlySet<Placement['kind']> = new Set([
   'boulder',
   // It belongs to its house, which stands in the way already unless the eye goes there.
-  ...(['grown', 'beside'] as const),
+  ...(['grown', 'beside', 'remains'] as const),
   ...(['stone', 'spoil-heap', 'mast', 'wind-turbine'] as const),
   ...(['raft', 'raft-link', 'raft-edge', 'watch-spar', 'spar-walk', 'name-plate'] as const),
   'flotsam',

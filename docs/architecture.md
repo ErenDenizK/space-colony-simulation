@@ -33,7 +33,7 @@ Two consequences matter most:
 
 ## The simulation
 
-`runColony` founds a colony and steps it ten days at a time. In every step, 25 systems run in a fixed order, from the interventions and the weather to the chronicle. Each one is a module in `src/core/colony/systems` that declares which parts of the state it reads and writes; two tests compare that declaration with what the module really does, one for what it changes and one, through a proxy that records every lookup, for what it reads.
+`runColony` founds a colony and steps it ten days at a time. In every step, 26 systems run in a fixed order, from the interventions and the weather to the chronicle. Each one is a module in `src/core/colony/systems` that declares which parts of the state it reads and writes; two tests compare that declaration with what the module really does, one for what it changes and one, through a proxy that records every lookup, for what it reads.
 
 - **Stocks move only through `move()`.** It keeps a ledger, and a test checks that every stock equals the sum of what moved.
 - **A link holds a whole experiment.** `src/core/changes.ts` writes what differs from the preset or the imagined planet as one short text. The address also carries the seed and the version of the rules, so the page can say when an old link may tell another story.
@@ -339,6 +339,15 @@ What happened to a town stays visible in it. `marks.ts` reads the finished run a
 Fires, quakes, and impacts leave something on the ground where they struck. `traces.ts` reads their days and buildings from the log and answers what still lies there on any day: soot in front of each opening, a crack that runs under the building and on up its wall, a crater at the wall of what was hit, with the blocks around it. How long each lasts follows from the footing of the world. Drifts, rain, and snow fill a hollow by its depth and hide a film of soot by the year. Without air nothing does, and all of it stays ([decision 0032](decisions/0032-what-disasters-leave.md)). Whoever points at soot or a crater gets the answer of the building that was hit.
 
 The traces are drawn into the map of the ground (`ground-map.ts`) by the program that draws drifts, so they cost no texture and no program. The channel for damp ground says below 0 how black it is. A crack on a wall and the one in the ground follow one function, `crackLine`.
+
+### What people leave behind
+
+`marks.ts` and `traces.ts` show what a blow does to walls and ground. `remains.ts` shows what people do about it: props before a wall that a quake cracked, beds under an awning, tools that were thrown down, the chairs of a household that died. `toldBy` reads from the log which blows leave something, and for how long. `remainsOf` finds a place for each at the wall of a building that was hit, clear of ways, doors, and other things, or leaves it out. The shapes are made on the page, in `objects/remains/`.
+
+- **Nothing stands there that the log does not know.** Each thing carries the number of its line (`Placement.tells`). Whoever points at it reads that line, and if the visitor did it, that too (`src/app/play/remain-words.ts`).
+- **Numbers are true.** Before an empty house stand as many chairs as people of its last household died there, and small ones for children.
+- **Not each blow forever.** `STAYS` says how long each kind stays and how many there are at once. A prop stays for as long as its wall.
+- **Only on solid ground.** A town at sea or in the clouds has none of it yet.
 
 ### What feet and weight do to the ground
 

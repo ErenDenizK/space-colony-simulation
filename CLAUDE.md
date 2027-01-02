@@ -32,7 +32,7 @@ Unsure which it is? If he would notice the difference on the page and could love
 
 ## How work goes
 
-1. **Merge before you begin.** While two finished pieces wait beside the main line, no new one starts. At most three run at once, and on the Mac two.
+1. **Merge before you begin.** While two finished pieces wait beside the main line, no new one starts. At most three run at once on one machine, and on the Mac two. More than that only in cloud sessions with a machine of their own, each on files that nobody else touches, and only as many as the lead can still merge.
 2. **Say first what should be better in the end:** one picture, film, minute, or number, with the same one from before, and the number that would stop the work.
 3. **Try it small.** For a picture, first tell [the scene](docs/look/vibes.md) and talk about it with Eren, and then make a sketch that only has to show it. No slogans. One world and one evening. Only what survives gets built in full.
 4. **Somebody who did not build it judges it,** early and at the end, and tries to break it.
