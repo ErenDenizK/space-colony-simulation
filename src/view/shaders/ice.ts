@@ -693,7 +693,7 @@ IceTop iceLook(vec3 p, vec3 planet, vec2 fall, Ice ice, float away, vec3 up, Set
   seen.rough = 0.0015 + 0.02 * eaten * eaten * (1.0 - close * close);
   // From orbit, ice has the color that the look of the world gives it.
   seen.color = mix(color, uIceColor * snowed * mix(0.8, 1.06, snow), smoothstep(4000.0, 40000.0, away));
-  float afar = coastAfar(p, away);
+  float afar = seaAfar(away);
   if (afar > 0.0) seen.color = mix(seen.color, iceAfar(p, uIceColor * mix(0.8, 1.06, snow), uPlain, uSeaColor * 1.6, 1.0 - uShell.x, uShell.y, away / uPixelsPerRadian), afar);
   return seen;
 }

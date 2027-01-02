@@ -37,11 +37,15 @@ export const FAR_COAST = /* glsl */ `
 #define FAR_SHARE
 uniform float uAfar; // 0 for an eye that is close enough for the details of the ground, 1 for one in orbit
 #endif
-/** How much of a place by the sea is drawn as from orbit. The same as \`afarAt\`, but 0 beside the town. */
-float coastAfar(vec3 p, float away) {
+/** How much of a place on the sea is drawn as from orbit. The same as \`afarAt\`. */
+float seaAfar(float away) {
   if (uAfar <= 0.0) return 0.0;
   float above = length(cameraPosition - uCenter) - uRadius;
-  float share = smoothstep(0.0, 1.0, uAfar + ${number(FRONT)} * (uAfar - clamp(above / away, 0.0, 1.0)));
+  return smoothstep(0.0, 1.0, uAfar + ${number(FRONT)} * (uAfar - clamp(above / away, 0.0, 1.0)));
+}
+/** The same for the line of the coast, which stays as it is beside the town. */
+float coastAfar(vec3 p, float away) {
+  float share = seaAfar(away);
   return p.y < uCenter.y ? share : share * smoothstep(${number(BEYOND.from)}, ${number(BEYOND.to)}, length(p.xz));
 }
 /** Height above the sea at such a place. */
@@ -54,8 +58,9 @@ float raggedCoast(float sea, vec3 planet, float far) {
   return sea + shift * far;
 }
 /**
- * How bright and how green the deep sea is against its mean. Where currents bring up cold water, small life
- * grows, and eddies draw it out into long curled streaks. Such a bloom is paler and greener than the blue around it.
+ * How bright and how green the deep sea is against its mean. Where currents bring up water from below, it is
+ * cloudy with what it has dissolved and carried along, and eddies draw it out into long curled streaks. It is
+ * paler and greener than the blue around it.
  */
 vec3 currentsAfar(vec3 p) {
   vec3 planet = turned(p - uCenter);
@@ -63,7 +68,7 @@ vec3 currentsAfar(vec3 p) {
   float broad = texture(uNoise, cutGently(planet / 150000.0 + 0.16 * bend)).g;
   float streaks = texture(uNoise, cutGently(vec3(planet.x, planet.y * 2.2, planet.z) / 74000.0 + 0.25 * bend)).a;
   float bloom = smoothstep(0.25, 0.85, 0.5 * broad + 0.5 * streaks);
-  return mix(vec3(0.7, 0.76, 0.84), vec3(1.34, 1.5, 1.28), bloom);
+  return mix(vec3(0.67, 0.72, 0.81), vec3(1.28, 1.42, 1.23), bloom);
 }
 /**
  * Color of a frozen sea. A sheet that swells, shrinks, and is kneaded by tides tears along lines that run around a
@@ -97,7 +102,8 @@ vec3 iceAfar(vec3 p, vec3 ice, vec3 soil, vec3 water, float thick, float works, 
   vec3 color = ice * (0.82 + 0.26 * some.r + 0.2 * wide.r + 0.1 * small.b);
   vec3 welled = mix(water, mix(ice, soil, 0.55) * 0.62, thick);
   color = mix(color, mix(ice, soil, 0.45) * 0.78, 0.6 * broken * stained);
-  return mix(color, welled, lines * mix(0.65, 0.9, works));
+  // Wind and waves push thin ice together again, so few of its cracks stay open.
+  return mix(color, welled, lines * mix(0.65, 0.9, works) * mix(0.15, 1.0, thick));
 }
 /** Share of sand on the land beside such a coast. Some of it is rock. */
 float beachAfar(float sea, vec3 planet, float far) {

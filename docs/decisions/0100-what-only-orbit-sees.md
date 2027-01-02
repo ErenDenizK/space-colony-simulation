@@ -12,11 +12,11 @@ Clouds, air, and the night side were good already. What lay below them was of on
 
 **All of it is worked out in the programs that exist, and only for an eye far above.** `uAfar` goes from 0 at 4 km to 1 at 14 km, as for the land of step 6, so nothing changes below 4 km. Beside the town, coasts stay as they are at every height, so none moves where the eye arrives.
 
-- **Coasts** (`shaders/far-coast.ts`): low noise lifts and lowers the land and the bed beside the sea by at most 4.6 and 1.7 m. Flat shores move a long way, cliffs hardly at all. The two limits come from `open-sea.ts`, which sorts the triangles by what the sea can do to them. With more, coasts would end at straight borders.
+- **Coasts** (`shaders/far-coast.ts`): low noise lowers the land beside the sea by at most 4.6 m and lifts the bed by at most 1.7 m. Flat shores move a long way, cliffs hardly at all. The two limits come from `open-sea.ts`, which sorts the triangles by what the sea can do to them. With more, coasts would end at straight borders.
 - **Shallows:** far from the surf, the water is clearer than beside a beach, so the bed shows through some ten meters. Banks of noise vary its depth.
 - **Rivers** (`rivers.ts`): the land is filled from the sea upward, and the rain of all land is added up along the lowest ways out. A river follows the sides of triangles and is two bytes at each corner, without a texture. It needs a sea, clouds, and water that is not ice. None runs within 5 km of the town, where no ground knows of it. Their width is exaggerated, because on worlds so small no true one could be seen.
-- **Regions of the land** (`REGIONS` in `afar.ts`): wind sweeps some bare and drops its dust in others, as on Mars. Without air the difference is less than half as large. The two tones give back together what they take, so the mean light of the land stays that of the simulation.
-- **Open sea:** blooms that currents have drawn out. **Frozen sea:** cracks that run around a part of the planet, darker with what has welled up in thick ice, and open water in thin ice.
+- **Regions of the land** (`REGIONS` in `afar.ts`): wind sweeps some bare and drops its dust in others, as on Mars. Without air the difference is less than half as large. The two tones give back together what they take, so the mean light of the land stays within about 4 % of that of the simulation (computed on 28 worlds).
+- **Open sea:** cloudy water from below that currents have drawn out, and less of it in methane. **Frozen sea:** cracks that run around a part of the planet, darker with what has welled up in thick ice, and some open water in thin ice. Such a sea is 2 to 8 % darker than before (computed).
 - **Haze:** belts along the latitudes, stronger the deeper the haze is. They fade toward the edge of the disc, where a ray crosses all of them.
 
 ## Tried and refused
