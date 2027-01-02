@@ -106,6 +106,8 @@ float riseAt(vec2 q) {
 vec3 cutAt(vec2 q) {
   return q.x * ${vector(ALONG)} + q.y * ${vector(ASIDE)} + riseAt(q) * ${vector(ACROSS)} + uLots;
 }
+/** From one place of \`cutAt\` to another one so close that the waves are level between them. */
+vec3 cutBeside(vec2 way) { return way.x * ${vector(ALONG)} + way.y * ${vector(ASIDE)}; }
 vec3 cutAround(vec2 q, float around) {
   vec4 waves = floor(vec4(${A}, ${C}, ${D}, ${F}) * around / 6.2831853 + 0.5) * 6.2831853 / around;
   float rise = ${number(RISE)} * (sin(waves.x * q.x + ${B} * sin(waves.y * q.y)) + sin(waves.z * q.y + ${E} * sin(waves.w * q.x + ${G})));
