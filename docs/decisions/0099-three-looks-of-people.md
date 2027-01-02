@@ -23,6 +23,7 @@ From 4 m and from 15 m, people outside looked like dolls. All limbs were equally
 **What every new look gets besides its meshes:**
 
 - **Weight.** Whoever stands has it on one leg, and changes the leg after 7 to 15 seconds. Whoever walks sinks into each step (`bearing.ts`).
+- **Time for each movement.** What somebody wants to do may change from one picture to the next, and their body goes over to it. Each of them remembers how they held themselves (`Habit`).
 - **Something to do with the hands.** Partners hold hands, and a small child holds the hand of a parent. In a circle one speaks with an open hand while the others look there. Whoever stands at a stone bows their head. It follows from the errand and the record. Who speaks when is invented.
 - **Shade at the feet** (`foot-shade.ts`): a wide one below the body, and a narrow dark one below each sole, which goes as the sole rises.
 - **Colors of their own.** Skin, hair, and one piece of cloth have the colors that the same person has at home. The suit keeps the dye of the household.
@@ -33,3 +34,28 @@ From 4 m and from 15 m, people outside looked like dolls. All limbs were equally
 
 - **Changing today's figure step by step.** Eren asked for directions that differ at first sight.
 - **A darker ground instead of spots of shade.** The program of the ground has hardly any room left for textures and numbers, and it would pay for it in every pixel.
+
+## What it costs
+
+Measured in node, without a card, in Mars towns on a machine with four cores.
+
+| | Today | `weight` | `drawn` | `seen` |
+|---|---|---|---|---|
+| Triangles of the finest grown figure | 12,284 | 11,396 | 7,553 | 14,041 |
+| The same from about 15 m, in the next mesh | 3,129 | 3,070 | 1,226 | 1,678 |
+| Its file | 90 kB | 94 kB | 51 kB | 112 kB |
+
+- **The poses** take 1.4 times as long as today's: 2.0 ms at the median for 24 people near the eye, instead of 1.4, before people remembered anything.
+- **The shade** takes 0.1 ms more at the median, and 1.3 ms for the slowest picture in a hundred. It is at most 192 small squares in one draw.
+- **One program more** for the card, only in a new look. All programs of objects have a table of 32 more colors for corners. Neither has been measured on a real card.
+
+## What a check by somebody else found
+
+They had not built it, and tried to break it. Without the switch, they found nothing that changes. In the new looks, they found nine faults in poses, shade, and cost, and all nine are repaired. The worst: in two minutes of a real evening with up to 22 people, hands jumped 98 times by more than 6 cm, and heads 65 times by more than 0.08 rad. With the same script it is now none of either.
+
+## Consequences
+
+- **Whoever sits on the bench still wears today's suit,** because the sitter is an object of its own. It gets the chosen look after the choice.
+- People in rooms keep the faces that they have.
+- The eye for heat shows the cloth of the new looks at the temperature of clothes at home, and not at that of a suit.
+- Once Eren has chosen, the switch, the two other looks, and today's figure go.
