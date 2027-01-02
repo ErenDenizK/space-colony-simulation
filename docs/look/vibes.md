@@ -46,6 +46,14 @@ Night without a moon, eight hundred meters outside the town. The town is a low g
 - **Cause:** night, frost, prints that wind covers, and lamps exist. Masts that fail and are repaired do not.
 - **Why it matters:** near ground by night is our weakest picture, and here it is the main character.
 
+### A day without air, told three times
+
+They belong to [decision 0101](../decisions/0101-a-black-sky-to-choose-from.md), and all three are built and off. It is one world, one street, and one hour, and only what the eye has settled for differs.
+
+- **The white ground.** Late afternoon, ten degrees of star left. The plain is so bright that it has hardly any color, and the sky above it is empty and black down to the hills. Each mast draws a line of ink over the whole square. A house is half white and half gone. **First, second, last:** the plain, the black edge where it ends, the window in the black half. **The next ten seconds:** somebody steps out of the shade and is white at once. **Why it will look good:** two flat shapes, white below and black above, and everything small has to cut itself out of them.
+- **The hand before the star.** The same hour, but somebody has raised a hand against the glare. Now the sky is full: the star has a crown, a leaning cone of pale dust stands over it, and the band of the galaxy goes down behind the hill. The ground is only gray. **First, second, last:** the cone, the band, the dark houses below it. **The next ten seconds:** the hand sinks and the sky goes out. That is not built. **Why it will look good:** the black gets a depth, and the town gets small.
+- **Lamps at noon.** The eye has been in the long shadow of a house for a while. Out there the ground is dark silver, a little blue. In here a window burns, and its light lies yellow on the prints before the door, up to the edge where the star begins. **First, second, last:** the window, the yellow prints, the cold edge. **The next ten seconds:** somebody walks out of the yellow into the blue. **Why it will look good:** one warm thing in a cold picture, and the light lands on something rough.
+
 ## What the good ones do
 
 Read down the last column below, and the same few means come back. They are the ones to begin with:
