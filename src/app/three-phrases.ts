@@ -144,10 +144,15 @@ export function stillMissing(state: ColonyState, dispute: Dispute): string | nul
   const had = hadThen(dispute);
   if (status === 'begun') return 'people are building one now';
   if (status === 'planned') return 'one is planned now, but nobody has begun it';
+  const now = standing(state, kind).length;
+  if (had === null) return now === 0 ? `there is still no ${label}` : null;
+  if (now === 0) return 'there is none at all now';
   // Nobody counts the houses of a town.
-  if (had !== null && had > 5) return null;
-  if (had !== null) return `there ${had === 1 ? 'is' : 'are'} still only ${inWords(had)}`;
-  return standing(state, kind).length === 0 ? `there is still no ${label}` : null;
+  if (had > 5) return null;
+  const are = now === 1 ? 'is' : 'are';
+  return now < had
+    ? `there ${are} only ${inWords(now)} now`
+    : `there ${are} still only ${inWords(had)}`;
 }
 
 /** The building in which somebody died at work, such as "House 1", or null. */
@@ -199,13 +204,19 @@ const TEENS = ['thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eight
 /** A number of people within a sentence. */
 export const countInWords = (count: number): string => TEENS[count - 13] ?? inWords(count);
 
+/** "partner", or "first partner" and "second partner" for whoever has had more than one. */
+function whichPartner({ partner, partners }: Person, other: number): string {
+  if (partners.length < 2 || partner === other) return 'partner';
+  const ordinal = ORDINALS[partners.findIndex(({ id }) => id === other) + 1];
+  return ordinal ? `${ordinal} partner` : 'partner';
+}
+
 /** What a person is to another: "his father", "a friend", or the name for a stranger. */
 export function kinWord(person: Person, other: Person): string {
   const word = wordFor(person, other);
   if (!word) return other.name;
   if (word === 'friend') return 'a friend';
-  const isBefore = word === 'partner' && person.partner !== null && person.partner !== other.id;
-  return `${her(person)} ${isBefore ? 'first partner' : word}`;
+  return `${her(person)} ${word === 'partner' ? whichPartner(person, other.id) : word}`;
 }
 
 /** Turns the reason of a wish, which the log tells in the present, into a clause about the past. */

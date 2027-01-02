@@ -53,11 +53,7 @@ export class Voice {
 
   /** The whole name the first time, and then the first one, unless two people have it. */
   name(id: number): string {
-    const person = this.person(id);
-    const isClear = [...this.named].every(
-      (other) => other === id || first(this.person(other)) !== first(person),
-    );
-    const said = this.named.has(id) && isClear ? first(person) : person.name;
+    const said = this.named.has(id) ? this.short(id) : this.person(id).name;
     this.named.add(id);
     if (id !== this.subject) this.others.add(id);
     return this.leadsTo.has(id) ? `${OPEN}${id}${MIDDLE}${said}${CLOSE}` : said;
@@ -110,12 +106,21 @@ export class Voice {
     this.others.clear();
   }
 
+  /** The first name of somebody who has been named, or the whole one where two have the same. */
+  short(id: number): string {
+    const person = this.person(id);
+    const isClear = [...this.named].every(
+      (other) => other === id || first(this.person(other)) !== first(person),
+    );
+    return isClear ? first(person) : person.name;
+  }
+
   /** What somebody is to one who has been named: "Naomi’s mother", or null. */
   kinOfNamed(id: number): string | null {
     for (const other of this.named) {
       if (other === id || !this.leadsTo.has(other)) continue;
       const word = wordFor(this.person(other), this.person(id));
-      if (word && word !== 'friend') return `${first(this.person(other))}’s ${word}`;
+      if (word && word !== 'friend') return `${this.short(other)}’s ${word}`;
     }
     return null;
   }
