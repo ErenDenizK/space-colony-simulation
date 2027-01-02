@@ -232,6 +232,7 @@ describe('the height and the kind of mountains', () => {
     ['reliefKilometers', 0.2, 30, {}],
     ['reliefKilometers', 0.2, 30, AIRLESS],
     ['pressureBar', 0.0004, 0.01, {}],
+    ['internalHeat', 0.6, 1.2, AIRLESS],
   ] as const)('moves no summit far in one step of %s from %d to %d', (dial, from, to, others) => {
     let last = NaN;
     for (let value = from; value < to; value *= 1.01) {
@@ -239,5 +240,15 @@ describe('the height and the kind of mountains', () => {
       if (!Number.isNaN(last)) expect(Math.abs(now - last), `${dial} ${value}`).toBeLessThan(12);
       last = now;
     }
+  });
+
+  it('lets the volcano beside a town grow with the first lava', () => {
+    const volcano = (internalHeat: number) => buildWorld(turned(MARS, { internalHeat }), 60);
+    const [first, half, full] = [0.702, 0.9, 1.2].map(volcano);
+    expect(first!.vents[0]!.rise).toBeLessThan(1);
+    expect(first!.crater!.radius).toBeLessThan(5);
+    expect(half!.vents[0]!.rise).toBeGreaterThan(50);
+    expect(half!.vents[0]!.rise).toBeLessThan(0.7 * full!.vents[0]!.rise);
+    expect(full!.vents[0]!.rise).toBeGreaterThan(800);
   });
 });

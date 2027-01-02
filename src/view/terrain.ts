@@ -158,6 +158,8 @@ function visible(wavelength: number, spacing: number): number {
 const MOST_VOLCANOES = 14;
 /** Radius of the lava lake in the top of a volcano, as a share of its foot. The shader agrees. */
 export const LAVA_LAKE = 0.1;
+/** From this much lava on, the volcano that a town sees has its full size. */
+const GROWN_LAVA = 0.25;
 /** Height of a volcano with its top fallen in, as a share of the cone that it would be. */
 const VOLCANO_TOP = Math.pow(1 - 0.15, 1.7);
 /** How far a wall spreads what it sheds over the plain, in meters, where walls are of usual width. */
@@ -237,6 +239,8 @@ export class Terrain {
   private readonly steps: Step[];
   readonly craters: Craters;
   private readonly volcanoes: Volcano[];
+  /** All that stand, also what is left of the one that has been brought to the town. */
+  private cones: readonly Volcano[];
   private readonly seams: Seam[];
   /** Flat ground prepared for the settlement. */
   private pad: {
@@ -271,6 +275,7 @@ export class Terrain {
       { threshold: 0.33 + shift, rise: look.relief * shares[2]! },
     ];
     this.volcanoes = this.scatterVolcanoes();
+    this.cones = this.volcanoes;
     this.seams = this.look.landforms.plates > 0.01 ? this.layOutSeams() : [];
     this.craters = new Craters(look);
     this.seaLevel = this.findSeaLevel();
@@ -356,9 +361,15 @@ export class Terrain {
     return this.volcanoes.slice(0, Math.ceil(lava * MOST_VOLCANOES));
   }
 
+  /** How much of its size the volcano that a town sees has reached: lava builds it up. */
+  private get grown(): number {
+    return smoothstep(0, GROWN_LAVA, this.look.ground.lava);
+  }
+
   /**
    * Moves the liveliest volcano to where the town sees it from afar. Which places a planet has is
-   * luck anyway, and whoever may choose settles where the ground gives heat, off the flows.
+   * luck anyway, and whoever may choose settles where the ground gives heat, off the flows. With the
+   * first lava it is a low shield. As the planet gets warmer, it grows, and the one far away sinks.
    * `bearing` is an angle around y.
    */
   bringVolcano(frame: SiteFrame, bearing: number): void {
@@ -377,12 +388,23 @@ export class Terrain {
     const sunk = (away * away) / (2 * this.look.radius);
     const foot = this.sample(direction, 200).height - this.sample(frame.up, 200).height;
     const rise = (sunk - foot + radius * 0.2) / VOLCANO_TOP;
-    this.moveVolcano({ direction, radius, rise: Math.max(volcano.rise, rise) });
+    const { grown } = this;
+    this.moveVolcano({
+      direction,
+      // Young ones are flatter.
+      radius: radius * Math.pow(grown, 0.4),
+      rise: Math.max(volcano.rise, rise * this.look.landforms.rugged) * grown,
+    });
   }
 
-  /** Puts another volcano in the place of the first. */
+  /** Puts another volcano in the place of the first. Once for each terrain. */
   moveVolcano(volcano: Volcano): void {
+    const first = this.volcanoes[0];
     this.volcanoes[0] = volcano;
+    this.cones =
+      first && this.grown < 1
+        ? [...this.volcanoes, { ...first, rise: first.rise * (1 - this.grown) }]
+        : this.volcanoes;
   }
 
   /**
@@ -714,7 +736,7 @@ export class Terrain {
   private volcanoHeight(x: number, y: number, z: number): number {
     const R = this.look.radius;
     let height = 0;
-    for (const { direction, radius, rise } of this.volcanoes) {
+    for (const { direction, radius, rise } of this.cones) {
       const dx = x - direction[0] * R;
       const dy = y - direction[1] * R;
       const dz = z - direction[2] * R;
