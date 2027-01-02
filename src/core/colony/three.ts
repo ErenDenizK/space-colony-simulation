@@ -18,11 +18,12 @@ import { DAYS_PER_YEAR, type ColonyState, type Person } from './types.ts';
 export const ALL_KNOWN_BY_DAY = 160;
 /** What happens to somebody is a story of its own from this worth on (invented). */
 const A_STORY = 3;
-/**
- * After this many years in which nothing happened to somebody that makes a story, their place goes
- * to one to whom something did (invented). The one who leads keeps it.
- */
-const QUIET_YEARS = 5;
+/** For so many years, a place is safe once there was a story to tell (invented). */
+const SAFE_YEARS = 2;
+/** After that, it goes to one whose story weighs so much more today (invented). */
+const MUCH_MORE = 2;
+/** Whoever had nobody for a shorter time than this had only just arrived. */
+const LONELY_DAYS = 300;
 /** Every building that somebody led and every child is a little of a story, and ten are not ten. */
 const SMALL_KINDS: ReadonlySet<TurnKind> = new Set([
   'builds',
@@ -94,9 +95,12 @@ export interface Place {
 const isThere = ({ arrivedDay, end }: Person, day: number): boolean =>
   arrivedDay <= day && (end === null || end.day > day);
 
-const worthOf = (turn: Turn): number =>
-  WORTH[turn.kind] *
-  (turn.kind === 'loses' || turn.kind === 'sees-off' ? LOSS_WORTH[turn.relation] : 1);
+function worthOf(turn: Turn, on: number): number {
+  const worth = WORTH[turn.kind];
+  if (turn.kind === 'loses' || turn.kind === 'sees-off') return worth * LOSS_WORTH[turn.relation];
+  if (turn.kind !== 'alone') return worth;
+  return Math.min(turn.until ?? on, on) - turn.day < LONELY_DAYS ? 1 : worth;
+}
 
 /** What one person is to another on a day, as far as it makes a story. */
 export function bondBetween(
@@ -160,7 +164,7 @@ export function placesUntil(
     let [sum, small] = [0, 0];
     for (const turn of byPerson.get(person) ?? []) {
       if (turn.day > on) break;
-      const worth = worthOf(turn) / (1 + (on - turn.day) / (HALF_TOLD_YEARS * DAYS_PER_YEAR));
+      const worth = worthOf(turn, on) / (1 + (on - turn.day) / (HALF_TOLD_YEARS * DAYS_PER_YEAR));
       if (SMALL_KINDS.has(turn.kind)) small = Math.max(small, worth);
       else sum += worth;
     }
@@ -210,32 +214,42 @@ export function placesUntil(
   };
 
   let leader: number | null = null;
-  /** Gives the place of somebody of whom one hears nothing to one to whom something happened today. */
+  /** Gives the place of somebody of whom one hears little to one to whom something happened today. */
   const makeRoom = (today: number): void => {
     const news = byDay.get(today) ?? [];
     for (const turn of news) if (turn.kind === 'leads') leader = turn.person;
-    const quiet = seated().find(({ person, since }) => {
-      if (person === leader) return false;
-      const last = (byPerson.get(person) ?? []).findLast(
-        (turn) => turn.day <= today && worthOf(turn) >= A_STORY,
-      );
-      if (!last) return true;
-      return today - Math.max(last.day, since) > QUIET_YEARS * DAYS_PER_YEAR;
-    });
-    if (!quiet) return;
-    const others = seated().filter((one) => one !== quiet);
+    const others = (one: Place): Place[] => seated().filter((other) => other !== one);
     const [best] = news
       .filter(({ person, kind }) => isFree(person) && kind !== 'dies' && kind !== 'goes-home')
-      .filter((turn) => worthOf(turn) >= A_STORY)
+      .filter((turn) => worthOf(turn, today) >= A_STORY)
       .filter(({ person: id }) => {
         const person = state.people[id]!;
         return isThere(person, today) && today - person.bornDay >= LEAST_AGE * DAYS_PER_YEAR;
       })
-      .filter(({ person }) =>
-        others.some((one) => bondBetween(state, turns, person, one.person, today) !== null),
-      )
       .sort((a, b) => storyOf(b.person, today) - storyOf(a.person, today) || a.person - b.person);
     if (!best) return;
+    const worth = storyOf(best.person, today);
+    const [quiet] = seated()
+      .filter((place) => {
+        const { person, since } = place;
+        if (person === leader) return false;
+        const isSafe = (byPerson.get(person) ?? []).some(
+          (turn) =>
+            turn.day <= today &&
+            worthOf(turn, today) >= A_STORY &&
+            today - Math.max(turn.day, since) < SAFE_YEARS * DAYS_PER_YEAR,
+        );
+        if (isSafe || storyOf(person, today) * MUCH_MORE > worth) return false;
+        // Whoever leads from today on has to do with everybody.
+        return (
+          best.kind === 'leads' ||
+          others(place).some(
+            (one) => bondBetween(state, turns, best.person, one.person, today) !== null,
+          )
+        );
+      })
+      .sort((a, b) => storyOf(a.person, today) - storyOf(b.person, today));
+    if (!quiet) return;
     quiet.until = today;
     take(best.person, today, quiet.person);
   };

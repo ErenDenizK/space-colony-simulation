@@ -96,13 +96,14 @@ export type Turn = Common &
         readonly over: number;
         readonly isOwn: boolean;
       }
-    | { readonly kind: 'alone' }
+    /** Nobody here mattered to them any more, or not yet, until that day. */
+    | { readonly kind: 'alone'; readonly until: number | null }
     | { readonly kind: 'couple' | 'parent'; readonly whom: number }
     | { readonly kind: 'ill'; readonly medic: number | null }
     | { readonly kind: 'well' }
     | { readonly kind: 'stays'; readonly whom: number }
-    /** Somebody left their bed to `whom`, who would have had none beside a partner or a child. */
-    | { readonly kind: 'gives-bed'; readonly whom: number }
+    /** Somebody left their bed to `whom`, who could then live with `to`. */
+    | { readonly kind: 'gives-bed'; readonly whom: number; readonly to: number }
     | { readonly kind: 'rule'; readonly asks: string }
     | { readonly kind: 'mends'; readonly structure: number }
     | { readonly kind: 'builds'; readonly structure: number }
@@ -112,8 +113,7 @@ export type Turn = Common &
 export type TurnKind = Turn['kind'];
 
 /** Written in `moving.ts`, as the reason for which somebody else could move in. */
-const GIVES_BED =
-  /^(?:Nobody had a free bed, so (.+?) went to .+ and gave them this one|(.+?) left a bed in .+)\.$/;
+const GIVES_BED = / (?:gave them this one|left a bed in .+)\./;
 const TAKEN = / takes the lead of the council from /;
 
 function turnsAtTheTop(state: ColonyState): Turn[] {
@@ -247,28 +247,27 @@ function turnsOfTies(state: ColonyState): Turn[] {
       if (child.bornHere)
         turns.push({ person, whom, day: child.bornDay, event: null, kind: 'parent' });
     }
-    for (const { since } of alone)
-      if (since > beginning) turns.push({ person, day: since, event: null, kind: 'alone' });
+    for (const { since, until } of alone)
+      if (since > beginning) turns.push({ person, until, day: since, event: null, kind: 'alone' });
   }
   return turns;
 }
 
 function turnsOfBeds(state: ColonyState): Turn[] {
   return eventsOf(state, 'moved').flatMap(({ id, day, people, causes }): Turn[] => {
-    const [whom] = people;
-    for (const cause of causes) {
-      const found = 'fact' in cause ? GIVES_BED.exec(cause.fact) : null;
-      const name = found?.[1] ?? found?.[2];
-      // Two people can have one name, so it has to be one who has moved on that day.
-      const giver = name
-        ? state.people.find(
-            (one) => one.name === name && one.homes.some((home) => home.day === day),
-          )
-        : undefined;
-      if (giver && whom !== undefined && whom !== giver.id)
-        return [{ person: giver.id, whom, day, event: id, kind: 'gives-bed' }];
-    }
-    return [];
+    if (!causes.some((cause) => 'fact' in cause && GIVES_BED.test(cause.fact))) return [];
+    const turns: Turn[] = [];
+    // Whoever stays, whoever comes, and whoever made room, one after the other.
+    for (let i = 0; i + 2 < people.length; i += 3)
+      turns.push({
+        person: people[i + 2]!,
+        whom: people[i + 1]!,
+        to: people[i]!,
+        day,
+        event: id,
+        kind: 'gives-bed',
+      });
+    return turns;
   });
 }
 
