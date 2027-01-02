@@ -5,7 +5,7 @@ import { GRAZED, SHEET_BELOW } from '../rim.ts';
 import { AIR, CLOUDS, LAY, SKY_SIDE, STAR_SHADOW } from './air.ts';
 import { CLOUD_BODY } from './cloud-body.ts';
 import { CLOUD_DECK } from './cloud-deck.ts';
-import { FRONT_BODY, FRONT_SHADE } from './dust-front.ts';
+import { FRONT_BODY, FRONT_SHADE_OF_AIR } from './dust-front.ts';
 import { RAINED } from './rained.ts';
 import { GLINT, TREMBLE } from './wet.ts';
 
@@ -927,7 +927,7 @@ Cloud marchCloud(vec3 from, vec3 ray, float t0, float t1, float cosine) {
 }
 
 ${CLOUD_BODY}
-${FRONT_SHADE}
+${FRONT_SHADE_OF_AIR}
 ${FRONT_BODY}
 
 #ifdef CLOUD_DECK
