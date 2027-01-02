@@ -1,0 +1,283 @@
+/**
+ * Where the ship comes down. Before a landing, three small lights lie on the planet. Whoever touches one
+ * falls down to that place, stands on ground that nobody has leveled, lets a day pass, and compares it with
+ * the next. What the page tells is what the rules know, and it says as well where the place changes little.
+ *
+ * It waits behind `places=on`, because lives at three places differ on too few worlds
+ * (`docs/decisions/0097-choose-where-the-ship-comes-down.md`).
+ */
+
+import { Vector3 } from 'three';
+import { directionOf } from '../../core/land/point.ts';
+import { GROUND_WORDS, rowsOf, verdictWords } from '../../core/land/prospect-words.ts';
+import type { Prospect } from '../../core/land/prospects.ts';
+import { KIND_WORDS, whyWords } from '../../core/land/why.ts';
+import type { SiteFrame } from '../../view/terrain.ts';
+import { lookedAround } from '../../view/standing.ts';
+import { make } from '../dom.ts';
+import type { Pane, Place } from '../frost/pane.ts';
+import type { Visit } from '../visit.ts';
+import { key, mark, say, show } from './parts.ts';
+import { type Room, edge, isNarrow, underTop } from './room.ts';
+
+/** From this height on, in radii of the planet, the lights are gone. They fade in the picture before. */
+const LOWEST = 0.2;
+/** A light at the rim of the planet can hardly be touched. */
+const LEAST_FACING = 0.06;
+
+export const mayChoosePlaces = ({ options }: Pick<Visit, 'options'>): boolean =>
+  options.get('places') === 'on';
+
+/** Where a place of the planet lies in the axes of the picture. */
+export function onGlobe(toward: readonly number[], frame: SiteFrame): Vector3 {
+  const along = (axis: readonly number[]): number =>
+    axis.reduce((sum, value, i) => sum + value * toward[i]!, 0);
+  const { east, up, south, distance } = frame;
+  return new Vector3(along(east) * distance, (along(up) - 1) * distance, along(south) * distance);
+}
+
+export class Places {
+  private readonly visit: Visit;
+  private readonly pane: Pane;
+  private readonly page = make('section', { class: 'sheet places' });
+  private readonly why = make('p', { class: 'why', attributes: { role: 'status' } });
+  private readonly tabs = make('div', { class: 'places-head', attributes: { role: 'group' } });
+  private readonly dayKey: HTMLButtonElement;
+  private readonly orbitKey: HTMLButtonElement;
+  private readonly lights = make('div', { class: 'place-lights' });
+  private places: readonly Prospect[] = [];
+  /** The planet that the places belong to, and the axes in which their lights were drawn last. */
+  private of = '';
+  private litIn: SiteFrame | null = null;
+  private held: { id: number; x: number; y: number } | null = null;
+
+  constructor(room: Room, visit: Visit) {
+    this.visit = visit;
+    this.pane = room.page('piece places-pane');
+    mark(this.pane.node, 'role', 'group');
+    mark(this.pane.node, 'aria-label', 'Where the ship comes down');
+    this.dayKey = key({
+      words: 'One day here',
+      name: 'Let one day pass within twenty seconds',
+      act: () => visit.passDay(),
+    });
+    this.orbitKey = key({
+      words: 'Back to orbit',
+      name: 'See all three places from above',
+      act: () => this.leave(),
+    });
+    document.body.append(this.lights);
+    this.watchHands(visit.canvas);
+  }
+
+  /** Whoever stands turns their head with the same hand that turns the planet. */
+  private watchHands(canvas: HTMLCanvasElement): void {
+    canvas.addEventListener('pointerdown', ({ pointerId: id, clientX: x, clientY: y }) => {
+      if (this.visit.isLooking) this.held = { id, x, y };
+    });
+    canvas.addEventListener('pointermove', ({ pointerId, clientX, clientY }) => {
+      const { held, visit } = this;
+      const { stands } = visit.view;
+      if (held?.id !== pointerId || !stands) return;
+      const perPixel = 46 / innerHeight;
+      stands.gaze = lookedAround(
+        stands.gaze,
+        (held.x - clientX) * perPixel,
+        (held.y - clientY) * perPixel,
+      );
+      this.held = { ...held, x: clientX, y: clientY };
+      visit.redraw();
+    });
+    for (const kind of ['pointerup', 'pointercancel'] as const)
+      addEventListener(kind, () => (this.held = null));
+  }
+
+  private get place(): Place {
+    return isNarrow()
+      ? { left: edge.left, top: underTop(), x: 0, y: 0 }
+      : { left: innerWidth - edge.right, top: edge.top, x: 1, y: 0 };
+  }
+
+  settle(): void {
+    this.pane.follow(this.place);
+  }
+
+  /** Looks for places when another planet is shown, and says where somebody stands now. */
+  update(): void {
+    const { visit, pane } = this;
+    const isOpen = !visit.run && !visit.running && !visit.shared;
+    document.documentElement.classList.toggle('standing', isOpen && visit.isLooking);
+    if (!isOpen) {
+      if (pane.isOpen) pane.vanish();
+      this.darken();
+      return;
+    }
+    const { landing, parameters, id } = visit.planet;
+    const shown = JSON.stringify([
+      id,
+      { ...parameters, siteAngleDegrees: 0, siteTurnDegrees: 0 },
+      landing?.angleDegrees ?? parameters.siteAngleDegrees,
+      landing?.turnDegrees ?? parameters.siteTurnDegrees,
+    ]);
+    if (shown !== this.of && visit.worldReady) {
+      this.of = shown;
+      this.places = [];
+      this.darken();
+      void this.find(shown);
+    }
+    this.write();
+  }
+
+  private async find(shown: string): Promise<void> {
+    try {
+      const places = await this.visit.findPlaces();
+      // Another planet may have come meanwhile.
+      if (shown !== this.of) return;
+      this.places = places;
+      this.lay();
+      this.update();
+    } catch (error) {
+      // One can settle without them, where every town has stood so far.
+      console.error(error);
+    }
+  }
+
+  private darken(): void {
+    this.lights.replaceChildren();
+    const { frame, stage } = this.visit.view;
+    if (frame) stage.setMarks([], frame);
+    this.litIn = null;
+  }
+
+  private name(i: number): string {
+    return `Place ${i + 1}: ${KIND_WORDS[this.places[i]!.proposal.kind]}`;
+  }
+
+  private choose(i: number): void {
+    const { visit } = this;
+    const place = this.places[i];
+    if (!place || !visit.worldReady || this.chosen === i) return;
+    void visit.lookAt(place);
+    this.write();
+  }
+
+  /** Writes all that stays the same while somebody goes from place to place. */
+  private lay(): void {
+    const { places, page } = this;
+    if (places.length === 0) return;
+    const tab = (i: number, isLight: boolean): HTMLButtonElement =>
+      key({
+        class: isLight ? 'place-light' : 'tab',
+        words: isLight ? String(i + 1) : `${i + 1}  ${KIND_WORDS[places[i]!.proposal.kind]}`,
+        name: isLight ? this.name(i) : 'Go down and stand there',
+        act: () => this.choose(i),
+      });
+    this.tabs.replaceChildren(...places.map((_, i) => tab(i, false)));
+    const lights = places.map((_, i) => tab(i, true));
+    lights.forEach((light, i) => {
+      light.setAttribute('aria-label', this.name(i));
+      light.hidden = true;
+    });
+    this.lights.replaceChildren(...lights);
+    const body = make(
+      'tbody',
+      {},
+      ...rowsOf(places).map(({ name, each, same }) =>
+        make(
+          'tr',
+          {},
+          make('th', { text: name, attributes: { scope: 'row' } }),
+          ...(same === undefined
+            ? each.map((text) => make('td', { text }))
+            : [
+                make('td', {
+                  class: 'same',
+                  text: places.length > 1 ? `${same}, at each place` : same,
+                  attributes: { colspan: String(places.length) },
+                }),
+              ]),
+        ),
+      ),
+    );
+    const head = make(
+      'tr',
+      {},
+      make('td'),
+      ...places.map((_, i) => make('th', { text: String(i + 1), attributes: { scope: 'col' } })),
+    );
+    page.replaceChildren(
+      make('h2', { text: 'Where the ship comes down' }),
+      this.tabs,
+      this.why,
+      make('table', {}, make('thead', {}, head), body),
+      make('p', { class: 'verdict', text: `${verdictWords(places)} ${GROUND_WORDS}` }),
+      make('div', { class: 'deeds' }, this.dayKey, this.orbitKey),
+    );
+  }
+
+  /** The place at which somebody stands, or -1 in orbit. */
+  private get chosen(): number {
+    const { planet, isLooking } = this.visit;
+    return isLooking ? this.places.findIndex((one) => one.planet === planet) : -1;
+  }
+
+  private write(): void {
+    const { visit, places, pane, chosen } = this;
+    if (places.length === 0) {
+      if (pane.isOpen) pane.vanish();
+      return;
+    }
+    [...this.tabs.children, ...this.lights.children].forEach((node, i) =>
+      mark(node, 'aria-pressed', String(i % places.length === chosen)),
+    );
+    const isLooking = chosen >= 0;
+    const isBusy = isLooking && !visit.worldReady;
+    say(
+      this.why,
+      isLooking
+        ? `${isBusy ? 'On the way. ' : ''}${whyWords(places[chosen]!.proposal)}`
+        : 'Touch a light on the planet to go down and stand there. Nobody has landed yet.',
+    );
+    show(this.orbitKey, isLooking);
+    show(this.dayKey, isLooking && visit.hasHours);
+    pane.fill(this.page);
+    if (!pane.isOpen) pane.stand(this.place);
+    pane.measure();
+  }
+
+  /** Goes back into orbit. Returns whether somebody stood at a place. */
+  leave(): boolean {
+    if (!this.visit.isLooking) return false;
+    void this.visit.lookAt(null);
+    this.write();
+    return true;
+  }
+
+  /** Keeps the keys on the lights while the planet turns. Runs for every picture. */
+  advance(): void {
+    const { places, visit, lights } = this;
+    const { view, run, running } = visit;
+    const { frame, stage } = view;
+    if (places.length === 0 || !frame || run || running) return;
+    const ways = places.map(({ proposal }) => directionOf(proposal.point));
+    if (frame !== this.litIn) {
+      this.litIn = frame;
+      stage.setMarks(ways, frame);
+      visit.redraw();
+    }
+    const eye = stage.camera.position;
+    const center = new Vector3(0, -frame.distance, 0);
+    const isHigh = eye.distanceTo(center) / frame.distance - 1 > LOWEST && visit.worldReady;
+    ways.forEach((way, i) => {
+      const light = lights.children[i] as HTMLElement;
+      const at = onGlobe(way, frame);
+      const up = at.clone().sub(center).normalize();
+      const facing = up.dot(eye.clone().sub(at).normalize());
+      const isSeen = isHigh && facing > LEAST_FACING;
+      show(light, isSeen);
+      if (!isSeen) return;
+      const { x, y } = at.project(stage.camera);
+      light.style.translate = `calc(${(((x + 1) / 2) * innerWidth).toFixed(1)}px - 50%) calc(${(((1 - y) / 2) * innerHeight).toFixed(1)}px - 50%)`;
+    });
+  }
+}

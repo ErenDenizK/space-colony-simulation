@@ -5,6 +5,7 @@ import type { Question } from '../core/colony/questions.ts';
 import type { Report } from '../core/colony/report.ts';
 import type { ColonyState, Experiment } from '../core/colony/types.ts';
 import { clamp } from '../core/math.ts';
+import type { Prospect } from '../core/land/prospects.ts';
 import type { Planet } from '../core/planet/parameters.ts';
 import type { Look } from '../view/look.ts';
 import type { Patterns } from '../view/patterns.ts';
@@ -82,15 +83,27 @@ export class Jobs {
    * Makes the patterns that all worlds share. A worker of its own does it once, beside the one that
    * builds the first world, and is gone afterwards.
    */
-  patterns(): Promise<Patterns> {
+  async patterns(): Promise<Patterns> {
+    const answer = await this.once({ kind: 'patterns' });
+    if (answer.kind !== 'patterns') throw new Error('The worker made no patterns.');
+    return answer.patterns;
+  }
+
+  /** Looks for places to come down on a planet. Few visitors ask, so no worker waits for it. */
+  async places(planet: Planet): Promise<Prospect[]> {
+    const answer = await this.once({ kind: 'places', planet });
+    return answer.kind === 'places' ? answer.places : [];
+  }
+
+  /** One answer from a worker that is gone afterwards. */
+  private once(request: Request): Promise<Response> {
     const worker = startWorker();
-    return new Promise<Patterns>((resolve, reject) => {
+    return new Promise<Response>((resolve, reject) => {
       worker.onmessage = ({ data }: MessageEvent<Response>) => {
-        if (data.kind === 'patterns') resolve(data.patterns);
         if (data.kind === 'error') reject(new Error(data.message));
+        else resolve(data);
       };
       worker.onerror = ({ message }) => reject(new Error(message || 'The worker did not start.'));
-      const request: Request = { kind: 'patterns' };
       worker.postMessage(request);
     }).finally(() => worker.terminate());
   }
@@ -102,9 +115,10 @@ export class Jobs {
     planet: Planet,
     segments: number,
     tell: (step: WorldStep) => void,
+    isWild = false,
   ): Promise<WorldData | null> {
     this.builder.onStep = tell;
-    const answer = await this.builder.ask({ kind: 'world', planet, segments });
+    const answer = await this.builder.ask({ kind: 'world', planet, segments, isWild });
     return answer?.kind === 'world' ? answer.world : null;
   }
 

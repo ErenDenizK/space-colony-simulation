@@ -29,7 +29,8 @@ export function takeHands(
   let lastHover = -Infinity;
   view.camera.onChange = () => visit.changeHands();
   bindGestures(canvas, view.camera, {
-    isReady: () => visit.worldReady,
+    // Whoever stands at a place only looks around. `edges/places.ts` turns their head.
+    isReady: () => visit.worldReady && !visit.isLooking,
     onMove: () => visit.redraw(),
     onTap: (event) => click.pick(pointerOf(event)),
     // Goes to the building that somebody points at, or goes along with a person.

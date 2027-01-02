@@ -26,6 +26,7 @@
  *   the picture, only an arrow is left of it at the edge.
  * - `trays.ts`: what each of the three tools can do. `in-hand.ts`: what is in use.
  * - `detail.ts`: one reading in full, with its past and why it is so. `readings.ts`: all of them.
+ * - `places.ts`: where the ship may come down, behind a switch that is off.
  * - `world.ts`: the values of the world, other worlds, and other luck.
  * - The story, out of its sign.
  * - `tip.ts`: the name of a key, so that no key needs words.
@@ -54,6 +55,7 @@ import './css/world.css';
 import './css/story.css';
 import './css/over.css';
 import './css/film.css';
+import './css/places.css';
 import { PlayFace } from '../play/play-face.ts';
 import { atAGlance, measuresOn } from '../play/measures.ts';
 import { INVITATION, type Visit } from '../visit.ts';
@@ -64,6 +66,7 @@ import { Distance } from './distance.ts';
 import { isCornerHeld } from './flight.ts';
 import { thingsOf } from './leads.ts';
 import { Marks } from './marks.ts';
+import { Places, mayChoosePlaces } from './places.ts';
 import { News } from './news.ts';
 import { pointerWith } from './pointer.ts';
 import { Pointing } from './pointing.ts';
@@ -100,6 +103,8 @@ export class Edges extends PlayFace {
   private readonly readings: Readings;
   private readonly time: Years;
   private readonly dock: Dock;
+  /** Where the ship may come down. Null as long as its switch is off. */
+  private readonly places: Places | null;
   private readonly distance: Distance;
   private readonly told: News;
   private readonly world: World;
@@ -154,6 +159,7 @@ export class Edges extends PlayFace {
       recall: () => this.time.film.recall(),
     });
     this.dock = new Dock(this.room, visit, play, () => this.touch());
+    this.places = mayChoosePlaces(visit) ? new Places(this.room, visit) : null;
     this.time = new Years(this.room, visit, play, () => this.dock.left);
     this.distance = new Distance(this.room, visit, play);
     this.pointing = new Pointing(visit, play, marks, this.beside);
@@ -174,6 +180,7 @@ export class Edges extends PlayFace {
     this.state.settle();
     this.told.settle();
     this.dock.settle();
+    this.places?.settle();
     this.time.settle();
     this.distance.settle();
     this.world.settle();
@@ -218,6 +225,7 @@ export class Edges extends PlayFace {
     if (isLived && !this.wasLived) this.world.close();
     this.wasLived = isLived;
     this.dock.update();
+    this.places?.update();
     this.time.write(visit.run ? this.years : null, visit.day, this.dock.origin);
     this.distance.update();
     this.told.update(this.news[0], this.failure);
@@ -307,6 +315,7 @@ export class Edges extends PlayFace {
     this.distance.advance(now, seconds);
     this.time.advance(now, seconds);
     this.dock.advance(seconds);
+    this.places?.advance();
     this.world.advance(seconds);
     this.told.advance(seconds);
     this.room.advance(seconds);
@@ -358,7 +367,7 @@ export class Edges extends PlayFace {
   /** Lets go of one thing at a time, the lightest first. */
   private letGoOfOne(): void {
     const { dock, state, play, told, world, readings } = this;
-    if (dock.closeTray() || state.closeOne()) return;
+    if (dock.closeTray() || state.closeOne() || this.places?.leave()) return;
     if (play.tool) play.hold(null);
     else if (play.thing) play.letGo();
     else if (told.closeStory() || world.close()) return;
