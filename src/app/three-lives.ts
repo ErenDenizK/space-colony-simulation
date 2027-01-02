@@ -98,7 +98,9 @@ export class Lives extends Wishes {
       // Somebody whom one may have met here before is named.
       const isMet = this.places.some((place) => place.person === turn.whom);
       const words = losses.map((loss) => kinWord(one, this.person(loss.whom)));
-      if (isMet && losses.length === 1) words[0] += ` ${voice.name(turn.whom)}`;
+      if (isMet && losses.length === 1)
+        words[0] +=
+          words[0] === 'a friend' ? `, ${voice.name(turn.whom)},` : ` ${voice.name(turn.whom)}`;
       const count = new Map(words.map((word) => [word, words.filter((w) => w === word).length]));
       const kin = [...count].map(([word, many]) =>
         many === 1 ? word : `${word.replace(/^(?:her|his) /, `${inWords(many)} `)}s`,
@@ -113,6 +115,13 @@ export class Lives extends Wishes {
       (each): each is Silence =>
         each.kind === 'silent' && each.person === person && each.isOwn && each.over === turn.whom,
     );
+    // Somebody who has lost more than these is not told of as if it were all.
+    const lostInAll = turns.filter(
+      (each) => each.kind === 'loses' && each.person === person && each.relation === 'child',
+    ).length;
+    const lostHere = losses.filter(({ relation }) => relation === 'child').length;
+    if (lostHere > 0 && lostInAll > lostHere)
+      this.say(`${voice.begin(person)} has lost ${inWords(lostInAll)} children in all.`);
     if (silence && this.areBothHere(silence)) this.tellSilence(silence);
     this.tellWishOver(turn.whom, person);
   }
@@ -176,11 +185,13 @@ export class Lives extends Wishes {
             : 'led the council then';
     const begin = voice.explain(other).begin(other);
     const name = voice.name(own);
+    const quarrel = state.ties.quarrels.find((one) => one.event === turn.event);
+    const lasted = quarrel?.until != null ? lengthOf(quarrel.until - quarrel.since) : null;
     const isClear = griever.female !== blamed.female && dead.female !== blamed.female;
     const object = isClear ? whom(blamed) : voice.name(other);
     this.say(
       isOver
-        ? `${begin} ${why}, and ${name} stopped speaking to ${object}.`
+        ? `${begin} ${why}, and ${name} ${lasted ? `did not speak to ${object} for ${lasted}` : `stopped speaking to ${object}`}.`
         : `${begin} ${why}, and ${name} has not spoken to ${object} since.`,
     );
   }
@@ -283,8 +294,11 @@ export class Lives extends Wishes {
   /** Whoever was elected and does not live there any more. */
   protected tellEndOf(id: number): void {
     const { end } = this.person(id);
-    if (end)
-      this.say(`${this.voice.name(id)} has ${end.kind === 'died' ? 'died' : 'gone home'} since.`);
+    if (!end) return;
+    const { leader, voice } = this;
+    const now =
+      leader === null ? '' : `, and ${voice.explain(leader).name(leader)} leads the council now`;
+    this.say(`${voice.name(id)} has ${end.kind === 'died' ? 'died' : 'gone home'} since${now}.`);
   }
 
   protected tellTurn(turn: Turn): void {
@@ -439,7 +453,7 @@ export class Lives extends Wishes {
         const text = failure && 'event' in failure ? state.log[failure.event]!.text : '';
         const all = /No .+ runs now\./.test(text) ? ', on which the whole town depended' : '';
         this.say(
-          `${voice.begin(turn.person)} repaired ${label} ${broken.number} ${this.ago(turn.day)}${all}.`,
+          `${voice.begin(turn.person)} repaired ${label} ${broken.number} ${all}${all && ','} ${this.ago(turn.day)}.`,
         );
         return;
       }
@@ -517,7 +531,7 @@ export class Lives extends Wishes {
     if (grandchild !== undefined && voice.tell(`grandchild ${pair(a, b)}`)) {
       const child = this.person(grandchild);
       this.say(
-        `${both()} have a grand${child.female ? 'daughter' : 'son'} in common, ${first(child)}.`,
+        `${both()} have a grand${child.female ? 'daughter' : 'son'} in common, ${voice.isAmbiguous(first(child), child.id) ? child.name : first(child)}.`,
       );
       return;
     }
@@ -653,6 +667,14 @@ export class Lives extends Wishes {
     if (this.tellWhereItStands(id)) return;
     if (!voice.named.has(id) && this.tellThrough(id)) return;
     if (this.tellCrowd(id, false)) return;
+    const move = person.homes.at(-1);
+    if (this.from !== null && move && move.house !== null && move.day > this.from) {
+      const family = this.familyAt(person);
+      this.say(
+        `${voice.begin(id)} has moved to ${homeOf(state, person)!}${family && ` with ${family}`}.`,
+      );
+      return;
+    }
     // Nothing has happened to them that the record knows of.
     if (!voice.named.has(id)) this.quiet.push(id);
   }

@@ -619,7 +619,7 @@ export class Wishes extends Memory {
       if (!kind || built?.kind !== kind || built.status === 'ruined') continue;
       voice.tell(`wish ${event}`);
       voice.pause();
-      const wish = wishOf(dispute).replace(/^(?:an?|one more) /, '');
+      const wish = wishOf(dispute).replace(/^(?:an?|one more|another) /, '');
       const thing = `The ${wish} that ${voice.explain(id).name(id)} asked for`;
       this.say(
         built.status === 'broken'
@@ -648,9 +648,8 @@ export class Wishes extends Memory {
     if (isKin) {
       const begin = voice.begin(leader.id);
       voice.explain(opponent.id);
-      const reason = this.reasonFor(dispute);
       this.say(
-        `${begin} ${isAgain ? 'also ' : ''}refused ${her(leader)} own ${word} ${voice.name(opponent.id)} ${wishOf(dispute)} ${then}${reason && ','}${reason}.`,
+        `${begin} ${isAgain ? 'also ' : ''}refused ${her(leader)} own ${word} ${voice.name(opponent.id)} ${wishOf(dispute)} ${then}.`,
       );
       return;
     }
@@ -686,7 +685,7 @@ export class Wishes extends Memory {
     } else if (standingOf(state, dispute) === 'there' && dispute.kind !== 'house')
       this.say(
         dispute.kind
-          ? `Since then, the town has built ${wishOf(dispute)}.`
+          ? `Since then, the town has built ${this.whatCame(dispute)}.`
           : 'The town has that rule now.',
       );
   }

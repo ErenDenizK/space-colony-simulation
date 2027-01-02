@@ -162,6 +162,11 @@ export class Memory {
   protected isNews(turn: Turn): boolean {
     if (this.from === null) return false;
     if (turn.day > this.from) return true;
+    // Whoever lay ill at the last visit, and is well again.
+    if (turn.kind === 'ill')
+      return this.turns.some(
+        (one) => one.kind === 'well' && one.person === turn.person && one.day > this.from!,
+      );
     if (turn.kind !== 'asks') return false;
     return this.builtSince(turn.dispute) !== null || this.hasMovedSince(turn.dispute);
   }

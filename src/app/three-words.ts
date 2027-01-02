@@ -192,8 +192,9 @@ class Storyteller extends Lives {
     const quiet = this.quiet.filter((id) => !voice.named.has(id) && id !== toCome);
     voice.pause();
     if (quiet.length > 0) {
-      const names = quiet.map((id) => voice.explain(id).name(id));
-      this.say(`Of ${listOf(names)} there is nothing new.`);
+      const names = quiet.map((id) => voice.known(id));
+      const are = names.length === 1 ? 'is' : 'are';
+      this.say(`${listOf(names)} ${are} still there.`);
     }
     // Whoever had no story when somebody was here is not missed by them.
     const faded = this.faded.filter(

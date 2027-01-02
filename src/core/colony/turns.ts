@@ -24,6 +24,8 @@ export interface Dispute {
   readonly instead: string;
   /** The building that was asked for, also where the log only says "one more". */
   readonly kind: StructureKind | null;
+  /** Whether the town had one already, where the log says "a clinic" and not "one more". */
+  readonly isAnother: boolean;
   /** The log entry of what had happened to them, and what the log says about it. */
   readonly reason: number | null;
   readonly why: string;
@@ -63,6 +65,7 @@ export function disputeOf(event: ColonyEvent): Dispute | null {
     asked: asked!,
     instead: instead!,
     kind: isRule || isRepair ? null : kindIn(asked === 'one more' ? instead! : asked!),
+    isAnother: false,
     reason: reasonOf(event),
     why: why!,
   };
@@ -142,12 +145,24 @@ function turnsAtTheTop(state: ColonyState): Turn[] {
   });
 }
 
+/** Whether the town had a building of a kind on a day, in whatever state. */
+function stoodOn(state: ColonyState, kind: StructureKind, day: number): boolean {
+  return state.structures.some(
+    (one) =>
+      one.kind === kind &&
+      one.builtDay <= day &&
+      !one.timeline.some((change) => change.status === 'ruined' && change.day <= day),
+  );
+}
+
 function turnsOfWishes(state: ColonyState): Turn[] {
   const disputes = new Map<number, Dispute>();
   const turns: Turn[] = [];
   for (const event of eventsOf(state, 'decision')) {
-    const dispute = disputeOf(event);
-    if (!dispute) continue;
+    const read = disputeOf(event);
+    if (!read) continue;
+    const isAnother = read.kind !== null && stoodOn(state, read.kind, event.day);
+    const dispute = { ...read, isAnother };
     disputes.set(event.id, dispute);
     const common = { event: event.id, day: event.day, dispute };
     turns.push({ ...common, person: dispute.opponent, kind: 'asks' });

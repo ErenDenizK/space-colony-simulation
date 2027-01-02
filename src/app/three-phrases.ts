@@ -53,6 +53,7 @@ const RULES: readonly (readonly [string, string])[] = [
   ['every house gets a second door', 'a second door for every house'],
   ['food for half a year', 'food for half a year behind a lock'],
   ['nobody works outside alone', 'a rule that nobody works outside alone'],
+  ['the ship home', 'the ship home'],
   ['whoever coughs', 'a rule that whoever coughs stays at home'],
 ];
 
@@ -67,6 +68,8 @@ export function wishOf(dispute: Dispute): string {
     const ordinal = ORDINALS[had + 1];
     return ordinal ? `${had === 7 ? 'an' : 'a'} ${ordinal} ${label}` : `one more ${label}`;
   }
+  if (kind && kind !== 'house' && dispute.isAnother && /^an? /.test(asked))
+    return `another ${STRUCTURE_TYPES[kind].label.toLowerCase()}`;
   return asked;
 }
 
@@ -323,7 +326,7 @@ export function becauseOf(state: ColonyState, dispute: Dispute, opponent: Person
     return `while ${kinWord(opponent, state.people[event.people[0]]!)} lay ill`;
   const baby = /^(.+?) is (.+?) old, and (\w+) people sleep in a house for (\w+)$/.exec(why);
   if (baby)
-    return `because there were ${baby[3]} in a house for ${baby[4]} since ${kinAlone(baby[1]!)} was born`;
+    return `because there had been ${baby[3]} in a house for ${baby[4]} since ${kinAlone(baby[1]!)} was born`;
   const grown = /^(?:She|He) is (\d+), and has slept in the house of (.+) since the landing$/.exec(
     why,
   );
