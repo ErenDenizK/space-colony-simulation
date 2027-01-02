@@ -18,7 +18,7 @@ import { asideOf } from './aside.ts';
 import { Detail, type Reach, type Size } from './detail.ts';
 import { key, mark, originOf } from './parts.ts';
 import { isTrouble, type Shown } from './reading.ts';
-import { HAS_FINGERS, type Room, edge, isNarrow, underTop } from './room.ts';
+import { GAP, HAS_FINGERS, type Room, edge, inset, isLying, isNarrow, underTop } from './room.ts';
 import { Turn } from './one-line.ts';
 
 const QUESTIONS: Record<Field, { readonly words: string; readonly asks: string }> = {
@@ -272,7 +272,10 @@ export class Readings {
     this.pages[this.field].opened?.detail.renew();
     if (!this.isMoved) {
       // It hangs below its key, and ends where the glass with the key does.
-      this.left = isNarrow() ? edge.left : from.getBoundingClientRect().right + 1 - this.size.width;
+      const { right } = from.getBoundingClientRect();
+      this.left = isNarrow() ? edge.left : right + 1 - this.size.width;
+      // On a phone on its side, the tools stand there.
+      if (isLying()) this.left = right + GAP;
       this.top = underTop();
     }
     this.stepAside();
@@ -331,7 +334,9 @@ export class Readings {
 
   /** Takes the size that the window of the browser and the number of futures ask for. */
   private fit(): void {
-    const width = Math.min(innerWidth - edge.left - edge.right, WIDEST);
+    // Beside the larger keys of a finger, the column of distances has to stay free.
+    const taken = edge.left + (HAS_FINGERS ? inset.right() : edge.right);
+    const width = Math.min(innerWidth - taken, WIDEST);
     const { content, isDouble } = this;
     const size = {
       ...SIZE,

@@ -267,6 +267,17 @@ p.running {
   }
 }
 
+/* On a phone held upright, what is in the hand needs the room of the words that led to it. */
+@media (width < 760px) {
+  .fingers .tools:has(> .drawer-words:not([inert])) > .bar .key > span {
+    display: none;
+  }
+
+  .fingers .tools:has(> .drawer-words:not([inert])) > .bar .key.worded {
+    padding: 0;
+  }
+}
+
 /* The only thing that moves by itself: a century that is being worked out is time that passes. */
 .running {
   -webkit-mask: linear-gradient(100deg, #000 40%, rgb(0 0 0 / 0.45) 50%, #000 60%) 100% 0 / 300%

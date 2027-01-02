@@ -52,16 +52,15 @@ export const isNarrow = (): boolean => innerWidth < 760;
 export const isStacked = (): boolean => innerWidth < (HAS_FINGERS ? 1100 : 760);
 /** Whether a phone lies on its side. It has no height for a column of keys, but width for a row. */
 export const isLying = (): boolean => HAS_FINGERS && innerHeight < 460;
-/** Whether the worlds have a row of their own over the keys of the landing, on a phone held upright. */
+/** Whether what stands at the lower edge needs two whole rows, as on a phone held upright. */
 export const isTwoRows = (): boolean => HAS_FINGERS && isNarrow();
 /** What the pieces at the lower edge take away, in one row or in two. */
 export const aboveBottom = (): number => inset.bottom() + (isStacked() ? BAR + GAP : 0);
 /**
- * Where the distances end. Only on a phone held upright do the keys of time need the whole width, and
- * before the landing the two rows of the landing.
+ * Where the distances end. On a phone held upright, the worlds or the years need the whole width, and
+ * so do the tools with what is in the hand.
  */
-export const aboveTime = (isLanded: boolean): number =>
-  edge.bottom + (isTwoRows() ? BAR + GAP + (isLanded ? 0 : KEY) : 0);
+export const aboveTime = (): number => edge.bottom + (isTwoRows() ? 2 * (BAR + GAP) : 0);
 /** Where the news stands in a narrow window: under the state of the world. */
 export const newsRow = (): number => inset.top();
 /** Where a pane begins that opens from the upper edge. */

@@ -37,6 +37,12 @@
   background: var(--lit);
 }
 
+.fingers .border::before {
+  content: '';
+  position: absolute;
+  inset: 0 -12px;
+}
+
 /* One small piece of glass rides on the line, which splits it: a name on each side. */
 .border span {
   position: absolute;
@@ -156,6 +162,56 @@
   inset: -3px -2px;
 }
 
+/* Each question of a list is a line that a finger finds. */
+.fingers .tray-list .key.line {
+  flex-shrink: 0;
+  min-height: 40px;
+}
+
+.fingers .story .if {
+  min-height: 36px;
+}
+
+/* Safari counts its own bars into `vh`. These pages have to end over the keys that can be seen. */
+.fingers .story-page .scroll {
+  max-height: min(560px, calc(100dvh - var(--around)));
+}
+
+.fingers .world .scroll {
+  max-height: min(
+    520px,
+    calc(100dvh - var(--edge-top, 14px) - var(--edge-bottom, 14px) - 3 * var(--bar) - 12px)
+  );
+}
+
+/* On a phone held upright, a pane begins below the news and ends over the tools. */
+@media (width < 760px) {
+  .fingers {
+    --between: calc(
+      100dvh - var(--edge-top, 14px) - var(--edge-bottom, 14px) - 4 * var(--bar) - 43px
+    );
+  }
+
+  .fingers .world .scroll {
+    max-height: min(520px, var(--between));
+  }
+
+  /* It ends over the distances, which stand over the tools. */
+  .fingers .story-page {
+    --around: calc(var(--edge-top, 14px) + var(--edge-bottom, 14px) + 8 * var(--key) + 32px);
+  }
+
+  .fingers .readings {
+    max-height: var(--between);
+  }
+
+  .fingers .reading-pages {
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+  }
+}
+
 /*
  * A phone on its side has hardly any height. The distances lie in the lowest row, so the story ends
  * over that one, and every tray scrolls between the state of the world and the tools.
@@ -167,10 +223,22 @@
 
   .fingers .tray-list {
     max-height: calc(
-      100vh - var(--edge-top, 14px) - var(--edge-bottom, 14px) - 3 * var(--bar) - 18px
+      100dvh - var(--edge-top, 14px) - var(--edge-bottom, 14px) - 3 * var(--bar) - 18px
     );
     overflow: hidden auto;
     overscroll-behavior: contain;
     scrollbar-width: none;
+  }
+
+  /* These are always longer than that, so what goes on below fades out. */
+  .fingers :is(.deeds-list, .questions) {
+    padding-bottom: 24px;
+    mask: linear-gradient(#000 calc(100% - 26px), transparent);
+  }
+
+  .fingers .readings {
+    max-height: calc(
+      100dvh - var(--edge-top, 14px) - var(--edge-bottom, 14px) - 2 * var(--bar) - 14px
+    );
   }
 }

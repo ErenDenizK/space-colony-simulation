@@ -56,7 +56,6 @@ export class Distance {
   private readonly upper = new Spring(0, AHEAD);
   private readonly lower = new Spring(STEP, AHEAD);
   private written = '';
-  private isLanded = false;
 
   private readonly needle = needle();
   private readonly northKey: HTMLButtonElement;
@@ -156,7 +155,7 @@ export class Distance {
   }
 
   private get place(): Place {
-    const top = innerHeight - aboveTime(this.isLanded);
+    const top = innerHeight - aboveTime();
     return { left: innerWidth - edge.right, top, x: 1, y: 1 };
   }
 
@@ -180,11 +179,6 @@ export class Distance {
     const isLanded = visit.run !== null;
     // Where nobody has landed, there is no town and no window, and the planet is home.
     for (const scale of ['town', 'window'] as const) show(keys[scale], isLanded);
-    if (isLanded !== this.isLanded) {
-      this.isLanded = isLanded;
-      this.pane.measure();
-      this.pane.glide(this.place);
-    }
     mark(keys.town, 'data-letter', 'H');
     mark(keys.planet, 'data-letter', isLanded ? '' : 'H');
     for (const scale of SCALES) {
