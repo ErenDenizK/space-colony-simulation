@@ -7,43 +7,59 @@ import { IRON, SOOT, SUNK, beam, cast, painted, plate, tone } from './parts.ts';
 const PLANK: Rgb = [0.25, 0.165, 0.095];
 const OLD_PLANK: Rgb = [0.15, 0.105, 0.07];
 
+/** How high and how far to the right the crack is at each corner, in meters. No two of its steps are alike. */
+const CRACK = [
+  [0, 0.17],
+  [0.24, 0.07],
+  [0.38, 0.11],
+  [0.71, -0.08],
+  [0.83, -0.02],
+  [1.16, -0.1],
+  [1.3, 0.04],
+  [1.62, 0.01],
+  [1.79, 0.15],
+  [1.98, 0.12],
+  [2.24, 0.27],
+] as const;
+/** How far one half has sunk, in meters. */
+const DROP = 0.07;
+
 export const quake: Draw = (shape, random) => {
   const back = -1;
-  // The wall has broken from its foot to its top, and one half has sunk.
-  const crack = [0.1, -0.12, 0.14, -0.04, 0.22, 0.02, 0.3];
-  const step = 0.37;
-  crack.slice(1).forEach((to, i) => {
-    const from = crack[i]!;
-    const [low, top] = [i * step, (i + 1) * step];
-    const open = 0.055 + 0.016 * i;
-    cast(shape, 0.78 + 0.05 * (i % 2));
+  // The wall has broken from its foot to its top, and one half has sunk a little.
+  CRACK.slice(1).forEach(([top, to], i) => {
+    const [low, from] = CRACK[i]!;
+    const [open, wider] = [low, top].map((y) => 0.02 + 0.032 * y);
+    const isLast = i === CRACK.length - 2;
+    // Each course ends somewhere else, as if it were toothed into the wall of the house.
+    const [left, right] = [-1.5 + 0.13 * (i % 2), 1.38 + 0.12 * (i % 2)];
+    cast(shape, random.between(0.72, 0.86));
     const foot = i === 0 ? -SUNK : low;
     plate(
       shape,
       [
-        [-1.5, foot],
-        [from - open, foot],
-        [to - open - 0.016, top],
-        [-1.5, top],
+        [left, foot],
+        [from - open!, foot],
+        [to - wider!, isLast ? top - 0.16 : top],
+        [left + (isLast ? 0.3 : 0), top],
       ],
       back,
       back + 0.16,
     );
-    const sunk = 0.13;
-    const base = i === 0 ? -SUNK : low - sunk;
+    const base = i === 0 ? -SUNK : low - DROP;
     plate(
       shape,
       [
-        [from + open, base],
-        [1.5, base],
-        [1.5, top - sunk],
-        [to + open + 0.016, top - sunk],
+        [from + open!, base],
+        [right, base],
+        [right - (isLast ? 0.55 : 0), top - DROP - (isLast ? 0.05 : 0)],
+        [to + wider!, top - DROP],
       ],
       back,
-      back + 0.21,
+      back + 0.19,
     );
   });
-  painted(shape, SOOT, 0).box([0.1, -SUNK, back + 0.03], [0.9, SUNK + 2.05, 0.04], 0);
+  painted(shape, SOOT, 0).box([0.08, -SUNK, back + 0.03], [0.6, SUNK + 2, 0.04], 0);
   painted(shape, IRON, 0.4);
   for (const [x, y] of [
     [0.02, 0.62],
