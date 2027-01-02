@@ -23,7 +23,6 @@ The measure for the picture: "Her açıdan, her uzaklıktan, her mesafeden her �
 |---|---|---|---|
 | Lead | `claude/clever-gates-t2r33z` | Everything but the files below | Works through [the roadmap](../plan.md#now) from the top |
 | Mac | `claude/mac-2-<row>` | `tools/film.ts`, `docs/look/film/`, and light, clouds, air, and exposure in `src/view`. | [Work for the Mac](#work-for-the-mac) |
-| Page | `claude/night-page` | `src/app/edges`, the bare address, fingers, and phones | R42 |
 | Dust | `claude/night-dust` | A wall of dust that comes, swallows the evening, and goes | R12 |
 | Rules | `claude/night-rules` | `src/core/colony/systems`, after the leader and opponent are merged | R15 |
 | Worlds | `claude/night-worlds` | `src/core/planet`, and what breaks on worlds by lot | R25 |

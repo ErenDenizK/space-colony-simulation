@@ -26,7 +26,7 @@ A search compared all of it with the files on 26 December 2026. No test was run 
 | **His one or two new mechanics.** He said on 28 December that they had come to him | One question: was it the idea of events and people who lean, or is there another? |
 | **Rain that feels like another planet.** Does a street in the rain on TRAPPIST-1e feel foreign, or like a wet evening on Earth? | The strip from the trial: dry, in a shower, after it, and the star in a gap of the cloud. On 27 December, he found that the work on rain looks good in general, and left this question open |
 | **Before the landing, may one know how many of twenty colonies lived?** We would show it only on request, after a guess of one's own | [The proposal](any-planet.md) was told to him on 27 December |
-| **What should impress a guest in the first half minute?** The bare address still opens the old page | A proposal in the edges, the layout that he has chosen |
+| **What should impress a guest in the first half minute?** The bare address opens the edges since 2 January, and the first half minute itself is not worked on yet | A proposal in the edges, the layout that he has chosen |
 | **Keep `?ui=window` open for an hour beside other work.** Does the eye drift to it, and does the computer stay quiet? | Not yet. Today's town stands finished, so little changes in it ([0064](../decisions/0064-a-small-window-beside-the-work.md)). The step of the calendar no longer exchanges people, but nobody has watched it on a real card yet |
 | **Approve the first pull request, and close number 1.** Number 2 holds all of the code, but it leads into `docs/visual-direction` and not into `main`. Number 1 is still open, and everything in it is in the main line already | After the first build, the lead writes the text of number 2 anew, because it still offers three layouts, and points it at `main`. With 1,600 files nobody can read it, so he decides by trying the page. |
 | **Read the new wording of [the brief](../brief.md)** | The changed lines, side by side |
@@ -133,7 +133,7 @@ The reasons stand in [decision 0063](../decisions/0063-a-colony-that-lives-on.md
 |---|---|---|
 | As cared for as the simulation itself: small and plain, like frosted glass, with a clear order, motion where it helps, the same on every planet | Partly | [Rules](../interface.md). Eren has chosen the edges ([0047](../decisions/0047-the-edges-carry-the-interface.md)), and the other two layouts are gone. It has not run on a real graphics card |
 | Like the operating system of a world that lives by itself | Partly | [0042](../decisions/0042-the-operating-system-of-the-simulation.md). Not joined with the colony of one's own |
-| The old page stays until the new one is approved, and nothing it can do gets lost | Partly | The [handover](handover-interface.md) lists it. Still missing: finding by letters, hour of the day, eclipse, a key that copies the link, shared colony, phone |
+| The old page stays until the new one is approved, and nothing it can do gets lost | Built, waits for Eren | It stays at `?ui=old`. `node tools/same-page.ts` tries on both pages all that the [handover](handover-interface.md#what-a-visitor-can-do-today) lists ([0094](../decisions/0094-the-edges-open-by-themselves.md)) |
 
 **Built:** a free camera without a break, from the system to a window ([camera](../camera.md)), and the film with its fixed way beside it; eyes for warmth, stores, and ground, with keys in the new layouts only. The eye for magnetism is shelved.
 

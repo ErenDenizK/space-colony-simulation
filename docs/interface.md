@@ -85,18 +85,27 @@ Each piece has one line here that says why it is there, what would be lost witho
 
 ## The pieces at the edges
 
-`?ui=edges` is the layout that is being finished. Five small pieces stand there while somebody plays. They cover about 4% of a window of 1280 by 800, and what opens out of them stays at its edge and leaves the town free.
+The edges are the page that everybody gets, and `?ui=old` opens the one before it. Five small pieces stand there while somebody plays. They cover about 4% of a window of 1280 by 800, and what opens out of them stays at its edge and leaves the town free.
 
 | Piece | Why it is there | Without it | Could be joined with |
 |---|---|---|---|
 | Upper left: the planet and the few readings that count now (`state.ts`, `glance.ts`) | One look says how they fare | Every disaster comes as a surprise | The news. But one is a state, and the other is an event |
-| Upper right: what has just happened, and the story (`news.ts`) | It says why anybody should look now, and leads there. Once read, it goes back into its sign. After an end it names who was last and in which house, and walks back from there to where it could still have turned (`last-lamp.ts`, [0093](decisions/0093-the-last-lamp-and-the-way-back.md)). Whoever touches an event there or in the story sees the same town without it as a second line (`second-line.ts`) | The century passes without a plot | The years, which tell the same moment when somebody points at it |
+| Upper right: what has just happened, the story, and the search (`news.ts`, `find.ts`) | It says why anybody should look now, and leads there. Once read, it goes back into its sign. After an end it names who was last and in which house, and walks back from there to where it could still have turned (`last-lamp.ts`, [0093](decisions/0093-the-last-lamp-and-the-way-back.md)). Whoever touches an event there or in the story sees the same town without it as a second line (`second-line.ts`) | The century passes without a plot | The years, which tell the same moment when somebody points at it |
 | Lower left: play, speed, film, and the line of the years (`years.ts`, `strip.ts`, `film.ts`) | Time is the first thing that somebody wants to hold. Under a hand it unfolds into one light for each person | Nobody could go back to a moment | Nothing. It is the only piece that is needed at any distance |
-| Lower middle: see, step in, what if (`dock.ts`, `trays.ts`, `in-hand.ts`). Before the landing, the worlds stand here | All tools have one place, and what is in the hand stands beside them | A visitor could touch things, and not the whole colony | The card beside a thing has the same deeds. Without the tools, nobody would find those that belong to no thing |
+| Lower middle: see, with the hour (`hour.ts`), step in, what if (`dock.ts`, `trays.ts`, `in-hand.ts`). Before the landing, the worlds stand here | All tools have one place, and what is in the hand stands beside them | A visitor could touch things, and not the whole colony | The card beside a thing has the same deeds. Without the tools, nobody would find those that belong to no thing |
 | Lower right: four distances (`distance.ts`) | It says where the eye is and brings it home | Whoever is lost stays lost | The wheel does the same, but shows no way back |
 | Beside a thing: its name, and then its card (`about.ts`, `card.ts`) | It is the reason to touch anything | The town is only a picture | Nothing |
 
 The three tools carry their words until somebody has used them on this device. Three judges looked at the signs alone, and none of them guessed what the hand and the fork do.
+
+### Under fingers
+
+`room.ts` knows the sizes, and the styles that only count here stand at the end of `css/over.css`.
+
+- A key is 44 pixels high. Where its glass is lower, the gap around it answers as well. Only the three speeds are narrower (36), and the lines of a list are 32 to 40 high.
+- **A phone held upright** has two rows below: the worlds over the keys of the landing, and later the tools over the years. The distances stand over both, and the words of the tools make room for what is in the hand. The note under the state of the world folds into its sign while something is open below it.
+- **A phone on its side** has no height. The distances lie in the lowest row, trays scroll, and only the last thing that a key has called is open.
+- A finger that rests on a world hears its name, and may slide on to the next. A short touch chooses, and the name then stands in the upper left corner.
 
 ## The card beside a thing
 
@@ -113,7 +122,7 @@ Holding a key to see the consequence in advance was considered and left out. Ano
 
 ## Keys
 
-Space pauses. 1, 2, and 3 set the speed. C starts the film and ends it. H goes home, and N turns to the north. Escape lets go. W A S D, Q E, R F, plus, minus, and the arrows move the eye ([camera.md](camera.md)), so no key of the page may use them. Each key of the page shows its letter when the pointer rests on it.
+Space pauses. 1, 2, and 3 set the speed. C starts the film and ends it. H goes home, N turns to the north, and / opens the search. Escape lets go. W A S D, Q E, R F, plus, minus, and the arrows move the eye ([camera.md](camera.md)), so no key of the page may use them. Each key of the page shows its letter when the pointer rests on it.
 
 ## What every playable face shares
 

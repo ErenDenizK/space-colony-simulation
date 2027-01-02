@@ -29,6 +29,7 @@ export class Layers {
   private readonly all = new Map<HTMLElement, Layer>();
   /** Size of the glass while it holds nothing, in pixels, or 0 where it goes as large as it was. */
   private readonly empty: number;
+  private readonly emptyWidth: number;
   private readonly onSize: () => void;
   private readonly watch = new ResizeObserver(() => {
     this.fit();
@@ -36,9 +37,10 @@ export class Layers {
   });
   private shown: HTMLElement | null = null;
 
-  constructor(className: string, empty: number, onSize: () => void) {
+  constructor(className: string, empty: number, onSize: () => void, emptyWidth = empty) {
     this.node = make('div', { class: `layers ${className}` });
     this.empty = empty;
+    this.emptyWidth = emptyWidth;
     this.onSize = onSize;
     this.fit();
   }
@@ -70,14 +72,14 @@ export class Layers {
 
   /** Takes the size of what it shows. */
   private fit(): void {
-    const { shown, all, empty, node } = this;
+    const { shown, all, empty, emptyWidth, node } = this;
     if (!shown && empty === 0) return;
     const layer = shown && all.get(shown);
     if (layer) {
       layer.width = shown.offsetWidth;
       layer.height = shown.offsetHeight;
     }
-    node.style.width = `${Math.max(empty, layer?.width ?? 0)}px`;
+    node.style.width = `${Math.max(emptyWidth, layer?.width ?? 0)}px`;
     node.style.height = `${Math.max(empty, layer?.height ?? 0)}px`;
   }
 
