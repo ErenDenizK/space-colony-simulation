@@ -18,7 +18,14 @@ import { BONES, type Frames, type Pose, solvePose } from '../../objects/src/obje
 import { DAYS_PER_YEAR, type ColonyState } from '../core/colony/types.ts';
 import { clamp, smoothstep } from '../core/math.ts';
 import type { PlanetFacts } from '../core/planet/physics.ts';
-import { bearingOf, handsOf, pairsAmong, withBearing, type Bearing } from './bearing.ts';
+import {
+  bearingOf,
+  HANDS_MEET,
+  handsOf,
+  pairsAmong,
+  withBearing,
+  type Bearing,
+} from './bearing.ts';
 import { buildOf, figureAt, isNewLook } from './figures.ts';
 import type { Sole } from './foot-shade.ts';
 import { freeHands, withHands, type Handling, type Hold, type Side } from './holding.ts';
@@ -70,8 +77,8 @@ export interface Rehearsal {
   later?: number;
   /** What their body says, in a new look of `figures.ts`. Whoever is `still` does not walk. */
   does?: Partial<Bearing>;
-  /** What a hand of theirs holds, in the space of the town. Its height counts from the ground. */
-  holds?: { side: Side; at: Triple };
+  /** Whose hand they hold: how far to the left from where they look, as an angle, and how far away. */
+  joins?: { aside: number; meters: number };
   /** Their skin, as a place in the list from pale to deep. */
   skin?: number;
   /** Strength of a storm that only they walk through, as `Storm.force`. */
@@ -287,7 +294,7 @@ export class Walkers {
    */
   rehearse(
     { x, z, heading }: { x: number; z: number; heading: number },
-    { self: wanted, later = 0, storm = this.world.storm, does, holds }: Rehearsal,
+    { self: wanted, later = 0, storm = this.world.storm, does, joins }: Rehearsal,
     seconds: number,
     height: HeightProbe,
   ): { motion: Movement; scale: number; variant: number } | null {
@@ -330,12 +337,8 @@ export class Walkers {
       ...{ bent: smoothstep(60, 82, self.ageYears), ...does },
     };
     const standing = { x, y: height(x, z), z, heading, scale };
-    const handling = holds && {
-      grips: {
-        L: null,
-        R: null,
-        [holds.side]: [holds.at[0], standing.y + holds.at[1], holds.at[2]],
-      },
+    const handling = joins && {
+      grips: { L: null, R: null, ...handToward(standing, joins) },
       stoop: 0,
       isBeside: true,
     };
@@ -458,6 +461,16 @@ export class Walkers {
     this.places = null;
     this.bodies.clear();
   }
+}
+
+/** The place of a hand that holds that of somebody at the other end, by its side. */
+function handToward(
+  { x, y, z, heading }: { x: number; y: number; z: number; heading: number },
+  { aside, meters }: NonNullable<Rehearsal['joins']>,
+): Partial<Record<Side, Triple>> {
+  const [sin, cos] = [Math.sin(heading + aside), Math.cos(heading + aside)];
+  const at: Triple = [x + (sin * meters) / 2, y + HANDS_MEET, z + (cos * meters) / 2];
+  return { [Math.sin(aside) > 0 ? 'L' : 'R']: at };
 }
 
 type Rows = [

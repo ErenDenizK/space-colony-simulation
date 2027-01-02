@@ -32,6 +32,8 @@ export interface Bearing {
 
 /** Two stand or walk as a pair if they are not farther apart than this, in meters. */
 const HAND_IN_HAND = 1.25;
+/** Height at which the hands of two grown people meet who walk side by side, in meters. */
+export const HANDS_MEET = 0.79;
 /** Somebody up to this age walks at somebody's hand, in years. */
 const LED_UNTIL = 9;
 /** Whoever stands so close, in meters, and is out for the same, is company. */
@@ -105,7 +107,7 @@ export function handsOf(
   for (const [one, other] of pairs) {
     const [a, b] = [outside[one]!, outside[other]!];
     // Hands hang low between two grown people, and a child reaches up for one.
-    const up = 0.79 * Math.max(a.scale * heightOf(a), b.scale * heightOf(b));
+    const up = HANDS_MEET * Math.max(a.scale * heightOf(a), b.scale * heightOf(b));
     const at: Triple = [(a.x + b.x) / 2, (a.y + b.y) / 2 + up, (a.z + b.z) / 2];
     for (const [row, me, you] of [
       [one, a, b],
