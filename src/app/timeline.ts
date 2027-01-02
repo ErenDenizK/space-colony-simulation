@@ -45,7 +45,8 @@ export function populationOn(state: ColonyState, day: number): number {
 /** How many people live there on a day, in words. */
 export function peopleInWords(state: ColonyState, day: number): string {
   const people = populationOn(state, day);
-  return people === 0 ? 'Nobody left' : `${people.toLocaleString('en-US')} people`;
+  if (people === 0) return 'Nobody left';
+  return people === 1 ? '1 person' : `${people.toLocaleString('en-US')} people`;
 }
 
 /** Day on which nobody was left, or null while people live there. */
