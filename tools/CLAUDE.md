@@ -12,6 +12,7 @@ Scripts that run the same code without a visitor. Each one says at its top how t
 | A walk through the built page, with its stops | `node tools/workshop.ts flow output/flow --query ui=edges` |
 | What the page tells somebody who comes back to a living colony | `node tools/coming-back.ts` |
 | Found a colony of one's own, come back to it, and let it go | `node tools/own-colony.ts` |
+| What is wrong on worlds by lot and at the ends of the dials | `node tools/strange-worlds.ts numbers`, or `towns` |
 | Many colonies | `node tools/sweep.ts --presets --seeds 5` |
 | In how many towns somebody leads and somebody disagrees, and how many towns live | `node tools/who-decides.ts`, with `--finished` or `--lives` |
 | Another town for the tests of the picture to look at | `node tools/picture-towns.ts` |

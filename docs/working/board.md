@@ -274,6 +274,29 @@ Known faults that are small enough to mend in passing:
 - The first draw of water says `uniform4fv: invalid size`: `uChopPlace` in `stage.ts` starts too short.
 - Nobody has looked at the cliff of r57651, at closed decks of clouds from orbit, or at Titan's clouds since the clouds were made cheaper.
 
+### Strange worlds, found on 2 January
+
+Twelve finders searched the corners of all dials, and others tried to refute them. [Decision 0103](../decisions/0103-worlds-that-nobody-designed.md) lists what was repaired. These causes are left, the heaviest first. Each was confirmed by somebody who had not found it, unless it says otherwise.
+
+| What one sees | Where | Cause, and a law that would repair it |
+|---|---|---|
+| **The sun does not know the season.** It rises every day through a polar night that the log announces, 18 degrees high on Titan for 2,866 days. At latitude 88 there is one dusk all year, and the "evening" there is noon | Every world with a tilt. Glaring on Titan, 11 of 104 worlds by lot, and 23 of 72 thrown ones | `trueDirection` in `src/view/sky.ts` is written for an equinox. `seasons.ts` knows the declination of each day and does not hand it out: y = sin(lat) sin(dec) + cos(lat) cos(dec) cos(hour). `eveningClock` searches half a day and returns noon when it finds nothing. This changes pictures that Eren loves, so show him a pair first |
+| **The line under the name never follows the dials on the new page** | Every world made with dials | `visit.worldLine` exists and is right, and the old sheet uses it. In `src/app/edges/face.ts`, `updateState` has to pass `visit.worldLine` in place of `base.summary` |
+| **Turning off "One side always faces the star" gives nights of 19 years** | TRAPPIST-1e, and every locked world by lot | The turn stays equal to the year, where the length of a day has no limit. Whoever turns the lock off should get two thirds of the year, as on Mercury (`edges/world.ts` and `controls.ts`). In `deriveDaylight`, a floor of 0.05 turns a year keeps a day below 20 years |
+| **A floating town always hangs over a closed white deck,** also without any cloud | 12% of floating worlds by lot, half of those that somebody raises | `cloud-deck.ts` never reads the depth of the clouds. A cover of 1 − exp(−0.42 × depth), and below the holes one smooth surface in the color of the sea or the ground |
+| **The sun of a red dwarf is a flat, pale pink disk** before a yellow sky | r71, and likely all wide red stars | `develop` in `passes.ts` pulls whatever is very bright 42% toward white, and the sky beside it less. Hold the disk of a wide star to a few times the sky beside it, and darken its edge |
+| **Seas at 60 to 100 °C** look like a mild beach, and the warmth of a planet leaps by up to 95 K where its air passes 0.05 bar | 2 of 62 seas by lot, and whoever pulls a sea nearer to its star | `infraredDepth` and `wet` in `physics.ts` have hard ends. Softening `wet` between 0.02 and 0.05 bar was tried tonight and changes the starless preset, so it needs new rules. The page already refuses a sea that boils |
+| **Liquid air is drawn as ice** or not at all | 15% of worlds with all dials thrown | Nitrogen, oxygen, and methane that condense above their triple point are named as liquid now, and no longer whiten the ground. A dark sea of them needs a look of its own |
+| **The wind dial at its end buries a raft town in white spray** | Undine at 40 m/s | `rim-spray.ts` takes the height of the whole swell, though a raft rides long waves. Weigh each wave by how little the raft follows it, and limit a puff to 3 m. Not proven by switching it off |
+| **Around a very faint star the picture breaks into flat steps of color** | TRAPPIST-1e at 12 au, about 3% of thrown worlds | Light below a ten-thousandth of Earth's has some eight steps in a half number. Scale light and exposure by the same factor before they are stored (`stage.ts`). Likely, not proven |
+| **A dark band lies between land and sky under heavy air** | t22 | The light that air adds to far land stays below that of the sky just above it (`air.ts`, a guess) |
+| **The log tells of dust, wind, and storms** where there is no air or no wind | 18% of thrown worlds, 5% by lot | `systems/environment.ts` and `maintenance.ts` read the dial `hazeOpticalDepth`. `facts.hazeOpticalDepth` says what the air carries, and `stormsPerYear` should fall to 0 without wind |
+| **Trying a giant and taking it away leaves another day** | Whoever tries that dial | The moon's turn is written into `rotationHours`. Keep the one from before |
+| **Rings of a giant are a dotted line** that jumps at the edge of the disk | 9 of 40 moons by lot | Not looked into |
+| **Moons by lot are nearly all gray rock without air** | 85% of 40 | `drawGiant` draws them light. A share near Titan's weight and cold would hold air |
+| **A young heavy giant does not warm its moon** | 9 of 69 moons, none of them by lot | Nothing adds the warmth of the giant itself. Needs new rules |
+| **Under heavy dust the ground is up to 2.4 times brighter than the panels say** | Haze above 1.5 | A price of letting one see the town there (`HAZE_SHOWN` in `look.ts`). The light on the ground could take the whole depth, and the view the shown one |
+
 ### What a stranger saw in the first build
 
 Somebody who knew nothing looked at still pictures of the first build on 28 December. A guess in the last column is called one. What was cheap is mended: stones for the dead in the sea, a sharp corner of tone on walls, stairs at the edge of the evening shade on Mars, and weights of the pennant in the air. The rest, the most disturbing first:
