@@ -50,6 +50,7 @@ import type { OpenGround } from './sills.ts';
 import { SignRecord } from './signs.ts';
 import { Sites } from './sites.ts';
 import { giantBearing, starDirection } from './sky.ts';
+import { tentsIn } from './by-hand.ts';
 import type { Survey } from './survey/survey.ts';
 import { isMildOutside, remainsOf, toldBy } from './remains.ts';
 import { planOnSurvey } from './survey/town.ts';
@@ -384,12 +385,15 @@ function* layOut(
     const spot = before?.nearStones?.spot;
     if (spot) yield* nearStones.gather(...spot);
   }
+  const tents = tentsIn(plan.placements, state);
   const layout: Layout = {
     ...{ key, planned, added, plan, names, places, nearStones, cleared },
     sites: new Sites(plan, (x, z) => probe(x, z).y, {
       ...{ names, before: before?.sites },
       isInActs: (row) =>
-        plan.placements[row]!.kind === 'house' && plan.placements[row]!.plot !== undefined,
+        tents.has(row) ||
+        (plan.placements[row]!.kind === 'house' && plan.placements[row]!.plot !== undefined),
+      tentOf: (row) => tents.get(row)?.rows ?? [row],
     }),
     flotilla: plan.fleet ? new Flotilla(plan.fleet, world) : null,
     bends: new Map(),

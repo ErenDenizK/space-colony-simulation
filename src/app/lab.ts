@@ -13,7 +13,9 @@ import { derivePlanet } from '../core/planet/physics.ts';
 import { deriveUnseen } from '../core/planet/unseen.ts';
 import { PRESETS } from '../core/planet/presets.ts';
 import type { CameraTarget } from '../view/camera/camera.ts';
+import type { BlackSky } from '../view/black-sky.ts';
 import type { ErrandKind } from '../view/errands.ts';
+import { chooseFigures } from '../view/figures.ts';
 import type { Placement } from '../view/settlement.ts';
 import type { Staged } from '../view/shown.ts';
 import { allArrived, meshesOnTheWay } from '../view/objects/library.ts';
@@ -33,6 +35,8 @@ import { FilmedPage, type PageRequest, type PageShot } from './lab-page.ts';
 import { find, plainEye, type Found, type Look } from './lab-places.ts';
 
 interface LabRequest {
+  /** The look of people outside, as in `src/view/figures.ts`. Counts in the first call. */
+  people?: string;
   /** Opens the page itself instead of one world, for a film of what a visitor sees. */
   page?: PageRequest;
   /** A preset's id, or `r` and a number for an imagined planet. */
@@ -118,6 +122,10 @@ export interface LabShot {
   grayDay?: boolean;
   /** Clouds are bodies for an eye below them. Without it, the picture as before. A trial. */
   cloudBodies?: boolean;
+  /** How one looks at the day of a world without air. Left out, as the page does today. */
+  blackSky?: BlackSky;
+  /** Lamps light the ground from their side by night. Left out, as the page does today. */
+  nearNight?: boolean;
   /** Without it, the finest map of shadows lies where it did before it reached toward the eye. */
   nearShadows?: boolean;
   /** Rain that falls, or that has fallen. A trial. */
@@ -159,7 +167,16 @@ export interface LabShot {
     Partial<
       Pick<
         Staged,
-        'variant' | 'heading' | 'scale' | 'motion' | 'walks' | 'up' | 'dark' | 'fixed' | 'lit'
+        | 'variant'
+        | 'heading'
+        | 'scale'
+        | 'motion'
+        | 'walks'
+        | 'up'
+        | 'dark'
+        | 'fixed'
+        | 'lit'
+        | 'shade'
       >
     > & {
       at: [x: number, z: number];
@@ -327,6 +344,7 @@ export const lab = {
         filmed = opened;
         return { page: request.page!.address };
       });
+    if (!view) chooseFigures(request.people);
     const known = QUALITIES[request.quality ?? 'high'];
     const { samples = known.samples } = request;
     // For three.js, a single one is an image that is never mixed, which it calls 0.
@@ -471,6 +489,8 @@ export const lab = {
         : clockOf(opening === null ? shot : { clock: opening }, planet);
     const t0 = performance.now();
     if (view.camera.isFree) view.camera.leave();
+    view.stage.blackSky = shot.blackSky ?? null;
+    view.stage.hasNearNight = shot.nearNight ?? false;
     view.stage.hasGrayDays = shot.grayDay ?? true;
     view.livesAt = shot.paced && shot.day !== undefined ? () => shot.day! : null;
     // From orbit, the eye is at its next place at once instead of walking there.
