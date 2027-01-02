@@ -7,7 +7,6 @@ import type { PlanetFacts } from './physics.ts';
 
 const NO_AIR = 'There is too little air to carry it, so it changes nothing.';
 
-/** A sentence for a visitor when moving this value would change nothing, or null. */
 /**
  * A sentence for a visitor when moving this value would change nothing for the settlement, or null.
  * The land and the clouds may still look different, so a sentence may not deny that.
