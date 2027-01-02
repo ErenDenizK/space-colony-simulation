@@ -49,17 +49,8 @@ This is row R1 of [the roadmap](../plan.md#now). One weather, the shore, people 
 
 | Branch | What it is | Before it goes in |
 |---|---|---|
-| `work/places`, kept as `ccba2c9f` under `claude/backup` | Places that the program proposes | [The trap below](#the-trap-beside-proposed-places). Its decision becomes 0086, because 0083 is taken |
 | `claude/mac-small-planets`, `a2845132` | Small planets drawn round, with whole clouds, and points for stars (C29) | Conflicts in `passes.ts` and `stage.ts`. Then the eighteen pictures of C29, a blind judge, the price, and all tests |
 | `claude/mac-noon-shadows`, `439d32b8` and `489a6b6b` | Short shadows reach the ground at noon (C9). `ac82ffa4` adds a dark line where small things stand | It stands on `568bea33`, the trial of noon, and is no quick merge: taken by itself, it conflicts in seven files of `src/view` today. Take it over by hand, without the rest of the trial |
-
-### The trap beside proposed places
-
-**A plain merge of `work/places` loses the rules of the land, and Git warns about only three of the files.** The trial of the land was kept in the history without its changes (`2c4a3e89`). It had grown on two commits of the survey, `56ecd304` and `a7c71435`. So Git counts both as merged, but `src/core/land` is not in the main line. Tried on 28 December with `git merge-tree`, which writes no file:
-
-- A merge into the main line reports `craters.ts`, `shape.ts`, and `terrain.ts` as deleted here and changed there. It drops `around.ts`, `noise.ts`, `places.ts`, `site.ts`, `storm-reach.ts`, and `tide-bed.ts` without a word.
-- **What works:** on the joined main line, first `git cherry-pick 56ecd304 a7c71435`, then merge `work/places`. All 13 files are there then. The smooth pages are joined now, so expect a conflict in `src/view/sky.ts` at the second commit, and at the merge in `lab.ts`, `visit.ts`, `stage.ts`, `world.ts`, and the log. To revert `2c4a3e89` does nothing, because that merge changed no file.
-- **Check:** `git diff --stat work/places -- src/core/land` has to be empty right after the merge.
 
 ## Work for the Mac
 
@@ -349,7 +340,7 @@ Some pages were written for a stage that is over. Where they disagree with this 
 
 - [Batch 1](../batches/01-foundation.md), [batch 1b](../batches/01b-objects.md), and [batch 2](../batches/02-depth.md) tell the story of finished tasks. Their hours, their numbers of helpers, and "no ultracode" no longer apply. Their limits do: nothing goes to `main`, nothing is published, no money is spent, nothing personal is written down, and nobody claims what was not run.
 - The look is settled: [docs/look/choice.md](../look/choice.md) wins over [the art directions](../art-directions.md) and the three directions in [visual-direction](../visual-direction/README.md).
-- The numbers of decisions 0001 to 0039 and 0060 to 0062 are taken. The interface uses 0040 to 0049, the camera and the eyes use 0050 to 0059. 0063 to 0085 and 0087 are taken as well. `work/places` gets 0086. 0088 to 0090 are taken. 0091 to 0109 are given to the work of the night to 2 January. The next free one is 0110.
+- The numbers of decisions 0001 to 0039 and 0060 to 0062 are taken. The interface uses 0040 to 0049, the camera and the eyes use 0050 to 0059. 0063 to 0090 are taken as well. 0091 to 0109 are given to the work of the night to 2 January. The next free one is 0110.
 
 ## For Eren
 
