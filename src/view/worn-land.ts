@@ -175,8 +175,13 @@ function landOn(
   for (let row = 0; row < CELLS; row += 1)
     for (let i = 0; i < CELLS; i += 1) {
       const [x, z] = [(i + 0.5) * wide - half, (row + 0.5) * wide - half];
-      const s = terrain.sample(directionOnMap(frame, terrain.look.radius, x, z), wide);
-      heights[row * CELLS + i] = s.height - s.crater;
+      const s = terrain.sample(
+        directionOnMap(frame, terrain.look.radius, x, z),
+        wide,
+        false,
+        false,
+      );
+      heights[row * CELLS + i] = s.height;
       above[row * CELLS + i] = Math.min(s.aboveSea, 1000);
       rocks[row * CELLS + i] = s.rock;
     }

@@ -1092,9 +1092,10 @@ export class Terrain {
 
   /**
    * The ground in one direction. `spacing` is the distance between samples, in meters. A
-   * `rough` answer has the walls and leaves out what they have shed.
+   * `rough` answer has the walls and leaves out what they have shed, and one that is not `battered`
+   * has no craters.
    */
-  sample(d: Vector, spacing: number, rough = false): GroundSample {
+  sample(d: Vector, spacing: number, rough = false, battered = true): GroundSample {
     const R = this.look.radius;
     let height = this.gradedHeight(d, spacing, rough);
     let { rock, deep, coarse } = this;
@@ -1148,7 +1149,7 @@ export class Terrain {
     deep = lerp(deep, Math.max(deep, REGOLITH), this.look.grain.pits * (1 - rock));
     // A crater is a hole in whatever ground there is, so nothing levels it.
     // Whoever looks for a place to settle asks about craters separately, in `site.ts`.
-    let crater = pad ? this.craters.heightAt(d, spacing) : 0;
+    let crater = pad && battered ? this.craters.heightAt(d, spacing) : 0;
     height += crater;
     const sea = this.look.sea.kind;
     let aboveSea = height - this.seaLevel;
