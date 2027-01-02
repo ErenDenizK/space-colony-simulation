@@ -8,10 +8,11 @@ import { Inquiry, lookInto, promiseOf, SUSPECT } from '../../src/core/colony/inq
 import { Past, type Errand, type Life } from '../../src/core/colony/second-lives.ts';
 import { undoingOf, withoutIt } from '../../src/core/colony/undo.ts';
 import { createExperiment } from '../../src/core/experiment.ts';
+import { generatePlanet } from '../../src/core/planet/generate.ts';
 import { findPreset } from '../../src/core/planet/presets.ts';
 
 // A town on Mars that voted to go home in its third year, after a storm in the dark and cold.
-const past = new Past(createExperiment(findPreset('mars'), 1));
+const past = new Past(createExperiment(findPreset('mars'), 324));
 const { state } = past.whole;
 const storm = state.log.find(({ kind, weight }) => kind === 'storm' && weight === 2)!;
 const vote = state.log.find(({ text }) => text.startsWith('The colony votes to go home'))!;
@@ -41,11 +42,11 @@ describe('a past that is lived again', () => {
     past.live({ ...errand, luck: 4 });
     past.live({ ...errand, without: null });
     expect(past.live(errand)).toEqual(first);
-    expect(new Past(createExperiment(findPreset('mars'), 1)).live(errand)).toEqual(first);
+    expect(new Past(createExperiment(findPreset('mars'), 324)).live(errand)).toEqual(first);
   });
 
   it('is the past that the page has shown', () => {
-    const shown = runColony(createExperiment(findPreset('mars'), 1));
+    const shown = runColony(createExperiment(findPreset('mars'), 324));
     expect(state.outcome).toEqual(shown.state.outcome);
     expect(state.log).toEqual(shown.state.log);
   });
@@ -161,9 +162,12 @@ describe('the search for what decided an end', () => {
   });
 
   it('tries more than the last thing that happened, however long a life takes', () => {
-    const inquiry = new Inquiry(past.whole, { patience: 1 });
+    // A town that held on for 29 years has more behind it than the one above.
+    const longer = runColony(createExperiment(generatePlanet(11), 201));
+    const last = longer.state.log.findLast(({ kind, weight }) => kind === 'storm' && weight === 2)!;
+    const inquiry = new Inquiry(longer, { patience: 1 });
     pretend(inquiry, (errand) =>
-      (errand.day < storm.day || errand.without === storm.id ? goes : ends)(errand),
+      (errand.day < last.day || errand.without === last.id ? goes : ends)(errand),
     );
     expect(inquiry.findings().causes).toHaveLength(4);
   });

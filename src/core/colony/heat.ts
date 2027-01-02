@@ -8,6 +8,11 @@ const SPARE_KILOWATTS = 3 * REACTOR_KILOWATTS;
 /** Share of a house's warmth that pipes can bring (invented). The rest is needed at the doors. */
 const THROUGH_PIPES = 0.85;
 
+/** How many reactors have to run at full power for the heat that the pipes carry. */
+export function reactorsToHeat(needed: number): number {
+  return (THROUGH_PIPES * Math.max(0, needed)) / SPARE_KILOWATTS;
+}
+
 /**
  * Heating that is still left for the generators, in kilowatts. Only about a quarter of the heat in
  * a reactor becomes power, and a town can live on the rest.

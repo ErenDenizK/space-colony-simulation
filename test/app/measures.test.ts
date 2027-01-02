@@ -80,11 +80,13 @@ function liveThrough(id: string, seed: number, years: number, everyDays: number)
 }
 
 describe('measures of a finished run', () => {
-  // A platform that sinks, a town at sea, a frozen village, and a moon under the rays of a giant.
+  // A town that ends, a platform in the clouds, a town at sea, a frozen
+  // village, and a moon under the rays of a giant.
   const lives = [
-    liveThrough('venus', 4, 100, 30),
+    liveThrough('maren', 4, 100, 60),
+    liveThrough('venus', 3, 40, 60),
     liveThrough('undine', 4, 18, 130),
-    liveThrough('mars', 1, 100, 60),
+    liveThrough('mars', 3, 12, 60),
     liveThrough('r3', 1, 9, 130),
   ];
 
@@ -254,7 +256,7 @@ describe('a glance', () => {
     glance(context, day).map(({ name }) => name);
 
   it('shows what kills a colony before it does', () => {
-    const venus = runColony(createExperiment(findPreset('venus'), 4));
+    const venus = runColony(createExperiment(findPreset('venus'), 3));
     const hunger = venus.state.people.filter(({ end }) => end?.cause === 'hunger');
     const first = Math.min(...hunger.map(({ end }) => end!.day));
     expect(hunger.length).toBeGreaterThan(30);
@@ -263,12 +265,12 @@ describe('a glance', () => {
     expect(names(venus, first - 5 * DAYS_PER_YEAR)).toContain('electronics');
   });
 
-  it('warns of the last reactor before the houses get hot', () => {
-    const venus = runColony(createExperiment(findPreset('venus'), 1));
-    const heat = venus.state.people.filter(({ end }) => end?.cause === 'heat');
-    const first = Math.min(...heat.map(({ end }) => end!.day));
-    expect(names(venus, first - DAYS_PER_YEAR)).toContain('fuel');
-    expect(names(venus, first)).toContain('frost');
+  it('warns of the last reactor before the houses get cold', () => {
+    const frozen = runColony(createExperiment(planetOf('r1'), 1));
+    const cold = frozen.state.people.filter(({ end }) => end?.cause === 'cold');
+    const first = Math.min(...cold.map(({ end }) => end!.day));
+    expect(names(frozen, first - DAYS_PER_YEAR)).toContain('fuel');
+    expect(names(frozen, first)).toContain('frost');
   });
 
   it('stays as it is while a hundred good years pass', () => {

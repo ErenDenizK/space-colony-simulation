@@ -618,6 +618,8 @@ export interface PowerState {
   lifeSupport: number;
   farming: number;
   industry: number;
+  /** Share of the digging for water that the plants do. Less while the lamps need the power. */
+  digging: number;
 }
 
 export interface LaborState {
@@ -725,6 +727,8 @@ export interface Outbreak {
   spread: number;
   /** Chance that an untreated case kills. */
   lethality: number;
+  /** Who has had it. Nobody catches the same illness twice while it goes around. */
+  had: number[];
 }
 
 /** Something that somebody did and that others have not forgotten. It fades over years. */

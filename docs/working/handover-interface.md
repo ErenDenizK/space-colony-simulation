@@ -1,10 +1,10 @@
 # Handover: interface
 
-Branch `claude/interface`. The old interface, the sheet, is the default. Others open with a name in the address. `?ui=edges` is the one that is being finished: tiny pieces of frosted glass at the edges of the living picture. `?ui=bare` has almost nothing on it and serves the studio. The first attempt, `?ui=lights`, was refused by the owner as a page over a picture and is deleted.
+Branch `claude/interface`. The edges are the default since 2 January 2027, and the others open with a name in the address. `?ui=old` is the sheet, the first page. `?ui=edges` still works, and is the same as no name: tiny pieces of frosted glass at the edges of the living picture. `?ui=bare` has almost nothing on it and serves the studio. The first attempt, `?ui=lights`, was refused by the owner as a page over a picture and is deleted.
 
 ## How to open it
 
-Run `npm run dev` and open `/?ui=edges`. `/?ui=edges&planet=mars&seed=3&settle&still=25` lands on the hill above a town of 220 people, in year 25, where time stands still until somebody presses play. Without `ui`, the old page opens.
+Run `npm run dev` and open `/`. `/?planet=mars&seed=3&settle&still=25` lands on the hill above a town of 220 people, in year 25, where time stands still until somebody presses play. With `ui=old`, the old page opens.
 
 **What the owner should try first:** the row of small planets before the landing; "Settle here"; a click on a house, and then on a name in its card; the line of the years, with the mouse resting on it; "Step in", then "Quake" or "Tear open", and "If you had not" to see both lives; the key with three bars, where everything is measured; C for the film.
 
@@ -22,10 +22,7 @@ Read [interface.md](../interface.md) first. It has the owner's words and the rul
 
 ## Not there yet in `?ui=edges`
 
-- **Three things that the old page can do:** choose the hour of the day or the day in the sky, go to an eclipse, and copy the link to a colony. The address in the browser is right all the time, so it can be copied by hand.
-- **The shared colony** was not opened in the edges.
-- **Finding by a few letters:** a person, a building, or a told moment. The logic is ready in `play/find.ts`, and it needs a place.
-- **On a phone** nothing ends the page, but before a landing the row of worlds and the column of distances touch, and a card can lie over an open window.
+Nothing that the old page can do, as of 2 January 2027 ([0094](../decisions/0094-the-edges-open-by-themselves.md)). `node tools/same-page.ts` checks it.
 
 ## Known faults
 
@@ -43,8 +40,7 @@ A real graphics card, pictures a second, what the blur costs, Safari, Firefox, a
 
 1. Join the edges with a colony of one's own. Until then, their words speak of 100 years that pass, because that is what happens.
 2. Measure on a real graphics card: pictures a second with and without `?glass=off`.
-3. The three things of the old page above.
-4. `heat:iron` and `heat:loss`, two more looks of the eye for warmth, have no key yet.
+3. `heat:iron` and `heat:loss`, two more looks of the eye for warmth, have no key yet.
 
 ## Lines in files of others
 

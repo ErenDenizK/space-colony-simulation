@@ -2,15 +2,19 @@
 
 import type { ColonyView } from '../view/view.ts';
 import type { Face } from './face.ts';
+import { faceIn, type FaceName } from './faces.ts';
 import { keepPlace, placeBefore } from './place.ts';
 import { Visit } from './visit.ts';
 
 const options = new URLSearchParams(location.search);
-/**
- * New faces wait for the owner's word. Until then, the sheet is what everybody sees, and each of the
- * others opens with its name in the address.
- */
-const FACES: Record<string, () => Promise<(visit: Visit) => Face>> = {
+/** Each face is loaded alone. `faces.ts` says which one belongs to an address. */
+const FACES: Record<FaceName, () => Promise<(visit: Visit) => Face>> = {
+  old: () =>
+    import('./sheet.ts').then(
+      ({ Sheet }) =>
+        (made) =>
+          new Sheet(made),
+    ),
   edges: () =>
     import('./edges/face.ts').then(
       ({ Edges }) =>
@@ -30,12 +34,6 @@ const FACES: Record<string, () => Promise<(visit: Visit) => Face>> = {
           new Bare(made),
     ),
 };
-const sheet = (): Promise<(visit: Visit) => Face> =>
-  import('./sheet.ts').then(
-    ({ Sheet }) =>
-      (made) =>
-        new Sheet(made),
-  );
 const { arrival } = window;
 const NOT_LOADED =
   'The simulation could not be loaded. Check the connection and open the page again.';
@@ -47,7 +45,7 @@ const NOT_STARTED = 'The simulation could not start in this browser.';
 async function start(): Promise<void> {
   let makeFace: (visit: Visit) => Face;
   try {
-    makeFace = await (FACES[options.get('ui') ?? ''] ?? sheet)();
+    makeFace = await FACES[faceIn(options)]();
   } catch (error) {
     console.error(error);
     arrival?.fail(NOT_LOADED);

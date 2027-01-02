@@ -92,7 +92,7 @@ function filesAhead(bundle: Bundle, common: readonly string[]): Record<string, s
     ]),
   ];
   return {
-    '': files('/app/sheet.ts'),
+    old: files('/app/sheet.ts'),
     edges: files('/app/edges/face.ts'),
     others: [...common],
   };

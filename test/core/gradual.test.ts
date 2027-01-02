@@ -322,8 +322,8 @@ describe('names in a gradual founding', () => {
   });
 
   it('and who worked where decides after the ship at most who finds whom', () => {
-    const usual = trialWith(6);
-    const forgets = trialWith(6);
+    const usual = trialWith(7);
+    const forgets = trialWith(7);
     for (const context of [usual, forgets])
       while (context.state.ship!.ended === null) stepColony(context);
     // The log says of a couple where they worked together, so its numbers may differ.

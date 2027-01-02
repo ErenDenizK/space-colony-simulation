@@ -10,7 +10,7 @@ import { STRANGERS } from '../../src/view/stance.ts';
 import { Traffic, type Outsider } from '../../src/view/traffic.ts';
 import { PICTURE_SECONDS } from './living.ts';
 
-const { state } = runColony(createExperiment(PRESETS[0]!, 2, {}, 45));
+const { state } = runColony(createExperiment(PRESETS[0]!, 5, {}, 45));
 const stones = stonesOf(state);
 const flat = (): number => 0;
 const plan = planSettlement(state.structures, () => ({ y: 0, steep: false }), 'lanes', 0, 'mars', {

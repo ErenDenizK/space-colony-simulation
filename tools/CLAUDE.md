@@ -13,6 +13,7 @@ Scripts that run the same code without a visitor. Each one says at its top how t
 | What the page tells somebody who comes back to a living colony | `node tools/coming-back.ts` |
 | Found a colony of one's own, come back to it, and let it go | `node tools/own-colony.ts` |
 | What is wrong on worlds by lot and at the ends of the dials | `node tools/strange-worlds.ts numbers`, or `towns` |
+| Whether the new page can do all that the old one can, at every size | `node tools/same-page.ts [folder]`, and then the line that it prints |
 | What may never be seen while a founding takes time, without drawing it | `node tools/founding-watch.ts`, about three minutes for a world |
 | Many colonies | `node tools/sweep.ts --presets --seeds 5` |
 | In how many towns somebody leads and somebody disagrees, and how many towns live | `node tools/who-decides.ts`, with `--finished` or `--lives` |
@@ -20,6 +21,9 @@ Scripts that run the same code without a visitor. Each one says at its top how t
 | What decided an end, or which kinds of events cost towns | `node tools/causes.ts ends`, or `kinds` |
 | What the page says at an end, and whether a separate search agrees | `node tools/last-lamps.ts`, then with `truth=yes` |
 | That a change alters no colony | `node tools/same.ts <worktree of the commit before>` |
+| Recordings of what one hears somewhere, without a loudspeaker | `node tools/listen.ts <folder> tools/listen-first.json` |
+| What lies in a recording: how worlds differ, what an event adds, the clearest tone | `node tools/listen-measure.ts worlds\|pair\|tone …` |
+| What turning sound on costs the page, and that it is quiet when it should be | `node tools/listen-page.ts` |
 | A letter between the lead and the Mac | `node tools/letters.ts wait <lead\|mac>`, in the background |
 | Unfinished work of the lead's machine to GitHub, not for the owner's Mac | `node tools/backup.ts` |
 
