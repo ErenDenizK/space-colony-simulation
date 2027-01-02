@@ -54,14 +54,16 @@ const cratesIn = (things: readonly Placement[]): Stowed[] =>
   things.filter((one): one is Stowed => one.kind === 'small-crate');
 
 describe('the hold of a ship that people empty', () => {
-  it(
-    'loses crates that somebody carries to a pallet, and none of them comes from nowhere',
-    () => {
-      const living = new Living(place, stateOn(30), 30.2, DAYS_PER_SECOND);
+  // Nearly full, when what hides people there is about to go, and nearly empty.
+  it.each([12, 30, 110])(
+    'loses crates on day %i that somebody carries to a pallet, and none of them comes from nowhere',
+    (day) => {
+      const living = new Living(place, stateOn(day), day + 0.2, DAYS_PER_SECOND);
       living.colony.near = { x: -65, z: -30 };
       living.skipTo(0.4);
       const watcher = new Watcher(living);
-      const [x, , z] = living.colony.hold!.points.at(-1)!;
+      const { points } = living.colony.hold!;
+      const [[x, , z], sill] = [points.at(-1)!, points[2]!];
       const isInHold = (one: Placement): boolean => Math.hypot(one.x - x, one.z - z) < 1;
       let known: Map<number, Stowed> | null = null;
       const problems = new Set<string>();
@@ -79,27 +81,35 @@ describe('the hold of a ship that people empty', () => {
         for (const by of living.people) {
           if (by.errand?.kind !== 'carry' || !by.leg || by.there) continue;
           const { from, to } = by.leg;
-          // Beside a pallet, those that stand there are as near.
-          if (pallets.some((one) => Math.hypot(one.x - by.x, one.z - by.z) < 1.3)) continue;
-          const has = crates.some((one) => Math.hypot(one.x - by.x, one.z - by.z) < 0.45);
+          // Another one who carries something may pass close by, so this asks whose hands hold it.
+          const own = living.crateOf(by.person);
+          const drawn = crates.find(({ figure }) => figure === own?.id);
+          if (own && !(drawn && Math.hypot(drawn.x - by.x, drawn.z - by.z) < 0.45))
+            problems.add(`${by.person} has crate ${own.id} beside their hands`);
           if (from.startsWith('hold') && to.includes('pallet')) {
             carried += 1;
-            if (!has) problems.add(`${by.person} carries nothing`);
+            if (own?.folded !== 0) problems.add(`${by.person} carries no whole crate`);
           } else if (from.includes('pallet') && to.startsWith('hold')) {
             empty += 1;
-            if (has && !crates.some(isFlat)) problems.add(`${by.person} takes one back`);
+            if (own && !(own.folded === 1 && isFlat(drawn!)))
+              problems.add(`${by.person} takes a whole crate back`);
           }
         }
         // On the ramp and in the hold, one waits for the other.
         for (const by of living.people)
           for (const other of living.people)
             if (by !== other && Math.hypot(by.x - other.x, by.z - other.z) < 0.35)
-              if (Math.hypot(by.x - x, by.z - z) < 9)
+              if (Math.hypot(by.x - sill[0], by.z - sill[2]) < 4.2)
                 problems.add(`${by.person} is in ${other.person}`);
         for (const by of living.people)
           for (const pallet of pallets)
             if (Math.hypot(by.x - pallet.x, by.z - pallet.z) < 0.6)
               problems.add(`${by.person} walks over a pallet`);
+        // Whatever has wheels waits or drives beside them.
+        for (const pallet of pallets)
+          for (const other of living.told.moving)
+            if (/rover|cart|wagon/.test(other.kind) && overlap(pallet, other))
+              problems.add(`a pallet is in a ${other.kind}`);
         crates.forEach((one, i) => {
           for (const other of [...crates.slice(i + 1), ...pallets])
             if (overlap(one, other)) problems.add(`crate ${one.figure} is in a ${other.kind}`);

@@ -1462,7 +1462,12 @@ export class Traffic {
     const byWalk = new Map<Walk, Advice[]>();
     bodies.forEach(({ walk, figure, right, speed }, i) => {
       byWalk.set(walk, [...(byWalk.get(walk) ?? []), advice[i]!]);
-      const room = this.foreman?.roomBeside(bodies[i]!) ?? { left: Infinity, right: Infinity };
+      const site = this.foreman?.roomBeside(bodies[i]!) ?? { left: Infinity, right: Infinity };
+      const pallet = this.places.roomBeside(bodies[i]!);
+      const room = {
+        left: Math.min(site.left, pallet.left),
+        right: Math.min(site.right, pallet.right),
+      };
       stepAside(figure, advice[i]!, { right, speed, passed, room });
     });
     for (const walk of this.walks) {

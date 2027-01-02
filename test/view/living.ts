@@ -220,6 +220,16 @@ export class Living {
     return people.map(({ key }) => Number(key.replace('person ', '')));
   }
 
+  /** The crate in the hands of somebody who empties a hold. */
+  crateOf(person: number): { id: number; folded: number } | null {
+    const { unloading } = this.colony as unknown as {
+      unloading: {
+        carriers: ReadonlyMap<number, { crate: { id: number; folded: number } | null }>;
+      };
+    };
+    return unloading.carriers.get(person)?.crate ?? null;
+  }
+
   /** Everybody on foot. */
   get people(): Outsider[] {
     return this.colony.outside.filter(({ kind }) => kind === 'walker');
