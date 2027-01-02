@@ -7,6 +7,7 @@ import { generatePlanet } from '../../src/core/planet/generate.ts';
 import type { Planet, PlanetParameters } from '../../src/core/planet/parameters.ts';
 import { derivePlanet } from '../../src/core/planet/physics.ts';
 import { PRESETS, findPreset } from '../../src/core/planet/presets.ts';
+import { thrown } from '../../tools/strange/draw.ts';
 
 const worlds = [...PRESETS, ...Array.from({ length: 80 }, (_, i) => generatePlanet(i + 1))];
 
@@ -43,6 +44,59 @@ describe('the world that a landing names', () => {
     expect(lineOf(findPreset('titan'))).toContain('no rock here, only ice');
     expect(lineOf(findPreset('trappist-1e'))).toContain('Nobody will ever send help');
     expect(lineOf(findPreset('trappist-1e'), { homeOrbitAu: 0.05 })).toContain('star');
+  });
+
+  it('tells of the winter where it is among the worst', () => {
+    const mars = findPreset('mars');
+    const all = (changes: Partial<PlanetParameters>): string => {
+      const parameters = { ...mars.parameters, ...changes };
+      return foundingFacts(parameters, derivePlanet(parameters))
+        .map(({ text }) => text)
+        .join(' ');
+    };
+    expect(all({})).not.toMatch(/winter|oval/);
+    expect(lineOf(mars, { siteAngleDegrees: 88 })).toMatch(/does not rise for 1\d months/);
+    expect(lineOf(mars, { eccentricity: 0.6 })).toContain('a long oval');
+    expect(all({ siteAngleDegrees: 60 })).toContain('In the middle of winter');
+    // Without a star, or on a side that never turns away from it, no winter comes.
+    expect(all({ siteAngleDegrees: 88, starMassSolar: 0 })).not.toMatch(/winter/);
+    expect(all({ siteAngleDegrees: 88, tidallyLocked: true })).not.toMatch(/winter/);
+  });
+
+  it('sends nobody out without a suit into deadly heat or cold', () => {
+    const undine = findPreset('undine').parameters;
+    const earth = { co2: 0.0004, n2: 0.78, o2: 0.21, h2: 0, ch4: 0 };
+    const hot = ['co2', 'o2'].map((gas) => ({
+      ...undine,
+      air: gas === 'o2' ? earth : { co2: 0.3, n2: 0.7, o2: 0, h2: 0, ch4: 0 },
+    }));
+    const strange = Array.from({ length: 120 }, (_, i) => thrown(i + 1).planet.parameters);
+    const warmer = hot.flatMap((parameters) =>
+      [0.95, 0.9, 0.85].map((share) => ({
+        ...parameters,
+        pressureBar: 1,
+        orbitAu: parameters.orbitAu * share,
+      })),
+    );
+    let isTold = 0;
+    for (const parameters of [...worlds.map((world) => world.parameters), ...strange, ...warmer]) {
+      const facts = derivePlanet(parameters);
+      const kelvin = facts.site.temperatureKelvin;
+      for (const { text } of foundingFacts(parameters, facts)) {
+        if (!/only a mask|only a broken wall/.test(text)) continue;
+        isTold += 1;
+        expect(kelvin).toBeGreaterThan(240);
+        expect(kelvin).toBeLessThan(facts.water === 'sea' ? 313 : 320);
+      }
+    }
+    expect(isTold).toBeGreaterThan(5);
+    const [, , , ...breathed] = warmer;
+    const told = breathed.map((parameters) =>
+      foundingFacts(parameters, derivePlanet(parameters)).map(({ text }) => text),
+    );
+    expect(told.flat().some((text) => text.startsWith('The air here has enough oxygen'))).toBe(
+      true,
+    );
   });
 
   it('comes after what the visitor has decided, and only after that', () => {
