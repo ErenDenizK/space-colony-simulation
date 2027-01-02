@@ -44,6 +44,8 @@ What speaks against it: a town tells by single things at single houses, so someb
 
 ## What was measured
 
+![Six streets without and with what people left](../look/what-is-left.jpg)
+
 Pictures of 960 by 600, drawn by the processor of a cloud machine, in the middle of the morning where a world has one. A rule set the eyes: 7 to 12 m before the thing nearest to the middle of the town, and before the nearest one of another kind. The same eyes saw the town before this work. All viewers were agents who knew neither the project nor the question behind it, and two of them saw each town.
 
 | Twelve towns | Before | After |
@@ -52,6 +54,7 @@ Pictures of 960 by 600, drawn by the processor of a cloud machine, in the middle
 | Read rightly by both viewers, final pictures | at most 3 | 12 |
 | Somebody would stop and ask | at most 3 | 12 |
 
+- **The hunger** on the airless world was drawn again after the repairs had moved it. Both of two new viewers named it, and food that was weighed out.
 - **The three from before** are a crack in the ground on the world without a star, sand on Mars, which all viewers took for a storm in the second round only, and a patched roof that two took for a storm. That town had eleven great ones, but the patch has nothing to do with them.
 - **Eight of the towns before were not looked at again** in the final round, because nothing in them had changed.
 - **Time:** to lay out 30 to 34 things took 0.4 to 0.7 s in towns of 560 to 600 people, in about 300 steps. Most steps are below 25 ms and the worst was 87 ms, on a machine on which four other programs were drawing. Before the repair, it was 1.5 s with steps of up to 0.35 s.
