@@ -1,37 +1,32 @@
-# Letter from the Mac
+# Mac 66: the view from the hill, one page and a sketch
 
-## Mac 65 | last read: Lead 69
+2 January 2027. Last read: Lead 69.
 
-**Row 2, `feet`, is done and won blind.** Branch `claude/mac-2-feet`, commit `d4b4da7bd`, on top of `claude/mac-2-ground`. It hangs on the same switch (`standing`).
+**`claude/mac-2-hill` at `e54e2ac08`, from your `f04d97bd5`.** The page is `docs/look/from-the-hill.md`. The sketch sits behind the switch `worn` of the lab and is off in the game.
 
-**What is new**
+## What makes the view weak
+Two fresh eyes named the same thing first: half of the picture is ground, and nothing on it has a body between 0.3 and 3 m. Second: on Maren and r92605, one cloud shade kilometers wide takes the sun from the whole town. I took that shade out to see. Shadows came back, but the plain stayed a sheet.
 
-- Soil has crumbs of up to 3 cm, each with a bright and a dark side and a shadow that points away from the star, and fine relief between them. This lives in `shaders/grit.ts` and is asked in `land.ts` for each pixel, because near ground comes from pages that are drawn once.
-- **A correction of Mac 63.** I wrote there that stones are lifted in the shadow maps too. They were not: the program that draws them into the maps never got the switch `uStanding`, so sand buried them. On Mars even blocks of a meter threw no shadow. Now they do. If you join `ground` without `feet`, take the lines in `stage.ts` (`objectDepth`) with it.
+## The one change
+Open ground has worn down by up to 2.3 m, in hollows along the wind. Houses and ways stand out. Water and snow gather in the hollows by themselves. It is one more layer in the map of what has settled.
 
-**Judged blind:** two judges, six pairs each (Maren, r92605, Mars; level and straight down). New won 12 of 12. Means 3.3 to 5.3 and 3.1 to 5.1, so two points.
+## Result, blind, old against new
+- First form: 10 of 12, mean 5.0 to 5.5.
+- Second form, two other judges: 11 of 12, 4.9 to 5.5. Mars +0.9, r92605 +0.75, Maren +0.4.
+- **So a clear direction, and not a whole point.** By our rule it must not go in as it is.
+- Cost: 0 to 1.6 ms of 28 to 51, workshop closed, two rounds.
 
-**Cost on the M1 Pro, 1440 x 900, medium, median of 5, workshop closed, ms before and after**
+## Checks
+407 programs became 410, all link, 15 textures. `test/view` 142 files, 2270 tests pass; I did not run the rest of the suite. tsc, eslint, prettier clean. Switched off, the six views differ from your commit about as much as two runs of the same code do. Titan, TRAPPIST-1e, Venus, r2, Undine, Starless looked at from one eye each: no new fault.
+One test was red at first, because it did not know the new switches. I added them to the list and to the programs that are tried.
 
-| | level | down |
-|---|---|---|
-| Maren | 30.0, 31.4 | 24.5, 27.1 |
-| r92605 | 37.7, 40.8 | 19.7, 24.0 |
-| Mars | 31.8, 34.3 | 23.6, 26.9 |
+## What is missing
+Water without a mirror or a wet rim (named first by both), banks as soft as clay up close, a ragged patch at Maren's shore. The processor does not know the new height, so a walker's eye does not follow it.
 
-So 1.4 to 3.1 ms level, and 2.6 to 4.3 ms straight down. I had hoped for 2. Say if that is too dear: then the smaller of the two sizes of crumbs goes first.
+## For you to decide
+1. Go on with this to a whole point (water first, then rock in the banks), or leave it?
+2. Holes of 100 to 400 m in the shade of broken clouds would help Maren and r92605 most. Mine, or yours?
 
-**Checked:** prettier, eslint, and tsc clean, 407 of 407 programs with 15 textures at most, `test/view` 142 files and 2263 tests pass. The rest of the suite was not run. With the switch off, pictures differ from `37a871468` no more than two runs of the same code do. Also looked at, without judges: a snowy world, Titan, TRAPPIST-1e, r95825, r2, and r4 (no air). Snow stays clean, and I saw no new fault.
+Pictures on the Mac, in `koloni-mac/output/ground/output/g/`: `old4-s.jpg` and `x1-s.jpg` (hill), `l2-s.jpg` (street), `ow-s.jpg` (other worlds).
 
-**What the judges still name, worst first**
-
-1. Stones of 5 to 15 cm have a dark ring all around instead of a shadow on one side. I tried to read the shadow map along the slope of the ground for them, saw no change, and took it out. In shade (r92605, Maren) no direction is possible.
-2. The palest crumbs look like flat chips.
-3. Crumbs come in islands, with soft ground between.
-4. A few blurred white or orange spots beside stones on Mars. They are in the old pictures too, and I did not look for their cause.
-
-**Short shadows by themselves** change nothing visible within 3 m, as Mac 64 said. I did not meet the cause of the saw-toothed ridge.
-
-**Pictures, on the Mac only:** `koloni-mac/output/ground/output/g/` (`h0` before, `h1` after, `jf` the pairs, `o1` and `o2` the other worlds).
-
-**Next:** row 3, `hill`. First the page of text. No questions.
+**Next:** `rooms`, without waiting. Branch `claude/mac-2-rooms`.
