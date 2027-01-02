@@ -190,17 +190,36 @@ describe('people', () => {
     return meanOf(scores, 'talk') / meanOf(scores, 'rush');
   };
 
-  it('are heard better through an open door, and best in their room', () => {
+  it('are heard better through an open door', () => {
     const open = [{ key: 3, open: 1, x: 0, y: 1, z: 6 }];
-    const home: Machine = { kind: 'house', x: 0, y: 0, z: 0, radius: 5, runs: 1 };
-    expect(overWind({ doors: open })).toBeGreaterThan(overWind({}) * 1.2);
-    expect(overWind({ machines: [home] })).toBeGreaterThan(overWind({ doors: open }) * 1.2);
+    expect(overWind({ doors: open })).toBeGreaterThan(overWind({}) * 1.1);
   });
 
-  it('are lost outside where no air carries them, and not at home', () => {
-    const home: Machine = { kind: 'house', x: 0, y: 0, z: 0, radius: 5, runs: 1 };
+  it('are lost outside where no air carries them, and in thin air also in a wind', () => {
     expect(talkOf({}, { air: NO_AIR })).toBe(0);
-    expect(talkOf({ machines: [home] }, { air: NO_AIR })).toBeGreaterThan(0);
+    for (const windMetersPerSecond of [2, 6, 12])
+      expect(talkOf({}, { air: airOf('mars'), windMetersPerSecond })).toBeLessThan(0.006);
+  });
+
+  it('do not swell and sink with each gust', () => {
+    const outside = [1, 2].map((key) => ({ key, x: key, y: 1.5, z: 20, walks: false }));
+    const wind = { windMetersPerSecond: 10, gusty: 2 };
+    const levels = listen(90, () => momentOf({ machines: [], outside }, wind))
+      .slice(100)
+      .map(({ voices }) => 20 * Math.log10(voices.street.gain));
+    for (let i = 10; i < levels.length; i += 1)
+      expect(Math.abs(levels[i]! - levels[i - 10]!)).toBeLessThan(8);
+  });
+
+  it('grow quieter with their distance, and end without a step', () => {
+    const at = (z: number): number => {
+      const outside = [1, 2].map((key) => ({ key, x: key, y: 1.5, z, walks: false }));
+      const scores = listen(12, () => momentOf({ machines: [], outside })).slice(60);
+      return meanOf(scores, 'street') / meanOf(scores, 'rush');
+    };
+    const levels = [3, 10, 20, 40, 58].map(at);
+    expect(levels).toEqual(levels.toSorted((a, b) => b - a));
+    expect(at(58)).toBeLessThan(at(3) * 0.1);
   });
 
   it('talk in a street only in company and without a helmet', () => {

@@ -36,7 +36,7 @@ const worker = {
   postMessage: ({ id }: Order): void =>
     worker.onmessage!({ data: { id, rate: 1, channels: [] } as unknown as Made }),
 };
-const now = vi.fn(() => ({}) as Moment);
+const now = vi.fn(() => ({ world: {} }) as Moment);
 const open = (): Sound => new Sound(context as unknown as AudioContext);
 const hide = (hidden: boolean): void => {
   page.hidden = hidden;

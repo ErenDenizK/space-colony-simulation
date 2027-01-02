@@ -33,7 +33,7 @@ export class SoundKey {
   toggle(): void {
     this.want(!this.isWanted);
     if (this.sound) this.sound.set(this.isWanted);
-    else if (!this.isLoading) void this.load(new AudioContext({ latencyHint: 'playback' }));
+    else if (!this.isLoading) void this.load();
   }
 
   private want(isWanted: boolean): void {
@@ -41,17 +41,20 @@ export class SoundKey {
     mark(this.node, 'aria-pressed', String(isWanted));
   }
 
-  private async load(context: AudioContext): Promise<void> {
+  /** Up to its first `await`, this still runs inside of the click. */
+  private async load(): Promise<void> {
     this.isLoading = true;
+    let context: AudioContext | null = null;
     try {
+      context = new AudioContext({ latencyHint: 'playback' });
       const made = await import('../../sound/sound.ts');
-      this.sound = new made.Sound(context);
+      this.sound = new made.Sound(context, () => this.want(false));
       // Whoever has changed their mind meanwhile hears nothing, and the context goes to sleep.
       this.sound.set(this.isWanted);
     } catch (error) {
       console.error(error);
       this.want(false);
-      void context.close();
+      void context?.close();
     }
     this.isLoading = false;
   }

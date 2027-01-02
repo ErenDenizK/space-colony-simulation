@@ -612,7 +612,7 @@ Sound changes nothing in a colony. It follows from the same facts, in `src/sound
 | Cloth over a town in the air | Snaps with the pressure of the wind, more often in a stronger one | level estimate |
 | A mask | Takes 6 dB from a voice, and most above 1,800 Hz. Nobody is heard through a helmet | estimate |
 | A door in the wind                          | Its push on a leaf of 2 m² adds to the 10 J of an arm                                                                                | derived, estimates      |
-| An open door, and the walls of a home       | 16 dB more through the door. Walls keep 24 dB of the weather out                                                                     | estimate                |
+| An open door                                | 16 dB more of what its room holds                                                                     | estimate                |
 | Steps                                       | 1.8 in a second on Earth, with the fourth root of gravity                                                                            | estimate                |
 | A storm on its way                          | The roar of its full wind, from up to 2.5 km upwind, without the tones that the air swallows                                         | level estimate          |
 | How loud a quiet world is played            | Almost as loud as others, down to 24 dB. Below that, 0.9 dB less for each decibel                                                    | invented                |

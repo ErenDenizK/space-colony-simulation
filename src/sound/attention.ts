@@ -47,6 +47,17 @@ const ASIDE: Partial<Record<HitName | Lasting, number>> = {
 const MOST = { struck: 10, work: 3, lasting: 0 };
 /** From the sum of the bands, each a third of an octave, to all that is heard, in decibels. */
 const WHOLE = 4.8;
+/**
+ * Decibels that something may be louder than it would be in a silence. Noise hides a sound, and an
+ * ear that looks for it undoes that, but no noise makes it louder than it is (invented).
+ */
+const OVER_ALONE = 8;
+/** Meters from which each doubling takes 6 dB from how far a sound is brought out of the noise. */
+const CLOSE_METERS = 7;
+/** Seconds over which the noise counts, so that no voice swells and sinks with each gust. */
+const NOISE_SECONDS = 4;
+/** Seconds in which a voice that lasts is brought out of the noise, or let go. */
+const LIFTS_SECONDS = 1.5;
 /** Seconds in which an ear settles on a place, and in which it loses it on the way. */
 const SETTLES_SECONDS = 3;
 const LEAVES_SECONDS = 0.8;
@@ -93,6 +104,11 @@ const roomFor = (noise: Noise, gain: number, most: number): number =>
 /** An ear that settles on a place, and finds there what people do. */
 export class Attention {
   private settled = 0;
+  private noise: Noise | null = null;
+  /** Seconds since the last moment. */
+  private passed = 0;
+  /** Decibels by which each lasting voice is brought out of the noise just now. */
+  private readonly lifts = new Map<Lasting, number>();
   private last: { x: number; y: number; z: number } | null = null;
 
   /** Takes in where the ear is, some seconds after the last time. */
@@ -106,39 +122,63 @@ export class Attention {
     this.settled += (target - this.settled) * (1 - Math.exp(-seconds / slow));
   }
 
-  /** How loud a single sound that somebody makes is played. */
-  hit(name: HitName, state: State, meters: number, noise: Noise): number {
-    const stands = above(noise, state.gain, (band) => hitIn(name, state, band));
+  /** Takes in the noise of some seconds. */
+  take(noise: Noise, seconds: number): void {
+    const share = this.noise ? 1 - Math.exp(-seconds / NOISE_SECONDS) : 1;
+    this.noise = noise.map((level, i) => {
+      const before = 10 ** ((this.noise?.[i] ?? level) / 10);
+      return 10 * Math.log10(before + (10 ** (level / 10) - before) * share);
+    });
+    this.passed = seconds;
+  }
+
+  /**
+   * How loud a single sound that somebody makes is played. `alone` is how loud it would be played
+   * without any noise.
+   */
+  hit(name: HitName, state: State, meters: number, alone: number): number {
+    const share = (band: number): number => hitIn(name, state, band);
+    const most = name === 'blow' || name === 'grind' ? MOST.work : MOST.struck;
     return (
       state.gain *
-      this.lift(
-        stands,
-        meters,
-        ASIDE[name] ?? SHORT,
-        roomFor(noise, state.gain, name === 'blow' || name === 'grind' ? MOST.work : MOST.struck),
-      )
+      10 ** (this.lift(state.gain, share, meters, ASIDE[name] ?? SHORT, most, alone) / 20)
     );
   }
 
-  /** The same for a voice that lasts. `noise` has to be without it. */
-  voice(name: Lasting, state: State, meters: number, noise: Noise): number {
-    const stands = above(noise, state.gain, (band) => voiceIn(name, state, band));
-    return (
-      state.gain *
-      this.lift(stands, meters, ASIDE[name] ?? 0, roomFor(noise, state.gain, MOST.lasting))
-    );
+  /** The same for a voice that lasts, which has to be left out of the noise. */
+  voice(name: Lasting, state: State, meters: number, alone: number): number {
+    const share = (band: number): number => voiceIn(name, state, band);
+    const target = this.lift(state.gain, share, meters, ASIDE[name] ?? 0, MOST.lasting, alone);
+    const before = this.lifts.get(name) ?? target;
+    const now = before + (target - before) * (1 - Math.exp(-this.passed / LIFTS_SECONDS));
+    this.lifts.set(name, now);
+    return state.gain * 10 ** (now / 20);
   }
 
-  /** Factor that brings what stands so far above the noise to where a loudspeaker shows it. */
-  private lift(stands: number, meters: number, short: number, room: number): number {
+  /** Decibels that bring what stands so far above the noise to where a loudspeaker shows it. */
+  private lift(
+    gain: number,
+    share: (band: number) => number,
+    meters: number,
+    short: number,
+    most: number,
+    alone: number,
+  ): number {
+    const noise = this.noise ?? BANDS.map(() => -120);
+    const stands = above(noise, gain, share);
     const plain = PLAIN + short;
-    if (stands >= plain) return 1;
+    if (stands >= plain) return 0;
     const near = smoothstep(REACH[1], REACH[0], meters);
     const finds = lerp(FINDS.passing, FINDS.settled, this.settled * near);
-    const share = (stands + finds) / (plain + finds);
+    const found = (stands + finds) / (plain + finds);
     // Below what an ear finds, a sound sinks fast, but nothing is ever switched off by a small step.
     const wanted =
-      share > 0 ? lerp(FAINT + short, plain, share) : FAINT + short + SINKS * (stands + finds);
-    return 10 ** (clamp(wanted - stands, 0, room) / 20);
+      (found > 0 ? lerp(FAINT + short, plain, found) : FAINT + short + SINKS * (stands + finds)) -
+      20 * Math.log10(Math.max(1, meters / CLOSE_METERS));
+    const room = Math.min(
+      roomFor(noise, gain, most),
+      decibelsOf(alone) + OVER_ALONE - decibelsOf(gain),
+    );
+    return clamp(wanted - stands, 0, Math.max(0, room));
   }
 }

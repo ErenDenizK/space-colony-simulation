@@ -9,8 +9,8 @@
 import { clamp, lerp, smoothstep } from '../core/math.ts';
 import { RandomStream } from '../core/random.ts';
 import { dullBy, swallowed, delayOf, weakerBy, type AirSound } from './air.ts';
-import { Attention, noiseOf, type Noise } from './attention.ts';
-import { Adapting, audible, together } from './ear.ts';
+import { Attention, noiseOf } from './attention.ts';
+import { Adapting, alone, audible, together } from './ear.ts';
 import type { Ear, Machine, Moment, Passer, Room, Spot } from './moment.ts';
 import { Practice } from './practice.ts';
 import { LASTING, type Lasting } from './recipes.ts';
@@ -19,7 +19,6 @@ import {
   BLOW_LEVEL,
   CHOIRS,
   DOOR_LEVEL,
-  INDOORS,
   MASK,
   OPEN_DOOR,
   SHIP_LEVEL,
@@ -155,24 +154,11 @@ const HANGS_IN = 3;
 const SLAPS = 5;
 /** People whose steps are heard one by one, and how far away they may be. */
 const STEPS = { most: 3, meters: 30 };
-/** People who are not farther apart than this talk to each other, in meters. */
-const TOGETHER_METERS = 4;
-/** What comes from outside, for an ear in a room. */
-const OUTSIDE: readonly Lasting[] = [
-  'rush',
-  'left',
-  'right',
-  'front',
-  'rope',
-  'kite',
-  'grains',
-  'rain',
-  'surf',
-  'rotor',
-  'street',
-  'ship',
-];
-
+/** Meters between two people from which they have nothing to say to each other, and below which all. */
+const TOGETHER = [6, 3] as const;
+/** Meters from which nobody is heard at home or in a street, and below which nothing fades. */
+const ROOM_REACH = [45, 28] as const;
+const STREET_REACH = [60, 35] as const;
 const SILENT: Heard = { decibels: -Infinity };
 
 const metersTo = (ear: Ear, { x, y, z }: Spot): number =>
@@ -214,8 +200,6 @@ interface Around {
   hall: Nearest;
   /** What has a roof near the ear. */
   roof: Nearest;
-  /** Whether the ear is in a home. */
-  indoors: boolean;
 }
 const NOWHERE: Around = {
   from: { x: 0, y: 0, z: 0, facing: 0, height: 0, airShare: 0 },
@@ -228,7 +212,6 @@ const NOWHERE: Around = {
   turbine: null,
   hall: null,
   roof: null,
-  indoors: false,
 };
 
 export class Listening {
@@ -236,8 +219,6 @@ export class Listening {
   private readonly random: RandomStream;
   private readonly adapting = new Adapting();
   private readonly attention = new Attention();
-  /** What is played in each band just now. */
-  private noise: Noise = [];
   private readonly spins: Record<Choir, number | null> = { fans: null, pumps: null, works: null };
   private readonly practice: Practice;
   private readonly heardWaves = new Map<string, number>();
@@ -269,7 +250,6 @@ export class Listening {
     this.weather(moment, seconds, levels);
     this.machines(moment, passed, levels);
     this.people(moment, levels);
-    if (this.around.indoors) this.behindWalls(levels);
     const { density } = moment.world.air;
     const calm = moment.world.windMetersPerSecond;
     // Nobody quite gets used to a storm, so it is played louder than a calm day of the same world.
@@ -281,13 +261,17 @@ export class Listening {
     );
     const voices = {} as Record<Lasting, VoiceState>;
     for (const name of LASTING) voices[name] = this.played(levels[name]);
-    this.noise = noiseOf(voices, ['talk', 'street']);
+    this.attention.take(noiseOf(voices, ['talk', 'street']), passed);
     for (const name of ['talk', 'street'] as const) {
-      const { meters = 0 } = levels[name];
-      const voice = voices[name];
-      if (voice.gain > 0) voice.gain = this.attention.voice(name, voice, meters, this.noise);
+      const { meters } = levels[name];
+      if (voices[name].gain > 0 && meters !== undefined)
+        voices[name].gain = this.attention.voice(
+          name,
+          voices[name],
+          meters,
+          this.alone(levels[name]),
+        );
     }
-    this.noise = noiseOf(voices);
     return { voices, strokes: this.strokes(moment, seconds, passed) };
   }
 
@@ -317,7 +301,6 @@ export class Listening {
       ),
       hall: nearest(ear, machines, ({ kind, runs }) => VOICES[kind].busy && runs > 0.3),
       roof: nearest(ear, machines, ({ kind, radius }) => radius >= 2 && !ROPED.has(kind)),
-      indoors: isIndoors(ear, machines),
     };
   }
 
@@ -357,17 +340,9 @@ export class Listening {
     };
   }
 
-  /** Walls keep out most of what blows and falls, and the high tones first. */
-  private behindWalls(levels: Record<Lasting, Heard>): void {
-    for (const name of OUTSIDE) {
-      const { decibels, loud = decibels, hertz = 1000, ...rest } = levels[name];
-      levels[name] = {
-        ...rest,
-        decibels: decibels - INDOORS.keepsOut,
-        loud: loud - INDOORS.keepsOut,
-        hertz: hertz * 0.4,
-      };
-    }
+  /** How loud something would be played if nothing else were heard. */
+  private alone({ decibels, loud }: Heard): number {
+    return this.down * alone(decibels, loud);
   }
 
   /** What the way through the air costs a sound of some tone, in decibels. */
@@ -441,13 +416,13 @@ export class Listening {
           world.rain.share * smoothstep(0.2, 0.9, storm) * smoothstep(400, 120, ear.height);
         const { decibels, pitch } = rainSound(air, world.rain.drops, falls);
         levels.rain = { decibels, rate: pitch, hertz: clamp(9_000 * pitch, 300, 12_000) };
-        const { roof, indoors } = this.around;
+        const { roof } = this.around;
         if (roof)
           levels.roof = {
             decibels: decibels + ROOF.level - 20 * Math.log10(1 + roof.meters / ROOF.meters),
             // A skin booms as it is built. Only how hard it is hit depends on the drops.
             rate: lerp(1, clamp(pitch, 0.5, 1.5), 0.6),
-            hertz: indoors ? 900 : Math.min(4_000, dullBy(air, roof.meters)),
+            hertz: Math.min(4_000, dullBy(air, roof.meters)),
             pan: 0.7 * sideOf(ear, roof.machine),
           };
       }
@@ -601,11 +576,11 @@ export class Listening {
     const { world, ear, playing } = moment;
     const { air } = world;
     const room = playing ? null : nearestRoom(ear, moment.rooms);
-    if (room && room.meters < 40)
+    if (room && room.meters < ROOM_REACH[0])
       levels.talk = this.fromRoom(moment, room, talkLevel(room.room.people), 250, 800);
     if (!playing && world.suit !== 'pressure') levels.street = this.street(moment);
     // Whoever hears nothing outside hears what keeps them alive.
-    const suit = this.around.indoors ? 0 : (1 - air.carries) * smoothstep(60, 4, ear.height);
+    const suit = (1 - air.carries) * smoothstep(60, 4, ear.height);
     if (suit > 0) levels.suit = { decibels: SUIT_LEVEL + 20 * Math.log10(suit), hertz: 4_000 };
     const { landing } = this;
     if (!landing) return;
@@ -631,7 +606,7 @@ export class Listening {
     };
   }
 
-  /** What somebody does at home, through the wall, through an open door, or in the same room. */
+  /** What somebody does at home, through the wall or through an open door. */
   private fromRoom(
     moment: Moment,
     { room, meters }: { room: Room; meters: number },
@@ -641,18 +616,15 @@ export class Listening {
   ): Heard {
     const { world, ear, doors } = moment;
     const pan = sideOf(ear, room);
-    if (this.around.indoors)
-      return {
-        // There is air to breathe in every home, whatever is outside.
-        decibels: decibels + INDOORS.keepsIn - 20 * Math.log10(Math.max(1, meters)),
-        pan,
-        hertz: 5_000,
-        meters,
-      };
     const open = Math.max(0, ...doors.flatMap((door) => (door.key === room.key ? door.open : [])));
     const way = this.airWay(moment, meters, hertz);
     return {
-      decibels: decibels + OPEN_DOOR * open - weakerBy(world.air, 'wall') - way,
+      decibels:
+        decibels +
+        20 * Math.log10(smoothstep(...ROOM_REACH, meters) + 1e-6) +
+        OPEN_DOOR * open -
+        weakerBy(world.air, 'wall') -
+        way,
       pan,
       hertz: Math.min(lerp(highest, 4_500, open), dullBy(world.air, meters)),
       meters,
@@ -665,12 +637,18 @@ export class Listening {
     let [power, aside, near] = [0, 0, Infinity];
     for (const one of outside) {
       const meters = Math.max(1, metersTo(ear, one));
-      if (meters > 60) continue;
-      const isAlone = outside.every(
-        (other) => other === one || Math.hypot(other.x - one.x, other.z - one.z) > TOGETHER_METERS,
+      if (meters > STREET_REACH[0]) continue;
+      const talks = Math.max(
+        0,
+        ...outside.map((other) =>
+          other === one ? 0 : smoothstep(...TOGETHER, Math.hypot(other.x - one.x, other.z - one.z)),
+        ),
       );
-      if (isAlone) continue;
-      const own = 10 ** (-this.airWay(moment, meters, 500) / 10);
+      const own =
+        talks *
+        smoothstep(...STREET_REACH, meters) *
+        10 ** (-this.airWay(moment, meters, 500) / 10);
+      if (own <= 0) continue;
       power += own;
       aside += own * sideOf(ear, one);
       near = Math.min(near, meters);
@@ -690,7 +668,7 @@ export class Listening {
     const add = (sound: Single, heard: Heard, inSeconds = 0, lasts?: number): void => {
       const state = this.played(heard);
       if (state.gain > 0 && sound !== 'wave' && heard.meters !== undefined)
-        state.gain = this.attention.hit(sound, state, heard.meters, this.noise);
+        state.gain = this.attention.hit(sound, state, heard.meters, this.alone(heard));
       if (state.gain > 2e-4)
         found.push({ sound, inSeconds, ...(lasts === undefined ? {} : { lasts }), ...state });
     };
@@ -774,7 +752,8 @@ export class Listening {
               decibels: decibels - this.random.between(0, 2.5),
               pan: sideOf(ear, bell),
               hertz: dullBy(air, meters),
-              meters,
+              // A bell is made to be heard everywhere, so an ear takes it as near.
+              meters: 1,
             },
             delayOf(air, meters) + i * BELL.seconds + this.random.between(0, 0.05),
           );
@@ -846,7 +825,7 @@ export class Listening {
   /** Boots of those who walk nearby, each in a rhythm of their own. */
   private steps({ outside, ...moment }: Moment, seconds: number, passed: number, add: Add): void {
     const { world, ear } = moment;
-    if (world.footing === 'air' || world.air.carries <= 0 || this.around.indoors) return;
+    if (world.footing === 'air' || world.air.carries <= 0) return;
     const pace = paceOf(world.gravity);
     const near = outside
       .filter(({ walks }) => walks)
@@ -935,7 +914,7 @@ export class Listening {
           rooms.filter(({ key }) => playsStrings(key)),
         )
       : null;
-    if (!room || room.meters > 45) return this.practice.stop();
+    if (!room || room.meters > ROOM_REACH[0]) return this.practice.stop();
     const heard = this.fromRoom(moment, room, STRING_LEVEL, 400, 1_800);
     for (const { semitones, softer, inSeconds } of this.practice.next(seconds))
       add(
@@ -972,17 +951,6 @@ function nearestRoom(ear: Ear, rooms: readonly Room[]): { room: Room; meters: nu
     if (room.people > 0 && (!best || meters < best.meters)) best = { room, meters };
   }
   return best;
-}
-
-/** Whether the ear is in a home, and not beside or above it. */
-function isIndoors(ear: Ear, machines: readonly Machine[]): boolean {
-  return machines.some(
-    ({ kind, x, y, z, radius }) =>
-      kind === 'house' &&
-      Math.hypot(ear.x - x, ear.z - z) < radius * 0.6 &&
-      ear.y - y > -0.5 &&
-      ear.y - y < 3,
-  );
 }
 
 /** How far a building keeps the wind from the ear, from 0 to 1. */

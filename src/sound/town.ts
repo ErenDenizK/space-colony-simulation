@@ -88,8 +88,6 @@ export const talkLevel = (people: number): number => 40 + 6 * Math.log10(Math.ma
 export const STRING_LEVEL = 52;
 /** A door that stands open lets out what its wall keeps in, in decibels (estimate). */
 export const OPEN_DOOR = 16;
-/** What walls of a home keep out of the weather, and keep in of its people (estimates). */
-export const INDOORS = { keepsOut: 24, keepsIn: 20 };
 /** People who talk outside without a helmet, and a boot on loose ground, one meter away (estimates). */
 export const STREET_LEVEL = 60;
 export const STEP_LEVEL = 50;

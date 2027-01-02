@@ -25,8 +25,9 @@ The levels were right, and an ear would still not have found the people. An inst
 ## Decision
 
 - **The ear settles on a place** (`src/sound/attention.ts`). After a few seconds at one place, it finds what people do nearby up to 18 dB below the noise of the same band, and only 6 dB while it moves. What a real ear would find is played 12 to 19 dB above that noise. What lies deeper sinks by 3 dB for each decibel, and **nothing is heard that the air does not carry**: on Mars, the instrument stays lost outside of its wall.
+- **Noise makes nothing louder than it is.** A sound is never played more than 8 dB above what it would be in a silence, each doubling of its distance beyond 7 m takes 6 dB, and the noise counts over four seconds, so no voice swells with a gust.
 - **Noise is added up in seven bands** from what is really played. `src/sound/recipes.ts` holds how much of each sound lies in each band, and a test measures it again from the samples.
-- **Walls and doors count.** An open door lets out 16 dB of what its room holds. In a home, the weather is 24 dB weaker, and people are heard in the air of their room, also where there is none outside.
+- **Doors count.** An open door lets out 16 dB of what its room holds.
 - **Wind slams doors.** Its push on the leaf becomes the blow. In thin air, it hardly does.
 - **People outside have steps, and voices where nobody needs a helmet.** A mask muffles them, and they hold no word.
 - **The weather of a world has a manner.** Ground that heats by day and cools by night makes gusts, and where no day comes the wind blows evenly. Sand ticks at a hood in them. Ropes and the stays of every building sing 18 dB louder than before, because Curle's formula says so. In the air, cloth snaps and decks creak.

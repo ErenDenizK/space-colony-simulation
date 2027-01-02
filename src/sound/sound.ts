@@ -26,11 +26,12 @@ const RISE_SECONDS = 1.2;
 const FALL_SECONDS = 0.35;
 
 /** Lets a worker make the samples. */
-function workshop(): { make: Maker; handOver: () => void } {
+function workshop(failed: () => void): { make: Maker; handOver: () => void } {
   const worker = new Worker(new URL('./maker.ts', import.meta.url), { type: 'module' });
   const waiting = new Map<number, (sample: Sample) => void>();
   const finished: Made[] = [];
   let id = 0;
+  worker.onerror = failed;
   worker.onmessage = ({ data }: MessageEvent<Made>) => finished.push(data);
   return {
     make: (name, version) =>
@@ -55,12 +56,18 @@ export class Sound {
   private readonly context: AudioContext;
   private readonly player: Player;
   private readonly handOver: () => void;
-  private readonly listening = new Listening();
+  private listening = new Listening();
+  /** The air of the world that was heard last. Another world has air of its own. */
+  private air: Moment['world']['air'] | null = null;
   private last = -Infinity;
   private resting: ReturnType<typeof setTimeout> | null = null;
 
-  constructor(context: AudioContext) {
-    const { make, handOver } = workshop();
+  /** `failed` is called when no sound can be made. Then it is off, and stays so. */
+  constructor(context: AudioContext, failed: () => void = () => undefined) {
+    const { make, handOver } = workshop(() => {
+      this.set(false);
+      failed();
+    });
     this.context = context;
     this.handOver = handOver;
     this.player = new Player(context, context.destination, make);
@@ -91,6 +98,9 @@ export class Sound {
     const moment = now();
     if (!moment) return;
     this.last = seconds;
+    // What an ear has got used to, and what it knows of, stays behind with the old world.
+    if (this.air !== moment.world.air) this.listening = new Listening();
+    this.air = moment.world.air;
     player.play(this.listening.hear(moment, seconds));
   }
 

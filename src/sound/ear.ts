@@ -24,6 +24,8 @@ const QUIET = { scene: 24, slope: 0.9 };
 const WITHIN_SCENE = 0.75;
 /** Share of its depth by which a deep sound is played louder than it seems (invented). */
 const DEEP = 0.5;
+/** Decibels by which something sudden may be louder than after an ear got used to it (invented). */
+const SUDDEN = 9;
 /** Below the first level nobody hears anything, and above the second one all of it (invented). */
 const FADES = [-18, 4] as const;
 /** Seconds in which an ear takes on a louder scene, and in which it opens again to a quiet one. */
@@ -56,6 +58,10 @@ export function together(levels: Iterable<number>): number {
   return sum > 0 ? 10 * Math.log10(sum) : -Infinity;
 }
 
+/** How something of this level is played in a silence that an ear has got used to, as a factor. */
+export const alone = (decibels: number, loud = decibels): number =>
+  10 ** (playedAt(lerp(loud, decibels, DEEP)) / 20) * smoothstep(FADES[0], FADES[1], loud);
+
 /** An ear that gets used to what it hears. */
 export class Adapting {
   private level: number | null = null;
@@ -77,7 +83,10 @@ export class Adapting {
     const level = this.level ?? 0;
     // What is far louder than all the rest is not played as if the ear had never heard it.
     const seems = lerp(loud, decibels, DEEP);
-    const played = Math.min(playedAt(level) + WITHIN_SCENE * (seems - level), playedAt(seems) + 3);
+    const played = Math.min(
+      playedAt(level) + WITHIN_SCENE * (seems - level),
+      playedAt(seems) + SUDDEN,
+    );
     return 10 ** (played / 20) * smoothstep(FADES[0], FADES[1], loud);
   }
 }
