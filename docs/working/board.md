@@ -27,7 +27,6 @@ The measure for the picture: "Her açıdan, her uzaklıktan, her mesafeden her �
 | Audit | `claude/night-audit` | Faults anywhere, with the smallest repair | |
 | Water | `claude/night-water` | Sea, shore, rain on things, wet and dry | R29 |
 | Far | `claude/night-far` | Land away from the town, up to 24 km | R50 |
-| News | `claude/night-news` | Three people whom one meets again. Reads the state only | R8, R6 |
 | Objects | `claude/night-objects` | `objects/src` without people, and recipes | R54 |
 
 The sessions of the night to 2 January each have a cloud machine of their own, and only the lead merges them. Their decisions have the numbers 0092 to 0109.
