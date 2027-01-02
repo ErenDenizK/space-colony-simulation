@@ -196,6 +196,7 @@ import { sprayPlaces } from './spray.ts';
 import { hoodOf, suitDyes, type SuitedModel } from './suits.ts';
 import { Water } from './water.ts';
 import {
+  buriedUnder,
   frontDepthOver,
   frontLawOf,
   FRONT_TEXELS,
@@ -2915,7 +2916,8 @@ export class Stage {
   isFlashing(day: number | null, seconds: number): boolean {
     const lit = (this.shared.uFlashColor!.value as Vector3).y > 0;
     if (lit || (this.shared.uFrontSpark!.value as Vector4).w > 0) return true;
-    if (this.sparkIn(this.airOver(this.town).front, seconds)) return true;
+    if ([...this.towns].some((town) => this.sparkIn(this.airOver(town).front, seconds)))
+      return true;
     return this.flashesAt({ ...this.moment, day: day ?? this.moment.day }, seconds).length > 0;
   }
 
@@ -3260,7 +3262,7 @@ export class Stage {
     (shared.uFrontSize!.value as Vector4).set(...size);
     (shared.uFrontShape!.value as Vector4).set(...shape);
     // Above it nobody has its dust overhead, and the tables of the air say so.
-    const buried = (frontDepthOver(front) * this.underFront) / Math.max(front.law.overhead, 1e-6);
+    const buried = buriedUnder(front) * this.underFront;
     (shared.uFrontTint!.value as Vector4).set(...tint, Math.min(buried, 1));
     const lit = this.sparkIn(front, this.skySeconds);
     if (!lit) return;
