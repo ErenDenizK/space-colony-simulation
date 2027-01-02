@@ -519,8 +519,8 @@ export class Works {
         // People carry panels there before the first pole stands.
         if (!cover && panels === 0) continue;
         site = this.begin(now);
-        // Of what was there before, nobody has seen how it came.
-        site.isNew = done > 0 || panels > 1;
+        // Where poles should stand by now, or some panels, nobody has seen how they came.
+        site.isNew = now.part > 0 || done * work.parts.length > work.stages.up[0] || panels > 1;
       }
       site.all = done;
       // Once a building is finished, the plan knows nothing of its site any more.
