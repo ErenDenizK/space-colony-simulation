@@ -125,7 +125,15 @@ export async function unfold(hand: Hand): Promise<void> {
   });
   if (!(await hand.isThere('.years.open'))) await hand.pointAt(at);
   await until(hand, 'the years do not unfold', () => hand.isThere('.years.open'));
-  await hand.rest();
+  // A slow machine shows few pictures of the way up, and a hand waits until the line rests.
+  let before = '';
+  await until(hand, 'the line of the years never rests', async () => {
+    const now = JSON.stringify(await onStrip(hand, 0.5));
+    const isStill = now === before;
+    before = now;
+    await hand.rest(250);
+    return isStill;
+  });
 }
 
 async function onStrip(hand: Hand, share: number): Promise<Point> {
@@ -195,7 +203,7 @@ const isAtTown = (hand: Hand): Promise<boolean> =>
   hand.page.evaluate(() => {
     // From here on, people can be told apart and answer. See `ASKS_FROM` in src/view/view.ts.
     const { position } = window.page.visit.view;
-    return position > 0.43 && position < 0.9;
+    return position > 0.401 && position < 0.9;
   });
 
 /** Comes closer to the land with the wheel or two fingers. */

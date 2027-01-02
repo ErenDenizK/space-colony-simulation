@@ -106,6 +106,7 @@ async function pointsAtMark(hand: Hand, marked: string, words: string): Promise<
   if (marks.length === 0) hinder('nothing is marked on the line');
   for (const mark of marks.slice(0, 6)) {
     await hand.pointAt(mark);
+    await hand.rest(700);
     const said = (await hand.page.locator(words).first().innerText()).trim();
     if (said && !/^(Nobody|[\d,]+ (people|person))/.test(said) && (await hand.canRead(said)))
       return;
@@ -147,12 +148,16 @@ const VALUES = [
 const storyOf = (hand: Hand, isOld: boolean): Promise<void> =>
   isOld ? oldTab(hand, 'Story') : open(hand, 'story');
 
-/** Steps through a list of moments to one that lies long before the shown day. */
-const pressEarly =
-  (isOld: boolean, selector: string): Deed =>
+/** Goes to the oldest moment in the story, from a year that has several behind it. */
+const toOldest =
+  (isOld: boolean): Deed =>
   async (hand) => {
+    if (await evaluate(hand, () => window.page.visit.day < 9000))
+      await (isOld ? oldYear(hand, 0.6) : strip(hand, 0.6));
     await storyOf(hand, isOld);
-    await hand.press(`${selector}`);
+    if (await hand.isThere('.story.deep button.depth'))
+      await hand.press('.story.deep button.depth');
+    await hand.press(OLDEST);
   };
 
 /** The last line of a list, which is its oldest. */
@@ -555,13 +560,6 @@ export const SCENES: readonly Scene[] = [
         },
       },
       {
-        name: 'go to a moment from the story',
-        old: pressEarly(true, OLDEST),
-        edges: pressEarly(false, OLDEST),
-        reads: () => window.page.visit.day,
-        holds: isOther,
-      },
-      {
         name: 'read the told moments',
         old: async (hand) => {
           await oldTab(hand, 'Story');
@@ -585,6 +583,13 @@ export const SCENES: readonly Scene[] = [
         edges: press('.story.deep .lines.all .why button.link'),
         reads: () => window.page.visit.day,
         holds: isOther,
+      },
+      {
+        name: 'go to a moment from the story',
+        old: toOldest(true),
+        edges: toOldest(false),
+        reads: () => window.page.visit.day,
+        holds: (_: unknown, now: number) => now < 3000,
       },
       {
         name: 'find somebody by letters',
@@ -631,6 +636,24 @@ export const SCENES: readonly Scene[] = [
     ],
   },
   {
+    name: 'the newest moment',
+    query: TOWN_ON_MARS,
+    abilities: [
+      {
+        name: 'ask what if about a told moment',
+        old: async (hand) => {
+          await oldTab(hand, 'Story');
+          await hand.press('.story .beats button.if');
+        },
+        edges: async (hand) => {
+          await open(hand, 'story');
+          await hand.press('.story .beats button.if');
+        },
+        ...isAsked,
+      },
+    ],
+  },
+  {
     name: 'the land',
     query: TOWN_ON_MARS,
     abilities: [
@@ -663,7 +686,12 @@ export const SCENES: readonly Scene[] = [
       {
         name: 'go along with somebody',
         old: pressesTwice(true),
-        edges: pressesTwice(false),
+        // A card has a key for it, and two touches of a slow machine are too far apart for one deed.
+        edges: async (hand) => {
+          if (hand.kind === 'mouse') return pressesTwice(false)(hand);
+          await pointsAt('walker', false)(hand);
+          await hand.press({ at: '.about.is-card .deeds .key', words: 'Follow' });
+        },
         ...goesAlong,
       },
       {
@@ -840,18 +868,6 @@ export const SCENES: readonly Scene[] = [
         holds: (before: number, now: number) => now > before,
       },
       {
-        name: 'ask what if about a told moment',
-        old: async (hand) => {
-          await oldTab(hand, 'Story');
-          await hand.press('.story .beats button.if');
-        },
-        edges: async (hand) => {
-          await open(hand, 'story');
-          await hand.press('.story .beats button.if');
-        },
-        ...isAsked,
-      },
-      {
         name: 'try other luck',
         old: (hand) => oldOffer(hand, /^Try other luck/),
         edges: async (hand) => {
@@ -983,6 +999,8 @@ export const SCENES: readonly Scene[] = [
           const tabs = hand.page.locator('.reading-tabs button');
           let all = said;
           for (let i = 1; i <= (await tabs.count()); i += 1) {
+            // Where nobody lives any more, some questions have no answer.
+            if (await tabs.nth(i - 1).isDisabled()) continue;
             await hand.press(`.reading-tabs button:nth-child(${i})`);
             all += await hand.page.locator('.readings').innerText();
           }
@@ -1018,12 +1036,12 @@ export const SCENES: readonly Scene[] = [
         old: async (hand) => {
           await toEnd(hand, true);
           await oldTab(hand, 'Story');
-          await hand.press('.report.open .chain li:last-child button.link');
+          await hand.press('.report.open .chain button.link >> nth=-1');
         },
         edges: async (hand) => {
           await toEnd(hand, false);
           await open(hand, 'story');
-          await hand.press('.report.open .chain li:last-child button.link');
+          await hand.press('.report.open .chain button.link >> nth=-1');
         },
         reads: () => [window.page.visit.day, window.page.visit.lastDay],
         holds: (_: unknown, [day, last]: [number, number]) => day < last - 30,
@@ -1150,10 +1168,11 @@ function seesEarlier(selector: string): Deed {
   return async (hand) => {
     const isSeen = (): Promise<boolean> =>
       hand.page.evaluate((line) => {
-        const node = document.querySelector(line);
-        if (!node || getComputedStyle(node).visibility === 'hidden') return false;
-        const { left, width, height, top } = node.getBoundingClientRect();
-        return width + height > 0 && left < innerWidth && top < innerHeight;
+        return [...document.querySelectorAll(line)].some((node) => {
+          const { left, width, height, top } = node.getBoundingClientRect();
+          const isHidden = getComputedStyle(node).visibility === 'hidden';
+          return !isHidden && width + height > 0 && left < innerWidth && top < innerHeight;
+        });
       }, selector);
     await until(hand, `there is no ${selector}`, isSeen);
   };

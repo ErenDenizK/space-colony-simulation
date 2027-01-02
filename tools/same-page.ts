@@ -11,6 +11,7 @@
  * - `--abilities link,border`: only abilities that have one of these words in their name, and those
  *   that come before them.
  * - `--built`: takes the build of the last walk, and does not build the page anew.
+ * - `--whole`: does not stop after four minutes. Only for a call in the background.
  * - `--list`: names all abilities, and does nothing else.
  *
  * With a folder, it keeps a picture of the page after each ability. Nothing is drawn by the graphics
@@ -35,8 +36,9 @@ const HOME = 'output/same-page';
 const BUILD = `${HOME}/build`;
 const NOTES = `${HOME}/notes.json`;
 /** Milliseconds after which nothing new begins, and after which the tool has to answer. */
-const LAST_BEGIN = 180_000;
-const LAST_ANSWER = 225_000;
+const TIMES = { begin: 180_000, answer: 225_000 };
+/** The same for one chain, where nobody waits for an answer. */
+const LONGEST_CHAIN = 420_000;
 const NOT_YET = 75;
 const OPENS = 120_000;
 /** Milliseconds that the effect of a deed may usually take. */
@@ -83,6 +85,7 @@ const listAfter = (name: string): string[] => {
   return (words.splice(at, 2)[1] ?? '').split(',').map((one) => one.trim());
 };
 const [goesOn, isBuilt, lists] = [flag('on'), flag('built'), flag('list')];
+const isWhole = flag('whole');
 const sizes = listAfter('sizes');
 const wanted = listAfter('abilities');
 const [folder] = words;
@@ -310,21 +313,21 @@ async function walkAll(notes: Notes, chains: readonly Chain[]): Promise<Chain[]>
   try {
     for (const chain of chains) {
       const since = Date.now() - begun;
-      if (since > LAST_BEGIN) break;
+      if (!isWhole && since > TIMES.begin) break;
       let timer: NodeJS.Timeout | undefined;
       const late = new Promise<'late'>((done) => {
-        timer = setTimeout(() => done('late'), LAST_ANSWER - since);
+        timer = setTimeout(() => done('late'), isWhole ? LONGEST_CHAIN : TIMES.answer - since);
       });
       const end = await Promise.race([walk.pass(chain), late]);
       clearTimeout(timer);
       // Next time it begins with the whole four minutes. If it had them, it will never come to its end.
-      if (end === 'late' && since > LAST_BEGIN / 4) break;
+      if (end === 'late' && !isWhole && since > TIMES.begin / 4) break;
       if (end === 'late')
         for (const { name } of chain.abilities)
           if (!notes.results.some((one) => one.ability === name && one.column === chain.column))
             notes.results.push({
               ...{ ability: name, column: chain.column, outcome: 'fails' },
-              why: 'it did not come to its end within four minutes',
+              why: 'it did not come to its end in time',
             });
       left.shift();
       notes.left = left.map(({ column, abilities }) => ({ column, first: abilities[0]!.name }));
@@ -341,10 +344,13 @@ async function walkAll(notes: Notes, chains: readonly Chain[]): Promise<Chain[]>
 
 /** The first build on a machine bakes all objects. What is baked stays, so the next call goes on. */
 async function buildInTime(): Promise<void> {
-  const timer = setTimeout(() => {
-    console.log('Not yet, the objects are still being baked. Call it once more in the same way.');
-    process.exit(NOT_YET);
-  }, LAST_ANSWER);
+  const timer = setTimeout(
+    () => {
+      console.log('Not yet, the objects are still being baked. Call it once more in the same way.');
+      process.exit(NOT_YET);
+    },
+    isWhole ? 10 * LONGEST_CHAIN : TIMES.answer,
+  );
   await build({ logLevel: 'error', build: { outDir: BUILD, emptyOutDir: true } });
   clearTimeout(timer);
 }
