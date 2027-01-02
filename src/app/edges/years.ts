@@ -142,6 +142,11 @@ export class Years {
     this.hand = new HandOnStrip(this.bar, this.strip, {
       isOpen: () => this.isOpen,
       isOver: ({ target }) => !(target instanceof Element && target.closest('.keys')),
+      // The line unfolds over the name of the year, and the press would go back to the years there.
+      isOnName: ({ clientX, clientY }) => {
+        const { left, bottom } = this.bar.getBoundingClientRect();
+        return clientX - left < rest().first - BEFORE && bottom - clientY < BAR;
+      },
       mean: (meant) => this.mean(meant),
       goTo: (day) => visit.pullTo(day),
       pick: (light, day) => this.choose(light, day),

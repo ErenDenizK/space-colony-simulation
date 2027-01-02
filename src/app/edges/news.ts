@@ -21,7 +21,8 @@ import type { Said, Visit } from '../visit.ts';
 import { isNow } from '../watching.ts';
 import { Find } from './find.ts';
 import { Layers } from './layers.ts';
-import { key, mark } from './parts.ts';
+import { linkKey, offerLink } from './link-key.ts';
+import { key, mark, show } from './parts.ts';
 import { ReadAccount, ReadMoments, type StillNew } from './read-before.ts';
 import { BAR, KEY, type Room, edge, isNarrow, newsRow } from './room.ts';
 import { whileAway } from './while-away.ts';
@@ -52,6 +53,8 @@ export class News {
   private isFinding = false;
   private isHushed = false;
   private readonly page: HTMLElement;
+  /** Stands below the story until the end, which offers the same with all that it tells. */
+  private readonly linkKey = linkKey('link-to-here');
   private readonly story: Story;
   private readonly ways: NewsWays;
   /** Whether the story lies open. */
@@ -85,7 +88,7 @@ export class News {
     this.page = make(
       'section',
       { class: 'story-page', attributes: { 'aria-label': 'The story' } },
-      make('div', { class: 'scroll' }, story.node),
+      make('div', { class: 'scroll' }, story.node, this.linkKey),
     );
     this.storyKey = key({
       sign: 'story',
@@ -188,6 +191,7 @@ export class News {
     this.isRead = true;
     this.isFinding = false;
     this.isStory = !this.isStory;
+    offerLink(this.linkKey);
     // Whoever came with the keyboard goes on inside, and comes back to the sign.
     const isByKeyboard = this.pane.node.contains(document.activeElement);
     // Inside, somebody may have found out what the note calls unknown.
@@ -290,6 +294,8 @@ export class News {
     const [, failure] = told;
     const words = account && !failure ? account.node : isTold ? this.note : null;
     const note = this.isHushed ? null : words;
+    const { isOver, shared } = this.visit;
+    show(this.linkKey, !isOver && !shared?.ownPlan);
     layers.show(isStory ? page : isFinding ? find.node : note);
     mark(storyKey, 'aria-expanded', String(isStory));
     mark(findKey, 'aria-expanded', String(isFinding));
@@ -330,6 +336,8 @@ export class News {
       attributes: { type: 'button', 'data-tip': 'Go to them', 'data-do': 'known' },
       on: { click: () => this.ways.goToThing({ kind: 'person', person }) },
     });
+    const who = visit.run!.state.people[person]!;
+    node.append(make('span', { class: 'when', text: `${who.name}, from the first ship.` }), ' ');
     if (typeof ofKnown === 'string') node.append(ofKnown);
     else
       node.append(

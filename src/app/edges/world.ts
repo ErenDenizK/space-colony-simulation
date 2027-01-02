@@ -12,7 +12,6 @@ import { CREW_ROWS } from '../controls.ts';
 import { make } from '../dom.ts';
 import { factRows } from '../facts.ts';
 import { Globe } from '../frost/globe.ts';
-import { copyLink } from '../link.ts';
 import { ownStore } from '../own.ts';
 import type { Visit } from '../visit.ts';
 import { Choice } from './choice.ts';
@@ -20,6 +19,7 @@ import type { Dial } from './dial.ts';
 import { Flyout } from './flyout.ts';
 import { heldKey } from './held-key.ts';
 import { Hour } from './hour.ts';
+import { linkKey, offerLink } from './link-key.ts';
 import { key, mark, say, show } from './parts.ts';
 import { type Room, edge, underTop } from './room.ts';
 import { GROUPS, dialsOf, familiesOf, type Group } from './values.ts';
@@ -33,7 +33,6 @@ const ALWAYS = ['Gravity', 'Temperature', 'Air pressure', 'Starlight'];
 const HOW = 'Pull a line to change it. The further your hand is from the line, the finer it pulls.';
 const ANEW = 'Whatever you change here begins the century anew.';
 const SHARED = 'Nobody can change what happens here.';
-const LINK = 'Copy the link';
 
 /** The line below which it stands whether families land. */
 const PEOPLE_ABOARD = CREW_ROWS.find(({ key }) => key === 'crew')!.label;
@@ -132,12 +131,7 @@ export class World {
     );
     this.families = new Choice(familiesOf(visit), () => this.isFixed);
     this.hour = new Hour(visit);
-    this.linkKey = key({
-      words: LINK,
-      name: 'Whoever opens it comes to the same place',
-      data: { do: 'link' },
-      act: (own) => void copyLink().then((words) => say(own.querySelector('span')!, words)),
-    });
+    this.linkKey = linkKey();
     this.deeds = make('div', { class: 'deeds' }, this.luckKey, leaveKey);
     const leave = (isForGood: boolean): void => {
       const plan = visit.shared?.ownPlan;
@@ -210,7 +204,7 @@ export class World {
   toggle(origin: HTMLElement): void {
     if (!this.isOpen) {
       this.turnTo(this.shelf.group);
-      say(this.linkKey.querySelector('span')!, LINK);
+      offerLink(this.linkKey);
     }
     this.flyout.toggle(origin, this.page);
   }
