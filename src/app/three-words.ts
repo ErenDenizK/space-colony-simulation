@@ -9,10 +9,10 @@
 
 import { listOf } from '../core/colony/colony.ts';
 import { FIRST_VOTE_DAY } from '../core/colony/seat.ts';
-import type { Turn } from '../core/colony/turns.ts';
+import type { Turn, TurnKind } from '../core/colony/turns.ts';
 import { DAYS_PER_YEAR, type ColonyState } from '../core/colony/types.ts';
 import { lastStepDay } from '../core/shared.ts';
-import { her, howTheyDied, isMissing, lengthOf, repairedBy, wishOf } from './three-phrases.ts';
+import { her, howTheyDied, lengthOf, repairedBy, wishOf } from './three-phrases.ts';
 import type { Part } from './three-voice.ts';
 import { Lives } from './three-lives.ts';
 import { ENOUGH_WORDS } from './three-wishes.ts';
@@ -26,6 +26,9 @@ export interface ThreeNews {
   readonly day: number;
   readonly paragraphs: readonly (readonly Part[])[];
 }
+
+/** What makes somebody one whom a reader remembers. */
+const A_STORY: ReadonlySet<TurnKind> = new Set<TurnKind>(['asks', 'loses', 'silent', 'unseated']);
 
 class Storyteller extends Lives {
   /** Who of them died or left since somebody was here. */
@@ -58,7 +61,7 @@ class Storyteller extends Lives {
   protected isOpen(id: number): boolean {
     const { turn } = this.bestOf(id);
     if (turn?.kind === 'ill') return true;
-    return turn !== null && 'dispute' in turn && isMissing(this.state, turn.dispute);
+    return turn !== null && 'dispute' in turn && this.isOpenWish(turn.dispute);
   }
 
   /** Where little has happened, what there was before is worth a sentence more than that all is well. */
@@ -100,7 +103,7 @@ class Storyteller extends Lives {
         if (isRecent) return true;
         // Nobody talks for years of a machine that runs again.
         if (repairedBy(turn.dispute) && this.today - turn.day > DAYS_PER_YEAR) return false;
-        return this.sleepsAtHomeStill(turn.dispute) || isMissing(this.state, turn.dispute);
+        return this.isOpenWish(turn.dispute);
       case 'refuses':
         // A list of all that somebody refused would tell of nobody.
         return isRecent && this.isCloseWish(turn.dispute);
@@ -188,9 +191,16 @@ class Storyteller extends Lives {
       const names = quiet.map((id) => voice.known(id));
       this.say(`${listOf(names)} ${names.length === 1 ? 'is' : 'are'} still there.`);
     }
-    const faded = this.faded.filter((id) => !voice.named.has(id));
-    if (faded.length > 0)
-      this.say(`One hears less of ${listOf(faded.map((id) => voice.explain(id).name(id)))} now.`);
+    // Whoever had no story when somebody was here is not missed by them.
+    const faded = this.faded.filter(
+      (id) =>
+        !voice.named.has(id) &&
+        this.turns.some(
+          (turn) => turn.person === id && A_STORY.has(turn.kind) && !this.isNew(turn.day),
+        ),
+    );
+    const [met] = faded;
+    if (met !== undefined && voice.words < ENOUGH_WORDS) this.tellWhereItStands(met);
     if (voice.words < ENOUGH_WORDS + 15 || toCome !== undefined) this.tellVote();
     return { people: this.three, day: this.today, paragraphs: voice.parts() };
   }

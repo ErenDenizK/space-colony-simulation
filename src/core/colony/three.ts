@@ -95,11 +95,16 @@ export interface Place {
 const isThere = ({ arrivedDay, end }: Person, day: number): boolean =>
   arrivedDay <= day && (end === null || end.day > day);
 
+function weightOfReason(why: string): number {
+  if (/ had to repair /.test(why)) return 0.5;
+  return / died | lies ill/.test(why) ? 1.2 : 0.9;
+}
+
 function worthOf(turn: Turn, on: number): number {
   const worth = WORTH[turn.kind];
   if (turn.kind === 'loses' || turn.kind === 'sees-off') return worth * LOSS_WORTH[turn.relation];
   // Everybody repairs something one day. Whoever asks for a child or for somebody dead has a story.
-  if (turn.kind === 'asks') return worth * (/ had to repair /.test(turn.dispute.why) ? 0.5 : 1);
+  if (turn.kind === 'asks') return worth * weightOfReason(turn.dispute.why);
   if (turn.kind !== 'alone') return worth;
   return Math.min(turn.until ?? on, on) - turn.day < LONELY_DAYS ? 1 : worth;
 }

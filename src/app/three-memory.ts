@@ -177,8 +177,14 @@ export class Memory {
     return wishes.findLast((one) => repairedBy(one) === null) ?? wishes.at(-1);
   }
 
-  protected isStillOpen(dispute: Dispute): boolean {
-    if (repairedBy(dispute) !== null) return false;
+  /** Whether somebody still waits for what they asked for, as far as the record says. */
+  protected isOpenWish(dispute: Dispute): boolean {
+    if (this.answerTo(dispute)?.kind === 'gets') return false;
     return this.sleepsAtHomeStill(dispute) || isMissing(this.state, dispute);
+  }
+
+  /** The same, but for the wishes that one still talks of after years. */
+  protected isStillOpen(dispute: Dispute): boolean {
+    return repairedBy(dispute) === null && this.isOpenWish(dispute);
   }
 }

@@ -15,11 +15,11 @@ import {
   becauseOf,
   capital,
   countInWords,
+  fearsOf,
   her,
   homeOf,
   howTheyDied,
   isForHouseFirst,
-  isMissing,
   kinWord,
   later,
   lengthOf,
@@ -163,7 +163,7 @@ export class Wishes extends Memory {
           const isSame = wish !== null || isForHouseFirst(turn.dispute);
           const isSmall = repairedBy(turn.dispute) !== null;
           const isOver = dead !== null && this.wishOver(dead, id) === turn.dispute;
-          if (isSame || isSmall || isOver || !isMissing(this.state, turn.dispute)) break;
+          if (isSame || isSmall || isOver || !this.isOpenWish(turn.dispute)) break;
           voice.tell(`wish ${turn.dispute.event}`);
           return `who once ${askedFor(turn.dispute)}`;
         }
@@ -244,8 +244,10 @@ export class Wishes extends Memory {
   /** Who decided against a wish. */
   protected refuser({ leader }: Dispute): string {
     const { voice } = this;
-    if (leader === this.leader || !(this.isOne(leader) || voice.named.has(leader)))
-      return leader === this.leader ? voice.known(leader) : 'the leader of that time';
+    if (leader === this.leader) return voice.known(leader);
+    // Whoever had a place among the three is no stranger to somebody who was here before.
+    const isMet = voice.named.has(leader) || this.places.some(({ person }) => person === leader);
+    if (!isMet) return 'the leader of that time';
     const name = voice.explain(leader).name(leader);
     return voice.tell(`led then ${leader}`) ? `${name}, who led the council then,` : name;
   }
@@ -431,10 +433,8 @@ export class Wishes extends Memory {
     const reason = this.reasonFor(dispute);
     const isLong = this.today - answer.day > 120;
     this.say(
-      isLong
-        ? `${begin} got ${wish} ${this.ago(answer.day)}, ${after} after ${she(person)} had asked for it.`
-        : `${begin} has ${wish} now, ${after} after ${she(person)} asked for it.`,
-      `${this.refuser(dispute)} had refused it at first${reason && ', when'}${reason.replace(/^ (?:after|while|because|when) /, ' ')}.`,
+      isLong ? `${begin} got ${wish} ${this.ago(answer.day)}.` : `${begin} has ${wish} now.`,
+      `${capital(she(person))} had asked for it${reason}, and ${this.refuser(dispute)} had refused.`,
     );
   }
 
@@ -487,11 +487,84 @@ export class Wishes extends Memory {
       const name = isKnown ? voice.known(opponent) : voice.explain(opponent).name(opponent);
       const reason = this.reasonFor(dispute);
       this.say(
-        `${name} ${askedFor(dispute)} ${this.ago(dispute.day)}${reason && ','}${reason}, and ${this.refuser(dispute)} refused.`,
+        `${this.ago(dispute.day)}, ${name} ${askedFor(dispute)}${reason}, and ${this.refuser(dispute)} refused.`,
         lack && `${lack}.`,
       );
     }
     this.hasLack ||= lack !== null;
+    this.tellReversal(dispute);
+  }
+
+  /** The refuser died of what somebody had feared, or whoever had asked came to lead, in vain. */
+  protected tellReversal(dispute: Dispute): void {
+    const { voice } = this;
+    if (!this.isOpenWish(dispute) || this.sleepsAtHomeStill(dispute)) return;
+    const { leader, opponent, day } = dispute;
+    const { end } = this.person(leader);
+    const isNamed = voice.named.has(leader) || voice.named.has(opponent);
+    if (end?.cause && fearsOf(dispute).includes(end.cause) && end.day > day && isNamed) {
+      const who = voice.named.has(leader) ? voice.name(leader) : 'Whoever had refused';
+      this.say(`${who} later died ${howTheyDied(this.person(leader))}.`);
+      return;
+    }
+    const rise = this.turns.find(
+      (turn) => turn.kind === 'leads' && turn.person === opponent && turn.day > day,
+    );
+    const fall = this.turns.find(
+      (turn) => turn.kind === 'unseated' && turn.person === opponent && turn.day > (rise?.day ?? 0),
+    );
+    const then = dispute.kind
+      ? 'nobody built one then either'
+      : 'there was no such rule then either';
+    if (rise && fall)
+      this.say(
+        `Later ${voice.middle(opponent)} led the council for ${lengthOf(fall.day - rise.day)}, and ${then}.`,
+      );
+  }
+
+  /** Where somebody's wish stands today, for whom nothing else has happened. Returns whether it is said. */
+  protected tellWhereItStands(id: number): boolean {
+    const { state, voice } = this;
+    const person = this.person(id);
+    const own = this.disputes().filter(
+      (one) => one.opponent === id && !isForHouseFirst(one) && !voice.has(`wish ${one.event}`),
+    );
+    for (const dispute of own.reverse()) {
+      const { kind, day, why, event } = dispute;
+      if (kind === 'house') {
+        const home = state.structures[currentHome(person) ?? -1];
+        const since = person.homes.at(-1)!.day;
+        const isOwn = /^(?:She|He) (?:still sleeps in the ship|is \d+, and has slept)/.test(why);
+        if (!isOwn || home?.kind !== 'house' || since <= day || this.livesWithParents(person))
+          continue;
+        const others =
+          state.people.filter((one) => !one.end && currentHome(one) === home.id).length - 1;
+        voice.tell(`wish ${event}`);
+        voice.pause();
+        const name = voice.known(id);
+        this.say(
+          others >= HOUSE_CAPACITY
+            ? `${name} wanted a house, and sleeps in ${homeOf(state, person)!} today with ${countInWords(others)} others.`
+            : `${name} wanted a house, and has lived in ${homeOf(state, person)!} for ${lengthOf(this.today - since)}.`,
+        );
+        return true;
+      }
+      const built = state.structures.find(
+        (one) => one.kind === kind && one.builtDay > day && one.status !== 'ruined',
+      );
+      if (!built) continue;
+      voice.tell(`wish ${event}`);
+      voice.pause();
+      const wish = wishOf(dispute).replace(/^(?:an?|one more) /, '');
+      const thing = `The ${wish} that ${voice.explain(id).name(id)} asked for`;
+      this.say(
+        built.status === 'broken'
+          ? `${thing} stands still today, because it broke down.`
+          : `${thing} has stood for ${lengthOf(this.today - built.builtDay)}.`,
+      );
+      return true;
+    }
+    return false;
   }
 
   /** Whom the leader has refused something since, as their story and not as one of a list. */
@@ -521,9 +594,7 @@ export class Wishes extends Memory {
     const name = voice.known(opponent.id);
     const reason = this.reasonFor(dispute);
     const who = voice.known(leader.id);
-    this.say(
-      `${name} ${askedFor(dispute)} ${then}${reason && ','}${reason}, and ${who} ${refusalOf(dispute)}.`,
-    );
+    this.say(`${then}, ${name} ${askedFor(dispute)}${reason}, and ${who} ${refusalOf(dispute)}.`);
     this.tellSameLoss(dispute);
   }
 

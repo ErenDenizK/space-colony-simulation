@@ -422,16 +422,9 @@ export class Lives extends Wishes {
       }
       case 'builds': {
         voice.tell(`builds ${turn.person}`);
-        const done = this.turns.filter(
-          (one) => one.kind === 'builds' && one.person === turn.person && this.isNew(one.day),
-        );
         const built = state.structures[turn.structure]!;
         const name = `${STRUCTURE_TYPES[built.kind].label} ${built.number}`;
-        this.say(
-          done.length > 1
-            ? `${voice.begin(turn.person)} has led the work on ${inWords(done.length)} buildings${this.from === null ? '' : ' since'}, and ${name} was the last of them.`
-            : `${voice.begin(turn.person)} led the work on ${name}.`,
-        );
+        this.say(`${voice.begin(turn.person)} led the work on ${name}.`);
         return;
       }
       default:
@@ -482,7 +475,7 @@ export class Lives extends Wishes {
       const had = kind === 'house' ? 'had made' : 'had refused';
       const end =
         kind === 'house'
-          ? `${whom(this.person(opponent))} wait for one`
+          ? `${whom(this.person(opponent))} wait for a house`
           : `${whom(this.person(opponent))} ${wishOf(between!)}`;
       this.say(
         `Today ${voice.name(opponent)} lives under one roof with ${voice.name(leader)}, who ${had} ${end}.`,
@@ -621,6 +614,7 @@ export class Lives extends Wishes {
       this.say(`${voice.begin(id)} still sleeps in the ship${family && ` with ${family}`}.`);
       return;
     }
+    if (this.tellWhereItStands(id)) return;
     if (!voice.named.has(id) && this.tellThrough(id)) return;
     const youngest = person.children
       .map((one) => this.person(one))
