@@ -336,8 +336,7 @@ describe('names in a gradual founding', () => {
           state.people,
           state.structures.map(({ kind, builtDay, condition }) => [kind, builtDay, condition]),
         ],
-        // Both are numbers of entries in the log.
-        (key, value: unknown) => (key === 'event' || key === 'heard' ? null : value),
+        (key, value: unknown) => (key === 'event' ? null : value),
       );
     const pairs = ({ state }: ColonyContext): (number | null)[] =>
       state.people.map(({ partner }) => partner);

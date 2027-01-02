@@ -173,19 +173,3 @@ export function figureOf(person: Appearance, pose: Pose, seated?: boolean): Figu
   const dyes = [skin, hair, top, trousers].reduceRight((packed, choice) => packed * DYE_STEP + choice, 0);
   return { variant, scale, dyes };
 }
-
-const topIn = (dyes: number): number => Math.floor(dyes / DYE_STEP ** 2) % DYE_STEP;
-
-/**
- * The same colors with another top, if somebody in the room wears this one already. Two people with
- * one haircut and one sweater look like the same person twice.
- */
-export function unlike(dyes: number, others: readonly number[]): number {
-  const worn = new Set(others.map(topIn));
-  const top = topIn(dyes);
-  for (let step = 0; step < TOPS.length; step += 1) {
-    const other = (top + step * 3) % TOPS.length;
-    if (!worn.has(other)) return dyes + (other - top) * DYE_STEP ** 2;
-  }
-  return dyes;
-}

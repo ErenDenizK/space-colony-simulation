@@ -76,9 +76,6 @@ import type { ModelMaterials } from './copies.ts';
 import {
   adaptedBy,
   adaptedToLowStar,
-  blueHeart,
-  closedForHeart,
-  HEART_SHOWN,
   lightOnWalls,
   openedFor,
   openSeaShare,
@@ -134,6 +131,7 @@ import {
   STAR_FRAGMENT,
   STAR_VERTEX,
 } from './shaders/object.ts';
+import { readBy, uniformsIn } from './shaders/reads.ts';
 import {
   AIR_FRAGMENT,
   COMPOSE_FRAGMENT,
@@ -155,7 +153,6 @@ import {
 } from './shaders/terrain.ts';
 import { GROUND_PATCHES, LEAST_STEP } from './terrain-mesh.ts';
 import { Craters, RAYS, craterNumbers } from './craters.ts';
-import { Causes, type CausesShown } from './causes.ts';
 import { fieldOfViewFor } from './orbit-view.ts';
 import { Front } from './front.ts';
 import { freeAir, type FreeAir } from './free-air.ts';
@@ -383,8 +380,6 @@ export interface Company {
   bodies: readonly ShownBody[];
   /** The settled world as the others see it. It takes over when the ground is too small to draw. */
   own: ShownBody;
-  /** What explains them for an eye that sees the whole system. Null anywhere else. */
-  causes: CausesShown | null;
   /** The star that lights them all, from the center of the world. Null without one. */
   star: Vector3 | null;
   /** Share of the star that nothing covers. */
@@ -426,8 +421,6 @@ const STORM_DIMMING = 0.42;
  */
 const RAIN_DIMMING = 0.34;
 const RAIN_CONTRAST = 0.2;
-/** Haze without grains. */
-const NOT_BENT: Rgb = [0, 0, 0];
 /** Share of the light of a usual cloud that the far deeper one of a storm lets through (estimate). */
 const STORM_LETS = 0.36;
 /** Lightning that the picture can hold at once. As `FLASHES` in the pass that draws the air. */
@@ -515,20 +508,8 @@ function lampStrength(room: number, windows: ObjectModel['windows']): number {
   return windows.length === 0 || windows.some((one) => one.room === room) ? 1 : PASSAGE_LAMP;
 }
 
-/** Whether a program of the ground, or what an eye has made of it, can only draw land that is seen from orbit. */
-const isFromOrbit = ({ defines }: RawShaderMaterial): boolean =>
-  (defines as Record<string, unknown> | undefined)?.ALL_AFAR !== undefined;
-
-/** Something that is drawn by itself, once. */
-const alone = (material: Material, corners: BufferGeometry, into: WebGLRenderTarget): Use => ({
-  ...{ material, corners, into },
-  way: 'one',
-});
-
 /** Milliseconds that a first draw may take at most before the page goes on without it. */
 const LONGEST_DRAW = 10_000;
-/** So often the page asks whether the card is done, in milliseconds: behind a still picture, and with a live one. */
-const ASKS = { covered: 3, usual: 10 };
 /** A first draw that takes this long beside a live picture shows that the card is new. In milliseconds. */
 const STOPS = 200;
 /** So many pictures come between two first draws while somebody does something. */
@@ -775,6 +756,9 @@ const SHORE_OF_TOWN = 1000;
 /** Farther from the town, or for a wider piece of ground, nobody looks whether it has craters. */
 const FARTHEST_SMOOTH = 700;
 
+/** What the program of the shadow maps reads. Every object has its own copy, and the text is long. */
+const DEPTH_READS = uniformsIn(OBJECT_DEPTH_VERTEX);
+
 export class Stage {
   readonly renderer: WebGLRenderer;
   readonly camera = new PerspectiveCamera(36, 1, 0.1, 1000);
@@ -849,11 +833,6 @@ export class Stage {
   private isWarming = false;
   /** Whether first draws go on behind a still picture. Whoever draws live ones meanwhile only holds them up. */
   warmsBehind = false;
-  /**
-   * The first draws behind a still picture that have begun before their world was there. `hasWorld` tells
-   * whether it has come since.
-   */
-  private ahead: { hasWorld: boolean } | null = null;
   private readonly front = new Front();
   /** Whether a first draw has shown that the card is new to these programs, so that each is a stop. */
   private isNewCard = false;
@@ -872,8 +851,6 @@ export class Stage {
   private readonly bodies: Bodies;
   /** The settled world from far away. */
   private readonly point: Bodies;
-  /** Orbits, and the light and the shadows between the planets. */
-  readonly causes: Causes;
   /** Spray above the surf. */
   private readonly spray: Mesh<InstancedBufferGeometry, RawShaderMaterial>;
   /** Spray at the outer rafts of a town at sea. Each town brings its own places. */
@@ -969,7 +946,6 @@ export class Stage {
       (one) => this.programs.isReady(one),
       (one) => this.programs.numberOf(one),
     );
-    this.firstDraws.onSlow = () => this.fitEyes();
     this.programs.onRefusal = (reason) => this.onRefusal(reason);
     this.prepareContext();
     this.renderer.autoClear = false;
@@ -1017,8 +993,6 @@ export class Stage {
       uHaze: value(new Vector3()),
       uHazeAlbedo: value(new Vector3()),
       uHazeForward: value(new Vector3()),
-      uHazeBent: value(new Vector4()),
-      uHeartLimit: value(1),
       uStarDirection: value(this.starDirection),
       uStarLight: value(new Vector3()),
       uNight: value(new Vector3()),
@@ -1044,7 +1018,8 @@ export class Stage {
       uCloud: value(new Vector4()),
       uCloudColor: value(new Vector4()),
       uFar: value(0),
-      uCloudBodies: value(0),
+      uStanding: value(1),
+      uStrewnEye: value(new Vector3()),
       uAfar: value(0),
       uTones: value(new Vector4()),
       uBrightBelow: value(1),
@@ -1226,7 +1201,6 @@ export class Stage {
     this.stars = this.createStars();
     this.bodies = new Bodies(this.shared.uNoise!);
     this.point = new Bodies(this.shared.uNoise!);
-    this.causes = new Causes(this.shared, wholeScreen());
     // After the stars, which they hide, and before everything that is thin enough to see through.
     this.bodies.mesh.renderOrder = 12;
     this.spray = new Mesh(new InstancedBufferGeometry(), this.materials.spray);
@@ -1241,7 +1215,6 @@ export class Stage {
       this.galaxy,
       this.stars,
       this.bodies.mesh,
-      this.causes.mesh,
       this.terrain,
       this.nearGround.mesh,
       this.solids,
@@ -1551,7 +1524,11 @@ export class Stage {
     set('uSeaColor', vector(look.sea.color));
     set('uIceColor', vector(look.sea.iceColor));
     if (world.sea) this.shared.uChop!.value ??= chopTexture();
-    this.takeNoise();
+    if (!this.noise.image.data) {
+      // Not before the first world, because the page is still waiting for the worker that makes it.
+      this.noise.image.data = noiseBlock();
+      this.noise.needsUpdate = true;
+    }
     const { footing, wind, windMetersPerSecond, middle } = world.surface;
     const [feel, snowFeel, windFeel] = feelUniforms(footing, look.surfaceBar);
     set('uFeel', feel);
@@ -1706,44 +1683,23 @@ export class Stage {
     rememberUnpacking(renderer.getContext() as WebGL2RenderingContext, renderer.state);
   }
 
-  /** Not before something is drawn, because the page is still waiting for the worker that makes it. */
-  private takeNoise(): void {
-    if (this.noise.image.data) return;
-    this.noise.image.data = noiseBlock();
-    this.noise.needsUpdate = true;
-  }
-
   /** Sends all programs of a world to the card, and has each of them draw once when it is done. */
   private getReadyFor(world: WorldData): void {
     // Asked for in the middle of a picture, that much room would hold it up.
     if (this.pages && world.pageMap && !this.pages.setUp()) this.keepLand(false);
-    const { ahead } = this;
-    if (ahead) ahead.hasWorld = true;
-    else {
-      this.warmsBehind = false;
-      this.isNewCard = false;
-    }
+    this.warmsBehind = false;
+    this.isNewCard = false;
     this.programs.isSeen = false;
     this.programs.prepare(this.allPrograms(world));
     this.firstDraws.expect(this.firstUses(world));
-    this.fitEyes();
+    const { first, now, later } = this.groundPrograms(world);
+    this.eyes.expect([...first, ...now, ...later, ...this.samples, this.tornSample]);
     this.eyesAsked = false;
     this.eyes.isReady = (one) => this.canTake(one);
     this.eyes.programOf = (one) => this.programs.numberOf(one);
     this.eyes.onWish = (kind) => this.askForEyes(kind);
     // An eye that is open goes over from one world to the next.
     if (this.eyes.wished) this.askForEyes(this.eyes.wished);
-    if (this.isNewCard) this.askForEyes();
-  }
-
-  /** Tells the eyes what the picture is drawn with. What a slow card is spared must not keep them shut for ever. */
-  private fitEyes(): void {
-    if (!this.world) return;
-    const { first, now, later } = this.groundPrograms(this.world);
-    const grounds = [...first, ...now, ...later].filter(
-      (one) => !this.isSlowCard || !isFromOrbit(one),
-    );
-    this.eyes.expect([...grounds, ...this.samples, this.tornSample]);
   }
 
   /**
@@ -1801,67 +1757,32 @@ export class Stage {
   /**
    * Does the same before the first picture of a world, while nobody sees it, and tells how far it has come on a
    * card that is new to these programs. See `FirstDraws.drawBehind`.
-   *
-   * Called before the world `isWhole`, it lets the card begin with what every world shares. It sends those
-   * programs at once, and draws with them as soon as `free` resolves: until then, the page lacks what they
-   * read, or does something that would be taken for the time of a draw.
    */
   async warmUpBehind(
     {
       isWanted,
-      free,
       ...behind
-    }: Pick<Behind, 'least' | 'most' | 'isWhole' | 'onIdle' | 'onBegin'> & {
-      isWanted: () => boolean;
-      free: Promise<unknown>;
-    },
+    }: Pick<Behind, 'least' | 'most' | 'onBegin'> & { isWanted: () => boolean },
     tell: (progress: Progress) => void,
   ): Promise<void> {
-    const { isWhole } = behind;
     // Another world has draws of its own, and needs a first picture before them.
-    const drawn = async (): Promise<boolean> => {
-      let isEarly: boolean;
-      do {
-        isEarly = !isWhole();
-        if (await this.drawn(LONGEST_DRAW)) return isWanted();
-        // While the land comes, the card may owe more than one draw. That must not cost the world its own.
-      } while (isEarly && isWanted() && !this.renderer.getContext().isContextLost());
-      return false;
-    };
+    const drawn = async (): Promise<boolean> => (await this.drawn(LONGEST_DRAW)) && isWanted();
     const isBusy = (): boolean => this.programs.isBusy;
-    const mine = { hasWorld: isWhole() };
-    this.ahead = mine;
     this.warmsBehind = true;
-    if (!mine.hasWorld) {
-      this.isNewCard = false;
-      const uses = Object.values(this.sharedUses()).flat();
-      this.programs.prepare(uses.map(({ material }) => material));
-      this.firstDraws.expect(uses);
-    }
+    // No picture has given the shaders a town yet, and three.js cannot send what is not there.
+    this.town.hold();
     try {
-      await free;
-      if (!isWanted()) return;
-      this.takeNoise();
       await this.firstDraws.drawBehind({
         ...{ ...behind, drawn, isBusy, tell },
-        isAlone: () => !mine.hasWorld || isWhole(),
-        shown: () => this.front.shows(),
-        // No picture has given the shaders a town yet, and three.js cannot send what is not there.
-        onDraw: () => this.town.hold(),
         inFront: () => this.front.comes(),
         wasInFront: (since) => this.front.wasSince(since),
         onNew: () => {
           this.isNewCard = true;
-          // Before that, they would be those of the world that stood here last.
-          if (mine.hasWorld) this.askForEyes();
+          this.askForEyes();
         },
       });
     } finally {
-      // Whoever has chosen another world meanwhile waits for the draws of that one.
-      if (this.ahead === mine) {
-        this.ahead = null;
-        this.warmsBehind = false;
-      }
+      this.warmsBehind = false;
     }
   }
 
@@ -1884,15 +1805,7 @@ export class Stage {
       for (const material of inside) {
         const isThing = material.vertexShader.includes('in vec4 trait;');
         const corners = isThing ? copies : this.tinyGround(material);
-        const isSpare = isFromOrbit(material);
-        uses.push({
-          material,
-          corners,
-          way: isThing ? 'many' : 'one',
-          into: eye,
-          isLater,
-          isSpare,
-        });
+        uses.push({ material, corners, way: isThing ? 'many' : 'one', into: eye, isLater });
       }
       for (const material of extra.materials)
         uses.push({ material, corners: extra.corners!, way: 'many', into: eye, isLater });
@@ -1929,7 +1842,7 @@ export class Stage {
       spray: tinySquares({ place: 4, chance: 4 }),
       floor: this.town.floor.tinyUses(),
       screen: tinyLike(wholeScreen()),
-      sky: [this.stars, this.galaxy, this.bodies.mesh, this.causes.mesh].map((thing) => ({
+      sky: [this.stars, this.galaxy, this.bodies.mesh].map((thing) => ({
         thing,
         corners: tinyLike(thing.geometry),
       })),
@@ -1940,81 +1853,58 @@ export class Stage {
   }
 
   /**
-   * How each program is used that is the same for every world, by what it is for. Nothing belongs here that
-   * `fitGround` changes, or that only some worlds need: the card would build it twice, or for nobody.
-   */
-  private sharedUses(): Record<
-    'sky' | 'light' | 'floor' | 'shade' | 'things' | 'settled' | 'lens' | 'torn',
-    Use[]
-  > {
-    const { scene, laid, composed, shadow, copies, screen, layers, ...tiny } = (this.tiny ??=
-      this.tinyThings());
-    const { terrainDepth, pools } = this.materials;
-    return {
-      sky: tiny.sky.map(({ thing, corners }) => ({
-        ...alone(thing.material as Material, corners, scene),
-        way: thing instanceof Points ? 'points' : 'one',
-      })),
-      light: [
-        ...[this.shadeMaterial, this.downMaterial, this.upMaterial],
-        ...[this.developMaterial, this.gatherMaterial],
-      ].map((one) => alone(one, screen, laid)),
-      floor: tiny.floor.map(({ material, corners }) => alone(material, corners, laid)),
-      shade: [
-        alone(terrainDepth, tiny.land, shadow),
-        { material: this.depthSample, corners: copies, way: 'many', into: shadow },
-      ],
-      things: this.samples.map((material) => ({
-        ...{ material, corners: copies, way: 'many' },
-        into: material.defines?.BAR === 'FAR' ? composed : scene,
-      })),
-      settled: [
-        ...[...layers].map(([material, corners]) => alone(material, corners, laid)),
-        alone(pools, tiny.pool, laid),
-      ],
-      lens: [alone(this.lensMaterial, screen, composed)],
-      torn: [
-        { material: this.tornSample, corners: copies, way: 'many', into: scene, isLater: true },
-      ],
-    };
-  }
-
-  /**
    * How each program of a world is used, in the order in which the eye comes to it. What is `isLater` has
    * something else that stands in for it until then, or belongs to a time that has not come yet.
    */
   private firstUses(world: WorldData): Use[] {
-    const { scene, laid, composed, screen, ...tiny } = (this.tiny ??= this.tinyThings());
-    const shared = this.sharedUses();
-    const { spray, rimSpray } = this.materials;
+    const { scene, laid, composed, shadow, copies, screen, layers, ...tiny } = (this.tiny ??=
+      this.tinyThings());
+    const { terrainDepth, pools, spray, rimSpray } = this.materials;
     const { shore, nearShore, mildShore, nearMildShore } = this.materials;
     const spare = [shore, nearShore, mildShore, nearMildShore];
-    const { pages } = this;
+    const { pages, depthSample } = this;
     const { look, pageMap, sea } = world;
-    const { first, now, later } = this.groundPrograms(world);
-    const onGround = (one: RawShaderMaterial): Use => ({
-      ...alone(one, this.tinyGround(one), scene),
-      // Its stand-in does the same, and it would take as long again.
-      isSpare: isFromOrbit(one),
+    const alone = (material: Material, corners: BufferGeometry, into: WebGLRenderTarget): Use => ({
+      ...{ material, corners, into },
+      way: 'one',
     });
+    const placed = (material: RawShaderMaterial, into: WebGLRenderTarget): Use => ({
+      ...{ material, into, corners: copies },
+      way: 'many',
+    });
+    const { first, now, later } = this.groundPrograms(world);
+    const onGround = (one: RawShaderMaterial): Use => alone(one, this.tinyGround(one), scene);
+    const inSky = tiny.sky.map(({ thing, corners }): Use => ({
+      ...alone(thing.material as Material, corners, scene),
+      way: thing instanceof Points ? 'points' : 'one',
+    }));
     return [
       ...first.map(onGround),
       // The first picture of all is drawn with these. Met all at once, they would stop the page for seconds.
       alone(look.cloudWorld ? this.deckMaterial : this.airMaterial, screen, tiny.air),
       alone(this.composeMaterial, screen, composed),
-      ...[...shared.sky, ...shared.light],
+      ...inSky,
+      ...[this.shadeMaterial, this.downMaterial, this.upMaterial].map((one) =>
+        alone(one, screen, laid),
+      ),
+      ...[this.developMaterial, this.gatherMaterial].map((one) => alone(one, screen, laid)),
       ...(sea ? [alone(this.mirroredSky.material, screen, laid)] : []),
       // The pages wait until all of these are done, and the ground does without them until then.
       ...(pages && pageMap ? [alone(pages.materialFor(pageMap), tiny.land, tiny.page)] : []),
-      ...shared.floor,
+      ...tiny.floor.map(({ material, corners }) => alone(material, corners, laid)),
       ...now.map(onGround),
-      ...[...shared.shade, ...shared.things, ...shared.settled],
+      alone(terrainDepth, tiny.land, shadow),
+      placed(depthSample, shadow),
+      ...this.samples.map((one) => placed(one, one.defines?.BAR === 'FAR' ? composed : scene)),
+      ...[...layers].map(([material, corners]) => alone(material, corners, laid)),
+      alone(pools, tiny.pool, laid),
       ...(sea ? [spray, rimSpray].map((one) => alone(one, tiny.spray, scene)) : []),
-      ...[...shared.lens, ...shared.torn],
-      ...later.map((one) => ({
-        ...onGround(one),
+      alone(this.lensMaterial, screen, composed),
+      ...[placed(this.tornSample, scene), ...later.map(onGround)].map((use) => ({
+        ...use,
         isLater: true,
-        isSpare: isFromOrbit(one) || spare.includes(one),
+        // Its stand-in does the same, and it would take as long again.
+        isSpare: spare.includes(use.material as RawShaderMaterial),
       })),
       // Years may pass until the first shower.
       ...(this.mayRain ? this.rainfall.uses(composed, laid, screen) : []),
@@ -2054,9 +1944,8 @@ export class Stage {
     // down, and the finer ground around the eye shares the part that takes so long. Where only other parts
     // of the planet have ice, the shore of the town has a smaller program instead, and orbit waits for its own.
     const isApart = town !== whole;
-    // From orbit, `some` does for `all`, and a slow card has only that. See `drawersOf`.
     const now = [
-      ...[own.blocks, some, all, ...(isPaged ? [this.afar.get(far)!.some] : []), far],
+      ...[own.blocks, all, this.afar.get(far)!.some, far],
       ...(sea ? [isApart ? town : shore.all, own.surf, own.openSea] : []),
       ...[close, ...(sea ? [isApart ? nearTown : nearShore, own.nearSea] : [])],
     ];
@@ -2066,7 +1955,7 @@ export class Stage {
       ...(sea
         ? [...(isApart ? [shore.all, nearShore] : [town, nearTown]), ...others]
         : [this.afar.get(own.smooth)!.all]),
-      ...[ground, near],
+      ...[ground, some, near],
       ...(sea ? [] : [...smooth(own.smooth), own.nearSmooth]),
     ];
     // Behind the still picture of the opening, there is time for little more than the longest of them.
@@ -2109,8 +1998,7 @@ export class Stage {
     let isDone = false;
     const end = performance.now() + most;
     while (!isDone && performance.now() < end && !gl.isContextLost()) {
-      // Behind a still picture, each of a hundred draws would wait for the next question.
-      await new Promise((done) => setTimeout(done, this.warmsBehind ? ASKS.covered : ASKS.usual));
+      await new Promise((done) => setTimeout(done, 10));
       isDone = gl.getSyncParameter(mark, gl.SYNC_STATUS) === gl.SIGNALED;
     }
     gl.deleteSync(mark);
@@ -2178,9 +2066,7 @@ export class Stage {
       ...[this.shadeMaterial, this.composeMaterial, this.downMaterial, this.upMaterial],
       ...[this.lensMaterial, this.developMaterial, this.finishMaterial, this.gatherMaterial],
       this.sharpenMaterial,
-      ...[this.stars, this.galaxy, this.bodies.mesh, this.causes.mesh].map(
-        (one) => one.material as Material,
-      ),
+      ...[this.stars, this.galaxy, this.bodies.mesh].map((one) => one.material as Material),
       ...(sea ? [this.mirroredSky.material] : []),
       ...[own.terrainDepth, this.depthSample, own.pools],
       ...town.programs,
@@ -2490,25 +2376,12 @@ export class Stage {
 
   /** What an object writes into the shadow maps. `uSize` is its size. */
   private objectDepth(uSize: IUniform<Vector3>, uWalls: IUniform<Vector4>): RawShaderMaterial {
-    const { uLay, uLayHalf, uAfloat, uMotions, uSettled, uSettledTown, uSettledNear, uTread } = this
-      .shared as Record<string, IUniform>;
     return still(
       new RawShaderMaterial({
         glslVersion: GLSL3,
         vertexShader: OBJECT_DEPTH_VERTEX,
-        // What lies on the ground follows it in the shadow maps too.
-        uniforms: {
-          ...{
-            uSize,
-            uWalls,
-            uLay: uLay!,
-            uLayHalf: uLayHalf!,
-            uAfloat: uAfloat!,
-            uMotions: uMotions!,
-          },
-          ...{ uSettled: uSettled!, uSettledTown: uSettledTown!, uSettledNear: uSettledNear! },
-          uTread: uTread!,
-        },
+        // What lies on the ground follows it in the shadow maps too, and so does how large stones are.
+        uniforms: readBy(DEPTH_READS, this.shared, { uSize, uWalls }),
         fragmentShader: DEPTH_FRAGMENT,
         side: DoubleSide,
       }),
@@ -2987,8 +2860,13 @@ export class Stage {
 
   /** The deck of a gray day over the town, and how far its lamps burn. See `measureLid`. */
   private lid: Lid = NO_LID;
-  /** Whether clouds are bodies for an eye below them, see `shaders/cloud-body.ts`. A trial. */
-  hasCloudBodies = false;
+  /**
+   * Whether small stones near the eye are bodies, rise with the ground, and have crumbs between them, see
+   * `standing.ts`. The next picture shows it.
+   */
+  set hasStandingGround(value: boolean) {
+    this.shared.uStanding!.value = Number(value);
+  }
   /** Whether dark days look dark and have lamps, see `lid.ts`. To compare pictures and their cost. */
   get hasGrayDays(): boolean {
     return this.grayDays;
@@ -3507,18 +3385,7 @@ export class Stage {
     const gloomy = lerp(1, LID.eye.settles * (1 - guards), deep);
     // Smog is a lid as well, and one that never opens.
     const smoggy = lerp(1, LID.smog.settles, this.smogLid);
-    // Only whoever looks toward a blue heart sees it, and everybody else has the evening as it always was.
-    const heart = star ? blueHeart(look, airs, sine, star.color) : { opens: 0, closes: 0 };
-    const sees = (1 - Math.max(closes, stands)) * (1 - height) * (1 - hides * (1 - aboveClouds));
-    const closed = closedForHeart(
-      heart.closes * sees,
-      this.starDirection.dot(new Vector3(...facing)),
-    );
-    (this.shared.uHazeBent!.value as Vector4).set(
-      ...(look.haze.bent?.forward ?? NOT_BENT),
-      heart.opens * sees,
-    );
-    const near = (key * dimmed * gloomy * smoggy * closed * Math.PI) / (white * total);
+    const near = (key * dimmed * gloomy * smoggy * Math.PI) / (white * total);
     // From orbit the lit side is in view, so the eye settles for it. Above the night there is none,
     // and the eye stays as wide as it is on the ground there.
     const orbit = star
@@ -3563,9 +3430,8 @@ export class Stage {
     // What the eye has adapted to stays; what is brighter or darker moves away from it. Before a low
     // star it closes further than it adapts, so that all of the land sinks below the lights in it.
     const adaptedTo = lerp(0.05, wide * lerp(1, lowStar, 0.4), this.daylight);
-    develop.uPivot!.value = lerp(adaptedTo * 0.62 * closed, ORBIT_PIVOT, toDay) * (1 - 1.1 * veil);
+    develop.uPivot!.value = lerp(adaptedTo * 0.62, ORBIT_PIVOT, toDay) * (1 - 1.1 * veil);
     this.shared.uExposure!.value = exposure;
-    this.shared.uHeartLimit!.value = HEART_SHOWN / exposure;
     this.sideTheSky(airs, sine, height, town);
     // Drops between a lamp and the eye turn a part of its light aside, by a little and often. The
     // thicker the air, the wider and the softer the light around everything bright.
@@ -3693,7 +3559,6 @@ export class Stage {
     (shared.uFreeUp!.value as Vector3).copy(air.up);
     const altitude = altitudeOf(eye, air.skipped, look, shared.uCenter!.value as Vector3);
     shared.uFar!.value = farShare(altitude, look);
-    shared.uCloudBodies!.value = this.hasCloudBodies ? 1 : 0;
     shared.uAfar!.value = afarShare(altitude);
     this.sinkAir(altitude);
     (shared.uShadeLeft!.value as Vector4).x = air.shade;
@@ -4195,6 +4060,7 @@ export class Stage {
         ].filter(({ from, to }) => to > from)
       : [{ town: this.town, from: 0, to: 1 }];
     this.measureLid();
+    (shared.uStrewnEye!.value as Vector3).copy(eye.position);
     MOTIONS.upload(renderer);
     const outlook = {
       position: eye.position.clone().sub(center),
@@ -4329,7 +4195,6 @@ export class Stage {
       this.bodies.show(company.bodies, sight);
       this.point.show([company.own], sight, 1 - smoothstep(POINT.to, POINT.from, size));
     }
-    this.causes.show(company?.causes ?? null, center, look.radius, 0.62 / this.exposureNow);
     this.point.mesh.visible = company !== null && size < POINT.from;
     this.terrain.visible = near;
     // From far away, spray is part of the white line along the shore.

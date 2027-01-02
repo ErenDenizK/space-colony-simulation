@@ -5,15 +5,7 @@ import type { TerrainMeshData } from './terrain-mesh.ts';
 
 type Values = Pick<
   TerrainMeshData,
-  | 'positions'
-  | 'normals'
-  | 'ground'
-  | 'cover'
-  | 'sea'
-  | 'holes'
-  | 'rivers'
-  | 'indices'
-  | 'farIndices'
+  'positions' | 'normals' | 'ground' | 'cover' | 'sea' | 'holes' | 'indices' | 'farIndices'
 >;
 
 /**
@@ -31,10 +23,6 @@ export function landCorners(mesh: Values): {
     all.set(indices);
     all.set(farIndices, indices.length);
   }
-  // Corners behind those of the rings belong to fallen blocks and to the surf, where no river runs. Dry worlds
-  // have the numbers as well, so the corners of all worlds lie in memory in the same way (`first-draws.ts`).
-  const rivers = new Uint8Array((mesh.positions.length / 3) * 2);
-  if (mesh.rivers) rivers.set(mesh.rivers.subarray(0, rivers.length));
   return {
     corners: {
       position: new BufferAttribute(mesh.positions, 3),
@@ -43,7 +31,6 @@ export function landCorners(mesh: Values): {
       cover: new BufferAttribute(mesh.cover, 4, true),
       sea: new BufferAttribute(mesh.sea, 1),
       hole: new BufferAttribute(mesh.holes, 1),
-      river: new BufferAttribute(rivers, 2, true),
     },
     index: new BufferAttribute(all, 1),
   };

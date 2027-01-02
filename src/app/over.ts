@@ -2,7 +2,6 @@
 
 import { Chart, type Room } from './chart.ts';
 import { make } from './dom.ts';
-import { remarksNear } from './edges/reasons.ts';
 import { remarks, type Remark } from './far.ts';
 import type { Visit } from './visit.ts';
 
@@ -14,8 +13,6 @@ export class Over {
   readonly border: HTMLElement;
   /** What is written over the picture once the eye is on its way out. */
   readonly chart = new Chart();
-  /** Whether a pane says already what the picture leaves out. */
-  isExplained = false;
   private readonly was = make('span', { text: 'As it was' });
   private readonly now = make('span');
   private readonly visit: Visit;
@@ -78,10 +75,7 @@ export class Over {
     }
     const seen = view.chart(innerWidth / innerHeight);
     // A planet that slides out of the picture takes its own words along.
-    if (seen && view.slide === 0) {
-      const all = remarks(facts, run?.state ?? null, day, view.homeAu);
-      this.said = view.isCloser ? remarksNear(all, this.isExplained) : all;
-    }
+    if (seen && view.slide === 0) this.said = remarks(facts, run?.state ?? null, day, view.homeAu);
     chart.node.style.opacity = String(Math.max(0, 1 - Math.abs(view.slide) * 3));
     chart.show(seen, this.said, innerWidth, innerHeight, room);
   }

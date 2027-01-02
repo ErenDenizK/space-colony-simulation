@@ -51,8 +51,6 @@ interface LabRequest {
   crew?: number;
   /** How far the tide has fallen, from 0 to 1. Left out, the sea has no bed. A trial. */
   fallen?: number;
-  /** Fine dust bends blue light toward the eye, so a low star stands in a blue heart. A trial. */
-  blueEvenings?: boolean;
   quality?: Quality['name'];
   /** Whether the skin of the land is kept in pages, which is usual, or worked out for each pixel. */
   land?: 'pages' | 'pixels';
@@ -65,6 +63,8 @@ interface LabRequest {
   foresees?: boolean;
   /** Samples for each pixel of the scene, instead of what the quality says. Counts in the first call. */
   samples?: number;
+  /** Small stones near the eye are bodies that stand on the ground, with crumbs between them. */
+  standing?: boolean;
   /** Leaves the planet to itself, as whoever opens the page finds it. */
   empty?: boolean;
   /** The moment that decides which window the pictures are about. */
@@ -89,11 +89,6 @@ export interface LabShot {
   s?: number;
   /** Stands where the eye rests on its way. */
   rest?: boolean;
-  /**
-   * On the day on which the page shows this world to somebody who comes for the first time, and at the hour
-   * too unless `clock` or `sine` says another one.
-   */
-  opens?: boolean;
   year?: number;
   /**
    * Instead of a year, a moment in the life of the colony: its day with its fraction. The hour of that
@@ -111,8 +106,6 @@ export interface LabShot {
   scale?: number;
   /** False takes away the lamps of dull days and the dark lid of a closed deck, to compare. */
   grayDay?: boolean;
-  /** Clouds are bodies for an eye below them. Without it, the picture as before. A trial. */
-  cloudBodies?: boolean;
   /** Without it, the finest map of shadows lies where it did before it reached toward the eye. */
   nearShadows?: boolean;
   /** Rain that falls, or that has fallen. A trial. */
@@ -191,10 +184,6 @@ export interface LabShot {
   /** Another way of seeing the scene, and how far it has opened, from 0 to 1. */
   sight?: EyeKind;
   opened?: number;
-  /** Outside, every distance stays true, as before the system was drawn together. To compare. */
-  apart?: boolean;
-  /** Seconds that the world has turned on under an eye outside. */
-  lingers?: number;
   /** A free eye drawn by lot. See `tools/lots.ts`. */
   look?: Look;
   /** An eye in space, placed by the star, so that every planet shows the same phase of light. */
@@ -309,10 +298,11 @@ export const lab = {
       ? life.experiment.planet
       : { ...base, parameters: settle({ ...base.parameters, ...request.changes }) };
     const t0 = performance.now();
-    const world = buildWorld(planet, quality.terrainSegments, {
-      ...(request.fallen !== undefined && { tide: { fallen: request.fallen } }),
-      trials: { blueEvenings: request.blueEvenings ?? false },
-    });
+    const world = buildWorld(
+      planet,
+      quality.terrainSegments,
+      request.fallen === undefined ? {} : { tide: { fallen: request.fallen } },
+    );
     const t1 = performance.now();
     const changes = request.crew === undefined ? {} : { crew: request.crew };
     const state = life
@@ -330,6 +320,7 @@ export const lab = {
     // A picture that is compared with another one waits for all of its pages.
     view.stage.keepLand(request.land !== 'pixels', true);
     if (request.foresees) view.stage.foresee();
+    view.stage.hasStandingGround = request.standing ?? true;
     wind = world.surface;
     view.setWorld(planet, world, drawn);
     view.setStormAir(planet, buildStormAir(world.look));
@@ -421,21 +412,18 @@ export const lab = {
   shoot(shot: LabShot): Record<string, unknown> {
     if (!view || !planet) throw new Error('Load a planet first.');
     const facts = derivePlanet(planet.parameters);
-    const opensOn = shot.opens ? view.clearDayFrom(0, 6) : undefined;
-    const isAsked = shot.clock !== undefined || shot.sine !== undefined;
-    const opening = shot.opens && !isAsked ? view.openingClock() : null;
     const clock = shot.lives
       ? moment.clock
       : shot.day !== undefined && shot.clock === undefined && shot.sine === undefined
         ? clockThere(planet, shot.day)
-        : clockOf(opening === null ? shot : { clock: opening }, planet);
+        : clockOf(shot, planet);
     const t0 = performance.now();
     if (view.camera.isFree) view.camera.leave();
     view.stage.hasGrayDays = shot.grayDay ?? true;
     view.livesAt = shot.paced && shot.day !== undefined ? () => shot.day! : null;
     // From orbit, the eye is at its next place at once instead of walking there.
     if (!shot.lives) view.position = 0;
-    const day = founded ?? shot.day ?? opensOn ?? (shot.year ?? 20) * 365;
+    const day = founded ?? shot.day ?? (shot.year ?? 20) * 365;
     const near = shot.near && { ...shot.near, ...(shot.near.now && { day }) };
     const host = near && view.placeOf(near);
     const { x = 0, z = 0, heading = 0 } = host ?? {};
@@ -487,8 +475,6 @@ export const lab = {
       view.camera.goTo(shot.goes);
       for (let passed = 0; passed < 15; passed += 0.05) view.camera.advance(0.05);
     }
-    if (shot.apart) view.showTrueDistances();
-    for (let passed = 0; passed < (shot.lingers ?? 0); passed += 0.1) view.advance(0.1);
     view.weather(1);
     view.stage.unseen = shot.unseen ? deriveUnseen(planet.parameters, facts) : null;
     view.setEye(null, true);
@@ -501,7 +487,6 @@ export const lab = {
     const gone = (shot.blown ?? 0) * 3600 * wind.windMetersPerSecond;
     const hand_ = view as unknown as { drift: Vector3 };
     hand_.drift.set(-Math.sin(wind.wind) * gone, 0, -Math.cos(wind.wind) * gone);
-    view.stage.hasCloudBodies = shot.cloudBodies ?? false;
     view.stage.hasNearShadows = shot.nearShadows ?? true;
     if (shot.storm !== undefined) view.stage.setStorm(view.stage.town, shot.storm);
     const { liquid } = wind.footing;
@@ -581,11 +566,17 @@ export const lab = {
     const took: number[] = [];
     const dot = new Uint8Array(4);
     for (let i = 0; i < (shot.loops ?? 0); i += 1) {
+      const glide = (shot as { glide?: number[] }).glide;
+      if (glide && pose) {
+        const by = new Vector3(glide[0], glide[1], glide[2]);
+        pose = { ...pose, position: pose.position.clone().add(by), target: pose.target.clone().add(by) };
+      }
       const from = performance.now();
       view.render(aspect, pose);
       gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, dot);
       took.push(performance.now() - from);
     }
+    const mean = took.reduce((a, b) => a + b, 0) / Math.max(1, took.length);
     took.sort((a, b) => a - b);
     const own = view.pose(aspect);
     const textures = view.stage.mostTextures();
@@ -594,6 +585,7 @@ export const lab = {
     if (broken > 0) console.error(`${broken} pixels are darker than black or not a number.`);
     return {
       ms: Math.round(performance.now() - t0),
+      mean: Number(mean.toFixed(1)), p90: took[Math.floor(took.length * 0.9)], top: took.at(-1),
       each: took.length > 0 ? Number(took[took.length >> 1]!.toFixed(1)) : undefined,
       eye: own ? own.position.toArray().map(Math.round) : null,
       ...(shot.first && own && { lens: { fieldOfView: own.fieldOfView, shift: own.shift } }),
@@ -601,8 +593,7 @@ export const lab = {
       ...(found && { found, above: Math.round(eyeAbove(pose ?? own) * 10) / 10 }),
       star: Math.round(starDirection(planet.parameters, facts, clock).y * 100) / 100,
       ...(shot.grayDay !== false && { gray: view.stage.darkness }),
-      ...(opensOn !== undefined && { day: opensOn }),
-      ...((shot.day !== undefined || shot.opens) && {
+      ...(shot.day !== undefined && {
         clock: Math.round(clock * 1000) / 1000,
         rain: Math.round(view.stage.rainOver(view.stage.town) * 10) / 10,
       }),
