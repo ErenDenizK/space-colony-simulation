@@ -255,6 +255,9 @@ function plantLightShare(temperatureKelvin: number): number {
   return (inside * 300e-9) / (STEFAN_BOLTZMANN * power(temperatureKelvin, 4));
 }
 
+/** Warmth of the triple point, above which a gas that condenses runs (textbook values). */
+const MELTING_KELVIN: AirMix = { co2: 216.6, n2: 63.15, o2: 54.36, h2: 13.8, ch4: 90.69 };
+
 /** Vapor pressure of a gas over its own ice, in bar. Infinite where it cannot freeze. */
 export function frostPressureBar(gas: GasName, temperatureKelvin: number): number {
   const t = Math.max(temperatureKelvin, 5);
@@ -791,10 +794,11 @@ export function frostCoverAt(
 ): number {
   let cover = 0;
   for (const gas of GAS_NAMES) {
-    if (frozenBar[gas] <= 0) continue;
+    if (frozenBar[gas] <= 0 || kelvin > MELTING_KELVIN[gas] + 2) continue;
     const pulls = frostPressureBar(gas, kelvin) / Math.max(air[gas] * surfacePressureBar, 1e-15);
     const lies = smoothstep(0.0002, 0.05, frozenBar[gas]) * smoothstep(3, 1.2, pulls);
-    cover = Math.max(cover, lies);
+    // Above its triple point, it lies there as a liquid.
+    cover = Math.max(cover, lies * smoothstep(2, 0, kelvin - MELTING_KELVIN[gas]));
   }
   return cover;
 }

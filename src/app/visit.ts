@@ -23,7 +23,7 @@ import { RULES_VERSION } from '../core/colony/engine.ts';
 import { createExperiment, defaultColony } from '../core/experiment.ts';
 import { clamp, lerp, smoothstep } from '../core/math.ts';
 import { checkPlanet, type PlanetIssue } from '../core/planet/check.ts';
-import { generatePlanet } from '../core/planet/generate.ts';
+import { describePlanet, generatePlanet } from '../core/planet/generate.ts';
 import type { Planet, PlanetParameters } from '../core/planet/parameters.ts';
 import { derivePlanet, type PlanetFacts } from '../core/planet/physics.ts';
 import { FIRST_WORLD, PRESETS, findPreset } from '../core/planet/presets.ts';
@@ -675,14 +675,31 @@ export class Visit {
   }
 
   /**
+   * What the place is like, in one sentence. The one that somebody wrote for it holds until a dial
+   * has made another kind of world out of it. From then on, the numbers speak.
+   */
+  get worldLine(): string {
+    const { base, planet } = this;
+    if (this.described?.planet !== planet || this.described.base !== base) {
+      const now = describePlanet(planet.parameters, this.facts);
+      const isOfItsKind = now === describePlanet(base.parameters, derivePlanet(base.parameters));
+      this.described = { planet, base, line: isOfItsKind ? base.summary : now };
+    }
+    return this.described.line;
+  }
+
+  /** The last answer, because the page asks in every picture. */
+  private described: { planet: Planet; base: Planet; line: string } | null = null;
+
+  /**
    * The line under the name of the planet: what the place is like, and once people live there, what
    * became of the one whom the visitor got to know. While the years pass, it changes only together
    * with a new moment, so that nothing has to be read twice.
    */
   get summary(): Said {
-    const { run, other, base, day } = this;
+    const { run, other, day } = this;
     const person = run && known(run.state);
-    if (!run || !person) return base.summary;
+    if (!run || !person) return this.worldLine;
     const told = (other ?? run).telling.beats.map((beat) => beat.day).filter((one) => one <= day);
     const at = this.playing ? (told.at(-1) ?? 0) : day;
     const before = told.findLast((one) => one < at) ?? 0;
