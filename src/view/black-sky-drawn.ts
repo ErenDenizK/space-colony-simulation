@@ -24,9 +24,9 @@ import { BLACK_SKY_FRAGMENT, BLACK_STAR_FRAGMENT } from './shaders/black-sky.ts'
 import { STAR_VERTEX } from './shaders/object.ts';
 import { GALAXY_VERTEX } from './shaders/passes.ts';
 
-const COUNT = 14_000;
+const COUNT = 20_000;
 /** Share of the stars that belongs to the disc of the galaxy, and half its thickness as a sine. */
-const IN_BAND = 0.62;
+const IN_BAND = 0.5;
 const BAND_HALF = 0.13;
 /** Brightness of the faintest star, and how steeply their number falls as they get brighter. */
 const FAINTEST = 0.014;
@@ -35,8 +35,8 @@ const FALLS = 0.78;
 /** What the sky needs to know for one picture. Light is before the exposure. */
 export interface BlackSkyShown {
   band: number;
-  /** Radius of the disc as a tangent, its light on a surface that faces it, and how far its crown shows. */
-  star: { radius: number; light: Rgb; crown: number } | null;
+  /** Radius of the disc as a tangent, its light on a surface that faces it, and how far its crown shows. And the pole of the orbits. */
+  star: { radius: number; light: Rgb; crown: number; pole: Vector3 | null } | null;
 }
 
 /** Stars of all brightnesses and colors, and among them the band that the faintest of them make up. */
@@ -57,7 +57,7 @@ function starField(): BufferGeometry {
       1.05,
     );
     positions.set([p.x, p.y, p.z], i * 3);
-    const bright = Math.min(1.6, FAINTEST * Math.pow(1 - random.uniform(), -FALLS));
+    const bright = Math.min(0.75, FAINTEST * Math.pow(1 - random.uniform(), -FALLS));
     // Most that one sees are white or blue, and some of the brightest are old and orange.
     const kelvin = random.chance(0.22) ? random.between(3300, 4800) : random.between(6200, 15_000);
     const color = blackBodyColor(kelvin);
@@ -87,7 +87,7 @@ export class BlackSkyDrawn {
         uBand: { value: 0 },
         uCrown: { value: [0, 0, 0, 0] },
         uCrownColor: { value: [1, 1, 1] },
-        uStarAxis: { value: [0, 1, 0] },
+        uStarAxis: { value: new Vector3() },
       },
       blendSrc: OneMinusDstAlphaFactor,
       blendSrcAlpha: ZeroFactor,
@@ -127,8 +127,11 @@ export class BlackSkyDrawn {
   }
 
   show({ band, star }: BlackSkyShown): void {
-    const { uBand, uCrown, uCrownColor } = this.sky.material.uniforms;
+    const { uBand, uCrown, uCrownColor, uStarAxis } = this.sky.material.uniforms;
     uBand!.value = band;
+    const pole = uStarAxis!.value as Vector3;
+    if (star?.pole) pole.copy(star.pole);
+    else pole.set(0, 0, 0);
     if (!star) {
       uCrown!.value = [0, 0, 0, 0];
       return;
@@ -136,8 +139,10 @@ export class BlackSkyDrawn {
     // A disc sends its light through the angle that it takes, so the smaller it is, the brighter it has to be.
     const disc = 1 / (Math.PI * star.radius * star.radius);
     const close = CROWN_SHARE * disc * star.crown;
-    uCrown!.value = [star.radius, close, VEIL * star.crown, CROWN_SEEN];
-    uCrownColor!.value = star.light;
+    uCrown!.value = [star.radius, close, VEIL * Math.min(star.crown, 1), CROWN_SEEN];
+    // Free electrons send the light of a star on as it is, and an eye hardly sees color in so faint a light.
+    const gray = (star.light[0] + star.light[1] + star.light[2]) / 3;
+    uCrownColor!.value = star.light.map((c) => 0.4 * c + 0.6 * gray);
   }
 
   /** Turns the stars with the sky, and sets how bright they are. */
@@ -151,6 +156,6 @@ export class BlackSkyDrawn {
 /** Light of a crown close to the disc, against that of the disc. Baumbach's law at its edge, from memory. */
 const CROWN_SHARE = 4.04e-6;
 /** Power by which its light is seen. Chosen: at 1, nothing is left of it three radii out. */
-const CROWN_SEEN = 0.42;
+const CROWN_SEEN = 0.46;
 /** What an eye spreads around a light that is too bright for it, against a surface that faces that light. */
-const VEIL = 0.004;
+const VEIL = 0.012;

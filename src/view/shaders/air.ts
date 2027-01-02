@@ -874,9 +874,9 @@ float lampSide(vec2 at, float pool, vec3 n, float upward) {
 }
 /**
  * How much farther a lamp is seen to carry than the picture of the pools has it. An eye sees light by powers,
- * and a screen does not. Close to a lamp nothing changes, and far out its last light still touches ridges.
+ * and a screen does not. An eye for the night also lets a lamp dazzle. So all of its light is more, and far out the last of it still touches ridges.
  */
-float lampCarries(float pool) { return clamp(pow(0.06 / max(pool, 1e-6), 0.45), 1.0, 9.0); }
+float lampCarries(float pool) { return 2.4 * clamp(pow(0.06 / max(pool, 1e-6), 0.45), 1.0, 9.0); }
 /** Light from the windows and lamps of the colony. */
 vec3 colonyAt(vec3 p, vec3 n, float upward) {
   vec3 light = vec3(0.0);
@@ -888,7 +888,7 @@ vec3 colonyAt(vec3 p, vec3 n, float upward) {
     if (uPoolArea.w > 0.0 && pool.g > 1e-6) light *= uPoolArea.w * lampCarries(dot(pool.rgb, vec3(0.3, 0.55, 0.15))) + 1.0 - uPoolArea.w;
     if (uPoolArea.w > 0.0 && pool.g > 1e-6) light *= mix(1.0, min(lampSide(at, dot(pool.rgb, vec3(0.3, 0.55, 0.15)), n, upward), 3.5), uPoolArea.w);
   }
-  return light + uWindowLight * (LAMP_ON_GROUND * lampReach(p, n) * uLampPosition.w);
+  return light + uWindowLight * (LAMP_ON_GROUND * (1.0 + 1.2 * uPoolArea.w) * lampReach(p, n) * uLampPosition.w);
 }
 
 /** What a surface gets of the light that arrives. \`open\` is how much of the sky the point sees. */

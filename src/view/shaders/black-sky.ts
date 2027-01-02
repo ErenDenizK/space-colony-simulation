@@ -10,11 +10,24 @@ import { RAY } from './passes.ts';
 const CROWN = /* glsl */ `
 uniform vec4 uCrown; // radius of the star as a tangent, light of its crown close to the disc, light of a veil in the eye, and the power by which it sees the crown fall off
 uniform vec3 uCrownColor;
-uniform vec3 uStarAxis; // way to its pole
+uniform vec3 uStarAxis; // pole of the star and of the orbits around it, or 0 where nobody knows it
 float crownAt(float x) {
   float y = 1.0 / max(x, 1.0);
   float y2 = y * y;
   return (0.0532 * y2 * sqrt(y) + 1.425 * y2 * y2 * y2 * y + 2.565 * pow(y, 17.0)) / 4.04;
+}
+/**
+ * Dust between the planets lies in the plane of the orbits. Lit by the star, it stands as a pale cone over it,
+ * wide at its foot and leaning with that plane. Its light falls off about with the power 2.3 of the angle (from
+ * memory), which is shown by half of that.
+ */
+float dustLight(vec3 ray) {
+  if (dot(uStarAxis, uStarAxis) < 0.5) return 0.0;
+  float apart = acos(clamp(dot(ray, uStarDirection), -1.0, 1.0));
+  float above = dot(ray, uStarAxis);
+  // Round at the middle of the plane, or a line would stand there.
+  float aside = sqrt(above * above + 0.0025 * (0.3 + apart)) - 0.03;
+  return 0.024 * pow(max(apart, 0.06), -1.15) * exp(-aside / (0.07 + 0.2 * apart)) * smoothstep(1.2, 0.2, apart);
 }
 vec3 crown(vec3 ray) {
   float ahead = dot(ray, uStarDirection);
@@ -24,14 +37,14 @@ vec3 crown(vec3 ray) {
   vec3 way = aside / max(length(aside), 1e-6);
   // Streamers leave along the equator, and short plumes stand over the poles.
   float pole = abs(dot(way, normalize(uStarAxis - uStarDirection * dot(uStarAxis, uStarDirection) + 1e-5)));
-  float rays = textureLod(uNoise, way * 0.55 + 0.17, 0.0).r * 0.6 + textureLod(uNoise, way * 1.9 + 0.61, 0.0).g * 0.4;
+  float rays = textureLod(uNoise, way * 0.13 + 0.17, 0.0).r * 0.65 + textureLod(uNoise, way * 0.42 + 0.61, 0.0).g * 0.35;
   float stream = mix(0.25, 1.9, smoothstep(0.36, 0.64, rays)) * mix(1.25, 0.45, pole * pole);
   float out_ = smoothstep(1.0, 2.2, x);
   // The crown falls off over seven powers of ten, far more than any screen or eye holds at once. So its
   // light counts by a power, as when somebody lays many exposures of an eclipse over each other.
   float seen = pow(crownAt(x / mix(1.0, mix(0.72, 1.5, clamp(stream - 0.3, 0.0, 1.0)), out_)), uCrown.w) * mix(1.0, stream, out_);
-  float veil = uCrown.z / (1.0 + 0.02 * x * x);
-  return uCrownColor * (uCrown.y * seen * smoothstep(60.0, 12.0, x) + veil);
+  float veil = uCrown.z / (1.0 + 0.25 * x * x);
+  return uCrownColor * (uCrown.y * seen * smoothstep(26.0, 5.0, x) + veil);
 }
 `;
 
@@ -93,6 +106,6 @@ vec3 band(vec3 ray) {
 }
 void main() {
   vec3 ray = rayAt(vUv);
-  outColor = vec4(uBand * band(transpose(mat3(uSkyTurn)) * ray) + crown(ray), 0.0);
+  outColor = vec4(uBand * (band(transpose(mat3(uSkyTurn)) * ray) + dustLight(ray) * vec3(1.0, 0.95, 0.86)) + crown(ray), 0.0);
 }
 `;

@@ -389,6 +389,8 @@ export interface Company {
   giant: { light: number; direction: Vector3 } | null;
   /** How the sky of fixed stars has turned. */
   turn: Matrix4;
+  /** The way that the plane of the orbits faces, in which the dust of the system lies too. */
+  plane: Vector3;
 }
 
 /** Two towns in one picture: the second one begins at this share of its width. */
@@ -444,9 +446,9 @@ const NIGHT_BLUE: Rgb = [0.27, 0.48, 1.05];
 const PASSAGE_LAMP = 0.1;
 /**
  * Light of the night from one side and from everywhere, for an eye near the ground that asks for shape
- * (chosen by eye). Level ground gets about as much as before, and ridges part from hollows.
+ * (chosen by eye). Ground gets a little more than before, and ridges part from hollows.
  */
-const NEAR_NIGHT = { beam: 2.1, dome: 0.5 };
+const NEAR_NIGHT = { beam: 3.4, dome: 0.6 };
 /** Contrast that the picture has at dusk in clear air, where lamps look as they should. */
 const CLEAR_CONTRAST = 1.32;
 /** Steam above molten rock, lit from below. */
@@ -3008,10 +3010,6 @@ export class Stage {
     if (way === this.way) return;
     this.way = way;
     this.isLidKnown = false;
-    if (way && !this.blackDrawn) {
-      this.blackDrawn = new BlackSkyDrawn(this.shared);
-      this.scene.add(...this.blackDrawn.meshes);
-    }
   }
 
   /**
@@ -3683,9 +3681,16 @@ export class Stage {
 
   /** Lets lit ground light the shade where no sky does, and tells the black sky how bright it is. */
   private blacken(exposure: number, sine: number): void {
-    const { shared, way, blackNow: black, blackDrawn, bare } = this;
+    const { shared, way, blackNow: black, bare } = this;
     const { look } = this.world!;
-    const hides = way !== null && bare > 0;
+    // By day neither sky shows a star to an eye of today, so the two change places there unseen.
+    const byNight = this.hasNearNight && this.daylight < 0.6;
+    const hides = bare > 0 && (way !== null || byNight);
+    if (hides && !this.blackDrawn) {
+      this.blackDrawn = new BlackSkyDrawn(shared);
+      this.scene.add(...this.blackDrawn.meshes);
+    }
+    const { blackDrawn } = this;
     this.stars.visible = this.galaxy.visible = !hides;
     blackDrawn?.appear(hides);
     if (!hides || !blackDrawn) return;
@@ -3694,7 +3699,7 @@ export class Stage {
     const dark = (1 - this.daylight) ** 2;
     const band = Math.max((night.x + night.y + night.z) * 0.36 * dark, black.band / exposure);
     const stars = (this.stars.material as RawShaderMaterial).uniforms.uStars!;
-    stars.value = Math.max((stars.value as number) * dark, black.stars / exposure);
+    stars.value = Math.max(1.5 * (stars.value as number) * dark, black.stars / exposure);
     const light = shared.uStarLight!.value as Vector3;
     light.multiply(vector(adaptedBy(WARM, black.cools)));
     blackDrawn.show({
@@ -3703,6 +3708,7 @@ export class Stage {
         radius: Math.tan(look.star.angularRadius),
         light: light.toArray() as [number, number, number],
         crown: black.crown,
+        pole: this.company?.plane ?? null,
       },
     });
     if (black.thrown <= 0) return;

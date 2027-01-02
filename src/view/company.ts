@@ -403,6 +403,7 @@ export class Surroundings {
       starShare,
       giant: giantLight,
       turn,
+      plane,
     };
   }
 

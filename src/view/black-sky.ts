@@ -60,17 +60,17 @@ export const NO_BLACK_DAY: BlackDay = {
 
 /** All of these are chosen by eye, on two worlds. */
 const WAYS: Record<BlackSky, BlackDay> = {
-  glare: { ...NO_BLACK_DAY, stops: 1.45, contrast: 0.14, crown: 0.2, thrown: 0.06 },
-  stars: { ...NO_BLACK_DAY, stops: 0.1, stars: 8, band: 0.8, crown: 1, thrown: 0.03 },
+  glare: { ...NO_BLACK_DAY, stops: 1.45, contrast: 0.14, crown: 0.2, thrown: 0.14 },
+  stars: { ...NO_BLACK_DAY, stops: 0.1, stars: 11, band: 0.8, crown: 2.2, thrown: 0.09 },
   lamps: {
-    ...{ stops: -1.25, contrast: 0.04, stars: 2, band: 0.03, crown: 0.5 },
-    ...{ lamps: 9, burns: 1, thrown: 0.05, cools: 0.3 },
+    ...{ stops: -1.1, contrast: 0.04, stars: 2, band: 0.03, crown: 0.5 },
+    ...{ lamps: 9, burns: 1, thrown: 0.08, cools: 0.3 },
   },
 };
 
 /** One of the ways on a world with so little air, `daylight` from 0 in the night to 1 by day. */
 export function blackDay(way: BlackSky | null, bare: number, daylight: number): BlackDay {
-  const share = way ? bare * smoothstep(0.15, 0.7, daylight) : 0;
+  const share = way ? bare * smoothstep(0.08, 0.42, daylight) : 0;
   if (!way || share <= 0) return NO_BLACK_DAY;
   const whole = WAYS[way];
   const part = (key: keyof BlackDay): number => lerp(NO_BLACK_DAY[key], whole[key], share);
