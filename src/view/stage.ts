@@ -152,6 +152,7 @@ import {
 } from './shaders/terrain.ts';
 import { GROUND_PATCHES, LEAST_STEP } from './terrain-mesh.ts';
 import { Craters, RAYS, craterNumbers } from './craters.ts';
+import { Causes, type CausesShown } from './causes.ts';
 import { fieldOfViewFor } from './orbit-view.ts';
 import { Front } from './front.ts';
 import { freeAir, type FreeAir } from './free-air.ts';
@@ -171,6 +172,7 @@ import {
 import { landCorners } from './land-corners.ts';
 import { chopImages, NOISE_SIDE, noiseBlock, type ChopImage } from './patterns.ts';
 import { sendOnlyNew } from './only-new.ts';
+import { PlaceMarks } from './place-marks.ts';
 import { Programs } from './programs.ts';
 import { NOT_THINNED, sunk, sunkClouds, thinningAt, type Thinning } from './rim.ts';
 import { SWELL_WAVES } from './sea.ts';
@@ -206,7 +208,7 @@ import { bowAngles, bowBlur, deepAt, thinsAt, throughPart, throughWater } from '
 import { FAR_CUT, SURF_STEP, surfWidening } from './shore-mesh.ts';
 import { sandOf } from './sea-bed.ts';
 import { groundTable, TABLE_SIZE } from './ground-table.ts';
-import { directionFromSite, type Vector } from './terrain.ts';
+import { directionFromSite, type SiteFrame, type Vector } from './terrain.ts';
 import { MAX_VENTS, ventNumbers } from './vents.ts';
 import { afarPart, afarShare, drawersOf, type AfarPart } from './afar.ts';
 import { FINE_SEGMENTS, type WorldData } from './world.ts';
@@ -379,6 +381,8 @@ export interface Company {
   bodies: readonly ShownBody[];
   /** The settled world as the others see it. It takes over when the ground is too small to draw. */
   own: ShownBody;
+  /** What explains them for an eye that sees the whole system. Null anywhere else. */
+  causes: CausesShown | null;
   /** The star that lights them all, from the center of the world. Null without one. */
   star: Vector3 | null;
   /** Share of the star that nothing covers. */
@@ -864,6 +868,9 @@ export class Stage {
   private readonly bodies: Bodies;
   /** The settled world from far away. */
   private readonly point: Bodies;
+  private readonly placeMarks: PlaceMarks;
+  /** Orbits, and the light and the shadows between the planets. */
+  readonly causes: Causes;
   /** Spray above the surf. */
   private readonly spray: Mesh<InstancedBufferGeometry, RawShaderMaterial>;
   /** Spray at the outer rafts of a town at sea. Each town brings its own places. */
@@ -1214,6 +1221,7 @@ export class Stage {
     this.stars = this.createStars();
     this.bodies = new Bodies(this.shared.uNoise!);
     this.point = new Bodies(this.shared.uNoise!);
+    this.causes = new Causes(this.shared, wholeScreen());
     // After the stars, which they hide, and before everything that is thin enough to see through.
     this.bodies.mesh.renderOrder = 12;
     this.spray = new Mesh(new InstancedBufferGeometry(), this.materials.spray);
@@ -1228,6 +1236,7 @@ export class Stage {
       this.galaxy,
       this.stars,
       this.bodies.mesh,
+      this.causes.mesh,
       this.terrain,
       this.nearGround.mesh,
       this.solids,
@@ -1235,7 +1244,8 @@ export class Stage {
       this.rimSpray,
     );
     this.shadowScene.add(this.terrainDepth, this.depths);
-    this.barScene.add(this.lines, this.point.mesh);
+    this.placeMarks = new PlaceMarks(this.shared);
+    this.barScene.add(this.lines, this.point.mesh, this.placeMarks.points);
     this.depthSample = this.objectDepth({ value: new Vector3(1, 1, 1) }, { value: new Vector4() });
     const [part, whole] = [true, false].map((hosted) =>
       this.objectMaterials({ hosted, width: 1, height: 1, depth: 1 }),
@@ -1561,7 +1571,7 @@ export class Stage {
     set('uGrain', new Vector3(look.grain.streaks, look.grain.pits, look.grain.nets));
     set('uBelts', new Vector2(look.belts.count, look.belts.contrast));
     const craters = new Craters(look);
-    craters.settle(frame.up);
+    craters.settle(frame.up, !world.isWild);
     this.craters = craters;
     this.nearFits = '';
     this.shoreIce = world.sea ? shoreIceOf(world.mesh.patches) : 'none';
@@ -1569,7 +1579,7 @@ export class Stage {
     this.fitGround(world);
     const { shares, filled, seed, flatter } = craters.numbers;
     set('uCraters', new Vector4(...shares, filled));
-    set('uCraterSeed', new Vector3(...seed, flatter));
+    set('uCraterSeed', new Vector3(...seed, world.isWild ? -flatter : flatter));
     const young = craters.withRays();
     set(
       'uRays',
@@ -1915,7 +1925,7 @@ export class Stage {
       spray: tinySquares({ place: 4, chance: 4 }),
       floor: this.town.floor.tinyUses(),
       screen: tinyLike(wholeScreen()),
-      sky: [this.stars, this.galaxy, this.bodies.mesh].map((thing) => ({
+      sky: [this.stars, this.galaxy, this.bodies.mesh, this.causes.mesh].map((thing) => ({
         thing,
         corners: tinyLike(thing.geometry),
       })),
@@ -2164,7 +2174,9 @@ export class Stage {
       ...[this.shadeMaterial, this.composeMaterial, this.downMaterial, this.upMaterial],
       ...[this.lensMaterial, this.developMaterial, this.finishMaterial, this.gatherMaterial],
       this.sharpenMaterial,
-      ...[this.stars, this.galaxy, this.bodies.mesh].map((one) => one.material as Material),
+      ...[this.stars, this.galaxy, this.bodies.mesh, this.causes.mesh].map(
+        (one) => one.material as Material,
+      ),
       ...(sea ? [this.mirroredSky.material] : []),
       ...[own.terrainDepth, this.depthSample, own.pools],
       ...town.programs,
@@ -2291,6 +2303,11 @@ export class Stage {
     if (!this.world) return;
     this.fitGround(this.world);
     this.layPages(this.world);
+  }
+
+  /** Puts small lights on the globe, given as directions from the middle of the planet. */
+  setMarks(places: readonly Vector[], frame: SiteFrame): void {
+    this.placeMarks.show(places, frame);
   }
 
   /** How many pages of the land are kept, and how many have been drawn so far. Null without any. */
@@ -4301,6 +4318,7 @@ export class Stage {
       this.bodies.show(company.bodies, sight);
       this.point.show([company.own], sight, 1 - smoothstep(POINT.to, POINT.from, size));
     }
+    this.causes.show(company?.causes ?? null, center, look.radius, 0.62 / this.exposureNow);
     this.point.mesh.visible = company !== null && size < POINT.from;
     this.terrain.visible = near;
     // From far away, spray is part of the white line along the shore.
@@ -4377,6 +4395,7 @@ export class Stage {
       renderer.setRenderTarget(image);
       renderer.clear(false, true, false);
       const late = this.leaveOut(this.barScene);
+      this.placeMarks.adapt(this.exposureNow);
       renderer.render(this.barScene, camera);
       for (const one of late) one.visible = true;
     });
