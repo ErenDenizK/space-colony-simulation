@@ -368,7 +368,7 @@ function findDangers(context: ColonyContext): string[] {
   );
   if (peak && people.length < peak.population * 0.75) {
     dangers.push(
-      `${countOf(peak.population - people.length, 'person', 'people')} fewer live here than in year ${Math.round(peak.day / DAYS_PER_YEAR)}.`,
+      `${countOf(peak.population - people.length, 'person', 'people')} fewer live here than in year ${Math.floor(peak.day / DAYS_PER_YEAR)}.`,
     );
   }
   if (sample && sample.foodDays < 120) {

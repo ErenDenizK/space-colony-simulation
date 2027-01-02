@@ -57,7 +57,7 @@ export function summarize(report: Report): string[] {
   const sentences = report.witness ? [report.witness] : [];
   if (!alive)
     sentences.push(
-      `At its height, in year ${Math.round(report.peakYear)}, ${report.peakPopulation} people lived there.`,
+      `At its height, in year ${Math.floor(report.peakYear)}, ${report.peakPopulation} people lived there.`,
     );
   else if (report.losses.length > 0) sentences.push(byLoss(report.losses));
   if (report.withoutStone === 1) sentences.push('Nobody was left to set a stone for the last one.');
