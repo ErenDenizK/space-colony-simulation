@@ -28,7 +28,6 @@ import type { Planet, PlanetParameters } from '../core/planet/parameters.ts';
 import { derivePlanet, type PlanetFacts } from '../core/planet/physics.ts';
 import { FIRST_WORLD, PRESETS, findPreset } from '../core/planet/presets.ts';
 import type { Asked, Pointer } from '../view/asking.ts';
-import { chooseFigures } from '../view/figures.ts';
 import { Pace, SCALES } from '../view/pace.ts';
 import { arrivalClock, eclipseClock, eveningClock, starDirection } from '../view/sky.ts';
 import type { Progress } from '../view/first-draws.ts';
@@ -377,7 +376,6 @@ export class Visit {
     this.sharedQuestion = options.get('if');
     this.sharedDeeds = options.get('did')?.split('*') ?? [];
     this.sharedLife = options.has('life') ? Number(options.get('life')) : null;
-    chooseFigures(options.get('people'));
     // An object has arrived in more detail.
     this.view = new ColonyView(canvas, this.quality, () => this.redraw());
     this.view.stage.keepLand(options.get('land') !== 'pixels');
@@ -1332,20 +1330,14 @@ export class Visit {
       this.rehearsed ??= this.face.rehearse?.(curtain.picture) ?? null;
     let world: WorldData | null;
     let survey: Survey | null;
-    let doing = wordsForStep('place', wanted.name);
-    // The card has nothing to do yet, and much before it that is the same for every world.
-    let warming = curtain?.isUp ? this.warmUp(curtain, wanted, () => doing) : null;
-    /** What is counted moves more often, and two that write one line would only hide each other. */
-    const say = (words: string): void => {
-      doing = words;
-      if (wanted === this.planet && !warming?.counts) curtain?.say(words);
-    };
     try {
       survey = (await shared?.survey()) ?? null;
       const { name } = wanted;
-      const raised = this.jobs.world(wanted, this.quality.terrainSegments, (step) =>
-        say(wordsForStep(step, name)),
-      );
+      let doing = wordsForStep('place', name);
+      const raised = this.jobs.world(wanted, this.quality.terrainSegments, (step) => {
+        doing = wordsForStep(step, name);
+        if (wanted === this.planet) curtain?.say(doing);
+      });
       // It is only waited for below, and may fail before that.
       raised.catch(() => {});
       if (arriving) await this.gone;
@@ -1358,15 +1350,11 @@ export class Visit {
       world = await raised;
       await this.patterns;
     } catch (error) {
-      warming?.stop();
       this.fail('This planet could not be built. Change a value or choose another one.', error);
       return;
     }
     // Someone has chosen another planet in the meantime.
-    if (!world || wanted !== this.planet) {
-      warming?.stop();
-      return;
-    }
+    if (!world || wanted !== this.planet) return;
     if (!arriving) this.keepLastFrame();
     view.setWorld(wanted, world, survey);
     this.town = null;
@@ -1374,7 +1362,7 @@ export class Visit {
     view.setMoment(0, this.clock);
     placed();
     // The graphics card first has to learn how to draw it. Meanwhile, the page goes on.
-    const tell = (): void => say(wordsForCard(view.stage.readiness));
+    const tell = (): void => curtain?.say(wordsForCard(view.stage.readiness));
     tell();
     const telling = setInterval(tell, 400);
     await view.prepared();
@@ -1382,8 +1370,17 @@ export class Visit {
     if (wanted !== this.planet) return;
     this.worldReady = true;
     if (curtain?.isUp) {
-      warming ??= this.warmUp(curtain, wanted, () => doing);
-      await warming.finish();
+      // It would be taken for the time that a first draw needs.
+      await this.rehearsed;
+      // The first picture needs many of these programs, and would stop the page for seconds without a sign.
+      const count = (progress: Progress): void =>
+        curtain.count(wordsForFirstDraws(progress), progress, ONLY_ONCE);
+      // Without it, the page only stops more often. Nobody may be left behind the still picture for that.
+      const isWanted = (): boolean => wanted === this.planet;
+      const onBegin = (): void => curtain.say(FIRST_PICTURE);
+      await view.stage
+        .warmUpBehind({ ...WARMING_MILLISECONDS, isWanted, onBegin }, count)
+        .catch(console.error);
       if (view.stage.isSlowCard) remember(MACHINE, new Set(['slow-card']));
       if (wanted !== this.planet) return;
       view.slide = 0;
@@ -1403,53 +1400,6 @@ export class Visit {
     this.face.showHour();
     this.face.showActions();
     this.redraw();
-  }
-
-  /**
-   * Lets the card draw once with each program behind the still picture. The first picture needs many of them,
-   * and would stop the page for seconds without a sign. Begun before the world is there, it takes what all
-   * worlds share, and with `finish` the rest. `doing` tells what else the page does, for a pause between the two.
-   */
-  private warmUp(
-    curtain: Arrival,
-    wanted: Planet,
-    doing: () => string,
-  ): { readonly counts: boolean; stop: () => void; finish: () => Promise<void> } {
-    let [isWhole, isOver, counts] = [false, false, false];
-    const isWanted = (): boolean => wanted === this.planet && !isOver;
-    const count = (progress: Progress): void => {
-      if (!isWanted()) return;
-      counts = true;
-      curtain.count(wordsForFirstDraws(progress), progress, ONLY_ONCE);
-    };
-    const begin = (): Promise<void> =>
-      this.view.stage
-        .warmUpBehind(
-          {
-            ...{ ...WARMING_MILLISECONDS, isWanted, isWhole: () => isWhole },
-            // What the glass draws meanwhile would be taken for the time that a first draw needs.
-            free: Promise.all([this.patterns, this.rehearsed]),
-            onIdle: () => {
-              counts = false;
-              if (isWanted()) curtain.say(doing());
-            },
-            onBegin: () => curtain.say(FIRST_PICTURE),
-          },
-          count,
-        )
-        // Without it, the page only stops more often. Nobody may be left behind the still picture for that.
-        .catch(console.error);
-    const done = begin();
-    return {
-      get counts() {
-        return counts;
-      },
-      stop: () => (isOver = true),
-      finish: () => {
-        isWhole = true;
-        return done;
-      },
-    };
   }
 
   /** Brings a planet into the picture. `changes` holds what someone changed about it before. */

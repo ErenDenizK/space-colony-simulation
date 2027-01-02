@@ -12,7 +12,6 @@
 
 import { clamp } from '../core/math.ts';
 import { RandomStream } from '../core/random.ts';
-import { figureAt } from './figures.ts';
 import { figureFor, growthOf, isChild, type Appearance } from './appearance.ts';
 import { apartInLine, apartOnTheWay, STRANGERS, type BondOf } from './stance.ts';
 import { placeFor, seatsOf, standsFor } from './arriving.ts';
@@ -1442,8 +1441,7 @@ export class Traffic {
         growTo(figure, hidden || isNew ? Infinity : GROWTH * passed, walked);
         if (hidden) return;
         // A child has a figure of its own, with a large head and short legs.
-        const { variant: byHeight, size } = figureFor(figure.growth, figure.height);
-        const variant = figureAt(byHeight, figure.wanted.ageYears);
+        const { variant, size } = figureFor(figure.growth, figure.height);
         seen.push({
           ...{ structure: null, variant, shade: figure.shade },
           ...{ kind: 'walker', x, y: y ?? this.height(x, z), z, heading, scale: size },
