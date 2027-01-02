@@ -75,6 +75,18 @@ async function lookAround(page: Page): Promise<void> {
   await play.click();
   check('to today', (await dayOf(page)) === today);
 
+  const name = account.locator('.people-again button').first();
+  const who = await name.innerText();
+  await name.focus();
+  await page.keyboard.press('Enter');
+  const card = page.locator('.beside');
+  await card.getByText(who).first().waitFor();
+  check(`a name leads to ${who}, today`, (await dayOf(page)) === today);
+  check('and the account stays beside it', await account.isVisible());
+  await page.waitForTimeout(700);
+  await keep(page, 'person');
+  await page.keyboard.press('Escape');
+
   await page.evaluate(() => window.page.visit.pullTo(1e9));
   check('time cannot go past today', (await dayOf(page)) === today);
   const dark = page.locator('.dock .key:visible:disabled');

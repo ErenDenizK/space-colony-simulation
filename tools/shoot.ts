@@ -25,6 +25,8 @@ interface Job {
   load: Record<string, unknown> & { width?: number; height?: number };
   shots: (Record<string, unknown> & { name: string })[];
   scale?: number;
+  /** What follows the question mark in the address, such as `water=old`. */
+  query?: string;
 }
 
 const [folder, json, kind = 'png'] = process.argv.slice(2);
@@ -82,7 +84,7 @@ for (const job of Array.isArray(jobs) ? jobs : [jobs]) {
     process.exitCode = 1;
     console.log('[page error]', error.message);
   });
-  await page.goto(`http://127.0.0.1:${address.port}/lab.html`);
+  await page.goto(`http://127.0.0.1:${address.port}/lab.html${job.query ? `?${job.query}` : ''}`);
   await page.waitForFunction(() => 'lab' in window);
   const loaded = await page.evaluate(
     (load) => (window as never as { lab: { load(r: unknown): unknown } }).lab.load(load),

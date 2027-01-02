@@ -11,9 +11,12 @@ import {
 } from '../../src/view/eyes/ground-shaders.ts';
 import * as eyes from '../../src/view/eyes/shaders.ts';
 import * as stores from '../../src/view/eyes/stores-shaders.ts';
+import * as blackSky from '../../src/view/shaders/black-sky.ts';
 import * as bodies from '../../src/view/shaders/bodies.ts';
+import * as causes from '../../src/view/shaders/causes.ts';
 import * as cloudShade from '../../src/view/shaders/cloud-shade.ts';
 import * as floor from '../../src/view/shaders/floor.ts';
+import * as footShade from '../../src/view/shaders/foot-shade.ts';
 import * as gather from '../../src/view/shaders/gather.ts';
 import * as land from '../../src/view/shaders/land.ts';
 import * as mirroredSky from '../../src/view/shaders/mirrored-sky.ts';
@@ -44,10 +47,13 @@ const BORROWED: readonly (readonly [string, string])[] = [
 /** The texts of all programs, by the name under which their file exports them. */
 export const PROGRAMS: ReadonlyMap<string, string> = new Map([
   ...[
+    blackSky,
     bodies,
+    causes,
     cloudShade,
     eyes,
     floor,
+    footShade,
     gather,
     land,
     mirroredSky,
@@ -149,6 +155,8 @@ export function variantsOf(source: string): Defines[] {
  * is the program of the same name, or else the whole screen.
  */
 const CORNERS: Readonly<Record<string, readonly string[]>> = {
+  BLACK_SKY_FRAGMENT: ['GALAXY_VERTEX'],
+  BLACK_STAR_FRAGMENT: ['STAR_VERTEX'],
   DEPTH_FRAGMENT: ['TERRAIN_DEPTH_VERTEX', 'OBJECT_DEPTH_VERTEX'],
   GROUND_EYE_FRAGMENT: ['TERRAIN_VERTEX'],
   LAND_FRAGMENT: ['TERRAIN_VERTEX'],

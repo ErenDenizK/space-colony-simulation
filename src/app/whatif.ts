@@ -143,6 +143,8 @@ export class Answer {
   private readonly trials: Trial[] = [];
   private readonly shown: Trial;
   private readonly lastDay: number;
+  /** Whether some of the lives will never come. */
+  private hasFailed = false;
 
   constructor(was: Future, now: Future, question: Question, years: number, leave: () => void) {
     this.question = question;
@@ -187,23 +189,31 @@ export class Answer {
     this.write();
   }
 
+  /** Says that some lives will never come. What is known already stays. */
+  fail(): void {
+    this.words.textContent =
+      'The other lucks could not be lived through. Check the connection and ask again.';
+    this.hasFailed = true;
+  }
+
   private write(): void {
     const { trials, question } = this;
     const year = yearAsked(question);
     const done = trials.length >= LUCKS;
     const dots = `A dot is a colony, at the year of its end.${done ? ' The bright ones hold on.' : ''}`;
-    this.words.replaceChildren(
-      done
-        ? `Twenty other lucks from year ${year} on${this.onlyLuck ? '' : ', each lived twice'}. ${dots}`
-        : `Living through twenty other lucks from year ${year} on.`,
-      done ? '' : make('span', { class: 'meaning', text: ` ${dots}` }),
-      done
-        ? ''
-        : make('span', {
-            class: 'progress',
-            text: ` ${trials.length} ${trials.length === 1 ? 'is' : 'are'} done.`,
-          }),
-    );
+    if (!this.hasFailed)
+      this.words.replaceChildren(
+        done
+          ? `Twenty other lucks from year ${year} on${this.onlyLuck ? '' : ', each lived twice'}. ${dots}`
+          : `Living through twenty other lucks from year ${year} on.`,
+        done ? '' : make('span', { class: 'meaning', text: ` ${dots}` }),
+        done
+          ? ''
+          : make('span', {
+              class: 'progress',
+              text: ` ${trials.length} ${trials.length === 1 ? 'is' : 'are'} done.`,
+            }),
+      );
     this.rows.at(-1)!.show(
       trials.map((trial) => (this.onlyLuck ? trial.was : trial.now)),
       question.day,

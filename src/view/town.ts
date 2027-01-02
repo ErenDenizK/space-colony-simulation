@@ -32,6 +32,7 @@ import {
   Scene,
   Vector3,
   Vector4,
+  type Texture,
   WebGLRenderTarget,
   type IUniform,
   type RawShaderMaterial,
@@ -60,6 +61,7 @@ import type { WornPath } from './paths.ts';
 import { ownerOrSpot } from './names.ts';
 import { Streets } from './streets.ts';
 import { PLAIN_SHADE } from './suits.ts';
+import { FootShade, type Feet } from './foot-shade.ts';
 import type { Way } from './ways.ts';
 import type { NearStone, NearStones } from './near-stones.ts';
 import type { InUse } from './prints.ts';
@@ -69,13 +71,17 @@ import { SHADOW_HALVES, ShadowAreas, starCamera } from './shadow-areas.ts';
 import type { Bank, Obstacle, Settling, Treading } from './settling.ts';
 import { SEA_LAMPS } from './shaders/sea.ts';
 import type { Lay } from './shore.ts';
-import { looseRow } from './shaders/standing.ts';
 import { stonesAtShore, type ShoreStone } from './shore-stones.ts';
+import { standingIn, StandingMap } from './sea-standing.ts';
 import type { EyePose } from './stage.ts';
 import { Turns } from './turns.ts';
 import type { Ring } from './warmth.ts';
+import { WATER_ANSWERS } from './wet-switch.ts';
 import type { Work } from './work.ts';
 import type { WorldData } from './world.ts';
+
+/** What the traffic brings along although it hardly ever moves. See `Town.moor`. */
+const MOORED: ReadonlySet<ObjectKind> = new Set<ObjectKind>(['ship-hull', 'boulder']);
 
 /** How far the lamp that throws shadows is followed, in meters. */
 const LAMP_REACH = 80;
@@ -85,11 +91,6 @@ const SHARP_LAMP_BELOW = 45;
 const LAMP_STEP = 0.04;
 /** So many of the star's maps are fine enough for walkers, rotors, and doors. */
 const KEPT_MAPS = 2;
-/**
- * The eye goes this far before stones get new shadows, in meters, where nothing else asks for them. Within it,
- * no stone that grows changes by more than a pixel, see `standing.ts`.
- */
-const SHADES_FOLLOW = 0.5;
 /** Number of the maps of the lamp among all maps of shadows. They come after those of the star. */
 const LAMP = SHADOW_HALVES.length;
 /** How often each map gets its turn while all are out of date. */
@@ -269,6 +270,7 @@ export interface StageTools {
   materials: {
     pools: RawShaderMaterial;
     sparks: RawShaderMaterial;
+    footShade: RawShaderMaterial;
     terrain: RawShaderMaterial;
     /** The same for a world with a sea. */
     shore: RawShaderMaterial;
@@ -315,14 +317,14 @@ export class Town {
   private readonly copies: Copies;
   /** People and vehicles outside. They change places in every frame. */
   private readonly traffic: Copies;
+  /** Shade on the ground below those who are outside, in a new look of `figures.ts`. */
+  private readonly footShade: FootShade;
   /** Stones around the eye. Others take their place every few steps. */
   private readonly strewn: Copies;
   /** The rafts that carry it, at sea. */
   flotilla: Flotilla | null = null;
   private stones: readonly NearStone[] = [];
   private stonesStale = false;
-  /** Where the eye was when the maps of shadows last got what moves. */
-  private readonly shadedFrom = new Vector3();
   private placements: readonly Placement[] = [];
   private grown: number[] = [];
   private worn: number[] = [];
@@ -397,6 +399,10 @@ export class Town {
   private stonesInSurf: ShoreStone[] = [];
   /** The placements that `stonesInSurf` was made from. */
   private shoreStonesOf: readonly Placement[] | null = null;
+  private readonly standingMap = new StandingMap();
+  private moored: readonly Placement[] = [];
+  /** How much of each placement stood when that map was last looked at. */
+  private standingOf: readonly number[] | null = null;
   private readonly own;
 
   constructor(tools: StageTools) {
@@ -409,6 +415,8 @@ export class Town {
       this.depths.add(copies.depths);
       this.lines.add(copies.lines);
     }
+    this.footShade = new FootShade(tools.materials.footShade);
+    this.solids.add(this.footShade.mesh);
     this.settled = new GroundMap(tools.renderer, tools.shared, tools.settledSize);
     this.settled.canDraw = tools.canDraw;
     this.poolTarget = new WebGLRenderTarget(1024, 1024, {
@@ -684,6 +692,31 @@ export class Town {
     return this.stonesInSurf;
   }
 
+  /** Notes what comes with the traffic but lies in one place: the old ship, and stones on the heap. */
+  private moor(moving: readonly Placement[]): void {
+    const moored = moving.filter(({ kind }) => MOORED.has(kind));
+    const isSame =
+      moored.length === this.moored.length &&
+      moored.every(({ x, z, scale, variant }, i) => {
+        const was = this.moored[i]!;
+        const away = Math.hypot(x - was.x, z - was.z) + Math.abs(scale - was.scale);
+        return away < 0.5 && variant === was.variant;
+      });
+    if (isSame) return;
+    this.moored = moored;
+    this.standingOf = null;
+  }
+
+  /** The map of what stands in the water around the town, or null if nothing does. */
+  standing(world: WorldData): Texture | null {
+    if (this.standingOf !== this.grown) {
+      this.standingOf = this.grown;
+      const all = [...this.placements, ...this.moored];
+      this.standingMap.set(standingIn(all, this.grown, world));
+    }
+    return this.standingMap.texture;
+  }
+
   /**
    * Places the objects. Rows of `growth`, `wear`, `marks`, and `apron` match `placements`. The last
    * one is that of `Shown` in `sites.ts`. The ways on the ground change with the next `tread`.
@@ -886,8 +919,12 @@ export class Town {
     this.tools.renderer.render(this.tools.shadows, camera);
   }
 
-  /** Places what moves outside. Cheap enough for every frame, except for the shadows. */
-  setTraffic(placements: readonly Placement[], shadows = true): void {
+  /**
+   * Places what moves outside. Cheap enough for every frame, except for the shadows. `feet` is where
+   * people take light from the ground.
+   */
+  setTraffic(placements: readonly Placement[], shadows = true, feet: Feet | null = null): void {
+    this.footShade.lay(feet?.people ?? [], feet?.soles ?? []);
     const turn = new Quaternion();
     const copies = placements.map((p): Copy => ({
       model: objectModel(p.kind, p.variant),
@@ -902,6 +939,7 @@ export class Town {
       motion: p.motion,
     }));
     this.traffic.set(copies);
+    if (WATER_ANSWERS) this.moor(placements);
     if (shadows) this.hasStepped = true;
   }
 
@@ -920,38 +958,17 @@ export class Town {
     this.floor.setStones([...stones, ...this.placements.filter(({ kind }) => kind === 'boulder')]);
   }
 
-  /** Whether stones near the eye rise with the ground and grow with the distance. See `standing.ts`. */
-  get hasStandingStones(): boolean {
-    return (this.tools.shared.uStanding!.value as number) > 0;
-  }
-
-  /** The copies of the stones of the last call, as long as they have the same row. */
-  private stoneCopies = new WeakMap<NearStone, Copy>();
-  private stoneRow = -1;
-
-  /** Hands the stones to the graphics card. Most lay there before the last step, and keep their copies. */
   private arrangeStones(): void {
     this.stonesStale = false;
-    const { length } = this.placements;
-    const { hasStandingStones } = this;
-    const row = hasStandingStones ? looseRow(length) : length;
-    if (row !== this.stoneRow) this.stoneCopies = new WeakMap();
-    this.stoneRow = row;
     const turn = new Quaternion();
-    this.strewn.renew(
-      this.stones.map((p) => {
-        const known = this.stoneCopies.get(p);
-        if (known) return known;
-        const copy: Copy = {
-          model: objectModel(p.kind, p.variant),
-          matrix: placed(p, turn, p.flat),
-          state: [hasStandingStones ? looseRow(length, p.reach) : length, 0, p.chance, 1],
-          scale: p.scale,
-          motion: undefined,
-        };
-        this.stoneCopies.set(p, copy);
-        return copy;
-      }),
+    this.strewn.set(
+      this.stones.map((p) => ({
+        model: objectModel(p.kind, p.variant),
+        matrix: placed(p, turn, p.flat),
+        state: [this.placements.length, 0, p.chance, 1],
+        scale: p.scale,
+        motion: undefined,
+      })),
     );
     this.hasStepped = true;
   }
@@ -1441,7 +1458,7 @@ export class Town {
       reach = Math.max(reach, Math.abs(p.x) + 40, Math.abs(p.z) + 40);
     }
     reach = Math.min(reach, 900);
-    this.own.uPoolArea.set(0, 0, reach, 0);
+    this.own.uPoolArea.set(0, 0, reach, this.own.uPoolArea.w);
     this.poolMesh?.geometry.dispose();
     this.poolMesh?.removeFromParent();
     const geometry = new InstancedBufferGeometry();
@@ -1478,6 +1495,11 @@ export class Town {
     this.tools.renderer.clear(true, false, false);
     this.tools.renderer.render(this.poolScene, FLAT);
     this.poolsDrawn = true;
+  }
+
+  /** How far the light of lamps on the ground comes from their side, from 0 to 1. See `lampSide` in `air.ts`. */
+  set lampsLean(share: number) {
+    this.own.uPoolArea.w = share;
   }
 
   /** Whether the finest map of the star reaches toward the eye. Without it, it lies as it did before. */
@@ -1534,10 +1556,6 @@ export class Town {
     // One look at what moves serves all maps, so it counts as anew only if all are.
     const isAllAnew =
       (anew.length === all.length || !hasStar || this.star.y <= 0) && (isLampNow || !isLit);
-    // Stones grow with the distance of the eye, and their shadows with them.
-    if (this.hasStandingStones && this.stones.length > 0)
-      this.hasStepped ||= position.distanceTo(this.shadedFrom) > SHADES_FOLLOW;
-    if (this.hasStepped) this.shadedFrom.copy(position);
     const changes = this.hasStepped || isAllAnew ? this.copies.sortOut(isAllAnew) : null;
     this.hasStepped = false;
     const renewalOf = (map: number, isNow: boolean): Renewal | null =>

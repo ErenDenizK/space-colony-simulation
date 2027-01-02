@@ -223,9 +223,10 @@ export class SiteRoom {
 
   /**
    * Everything that a scaffold around some rows has to know. All of them stand on the same spot, and
-   * people go on living in the house that something is added to.
+   * people go on living in the house that something is added to. `next` are those that stand beside
+   * them behind the same cloth, turned the same way.
    */
-  around(rows: readonly number[]): Lot {
+  around(rows: readonly number[], next: readonly number[] = []): Lot {
     const { placements, fleet } = this.plan;
     const at = placements[rows[0]!]!;
     const [sin, cos] = [Math.sin(at.heading), Math.cos(at.heading)];
@@ -234,13 +235,21 @@ export class SiteRoom {
     const added = placements.flatMap(({ on }, row) =>
       on !== undefined && rows.slice(0, -1).includes(on) ? [row] : [],
     );
-    const own = new Set([...rows, ...homes, ...added]);
+    const own = new Set([...rows, ...homes, ...added, ...next]);
     const reachOf = ({ kind, variant, scale }: Placement): number => {
       const { width, depth } = objectModel(kind, variant);
       return (Math.hypot(width, depth) / 2) * scale;
     };
     /** Nothing farther away than this from the middle of the site matters for it. */
-    const reach = Math.max(...[...own].map((row) => reachOf(placements[row]!))) + FARTHEST + 1;
+    const reach =
+      Math.max(
+        ...[...own].map((row) => {
+          const p = placements[row]!;
+          return reachOf(p) + Math.hypot(p.x - at.x, p.z - at.z);
+        }),
+      ) +
+      FARTHEST +
+      1;
     const isClose = (x: number, z: number, away: number): boolean =>
       Math.hypot(x - at.x, z - at.z) < away;
     /** A place in the space of the site. */
@@ -278,8 +287,9 @@ export class SiteRoom {
     });
     // People may build on two plots at a time. Then each of them has only its half of the room.
     const plot = this.plots.get(rows[0]!)!;
+    const ours = new Set([...own].map((row) => this.plots.get(row)));
     for (const other of new Set(this.plots.values())) {
-      if (other === plot) continue;
+      if (ours.has(other)) continue;
       const half = Math.hypot(
         ...([0, 1] as const).map((i) => Math.max(-other.low[i], other.high[i])),
       );
@@ -300,9 +310,10 @@ export class SiteRoom {
     }
     const isOnDeck = this.deckUnder(at);
     const blocks = [...own].map((row): Block => {
-      const { kind, variant, scale } = placements[row]!;
+      const { kind, variant, scale, x, z } = placements[row]!;
       const model = objectModel(kind, variant);
       return {
+        ...(next.includes(row) && { at: inSite(x, z) }),
         ...{ bulk: bulkOf(model), scale },
         half: [model.width / 2, model.depth / 2],
         isWreck: added.includes(row),

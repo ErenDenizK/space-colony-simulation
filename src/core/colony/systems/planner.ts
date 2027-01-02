@@ -7,6 +7,7 @@
  */
 
 import { clamp, lerp } from '../../math.ts';
+import type { PlanetFacts } from '../../planet/physics.ts';
 import { mainLoss } from '../burden.ts';
 import { berthsFor, isAfloat, raftsWanted } from '../afloat.ts';
 import {
@@ -49,6 +50,7 @@ import {
   OXYGEN_PLANT_OUTPUT,
   STRUCTURE_KINDS,
   STRUCTURE_TYPES,
+  WATER_PER_OXYGEN,
   WATER_PLANT_OUTPUT,
 } from '../content.ts';
 import {
@@ -82,7 +84,8 @@ import { answeredBy } from './interventions.ts';
 import { dailyNeeds, foodTargetDays } from './life-support.ts';
 import { stormsMatter } from './environment.ts';
 import { envelopesNeeded } from './lift.ts';
-import { generatorOutput, measurePowerDemand } from './power.ts';
+import { generatorOutput, measurePowerDemand, nightly } from './power.ts';
+import { reactorLoads, yearsAt } from '../fuel.ts';
 
 export interface Need {
   kind: StructureKind;
@@ -101,6 +104,15 @@ function countOwned(context: ColonyContext, kind: StructureKind): number {
   );
 }
 
+/** Days without much light that the stores of a town bridge (invented, after its food and water). */
+const LONG_DARK_DAYS = 120;
+
+/** How long the dark part of a year lasts: the polar night, or else a quarter of the year. */
+function darkDays({ site, yearDays }: PlanetFacts): number {
+  const { polarNight } = site.seasons;
+  return (yearDays ?? 0) * (polarNight ? polarNight.to - polarNight.from : 0.25);
+}
+
 /**
  * Output that the council counts on. A careful one plans for the darkest day of
  * the year, a careless one for the mean.
@@ -112,7 +124,9 @@ function plannedOutput(context: ColonyContext, kind: StructureKind): number {
   const { winterLight } = facts.site.seasons;
   // Even the careless see a winter coming in which nothing would run at all.
   const care = Math.max(0.35 + 0.6 * state.society.caution, 0.95 - winterLight);
-  return output * lerp(1, winterLight, care);
+  // Stores and tanks carry a town through some dark days, and nobody plans the year for them.
+  const lasts = clamp(darkDays(facts) / LONG_DARK_DAYS, 0, 1);
+  return output * lerp(1, winterLight, care * lasts);
 }
 
 /** Labor, parts, and years of service for one kilowatt. Lower is better. */
@@ -235,7 +249,7 @@ export function assessNeeds(context: ColonyContext): Need[] {
     `The colony breathes and leaks ${Math.round(daily.oxygen)} kg of oxygen a day.`,
     shortageCause(state, 'oxygen'),
   );
-  const waterUse = daily.water + daily.oxygen * 1.125;
+  const waterUse = daily.water + daily.oxygen * WATER_PER_OXYGEN;
   add(
     'water-plant',
     Math.ceil((waterUse * growth * margin * state.site.waterEffort) / (WATER_PLANT_OUTPUT * 0.75)) +
@@ -456,13 +470,19 @@ function addNitrogenNeeds(context: ColonyContext, add: AddNeed): void {
   );
 }
 
+/** A reactor with fuel for less than this is as good as empty to whoever plans (invented). */
+const ENDING_YEARS = 1.7;
+
 function addPowerNeeds(context: ColonyContext, margin: number, growth: number, add: AddNeed): void {
   const { state, facts } = context;
   const demand = measurePowerDemand(context);
-  const planned = state.projects.reduce(
-    (sum, project) => sum + STRUCTURE_TYPES[project.kind].power,
-    0,
-  );
+  let planned = 0;
+  let plannedAtNight = 0;
+  for (const { kind } of state.projects) {
+    const { power, powerGroup } = STRUCTURE_TYPES[kind];
+    planned += power;
+    if (powerGroup !== 'industry') plannedAtNight += power;
+  }
   const wanted =
     (demand.lifeSupport + demand.farming + demand.industry + planned) * growth * margin;
   let owned = 0;
@@ -471,7 +491,10 @@ function addPowerNeeds(context: ColonyContext, margin: number, growth: number, a
     let count = countOwned(context, kind);
     if (kind === 'reactor') {
       // Reactors near the end of their fuel no longer count.
-      count = standing(state, 'reactor').filter((reactor) => reactor.condition > 0.14).length;
+      const loads = reactorLoads(context);
+      count = standing(state, 'reactor').filter(
+        (reactor) => yearsAt(reactor, loads.get(reactor) ?? 1) > ENDING_YEARS,
+      ).length;
       count += state.projects.filter((project) => project.kind === 'reactor').length;
     }
     const output = count * plannedOutput(context, kind) * 0.84;
@@ -495,7 +518,8 @@ function addPowerNeeds(context: ColonyContext, margin: number, growth: number, a
   addBackup(context, add);
   if (solar > 0 && facts.site.nightHours > 0) {
     const steady = owned - solar;
-    const night = Math.max(0, wanted / margin - steady) * facts.site.nightHours;
+    const atNight = (nightly(demand) + plannedAtNight) * growth;
+    const night = Math.max(0, atNight - steady) * facts.site.nightHours;
     add(
       'battery-bank',
       Math.ceil((night * (0.75 + 0.35 * state.society.caution)) / (BATTERY_KILOWATT_HOURS * 0.85)),

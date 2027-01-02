@@ -4,7 +4,12 @@
  */
 
 import { clamp, lerp, log, smoothstep } from '../../core/math.ts';
-import { frostPressureBar, groundKelvinAt, type PlanetFacts } from '../../core/planet/physics.ts';
+import {
+  frostCoverAt,
+  frostPressureBar,
+  groundKelvinAt,
+  type PlanetFacts,
+} from '../../core/planet/physics.ts';
 import type { PlanetParameters } from '../../core/planet/parameters.ts';
 import type { Look } from '../look.ts';
 
@@ -92,7 +97,7 @@ export function frostAt(
     smoothstep(0.0003, 0.004, bar);
   const trap =
     smoothstep(0.915, 0.845, kelvin / facts.surfaceKelvin) * smoothstep(262, 230, kelvin);
-  let air = smoothstep(0.0002, 0.05, facts.frostBar);
+  let air = frostCoverAt(facts, kelvin);
   for (const gas of ['co2', 'n2', 'ch4'] as const) {
     const partial = facts.air[gas] * bar;
     const settles = smoothstep(0.75, 1.5, partial / frostPressureBar(gas, kelvin));

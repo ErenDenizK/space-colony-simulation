@@ -140,13 +140,6 @@
   --year: 206px;
 }
 
-/* A phone held upright has no room for so many worlds in a row. */
-@media (width < 760px) {
-  .fingers {
-    --pitch: 28px;
-  }
-}
-
 /* A long press belongs to the page, and marks no words. */
 .edges body {
   user-select: none;

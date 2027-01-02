@@ -167,6 +167,7 @@ export class CardPage {
       visit.running,
       isWith,
       play.isSitting,
+      this.atWindow(thing),
       isUnseen,
       before,
     ]);
@@ -180,7 +181,7 @@ export class CardPage {
       this.write(card);
       this.writeBack(before);
       this.writePast(card, thing, done?.question.intervention.day ?? null);
-      say(this.text, done?.text ?? card.text);
+      say(this.text, done?.text ?? (card.text || this.atWindow(thing)));
       show(this.text, this.text.textContent !== '');
       this.writeNear(card.near);
       this.deeds.replaceChildren(...this.keys(isWith, isUnseen));
@@ -200,6 +201,15 @@ export class CardPage {
       from: touched?.from,
       to: to && (() => this.near.querySelector(`[data-thing="${idOf(to)}"]`)),
     });
+  }
+
+  /** What the film of a window says of whoever lives there, as long as the eye looks into it. */
+  private atWindow(thing: Thing | null): string {
+    const { visit } = this;
+    if (thing?.kind !== 'person' || !visit.isDown) return '';
+    if (visit.view.residents[0]?.resident !== thing.person) return '';
+    const text = visit.resident?.text;
+    return typeof text === 'string' ? text : '';
   }
 
   private writeBack(before: Thing | null): void {
@@ -344,7 +354,15 @@ export class CardPage {
 }
 
 /** Tells the names in a card apart. */
-const idOf = (thing: Thing): string =>
-  thing.kind === 'sky'
-    ? 'sky'
-    : `${thing.kind} ${thing.kind === 'structure' ? thing.structure : thing.person}`;
+const idOf = (thing: Thing): string => {
+  switch (thing.kind) {
+    case 'sky':
+      return 'sky';
+    case 'remain':
+      return `${thing.of} ${thing.event}`;
+    case 'structure':
+      return `structure ${thing.structure}`;
+    default:
+      return `${thing.kind} ${thing.person}`;
+  }
+};

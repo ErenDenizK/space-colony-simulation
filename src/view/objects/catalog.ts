@@ -1,6 +1,7 @@
 /** Which object stands for what. Swap an entry to replace a stand-in; nothing else changes. */
 
 import type { StructureKind } from '../../core/colony/types.ts';
+import { figureIds, isNewLook } from '../figures.ts';
 import { spoilHeap } from '../lookout.ts';
 import {
   breakwater,
@@ -35,6 +36,10 @@ import {
   ROLL_STEPS,
   BUNDLE_VARIANTS,
   bundle,
+  CRATE_FOLDS,
+  CRATE_LOOKS,
+  pallet,
+  smallCrate,
   dolly,
   rammer,
 } from './haulage.ts';
@@ -47,6 +52,7 @@ import { RESIDENTS } from './people.ts';
 import { LOAD_VARIANTS, loosePiece, panelStack, stakedPlots, stakes } from './plots.ts';
 import { pulpit } from './pulpit.ts';
 import { beside, BESIDE_VARIANTS } from './beside.ts';
+import { REMAINS_VARIANTS, remains } from './remains.ts';
 import { boulder, BOULDER_VARIANTS } from './rocks.ts';
 import * as ropes from './ropes.ts';
 import { modelOf, type StandIn } from './stand-in.ts';
@@ -77,6 +83,7 @@ export type SceneryKind =
   | 'pennant'
   | 'grown'
   | 'beside'
+  | 'remains'
   | 'stores-rack'
   | 'raft-link'
   | 'watch-spar'
@@ -108,6 +115,9 @@ export type SceneryKind =
   | 'rammer'
   | 'dolly'
   | 'bundle'
+  // What comes out of the hold of a ship by hand. See `src/view/unloading.ts`.
+  | 'small-crate'
+  | 'pallet'
   | 'fork-part';
 export type ObjectKind = StructureKind | SceneryKind;
 
@@ -137,6 +147,17 @@ const suited = (...ids: string[]): CatalogEntry => ({
   variants: ids.length,
   create: (variant): SuitedModel => ({ ...designedModel(ids[variant]!), suited: true }),
 });
+/** The same for those who walk, in the look that `figures.ts` has chosen. */
+const walkers: CatalogEntry = {
+  get variants() {
+    return figureIds().length;
+  },
+  create: (variant): SuitedModel => ({
+    ...designedModel(figureIds()[variant]!),
+    suited: true,
+    colored: isNewLook(),
+  }),
+};
 /** Pieces of the first ship with cabins. */
 const cabins = (ids: readonly string[]): CatalogEntry => ({
   variants: ids.length,
@@ -166,6 +187,8 @@ export const CATALOG: Record<ObjectKind, CatalogEntry> = {
   grown: designed(...GROWN_IDS),
   // What stands outside a home whose shell cannot grow. `src/view/beside.ts` chooses.
   beside: { variants: BESIDE_VARIANTS, create: beside },
+  // What people did about a blow and have left. `src/view/remains.ts` chooses.
+  remains: { variants: REMAINS_VARIANTS, create: remains },
   greenhouse: designed('greenhouse-0', 'greenhouse-1'),
   // One row in seven is half rolled up.
   'solar-field': designed(LONG, SHORT, LONG, REEFED, LONG, SHORT, LONG),
@@ -206,8 +229,8 @@ export const CATALOG: Record<ObjectKind, CatalogEntry> = {
     variants: RESIDENTS.length,
     create: (variant) => ({ ...designedModel(`resident-${variant}`), hosted: true }),
   },
-  // Grown, about five, and about ten years old, as in `STATURES`.
-  walker: suited('walker', 'walker-five', 'walker-ten'),
+  // Grown, about five, and about ten years old, as in `STATURES`, and the old in a new look.
+  walker: walkers,
   rover: designed('rover'),
   boulder: { variants: BOULDER_VARIANTS, create: boulder },
   'spoil-heap': plain(spoilHeap),
@@ -255,6 +278,8 @@ export const CATALOG: Record<ObjectKind, CatalogEntry> = {
   rammer: { variants: 1, create: rammer },
   dolly: { variants: 1, create: dolly },
   bundle: { variants: BUNDLE_VARIANTS, create: bundle },
+  'small-crate': { variants: CRATE_LOOKS * CRATE_FOLDS, create: smallCrate },
+  pallet: { variants: 1, create: pallet },
   'fork-part': { variants: FORK_PARTS, create: forkPart },
   'loose-piece': { variants: LOAD_VARIANTS, create: loosePiece },
   // Its version is what lies there, and how many pieces of it. See `loadVariant`.
