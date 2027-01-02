@@ -24,7 +24,7 @@ The measure for the picture: "Her açıdan, her uzaklıktan, her mesafeden her �
 | Lead | `claude/clever-gates-t2r33z` | Everything but the files below | Works through [the roadmap](../plan.md#now) from the top |
 | Mac | `claude/mac-2-<row>` | `tools/film.ts`, `docs/look/film/`, and light, clouds, air, and exposure in `src/view`. | [Work for the Mac](#work-for-the-mac) |
 
-The sessions of the night to 2 January have ended, and so has the work of the Mac until a new letter comes. Their decisions have the numbers 0092 to 0109. All but `claude/night-objects` is merged.
+The sessions of the night to 2 January have ended, and so has the work of the Mac until a new letter comes. Their decisions have the numbers 0092 to 0109. All but `claude/night-objects` is merged. Their branches, and `claude/mac-2-clouds`, `-orbit`, and `-rooms`, can be deleted: a cloud session is not allowed to (403), so this waits for the Mac.
 
 The objects, interface, and eyes sessions have ended. All of their work is merged: `claude/youthful-sagan-fspb3n` up to `6e3d56d`, `claude/interface` up to `a1d2a9a`, and `claude/eyes` up to `0708f8a`. What was left on branches that nobody could merge is listed in [kept work](kept-work.md).
 
