@@ -10,10 +10,10 @@ const SAWN = new Color(0.66, 0.77, 0.86);
 /** Low enough that the beds stay in sight, and as deep as the bags are on soil. */
 const BLOCK = { height: 0.36, depth: 0.42 } as const;
 const JOINT_METERS = 0.018;
-/** Each strap runs down to its ice screw through a gap between two blocks. */
+/** One looks through to the curb below each strap. */
 const GAP_METERS = 0.13;
 
-/** Nobody carries soil to an ice field, so one course of sawn blocks holds the foot of the film. */
+/** Nobody carries soil to an ice field, so one course of sawn blocks leans on the curb and keeps the draft out. */
 export function addBlocks(
   parts: PartBin,
   hull: Hull,
@@ -22,7 +22,11 @@ export function addBlocks(
 ): void {
   // The row follows the foot of the skin, which draws in toward the crate.
   const place = (a: number): Vector3 =>
-    new Vector3(hull.crateBack - a, 0, hull.base(a, 0, 1).point.z + 0.31);
+    new Vector3(
+      hull.crateBack - a,
+      0,
+      hull.base(a, 0, 1).point.z + lerp(0.31, 0.58, smoothstep(0.3, 0.8, a)),
+    );
   const addBlock = (from: Vector3, to: Vector3): void => {
     const length = from.distanceTo(to) - JOINT_METERS;
     const height = BLOCK.height + 0.03 * random();

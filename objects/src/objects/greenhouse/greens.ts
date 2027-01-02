@@ -7,14 +7,14 @@ import type { Foliage, Outline } from './foliage';
  * leaf green, and blue-green. They are stronger than in a garden, because film and dust pale them.
  */
 export const GREEN = {
-  lettuce: new Color(0x9ccb3e),
+  lettuce: new Color(0x86a84a),
   chard: new Color(0x3f8a34),
   leek: new Color(0x5fa277),
   kale: new Color(0x567f58),
   tomato: new Color(0x4a9038),
-  bean: new Color(0x77ba3c),
-  maize: new Color(0x98c43f),
-  clover: new Color(0x4d9238),
+  bean: new Color(0x6c9f46),
+  maize: new Color(0x8bab4b),
+  clover: new Color(0x4b6f3c),
 } as const;
 export const PALE = new Color(0xd5dca0);
 /** Red salad, which stays red in orange light because it is almost violet. */

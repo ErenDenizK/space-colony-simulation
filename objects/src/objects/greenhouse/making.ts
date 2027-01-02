@@ -128,7 +128,7 @@ export function addTools(site: Site, hull: Hull, hasSoil: boolean): void {
 /**
  * The shares are hours of hands. The frame stands within a quarter of the time. Then each strap goes
  * over the ridge, the film is pulled out along them, and most of the work is soil: beds are filled,
- * bags are laid on the hem, and the plants take their time.
+ * and the plants take their time.
  */
 export function greenhouseMaking(
   hull: Hull,
@@ -205,7 +205,7 @@ function pullStraps(hull: Hull): Step[] {
     const x = hull.crateBack - a;
     const start = from + each * i;
     const near = { x: [x - 0.4, x + 0.4] } as const;
-    const anchors = { stage: 'straps', mesh: SOLID, middle: { ...near, y: [-1, 0.2] } } as const;
+    const anchors = { stage: 'straps', mesh: SOLID, middle: { ...near, y: [-1, 0.5] } } as const;
     return [
       grows(anchors, [start, start + 0.02], { maybe: true }),
       // The collar at the crate stands where a strap would.
@@ -271,6 +271,7 @@ function fillBeds(): Step[] {
       overlap: 0.3,
       maybe: true,
     }),
+    grows({ stage: 'workplace', mesh: SOLID }, [0.9, 0.97], { inTurn: [1, 0, 0] }),
     grows({ stage: 'blanket', mesh: SOLID }, [0.88, 0.96], {
       from: [0, SPINE_METERS - 0.25, RIDGE_Z],
       line: [1, 0, 0],

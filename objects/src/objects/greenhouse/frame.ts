@@ -1,4 +1,4 @@
-import { Vector3 } from 'three';
+import { type Color, Vector3 } from 'three';
 import type { Footing } from '../../contract';
 import { blend, PALETTE, shade } from '../../kit/palette';
 import {
@@ -42,6 +42,13 @@ const HOOP: [number, number][] = [
   [-0.085, -0.07],
   [0.085, -0.05],
 ];
+/**
+ * A cast curb in front carries the film and the ends of all straps. Its face stands before the
+ * swell of the film, and its foot reaches below the lowest dip of the ground.
+ */
+export const CURB = { top: 0.37, from: 2.05, to: 2.36 } as const;
+/** How far what stands in soil goes down. The ground of a town dips this much below an object. */
+export const buriedMeters = (footing: Footing): number => (footing === 'deck' ? 0 : 0.8);
 const STRAP_LIFT_METERS = 0.012;
 /** Dark enough to be a line across pale quilt, and still webbing. */
 const STRAP = blend(PALETTE.webbing, PALETTE.shellDark, 0.45);
@@ -102,9 +109,17 @@ function addHoop(parts: PartBin, hull: Hull, footing: Footing): void {
     chest([0.17, 0.3, 0.26], [x, SPINE_METERS - 0.14, RIDGE_Z], 0.035),
     PALETTE.fitting,
   );
-  const foot = hull.base(a, 0, 1).point;
-  parts.add('hard', beam([0.42, 0.05, 0.42], [x, 0.012, foot.z + 0.02]), PALETTE.fitting);
-  parts.add('hard', chest([0.24, 0.17, 0.27], [x, 0.1, foot.z + 0.02], 0.04), PALETTE.fitting);
+  // In front it stands on the last block of the curb, a little taller than the others.
+  const buried = buriedMeters(footing);
+  const top = CURB.top + 0.02;
+  const deep = CURB.to - CURB.from + 0.16;
+  const foot = CURB.to + 0.02 - deep / 2;
+  parts.add(
+    'hard',
+    chest([0.44, top + buried, deep], [x, (top - buried) / 2, foot], 0.035),
+    curbColor(footing),
+  );
+  parts.add('hard', chest([0.24, 0.17, 0.27], [x, top + 0.05, foot - 0.02], 0.04), PALETTE.fitting);
   // Behind, the wind has raised the ground, and the foot stands on a plate of its own up there.
   const bank = footing === 'deck' ? undefined : bankOf(hull);
   const z = hull.base(a, 0.3 / hull.arcMeters(-1), -1).point.z - 0.02;
@@ -112,7 +127,12 @@ function addHoop(parts: PartBin, hull: Hull, footing: Footing): void {
   const ground = bank
     ? Math.min(...[-0.24, 0.24].flatMap((dx) => [-0.25, 0.1].map((dz) => bank(x + dx, z + dz))))
     : 0;
-  parts.add('hard', beam([0.44, 0.05, 0.4], [x, ground + 0.008, z - 0.03]), PALETTE.fitting);
+  const plate = ground + 0.033;
+  parts.add(
+    'hard',
+    beam([0.44, plate + buried, 0.4], [x, (plate - buried) / 2, z - 0.03]),
+    PALETTE.fitting,
+  );
   parts.add('hard', chest([0.25, 0.2, 0.24], [x, ground + 0.1, z], 0.04), PALETTE.fitting);
   for (const dx of [-0.16, 0.16])
     parts.add(
@@ -219,32 +239,47 @@ function addStay(parts: PartBin, hull: Hull, footing: Footing): void {
     across: new Vector3(0, 0, 1),
     detail: 0.3,
   });
+  const buried = buriedMeters(footing);
+  if (buried > 0)
+    parts.add(
+      'hard',
+      beam([0.2, buried, 0.2], [at.x, -buried / 2 - 0.02, at.z]),
+      curbColor(footing),
+    );
   stay(parts, from, ring, { radiusMeters: 0.018, screwMeters: 1.15, detail: 0.5 });
 }
 
-/** One pipe along the bags holds the ends of all front straps, so that few anchors are enough. */
-const PIPE = { y: 0.115, z: 2.84, radius: 0.03 } as const;
+const curbColor = (footing: Footing): Color =>
+  footing === 'deck' ? PALETTE.shellDark : blend(PALETTE.ballast, PALETTE.canvas, 0.25);
 
-function addPipe(parts: PartBin, hull: Hull, footing: Footing): void {
-  const [right, left] = [hull.start + 0.22, hull.end + BAY_METERS - 0.22];
-  const at = (x: number): Vector3 => new Vector3(x, PIPE.y, PIPE.z);
-  parts.add('hard', rod(at(right), at(left), PIPE.radius, 10), PALETTE.fitting);
-  const count = Math.max(2, Math.round((right - left) / 4) + 1);
-  for (let i = 0; i < count; i += 1) {
-    const x = lerp(right - 0.4, left + 0.4, i / (count - 1));
-    groundAnchor(parts, footing, {
-      at: new Vector3(x, 0, PIPE.z + 0.05),
-      pull: new Vector3(0, 0.6, -0.4),
-      detail: 0.26,
-    });
-    // An ochre latch: here one opens the pipe to change a skin.
-    parts.add('hard', beam([0.075, 0.09, 0.09], [x, PIPE.y, PIPE.z]), PALETTE.accent);
-  }
+/** Blocks of two bays, cast on the spot, and on them the rail to which the straps are bolted. */
+function addCurb(parts: PartBin, hull: Hull, footing: Footing): void {
+  const buried = buriedMeters(footing);
+  const [right, left] = [hull.start + 0.1, hull.end + 0.2];
+  const count = Math.max(1, Math.round(hull.bays / 2));
+  const long = (right - left) / count;
+  const z = (CURB.from + CURB.to) / 2;
+  for (let i = 0; i < count; i += 1)
+    parts.add(
+      'hard',
+      chest(
+        [long - 0.022, CURB.top + buried, CURB.to - CURB.from],
+        [right - (i + 0.5) * long, (CURB.top - buried) / 2, z],
+        0.035,
+      ),
+      shade(curbColor(footing), 1 + 0.06 * Math.sin(i * 2.3)),
+    );
+  parts.add(
+    'hard',
+    beam([right - left, 0.05, 0.09], [(right + left) / 2, CURB.top + 0.02, SHOE_Z]),
+    PALETTE.fitting,
+  );
 }
+const SHOE_Z = 2.21;
 
 function addStraps(parts: PartBin, hull: Hull, footing: Footing): void {
   const railFace = hull.base(NECK_METERS, SILL_METERS / hull.arcMeters(-1), -1).point.z - 0.085;
-  addPipe(parts, hull, footing);
+  addCurb(parts, hull, footing);
   for (const [bay, a] of hull.straps.slice(0, -1).entries()) {
     const x = hull.crateBack - a;
     // Both halves start on top of the spine and run down beside it.
@@ -260,7 +295,6 @@ function addStraps(parts: PartBin, hull: Hull, footing: Footing): void {
         normal: new Vector3(0, y, side * z).normalize(),
       }));
 
-    const over = new Vector3(0, 0.75, 0.66);
     const front: Spot[] = [
       ...from(1),
       // It turns where the film turns, so that neither cuts into the other.
@@ -268,16 +302,14 @@ function addStraps(parts: PartBin, hull: Hull, footing: Footing): void {
         .filter((s) => s > 0.14)
         .reverse()
         .map((s) => hull.skin(a, s, 1, STRAP_LIFT_METERS)),
-      // Pulled tight over the bag, it runs straight down to the pipe.
-      { point: new Vector3(x, 0.385, 2.36), normal: over },
-      // It is sewn around the pipe.
-      ...[Math.PI / 2, 0, -Math.PI / 2].map((turn) => {
-        const normal = new Vector3(0, Math.sin(turn), Math.cos(turn));
-        const pipe = new Vector3(x, PIPE.y, PIPE.z);
-        return { point: pipe.addScaledVector(normal, PIPE.radius), normal };
-      }),
+      // It runs straight down into its shoe on the curb.
+      {
+        point: new Vector3(x, CURB.top + 0.06, SHOE_Z),
+        normal: new Vector3(0, 0.2, 1).normalize(),
+      },
     ];
     parts.add('webbing', tape(front, 0.08, 0.012), STRAP);
+    parts.add('hard', beam([0.18, 0.16, 0.12], [x, CURB.top + 0.08, SHOE_Z]), PALETTE.fitting);
     // A cam pulls it tight at the height of a hand.
     const hand = hull.skin(a, 0.235, 1, STRAP_LIFT_METERS + 0.02);
     const tilt = Math.atan2(hand.normal.z, hand.normal.y);
@@ -459,27 +491,31 @@ function sill(parts: PartBin, from: Vector3, to: Vector3, width: number, height:
 
 /**
  * Film cannot end in soil. A rail along each foot grips it from the crate to the far hoop. In front
- * the bags lie before it. Behind, it is taller, stands in the bank, and shows how the film is held:
+ * the curb stands before it. Behind, it is taller, stands in the bank, and shows how the film is held:
  * the hem lies on its upper edge, and a flat bar presses it there.
  */
 function addRails(parts: PartBin, hull: Hull, footing: Footing): void {
+  const buried = buriedMeters(footing);
   const middleX = hull.start + 0.02;
   const front = (a: number): Vector3 => {
     const { point } = hull.base(a, 0, 1);
-    return new Vector3(point.x, 0.07, point.z + 0.03);
+    return new Vector3(point.x, (0.155 - buried) / 2, point.z + 0.03);
   };
-  sill(parts, front(0.04), front(NECK_METERS), 0.09, 0.17);
-  sill(parts, front(NECK_METERS).setX(middleX), front(hull.length), 0.09, 0.17);
+  sill(parts, front(0.04), front(NECK_METERS), 0.09, 0.155 + buried);
 
   const share = SILL_METERS / hull.arcMeters(-1);
   const { z } = hull.base(NECK_METERS, share, -1).point;
-  const [low, high] = [footing === 'deck' ? 0 : 0.09, SILL_METERS - 0.012];
+  const [low, high] = [-buried, SILL_METERS - 0.012];
   const rail = (x: number): Vector3 => new Vector3(x, (low + high) / 2, z - 0.03);
   sill(parts, rail(middleX), rail(hull.end), 0.1, high - low);
   // A post closes the raised rail where the sleeve begins.
   parts.add(
     'hard',
-    chest([0.12, SILL_METERS + 0.07, 0.15], [hull.start + 0.03, SILL_METERS / 2, z - 0.02], 0.022),
+    chest(
+      [0.12, SILL_METERS + 0.035 + buried, 0.15],
+      [hull.start + 0.03, (SILL_METERS + 0.035 - buried) / 2, z - 0.02],
+      0.022,
+    ),
     PALETTE.fitting,
   );
   // The hem is wrapped around a cord that sits in the corner between film and rail.
@@ -537,7 +573,10 @@ function addRails(parts: PartBin, hull: Hull, footing: Footing): void {
   const [ahead, behind] = [hull.base(hull.length, 0, 1).point.z, z];
   parts.add(
     'hard',
-    beam([0.09, 0.17, ahead - behind], [hull.end + 0.01, 0.07, (ahead + behind) / 2]),
+    beam(
+      [0.09, 0.155 + buried, ahead - behind],
+      [hull.end + 0.01, (0.155 - buried) / 2, (ahead + behind) / 2],
+    ),
     PALETTE.shellDark,
   );
 }

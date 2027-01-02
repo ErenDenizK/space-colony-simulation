@@ -8,6 +8,8 @@ import { boxLoop, contactShade, soilLip } from '../../kit/soft-parts';
 import { beam } from './beam';
 import { addDoor } from './door';
 import { CRATE_DEPTH_METERS, type Hull } from './form';
+import { buriedMeters } from './frame';
+import { addWorkplace } from './workplace';
 
 /** The crate looks along the greenhouse, so that its door stands in line with the walkway. */
 export const CRATE_Z = 0.25;
@@ -50,6 +52,10 @@ export const portal = (hull: Hull): Space =>
 
 export const doorLamp = (hull: Hull): Vector3 => portal(hull)(0, TOP - 0.16, 0.42);
 
+/** Where the drum of the hose is bolted to the wall. */
+const reelOf = (hull: Hull): Vector3 =>
+  new Vector3(hull.crateFront - CRATE_DEPTH_METERS / 2 + 0.08, 1.74, CRATE_Z + WIDTH / 2 - 0.07);
+
 function addShell(parts: PartBin, hull: Hull, footing: Footing): void {
   const middle = new Vector3(hull.crateFront - CRATE_DEPTH_METERS / 2, (TOP + BOTTOM) / 2, CRATE_Z);
   const field = { z: -0.14, y: 0, width: 1.14, height: 1.62, radius: 0.18, isField: true };
@@ -76,13 +82,17 @@ function addShell(parts: PartBin, hull: Hull, footing: Footing): void {
     detail: 0.3,
   });
   // The hose hangs in the pressed field on the sunny side, where one fills the cans.
-  addReel(parts, new Vector3(middle.x - 0.14, 1.62, CRATE_Z + WIDTH / 2 - 0.07));
+  addReel(parts, reelOf(hull));
   // It was dragged here on two runners, and then leveled.
   const length = CRATE_DEPTH_METERS - 0.3;
+  const buried = buriedMeters(footing);
   for (const side of [-1, 1])
     parts.add(
       'hard',
-      beam([length, 0.19, 0.13], [middle.x, 0.085, CRATE_Z + side * (WIDTH / 2 - 0.36)]),
+      beam(
+        [length, 0.18 + buried, 0.13],
+        [middle.x, (0.18 - buried) / 2, CRATE_Z + side * (WIDTH / 2 - 0.36)],
+      ),
       PALETTE.fitting,
     );
   contactShade(
@@ -93,9 +103,9 @@ function addShell(parts: PartBin, hull: Hull, footing: Footing): void {
   for (const side of [-1, 1]) addFoot(parts, middle.x + 0.6, side, footing);
 }
 
-/** A red hose wound on a drum between two dark plates. Its end hangs down, with an ochre grip. */
+/** A red hose wound on a drum between two dark plates. */
 function addReel(parts: PartBin, at: Vector3): void {
-  const radius = 0.3;
+  const radius = 0.27;
   const face = (outline: readonly (readonly [number, number])[], sides: number): BufferGeometry =>
     place(turned(outline, [0, 0, 0], sides), at, [Math.PI / 2, 0, 0]);
   const laps = [0, 1, 2, 3].flatMap((lap): [number, number][] => [
@@ -132,10 +142,6 @@ function addReel(parts: PartBin, at: Vector3): void {
     ),
     PALETTE.steel,
   );
-  const hang = at.clone().add(new Vector3(0.235, 0, 0.115));
-  const end = hang.clone().setY(hang.y - 0.56);
-  parts.add('hard', rod(hang, end, 0.017, 6), PALETTE.wool);
-  parts.add('hard', rod(end, end.clone().setY(end.y - 0.1), 0.026, 7), PALETTE.accent);
 }
 
 /** A screw foot beside the crate: plate, stem, and the arm that carries the load. */
@@ -143,8 +149,13 @@ function addFoot(parts: PartBin, x: number, side: number, footing: Footing): voi
   const wall = CRATE_Z + (side * WIDTH) / 2;
   const z = wall + side * 0.125;
   const pad = footing === 'ice' ? 0.05 : 0;
+  const buried = Math.max(0.016, buriedMeters(footing));
   if (pad > 0) parts.add('hard', beam([0.34, 0.07, 0.34], [x, 0.015, z]), PALETTE.ballast);
-  parts.add('hard', beam([0.3, 0.04, 0.3], [x, pad + 0.004, z]), PALETTE.fitting);
+  parts.add(
+    'hard',
+    beam([0.3, pad + 0.024 + buried, 0.3], [x, (pad + 0.024 - buried) / 2, z]),
+    PALETTE.fitting,
+  );
   parts.add(
     'fittings',
     rod(new Vector3(x, pad, z), new Vector3(x, 0.52, z), 0.026, 8),
@@ -197,6 +208,14 @@ function addPorch(parts: PartBin, hull: Hull, footing: Footing): void {
     ramp.add('hard', beam([1.68, 0.045, pitch - 0.028], [0, -0.024, (i + 0.5) * pitch]), ({ x }) =>
       shade(PALETTE.shell, Math.abs(x) < 0.5 ? 1.25 : 1),
     );
+  // The ramp lies on a bed of packed stones, which shows where the ground falls away.
+  const buried = buriedMeters(footing);
+  if (buried > 0)
+    bench.add(
+      'hard',
+      softBox([1.7, buried, RAMP_METERS], [0, -buried / 2, RAMP_METERS / 2], 0),
+      PALETTE.canvasSoil,
+    );
   const foot = space(0, 0, RAMP_METERS + 0.02);
   const under = boxLoop(space(0, 0, RAMP_METERS / 2 + 0.05), RAMP_METERS - 0.05, 1.86, 0.18);
   contactShade(parts, under, { reachMeters: 0.2, strength: 0.72, detail: 0.25 });
@@ -237,5 +256,13 @@ function addPorch(parts: PartBin, hull: Hull, footing: Footing): void {
 
 export function addCrate(parts: PartBin, hull: Hull, footing: Footing): void {
   stage('crate', () => addShell(parts, hull, footing));
+  stage('workplace', () =>
+    addWorkplace(parts, {
+      middle: (hull.crateFront + hull.crateBack) / 2,
+      wall: CRATE_Z + WIDTH / 2,
+      reel: reelOf(hull),
+      buried: buriedMeters(footing),
+    }),
+  );
   stage('porch', () => addPorch(parts, hull, footing));
 }

@@ -3,11 +3,10 @@ import type { Footing } from '../../contract';
 import { PALETTE } from '../../kit/palette';
 import { clamp01, gridSurface, lerp, type PartBin, smoothstep } from '../../kit/shapes';
 import { boxLoop, contactShade, type GroundAt } from '../../kit/soft-parts';
-import { addBag } from './bags';
 import { addBlocks } from './blocks';
-import { BAY_METERS, type Hull, NECK_METERS } from './form';
+import { type Hull, NECK_METERS } from './form';
 
-const FRONT_METERS = 2.42;
+const FRONT_METERS = 2.38;
 const BACK_METERS = -1.86;
 const INSET_METERS = 0.3;
 
@@ -22,7 +21,7 @@ const frontAt = (hull: Hull, x: number): number => FRONT_METERS - 0.5 * narrows(
 const backAt = (hull: Hull, x: number): number => BACK_METERS + 0.82 * narrows(hull, x);
 
 /**
- * Soil leans on the foot of the skin: as high as a hand at the bags, up to the shin at the back,
+ * Soil leans on the foot of the skin: as high as a hand at the curb, up to the shin at the back,
  * where the wind brings it. It keeps the draft out, and the warmth of the beds in.
  */
 export function bankOf(hull: Hull): GroundAt {
@@ -112,39 +111,6 @@ function smooth(
   return geometry;
 }
 
-/**
- * Each strap runs down over the back of one bag and presses it into the ground, so the bags lie
- * under the straps and not between them. They were filled by hand: no two are equally long or full.
- */
-function addBags(parts: PartBin, hull: Hull, random: () => number, groundAt: GroundAt): void {
-  const straps = hull.straps.slice(0, -1);
-  const jitter = (by: number): number => (random() - 0.5) * 2 * by;
-  // Places where one bag ends and the next begins. The outer two reach to the crate and the hoop.
-  const joints = [
-    0.3,
-    ...straps.slice(1).map((a) => a - BAY_METERS / 2 + jitter(0.13)),
-    hull.length - 0.2,
-  ];
-  straps.forEach((a, i) => {
-    const [from, to] = [joints[i]! + 0.012, joints[i + 1]! - 0.012];
-    const place = (at: number, aside: number): Vector3 => {
-      const along = smoothstep(0.1, NECK_METERS + 0.1, at);
-      return new Vector3(hull.crateBack - at, -0.045, lerp(2.02, 2.34, along) + aside);
-    };
-    const long = to - from;
-    addBag(parts, {
-      from: place(from, jitter(0.025)),
-      to: place(to, jitter(0.025)),
-      depth: 0.56 + random() * 0.07,
-      // What a short bag lacks in length it has in height.
-      height: 0.39 + (1.05 - long) * 0.1 + random() * 0.05,
-      press: (a - from) / long,
-      tone: 0.74 + random() * 0.3,
-      groundAt,
-    });
-  });
-}
-
 export function addGround(
   parts: PartBin,
   hull: Hull,
@@ -153,8 +119,8 @@ export function addGround(
 ): void {
   const isDeck = footing === 'deck';
   const groundAt = isDeck ? undefined : addBank(parts, hull);
-  // The dark line of contact follows the front of the bags, or the rail where there are none.
-  const front = isDeck ? 2.12 : 2.57;
+  // The dark line of contact follows the front of the curb.
+  const front = 2.38;
   const back = isDeck ? 1.9 : 1.97;
   const loop = boxLoop(
     new Vector3((hull.start + hull.end) / 2, 0, (front - back) / 2),
@@ -187,5 +153,4 @@ export function addGround(
     ...(groundAt && { groundAt }),
   });
   if (footing === 'ice' && groundAt) addBlocks(parts, hull, random, groundAt);
-  else if (groundAt) addBags(parts, hull, random, groundAt);
 }

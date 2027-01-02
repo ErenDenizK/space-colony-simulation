@@ -222,10 +222,10 @@ export function growClover(
   const length = to - from;
   // Uneven on purpose: a wide one, two small ones close together, and one at the far end.
   for (const [share, wide, drop] of [
-    [0.05, 0.5, 0.34],
-    [0.34, 0.95, 0.42],
-    [0.66, 0.42, 0.2],
-    [0.76, 0.6, 0.3],
+    [0.05, 0.7, 0.16],
+    [0.34, 1.3, 0.2],
+    [0.66, 0.5, 0.12],
+    [0.78, 0.9, 0.17],
   ] as const) {
     const size = lerp(0.35, 1, growth);
     const middle = lerp(from, to, share);
@@ -257,7 +257,7 @@ export function growClover(
     for (let i = 0; i < count; i += 1) {
       const { point, outward } = surface(random() * 1.9 - 0.95, 0.05 + random() * 0.95);
       const turn = random() * 6;
-      const color = shade(vary(GREEN.clover, random, 0.14), 1.35);
+      const color = shade(vary(GREEN.clover, random, 0.14), 1.1);
       const flat = new Vector3(Math.cos(turn), 0, Math.sin(turn));
       const along = flat.addScaledVector(outward, -flat.dot(outward)).normalize();
       const root = point.addScaledVector(outward, 0.03);
