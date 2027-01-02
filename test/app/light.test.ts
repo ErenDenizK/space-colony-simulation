@@ -9,7 +9,7 @@ const nothing = (): undefined => undefined;
 function lookingAt(world: string, changes: object = {}, seen: object = {}) {
   const planet = findPreset(world);
   const view = {
-    ...{ position: 0.7, calm: false, skyLength: 0, skyDays: 0, openingClock: 0.76 },
+    ...{ position: 0.7, calm: false, skyLength: 0, skyDays: 0, openingClock: () => 0.76 },
     ...{ setLight: nothing, setMoment: nothing },
     ...seen,
   };
@@ -26,9 +26,10 @@ function lookingAt(world: string, changes: object = {}, seen: object = {}) {
       answer: null,
     },
     ...{ clock: 0.76, holdsHour: false, litAt: 0, day: 0, playing: false, redraw: nothing },
+    ...{ heading: null, awaited: false, opening: { isOn: false } },
     say: nothing,
     ...changes,
-  }) as unknown as Pick<Visit, 'clock' | 'chooseHour'> & {
+  }) as unknown as Pick<Visit, 'clock' | 'chooseHour' | 'passTo'> & {
     passLight(now: number, seconds: number): boolean;
     passEvening(seconds: number): boolean;
     startEvening(): void;
@@ -43,8 +44,8 @@ describe('light while nobody touches the page', () => {
   it('goes on, slowly at first', () => {
     const { visit, wait } = lookingAt('mars');
     wait(30);
-    expect(visit.clock).toBeGreaterThan(0.762);
-    expect(visit.clock).toBeLessThan(0.79);
+    expect(visit.clock).toBeGreaterThan(0.761);
+    expect(visit.clock).toBeLessThan(0.768);
   });
 
   it('stays at an hour that somebody has chosen', () => {
@@ -60,6 +61,10 @@ describe('light while nobody touches the page', () => {
       [{ recap: {} }, {}],
       [{}, { calm: true }],
       [{}, { position: -0.5 }],
+      [{}, { position: 0 }],
+      [{ heading: 'rest' }, {}],
+      [{ awaited: true }, {}],
+      [{ opening: { isOn: true } }, {}],
       [{ run: null }, {}],
     ];
     for (const [changes, seen] of still) {
@@ -85,6 +90,18 @@ describe('light while nobody touches the page', () => {
     const busy = lookingAt('trappist-1e', { playing: true }, { hasWeather: true });
     busy.wait(60);
     expect(ahead(busy.visit)).toBe(0);
+  });
+
+  it('goes on after a reload that brought it back to its hour', () => {
+    for (const light of [0.3, 0.8, 0.95]) {
+      const { visit, wait } = lookingAt('mars', { holdsHour: true, clock: 0.68 });
+      visit.passTo(light);
+      while (visit.passEvening(0.1));
+      wait(60);
+      // It may have passed midnight meanwhile.
+      expect((visit.clock - light + 1) % 1).toBeGreaterThan(0.001);
+      expect((visit.clock - light + 1) % 1).toBeLessThan(0.5);
+    }
   });
 
   it('comes to the hour of its world forward, whatever hour it was', () => {

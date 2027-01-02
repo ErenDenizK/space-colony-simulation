@@ -22,7 +22,7 @@ function opens(planet: Planet, changes: Partial<PlanetParameters> = {}, seen = U
   const degrees = (Math.asin(trueDirection(parameters, facts, clock).y) * 180) / Math.PI;
   const luxAt = (at: number): number =>
     luxOf(look, air, starDirection(parameters, facts, at).y, 0, 1);
-  return { clock, degrees, lux: luxAt(clock), noonLux: luxAt(0.5) };
+  return { clock, degrees, lux: luxAt(clock) };
 }
 const preset = (id: string): Planet => PRESETS.find((one) => one.id === id)!;
 
@@ -64,8 +64,9 @@ describe('the hour at which a world opens', () => {
       heights.push(found.degrees);
       expect(found.clock).toBeGreaterThanOrEqual(0.5);
       expect(found.clock).toBeLessThan(0.85);
-      // Where no hour gives enough light, it is the brightest one.
-      expect(found.lux).toBeGreaterThan(Math.min(100, found.noonLux * 0.98));
+      // Where no evening gives enough light, the star stands as high as it may.
+      expect(found.degrees).toBeLessThan(20);
+      expect(found.lux > 100 || found.degrees > 18 || found.clock < 0.51).toBe(true);
     }
     expect(counted).toBeGreaterThan(8);
     expect(Math.max(...heights) - Math.min(...heights)).toBeGreaterThan(8);

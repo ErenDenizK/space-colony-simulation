@@ -242,6 +242,8 @@ export class ColonyView {
    * comes only now and then, and a shower goes on in between. Null for a moment that stands still.
    */
   livesAt: (() => number) | null = null;
+  /** Days that the clouds have gone on past the calendar, which waits. Storms and rain wait with it. */
+  cloudsAhead = 0;
   /** Seed of the experiment, from which the showers of its storms are drawn. */
   seed = 0;
   /** Whether days pass so fast that nobody could follow a shower. */
@@ -1067,7 +1069,8 @@ export class ColonyView {
     const [first] = this.colonies;
     if (!place) return;
     const { look } = place.world;
-    const lives = calm ? undefined : this.livesAt?.();
+    const ahead = this.cloudsAhead > 0 ? this.day + this.cloudsAhead : undefined;
+    const lives = calm ? undefined : (this.livesAt?.() ?? ahead);
     this.stage.isStill = calm;
     this.stage.setWeather({
       day: lives ?? this.day,
@@ -1075,7 +1078,11 @@ export class ColonyView {
       runs: calm ? 'stands' : lives !== undefined ? 'lives' : playing || skims ? 'races' : 'stands',
       // The still picture of the opening shows a planet without a colony, and gives way to this one.
       seed: first ? this.seed : LUCK_OF_NOBODY,
-      stormsOn: (day) => (first ? knownStorms(look, this.recordOver(first), day) : []),
+      // Clouds that go on by themselves tell nothing about storms that the calendar has not reached.
+      stormsOn: (day) =>
+        first
+          ? knownStorms(look, this.recordOver(first), ahead === undefined ? day : this.day)
+          : [],
     });
   }
 
@@ -1109,8 +1116,9 @@ export class ColonyView {
     return clearDayFrom({ world, facts, seed, record, heading: outlook.heading }, day, within);
   }
 
-  /** The hour at which this world opens, or null where no hour differs from another. See `own-hour.ts`. */
-  get openingClock(): number | null {
+  /** The hour at which this world opens, or null where no hour differs from another. With `withEclipse` false, it is
+   * always an evening. See `own-hour.ts`. */
+  openingClock(withEclipse = true): number | null {
     const { place } = this;
     if (!place) return null;
     const { world, facts, planet, terrain } = place;
@@ -1129,7 +1137,7 @@ export class ColonyView {
       facts,
       world,
       watcher: watcher ?? null,
-      seesGiant: this.around?.sky != null,
+      seesGiant: withEclipse && this.around?.sky != null,
     });
   }
 

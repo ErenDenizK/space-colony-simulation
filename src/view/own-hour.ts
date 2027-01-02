@@ -30,15 +30,17 @@ const DUST = { from: 0.15, to: 0.55 } as const;
 const DUSK = { none: 1e-5, whole: 1e-3 } as const;
 /**
  * Level ground gets at least so many lux, or the picture would be black. Where a faint star or thick smog
- * never give that much, the world opens at its brightest hour. Lamps stand out against it, see `lid.ts`.
+ * never give that much, the star stands as high as it may. Lamps stand out against it, see `lid.ts`.
  */
 const LEAST_LUX = 120;
+/** No world opens with its star higher than this, in degrees, or it would be no evening. */
+const HIGHEST = 19;
 
 /**
  * Without air, nothing but the last of the star lights the land, so so much of what is in view still has it.
- * The rest lies in the dark, where lamps are seen. Higher than `highest` it is no evening any more.
+ * The rest lies in the dark, where lamps are seen.
  */
-const LAST_LIGHT = { share: 0.3, highest: 20 } as const;
+const LAST_LIGHT = { share: 0.3 } as const;
 /** In dust, the star goes down to the ridge: so far above it, and not higher than this, all in degrees. */
 const ON_RIDGE = { above: 1, highest: 9 } as const;
 
@@ -89,7 +91,7 @@ export function openingClock(place: Place): number | null {
   const dust = smoothstep(DUST.from, DUST.to, facts.site.hazeAbove);
   if (watcher && dusk < 1) {
     const last = lastLightOn(watcher, towardAt(airless), LAST_LIGHT.share);
-    airless = clamp(last, airless, sineOf(LAST_LIGHT.highest));
+    airless = clamp(last, airless, sineOf(HIGHEST));
   }
   if (watcher && dust > 0) {
     const { x, y, z } = watcher;
@@ -100,6 +102,7 @@ export function openingClock(place: Place): number | null {
   // The picture lets a star sink faster than it does, so the light is asked for where it has it.
   const isBlack = (at: number): boolean =>
     luxOf(look, air, starDirection(parameters, facts, clockAt(at)).y, 0, 1) < LEAST_LUX;
-  while (sine < noon && isBlack(sine)) sine = Math.min(noon, sine + 0.01);
+  const most = Math.min(noon, sineOf(HIGHEST));
+  while (sine < most && isBlack(sine)) sine = Math.min(most, sine + 0.01);
   return clockAt(sine);
 }

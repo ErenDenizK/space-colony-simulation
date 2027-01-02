@@ -32,18 +32,19 @@ function staysInFilm(sine: number): number {
  *
  * @param now The hour in which the film ends, from 0 at midnight to 1.
  * @param sineAt Height of the star at an hour, as a sine.
- * @param stays How long a moment stays under a star of such a height, against all others.
+ * @param stays How long a moment stays under a star of such a height, at such an hour, against all others.
  */
 export function lightOver(
   now: number,
   sineAt: (clock: number) => number,
-  stays: (sine: number) => number = staysInFilm,
+  stays: (sine: number, clock: number) => number = staysInFilm,
 ): (share: number) => number {
   const hourAt = (step: number): number => (now + step / STEPS) % 1;
   // How much of the film has passed when each step of the day begins.
   const passed = [0];
   for (let i = 0; i < STEPS; i += 1) {
-    passed.push(passed[i]! + stays(sineAt(hourAt(i + 0.5))));
+    const clock = hourAt(i + 0.5);
+    passed.push(passed[i]! + stays(sineAt(clock), clock));
   }
   const whole = passed[STEPS]!;
   return (share) => {

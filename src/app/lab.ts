@@ -418,7 +418,7 @@ export const lab = {
     const facts = derivePlanet(planet.parameters);
     const opensOn = shot.opens ? view.clearDayFrom(0, 6) : undefined;
     const isAsked = shot.clock !== undefined || shot.sine !== undefined;
-    const opening = shot.opens && !isAsked ? view.openingClock : null;
+    const opening = shot.opens && !isAsked ? view.openingClock() : null;
     const clock = shot.lives
       ? moment.clock
       : shot.day !== undefined && shot.clock === undefined && shot.sine === undefined

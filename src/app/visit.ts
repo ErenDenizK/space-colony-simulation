@@ -29,7 +29,7 @@ import { derivePlanet, type PlanetFacts } from '../core/planet/physics.ts';
 import { FIRST_WORLD, PRESETS, findPreset } from '../core/planet/presets.ts';
 import type { Asked, Pointer } from '../view/asking.ts';
 import { Pace, SCALES } from '../view/pace.ts';
-import { arrivalClock, eclipseClock, starDirection } from '../view/sky.ts';
+import { arrivalClock, eclipseClock, starDirection, trueDirection } from '../view/sky.ts';
 import type { Progress } from '../view/first-draws.ts';
 import type { Occasion, Quality } from '../view/stage.ts';
 import type { Survey } from '../view/survey/survey.ts';
@@ -48,7 +48,7 @@ import { nextShip } from './far.ts';
 import { isHeld } from './fingers.ts';
 import { foundingLine } from './founding.ts';
 import { Jobs, startSecondLives } from './jobs.ts';
-import { GoingOn, SKY_SECONDS } from './going-on.ts';
+import { GoingOn, SKY_SECONDS, type Course } from './going-on.ts';
 import { hostOn, known, knownLine } from './known.ts';
 import { noteVisit } from './leaving.ts';
 import { remember, remembered } from './memory.ts';
@@ -105,6 +105,10 @@ const EVENING_SECONDS = 4;
 const ECLIPSE_SECONDS = 8;
 /** Milliseconds after which shadows, lamps, and people follow a light that goes on. The light itself never waits. */
 const LIGHT_MILLISECONDS = 1000;
+/** A star that stands so little past the hour of its world, as a share of a day, stays where it is. */
+const STAYS_WITHIN = 0.005;
+/** Below this place of its way, the eye sees the light of the town and not that of the planet. */
+const SEES_LIGHT = 0.3;
 /** How fast weather goes on over a world whose star stands still: a week in an hour, as over a living colony. */
 const WEATHER_DAYS_PER_SECOND = 7 / 3600;
 /** Days that the window of someone who has died is still watched. */
@@ -841,7 +845,8 @@ export class Visit {
     // The years would pass in the shadow of the giant.
     const covered = eclipseClock(this.planet.parameters, this.facts);
     const isCovered = covered !== null && Math.abs(this.clock - covered) < 0.03;
-    if (!this.shared && this.playing && this.holdsHour && isCovered) this.startEvening();
+    if (!this.shared && this.playing && (this.holdsHour || this.view.calm) && isCovered)
+      this.startEvening(false);
     this.toldSeconds = this.telling.secondsAt(this.day);
     this.face.showActions();
   }
@@ -885,9 +890,9 @@ export class Visit {
     const { clock } = this;
     if (this.view.skyLength > 0 || share < clock || share > clock + 0.2) {
       this.chooseHour(share);
-      // Nobody has chosen it just now. It only comes back to where it was.
-      this.holdsHour = false;
     } else this.evening = { from: clock, to: share, passed: 0, seconds: EVENING_ON_THE_WAY };
+    // Nobody has chosen it just now. It only comes back to where it was, and goes on from there.
+    this.holdsHour = false;
   }
 
   /** Where somebody is now, for a page that is loaded anew, or null without a colony of one's own. */
@@ -920,8 +925,8 @@ export class Visit {
   }
 
   /**
-   * The hour at which a giant covers the star, or null. Years play at dusk, so nobody would meet
-   * an eclipse. Whoever pauses is told its hour.
+   * The hour at which a giant covers the star, or null. It passes within a minute of a day
+   * there, so few would meet one. Whoever pauses is told its hour.
    */
   get eclipseHour(): number | null {
     // While the years wait for the eye, it would push them aside when it leaves.
@@ -1540,14 +1545,14 @@ export class Visit {
   }
 
   /** Lets the star go to the hour at which its world opens. Where it never moves, nothing happens. */
-  private startEvening(): void {
+  private startEvening(withEclipse = !this.view.calm): void {
     const { clock, view } = this;
     this.holdsHour = false;
-    const goal = view.openingClock;
+    const goal = view.openingClock(withEclipse);
     if (goal === null) return;
     // A star goes only forward. Where it stands low enough already, it stays.
     const isPast = goal < clock;
-    if (isPast && clock - goal < 0.05) return;
+    if (isPast && clock - goal < STAYS_WITHIN) return;
     const to = isPast ? goal + 1 : goal;
     const usual = this.awaited ? EVENING_ON_THE_WAY : EVENING_SECONDS;
     const seconds = to - clock > 0.5 ? Math.max(usual, ECLIPSE_SECONDS) : usual;
@@ -2215,6 +2220,20 @@ export class Visit {
     return true;
   }
 
+  /** What the light of this world goes on by. */
+  private get course(): Course {
+    const { view, facts, planet } = this;
+    const { dayHours } = facts.site;
+    const opens = view.openingClock() ?? this.clock;
+    const isCovered = opens === eclipseClock(planet.parameters, facts);
+    return {
+      dayHours,
+      sineAt: (clock) => trueDirection(planet.parameters, facts, clock).y,
+      opens,
+      covered: isCovered ? (facts.giant?.eclipseHours ?? 0) / dayHours / 2 : 0,
+    };
+  }
+
   /**
    * Lets the light go on while a colony of the page is only looked at. One that lives by the real clock has
    * its hour from there, and whoever wishes for less movement keeps the hour that they have.
@@ -2222,23 +2241,22 @@ export class Visit {
   private passLight(now: number, seconds: number): boolean {
     const { view, facts, planet } = this;
     const isOwn = this.run && !this.shared && !this.recap && !this.evening && !this.holdsHour;
-    if (!isOwn || view.calm || view.position < 0 || !facts.star) return false;
+    // The light waits for the eye, or nobody would see the hour at which a world opens.
+    const isOnTheWay = this.heading !== null || this.awaited || this.opening.isOn;
+    if (!isOwn || isOnTheWay || view.calm || view.position < SEES_LIGHT || !facts.star)
+      return false;
     if (planet.parameters.tidallyLocked) {
       // While years pass, the weather goes with them, and the neighbors wait where they are.
       if (this.playing) return false;
       const { weatherAhead: ahead, day } = this;
       if (ahead.from !== day) this.weatherAhead = { from: day, days: 0 };
       else ahead.days += seconds * WEATHER_DAYS_PER_SECOND;
+      view.cloudsAhead = ahead.days;
       if (view.skyLength <= 0) return view.hasWeather;
       view.skyDays = (view.skyDays + (seconds * view.skyLength) / SKY_SECONDS) % view.skyLength;
       return true;
     }
-    if (this.goingOn?.clock !== this.clock)
-      this.goingOn = new GoingOn(
-        this.clock,
-        facts.site.dayHours,
-        (clock) => starDirection(planet.parameters, facts, clock).y,
-      );
+    if (this.goingOn?.clock !== this.clock) this.goingOn = new GoingOn(this.clock, this.course);
     this.clock = this.goingOn.advance(seconds);
     if (now - this.litAt < LIGHT_MILLISECONDS) view.setLight(this.clock);
     else {
@@ -2339,10 +2357,9 @@ export class Visit {
     view.playing = this.playing;
     view.seed = this.experiment.seed;
     view.skims = this.recap !== null;
-    const isLiving = this.shared && this.isToday && !this.recap;
+    view.livesAt = this.shared && this.isToday && !this.recap ? this.dayNow : null;
     const { from, days } = this.weatherAhead;
-    const isAhead = !this.shared && !this.playing && days > 0 && from === this.day;
-    view.livesAt = isLiving ? this.dayNow : isAhead ? () => from + days : null;
+    view.cloudsAhead = this.shared || this.playing || from !== this.day ? 0 : days;
     return view.advance(seconds);
   }
 
