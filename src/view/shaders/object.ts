@@ -396,11 +396,12 @@ uniform vec4 uRain; // see \`RAINED\`
  * \`much\` the share of the most that runs off, and \`foot\` how wide a pixel is there, in meters.
  */
 vec3 threads(vec3 n, float steep, float much, float foot) {
-  vec3 from = vPosition - vPlace[3].xyz;
-  vec2 aside = vec2(-n.z, n.x) / max(length(n.xz), 1e-4);
-  // Along an even roof, the first part counts. Around a dome only the angle changes.
-  float along = dot(from.xz, aside) + 4.0 * atan(n.z, n.x);
-  float down = -from.y / max(steep, 0.2);
+  // Each tile lies a little differently, so a thread follows the axes of the building and not the tile.
+  vec3 from = vLocal * length(vPlace[0]);
+  vec3 falls_ = n * mat3(vPlace);
+  bool byX = abs(falls_.x) > abs(falls_.z);
+  float along = byX ? from.z : from.x;
+  float down = 0.8 * (byX ? sign(falls_.x) * from.x : sign(falls_.z) * from.z) - 0.6 * from.y;
   // A thread runs at about half a meter per second down a steep roof on Earth. The seconds of \`uRain\`
   // pass faster where weight is greater, as they do for small waves.
   float speed = 0.9 * sqrt(steep);
@@ -446,7 +447,7 @@ const SHEDS = /* glsl */ `#ifndef BAR
       // Little of it reaches a wall, and nothing what stands below a roof.
       runs_.yz *= smoothstep(0.35, 0.7, vTrait.z) * mix(0.55, 1.0, smoothstep(0.1, 0.4, level));
       // Water that runs is rough and catches light from all sides.
-      color = mix(color * (1.0 - 0.3 * runs_.y), vec3(0.5, 0.52, 0.53), 0.34 * runs_.y * runs_.z);
+      color = mix(color * (1.0 - 0.25 * runs_.y), vec3(0.6, 0.62, 0.63), runs_.y * (0.12 + 0.5 * runs_.z));
       gloss = max(gloss, runs_.y);
       n = normalize(n + vec3(-n.z, 0.0, n.x) / max(length(n.xz), 1e-4) * 0.55 * runs_.x);
     }
