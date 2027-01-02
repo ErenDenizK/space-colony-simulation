@@ -794,12 +794,12 @@ export class Works {
       this.standing(site).porch > 0 ||
       [...site.doing.values()].some(({ act }) => act.kind === 'porch');
     const deep = PORCH_FROM + PORCH.depth;
-    const inPorch = box(site.entry, -half, half, 0, deep + 0.15);
+    const inPorch = box(site.entry, -half, half, 0, deep + 0.35);
     const isOpen = ends.some((end) => isIn(inPorch, end));
     const porch = !isPorched
       ? []
       : isOpen
-        ? [box(site.entry, -half, half, deep - 0.05, deep + 0.15)]
+        ? [box(site.entry, -half, half, deep - 0.05, deep + 0.4)]
         : [inPorch];
     const cloth = box(site.at, left - 0.16, right + 0.16, back - 0.16, front + 0.16);
     const [lampX, lampZ] = this.lampSpot(site);
