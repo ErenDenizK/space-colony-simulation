@@ -23,7 +23,13 @@ describe('an ear that settles', () => {
   });
 
   it('leaves lost what lies deeper, so nothing is made up', () => {
-    expect(found(30)).toBeCloseTo(-30, 5);
+    expect(found(30)).toBeLessThan(-18);
+    expect(found(40)).toBeCloseTo(-40, 5);
+  });
+
+  it('never jumps when something grows a little louder', () => {
+    for (let deep = 45; deep > -25; deep -= 0.5)
+      expect(Math.abs(found(deep - 0.5) - found(deep))).toBeLessThan(2);
   });
 
   it('leaves alone what stands out by itself', () => {

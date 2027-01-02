@@ -133,8 +133,11 @@ const BELL = { strokes: 6, seconds: 1.35 };
 const LANDING_SECONDS = 9;
 /** Height at which one begins to hear it, in meters. */
 const SHIP_TOP_METERS = 900;
-/** Share of what a storm adds to the wind that no ear gets used to (invented). */
-const STORM_STAYS = 0.6;
+/**
+ * Share of what a storm adds to the wind that no ear gets used to (invented). With less, a storm
+ * that came within eight seconds was not louder than the calm before it.
+ */
+const STORM_STAYS = 1;
 /** Seconds in which machines run down, and in which they start. */
 const DOWN_SECONDS = 2.4;
 const UP_SECONDS = 3.5;
@@ -144,7 +147,7 @@ const FRONT_METERS = 2_500;
 /** Miles of wind roar together, so they are louder than what blows at one ear (estimate). */
 const FRONT_LEVEL = 4;
 /** What a roof adds to the rain below its edge, in decibels, and how far it is heard (estimates). */
-const ROOF = { level: 4, meters: 7 };
+const ROOF = { level: 10, meters: 7 };
 /** Joints of a deck under the feet, in decibels, and the wind in which a hanging one is strained. */
 const CREAK_LEVEL = 48;
 const HANGS_IN = 3;

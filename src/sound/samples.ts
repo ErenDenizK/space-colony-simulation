@@ -313,7 +313,7 @@ const LOOPS: Record<LoopName, () => Sample> = {
   pink: () => noiseLoop(13.7, 1, 23),
   grains: () =>
     evened([
-      scattered(7.9, 110, 31, (out, at, chance, noise) => {
+      scattered(17.9, 110, 31, (out, at, chance, noise) => {
         // Most grains are small. A few are heard one by one.
         const share = 0.12 + chance() ** 5;
         const last = Math.min(out.length, at + Math.round(between(chance, 25, 90)));
@@ -432,9 +432,10 @@ const LOOPS: Record<LoopName, () => Sample> = {
     return evened([roar]);
   },
   // One fast small fan, and the oxygen that it blows past the ears.
+  // Nothing else is heard without air, so its loop is long, or the ear would notice it.
   suit: () =>
     evened([
-      machine(9, 97, { share: 0.965, power: 0.7, below: 2_600 }, [
+      machine(24, 97, { share: 0.965, power: 0.7, below: 2_600 }, [
         [322, 1],
         [644, 0.4],
         [321.78, 0.5],
@@ -683,7 +684,7 @@ const HITS: Record<HitName, (version: number) => Sample> = {
       const past = i / LOW_RATE;
       if (i % 1_300 === 0) grit = 0.65 + 0.35 * noise();
       // First the quick waves, then the ones that shake sideways, then what is scattered.
-      const first = 0.3 * smoothstep(0, 0.4, past) * Math.exp(-past / 3);
+      const first = 0.5 * smoothstep(0, 0.2, past) * Math.exp(-past / 3);
       const second = past < 2.6 ? 0 : smoothstep(2.6, 3.5, past) * Math.exp((2.6 - past) / 2.7);
       out[i] = noise() * (first + second) * grit;
     }

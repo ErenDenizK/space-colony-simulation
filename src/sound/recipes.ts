@@ -54,7 +54,7 @@ export const RECIPES: Record<Lasting, Recipe> = {
   front: lasting('wind', 'lowpass', { lift: 1.3, follows: 0.8 }),
   rope: lasting('pink', 'bandpass', { q: 14, times: 2, lift: 10, follows: 0.3 }),
   kite: lasting('pink', 'bandpass', { q: 26, times: 2, lift: 14, follows: 0.5 }),
-  grains: lasting('grains', 'lowpass', { follows: 0.12 }),
+  grains: lasting('grains', 'lowpass', { follows: 0.4 }),
   rain: lasting('rain', 'lowpass', { follows: 0.6 }),
   roof: lasting('roof', 'lowpass', { follows: 0.4 }),
   surf: lasting('pink', 'lowpass', { q: 0.4, follows: 0.6 }),

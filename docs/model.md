@@ -601,13 +601,16 @@ Sound changes nothing in a colony. It follows from the same facts, in `src/sound
 | A wall that shakes in thin air              | Its sound falls with density times speed of sound: 41 dB weaker on Mars than on Earth. A source of equal power is 21 dB weaker       | derived                 |
 | Wind at an ear                              | Pressure goes with density and the square of the speed ([Stott and others 2023][mars-wind]), 55 dB in 5 m/s on Earth                 | theoretical, fitted     |
 | Spectrum of wind                            | Power falls with the 5/3 power of the frequency, as in whirling air                                                                  | theoretical             |
-| Ropes that sing                             | 0.2 times wind over width in hertz, power with the sixth power of the wind. None below a Reynolds number of about 50                 | theoretical             |
+| Ropes that sing                             | 0.2 times wind over width in hertz, power with the sixth power of the wind. None below a Reynolds number of about 50. Level from Curle's formula, 64 dB for 3 m of rope in 10 m/s | theoretical |
 | Grains that tick                            | Where wind throws them. Once they fly, weaker wind is enough, far weaker on Mars (Kok 2010, from memory)                             | derived, level invented |
 | Breaking waves                              | Level with the height of the wave. Flat from 100 to 1,600 Hz, then 5 to 6 dB less per octave ([surf in Nova Scotia][surf-sound])     | measured shape          |
 | Rain                                        | Level and pitch from the speed and size of its drops                                                                                 | derived, level estimate |
 | Through the ground                          | Mostly low tones, weaker by 0.35 dB on each meter of soil and 0.05 dB on a deck                                                        | invented                |
 | In a suit                                   | Its fan and pump, and what comes through hard parts, as astronauts tell ([Reisman][suit-one], [Jones][suit-two])                     | reported                |
 | What an ear finds in noise                  | Only noise in the same third of an octave hides a sound. A settled ear finds people up to 18 dB below it, and one on its way 6 dB     | from memory, estimate   |
+| Gusts | Stronger where day and night differ more: 0.35 of Earth's without a day, 2.2 of them on Mars | invented size |
+| Cloth over a town in the air | Snaps with the pressure of the wind, more often in a stronger one | level estimate |
+| A mask | Takes 6 dB from a voice, and most above 1,800 Hz. Nobody is heard through a helmet | estimate |
 | A door in the wind                          | Its push on a leaf of 2 m² adds to the 10 J of an arm                                                                                | derived, estimates      |
 | An open door, and the walls of a home       | 16 dB more through the door. Walls keep 24 dB of the weather out                                                                     | estimate                |
 | Steps                                       | 1.8 in a second on Earth, with the fourth root of gravity                                                                            | estimate                |

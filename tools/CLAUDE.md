@@ -18,6 +18,8 @@ Scripts that run the same code without a visitor. Each one says at its top how t
 | What decided an end, or which kinds of events cost towns | `node tools/causes.ts ends`, or `kinds` |
 | What the page says at an end, and whether a separate search agrees | `node tools/last-lamps.ts`, then with `truth=yes` |
 | That a change alters no colony | `node tools/same.ts <worktree of the commit before>` |
+| Recordings of what one hears somewhere, without a loudspeaker | `node tools/listen.ts <folder> tools/listen-first.json` |
+| What lies in a recording: how worlds differ, what an event adds, the clearest tone | `node tools/listen-measure.ts worlds\|pair\|tone …` |
 | What turning sound on costs the page, and that it is quiet when it should be | `node tools/listen-page.ts` |
 | A letter between the lead and the Mac | `node tools/letters.ts wait <lead\|mac>`, in the background |
 | Unfinished work of the lead's machine to GitHub, not for the owner's Mac | `node tools/backup.ts` |

@@ -215,7 +215,7 @@ On `838b24c` against `30907bc`, taken in turns, while the MacBook was also busy 
 
 | Built | Where | What is missing | Belongs to |
 |---|---|---|---|
-| Sound from the numbers of the world | `src/sound`, [decision 0038](../decisions/0038-sound-from-the-numbers.md) | No page creates it, there is no button, and nobody has listened | Scenes 1 and 3 |
+| Sound from the numbers of the world | `src/sound`, [0038](../decisions/0038-sound-from-the-numbers.md), [0106](../decisions/0106-an-ear-that-settles.md) | It has a key, off at first, and nobody has listened | Scenes 1 and 3 |
 | Greeting and news after an absence | `src/app/shared.ts` | Only the old page shows them | Scene 1 |
 | The shared colony | `src/app/shared.ts`, `?shared=rehearsal` | No date, and no link in the new layouts. In the new layouts, nothing seems to keep a visitor from choosing another world in it (read in the code, not tried) | Scene 1 |
 | People who sleep, are ill, sit at a bedside, are silent, talk, and get up | `objects/src/body/life`, [how](../../objects/handover/people.md) | The page draws a still pose in each room. It needs residents that are baked with bones (["People at home"](../../objects/HANDOVER.md)), the household near the eye, a bed, and the reasons from the record. An unfinished start lies in `fee7492` | Scene 2 |

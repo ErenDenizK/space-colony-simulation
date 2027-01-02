@@ -44,7 +44,7 @@ As of 29 December 2026.
 - **Stepping in:** a visitor can send a ship or strike the town, and the log names what came of it. It is played in the new interface (`?ui=edges`).
 - **Nothing pops** while years pass: houses rise, lamps fade, and people change rooms in the dark. A test fails when anything but a few named things, such as somebody who sits down, jumps by more than 25 pixels. When the calendar of a colony that lives by the clock steps on, nothing jumps but the loose stones on a new street.
 - **A small window beside the work** (`?ui=window`): one trial colony lives a week in every real hour, and one key shows its last two days as a film. Its town stands nearly finished on the day of the landing.
-- **Sound** from the numbers of the world (`src/sound`) is built and silent. It has no button, and nobody has listened to it yet.
+- **Sound** from the numbers of the world (`src/sound`) is built and off until a visitor asks for it, with the last key of the upper left glass or the letter M. Nobody has listened to it yet.
 
 ## What comes next
 
@@ -147,7 +147,7 @@ Wanted, and in no strict order inside a group.
 | R43 | **Limits for the free eye** | So that every angle that is allowed holds. After the next 48 views. Perhaps a drag that turns around the scene, a glide back to the whole from far out, and a rest above the edge of the town on the way down |
 | R44 | **One experiment from end to end** | A stranger sets it up, watches, sees why, changes one thing, and compares |
 | R45 | **The shared colony** by the real calendar | Built and rehearsed. Eren chooses the day, after the rules have settled |
-| R46 | **Sound** from the numbers of the world | Built and silent. Three recordings for Eren, then a key, off at first |
+| R46 | **Sound** from the numbers of the world | Joined to the page, off at first ([0106](decisions/0106-an-ear-that-settles.md)). Eren hears five recordings from `tools/listen-first.json` |
 | R47 | **Eyes:** warmth, stores, ground, and two more looks | Prepared before they are opened, because the first opening stops the page for 2 s. Radiation is unfinished, and magnetism is shelved |
 | R48 | **Modes, once the base is very good** | A cinematic mode with films of what happened, a mode in which one plays and decides for the colony, and other modules |
 

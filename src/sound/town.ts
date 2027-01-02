@@ -84,8 +84,8 @@ export function rotorLevel(density: number, turnsPerSecond: number, meters: numb
 
 /** People who talk in a room, one meter outside of its window, in Earth's air (estimate). */
 export const talkLevel = (people: number): number => 40 + 6 * Math.log10(Math.max(people, 1));
-/** Somebody who plucks strings there. */
-export const STRING_LEVEL = 47;
+/** Somebody who plucks strings there: about 75 in the room, and its window keeps in 23 (estimates). */
+export const STRING_LEVEL = 52;
 /** A door that stands open lets out what its wall keeps in, in decibels (estimate). */
 export const OPEN_DOOR = 16;
 /** What walls of a home keep out of the weather, and keep in of its people (estimates). */

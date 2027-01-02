@@ -26,6 +26,8 @@ const FINDS = { passing: 6, settled: 18 };
 const PLAIN = 19;
 /** What is just found is played this far above the noise, so near and far stay apart (invented). */
 const FAINT = 12;
+/** Decibels by which a sound sinks for each one that it lies deeper than an ear finds (invented). */
+const SINKS = 3;
 /** Sounds of a few hundredths of a second need more, because an ear adds up over a fifth (Plomp). */
 const SHORT = 4;
 /**
@@ -133,9 +135,10 @@ export class Attention {
     if (stands >= plain) return 1;
     const near = smoothstep(REACH[1], REACH[0], meters);
     const finds = lerp(FINDS.passing, FINDS.settled, this.settled * near);
-    const share = clamp((stands + finds) / (plain + finds), 0, 1);
-    const wanted = lerp(FAINT + short, plain, share);
-    // Somebody far away is not brought closer than an ear that passes would have them.
-    return 10 ** ((clamp(wanted - stands, 0, room) * smoothstep(-finds - 6, -finds, stands)) / 20);
+    const share = (stands + finds) / (plain + finds);
+    // Below what an ear finds, a sound sinks fast, but nothing is ever switched off by a small step.
+    const wanted =
+      share > 0 ? lerp(FAINT + short, plain, share) : FAINT + short + SINKS * (stands + finds);
+    return 10 ** (clamp(wanted - stands, 0, room) / 20);
   }
 }
