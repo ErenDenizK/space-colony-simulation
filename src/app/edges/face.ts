@@ -264,7 +264,7 @@ export class Edges extends PlayFace {
     state.welcomeTo(
       base.summary,
       shared
-        ? [shared.greeting.opening, ...shared.greeting.lines].join(' ')
+        ? this.failure || [shared.greeting.opening, ...shared.greeting.lines].join(' ')
         : (impossible?.message ?? (this.greeting === INVITATION ? IN_SHORT : this.greeting)),
       !run && !this.world.isOpen && !this.readings.isOpen,
     );

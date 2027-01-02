@@ -1,6 +1,7 @@
 /** A worker whose script did not load is not asked again. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Jobs } from '../../src/app/jobs.ts';
+import type { Question } from '../../src/core/colony/questions.ts';
 import { createExperiment } from '../../src/core/experiment.ts';
 import { findPreset } from '../../src/core/planet/presets.ts';
 
@@ -54,4 +55,14 @@ describe('a worker whose script did not load', () => {
     isOnline = true;
     expect(await Promise.race([jobs.run(experiment), wait(500)])).not.toBe('never answered');
   });
+});
+
+it('says that the other lucks will never come, where their workers do not start', async () => {
+  isOnline = false;
+  const [tell, fail] = [vi.fn(), vi.fn()];
+  const question = { day: 30, luckDay: 30 } as Question;
+  new Jobs().tryLucks([experiment, experiment], question, 20, tell, fail);
+  await wait(30);
+  expect(tell).not.toHaveBeenCalled();
+  expect(fail).toHaveBeenCalled();
 });

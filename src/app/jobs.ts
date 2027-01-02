@@ -168,7 +168,8 @@ export class Jobs {
   }
 
   /**
-   * Asks a question again under other lucks, and tells each result as soon as it is known.
+   * Asks a question again under other lucks, and tells each result as soon as it is known. `fail` runs
+   * when some of them will never come.
    * One core stays free for the picture.
    */
   tryLucks(
@@ -176,6 +177,7 @@ export class Jobs {
     question: Question,
     count: number,
     tell: (trial: Trial) => void,
+    fail: () => void,
   ): void {
     this.stopLucks();
     const hands = clamp((navigator.hardwareConcurrency || 4) - 1, 1, 4);
@@ -186,8 +188,12 @@ export class Jobs {
       );
       worker.onmessage = ({ data }: MessageEvent<Response>) => {
         if (data.kind === 'trial') tell(data.trial);
-        if (data.kind === 'error') console.error(data.message);
+        if (data.kind !== 'error') return;
+        console.error(data.message);
+        fail();
       };
+      // Without a connection, there may be no script for it any more.
+      worker.onerror = fail;
       const request: Request = { kind: 'lucks', both, question, lucks };
       worker.postMessage(request);
       return worker;
