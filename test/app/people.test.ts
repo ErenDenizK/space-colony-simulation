@@ -8,8 +8,10 @@ describe('the life of a person', () => {
   const { state } = runColony(createExperiment(findPreset('mars'), 3, {}, 60));
 
   it('says who was widowed, from the day it happened', () => {
+    // Whoever has lost more than one is told of in another sentence.
     const widow = state.people.find(
-      (person) => person.end === null && person.partners.some((bond) => bond.end === 'died'),
+      ({ end, partners }) =>
+        end === null && partners.filter((bond) => bond.end === 'died').length === 1,
     )!;
     const then = widow.partners.find((bond) => bond.end === 'died')!.until!;
     const told = (day: number): string => portrait(state, widow.id, day).lines.join(' ');
