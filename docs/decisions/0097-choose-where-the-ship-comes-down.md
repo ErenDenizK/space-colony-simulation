@@ -21,14 +21,14 @@
 
 | World | Towns alive in year 60 | People in year 30 | Deaths in 30 years | The three lives |
 |---|---|---|---|---|
-| Mars | 96, 42, and 79% | 204, 185, 153 | 29, 33, 23 | Differ, all three |
-| r2 | 33, 0, and 0% | 84, 0, 7 | 24, 93, 93 | Differ, all three |
-| Maren | 92, 92, and 100% | 57, 59, 61 | 9, 8, 6 | Alike |
-| TRAPPIST-1e | 100, 96, and 96% | 44 each | 5 each | Alike |
+| Mars | 96, 33, and 88% | 209, 181, 160 | 26, 31, 24 | Differ, all three |
+| r2 | 38, 0, and 0% | 83, 0, 7 | 23, 92, 93 | Differ, all three |
+| Maren | 92, 92, and 100% | 57, 56, 61 | 9, 9, 6 | Alike |
+| TRAPPIST-1e | 100% each | 45 each | 5 each | Alike |
 | r1 | 0% each, after 14 years | 0 | 99 each | Alike |
 | r3 | 0% each, after 13 to 14 years | 0 | 82, 91, 92 | Alike |
 
-*Measured with `node tools/three-lives.ts mars maren trappist-1e r1 r2 r3`.* The three places were chosen by a rule about the planet, but that rule was written after the lives at all five or six proposed places of these worlds had been seen. So 36 more drawn worlds were asked, 4 to 40 without 14, 32 with ground among them. All three lives differ on 1 of them (r27), and at least two of the three on 7.
+*Measured with `node tools/three-lives.ts mars maren trappist-1e r1 r2 r3` on rules 21. Rules 20 gave the same two worlds.* The three places were chosen by a rule about the planet, but that rule was written after the lives at all five or six proposed places of these worlds had been seen. So 36 more drawn worlds were asked, 4 to 40 without 14, 32 with ground among them. All three lives differ on 1 of them (r27), and at least two of the three on 7.
 
 **Why so few.** The rules know light, warmth, and the year of a place, and nothing of its ground, its water, or its wind. Other numbers would not help either: with the wind halved, the heat from below tripled, or the energy for water doubled or halved, the number of towns alive moved by no more than two in ten on any of the six worlds, and people by a tenth at most (10 lucks each at one place, a quick trial whose output was not kept). The council evens it out. Only who lives from panels feels where they are.
 
