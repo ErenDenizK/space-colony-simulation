@@ -13,7 +13,6 @@ import {
   UNEVEN,
   UNEVEN_STEEPER,
 } from '../clouds.ts';
-import { BENDS, THROUGH } from '../grains.ts';
 import { DEEPENING, DEEPENS } from '../storm-light.ts';
 import { BY_NIGHT, NIGHT, NIGHT_SHADOW } from './night-light.ts';
 import { DEEP_REACH } from './weather-map.ts';
@@ -144,6 +143,8 @@ uniform vec4 uAirShape; // heights in meters: of the top of the air, and over wh
 uniform vec4 uThin; // see \`airHeight\`: how many times thinner the air looks, meters, how far it has come, and the mean height of land and sea
 uniform vec3 uGas;
 uniform vec3 uHaze;
+uniform vec3 uHazeAlbedo;
+uniform vec3 uHazeForward;
 uniform vec3 uStarDirection;
 uniform vec3 uStarLight;
 uniform vec3 uNight;
@@ -161,7 +162,6 @@ uniform float uFar; // 0 near the ground, and 1 for an eye that sees all of the 
 uniform vec4 uSkyHalo; // glow around the star, as a share of its beam, and how many times as much again film takes from the sky, see \`GLOW_ON_FILM\`
 uniform vec4 uSkyFaces; // light of the clear sky on an upright face that looks toward the star, away from it, and neither, as shares of that on level ground; and how much of everything that stands outside hides under dust, which has no place of its own left in the programs for things
 uniform vec4 uDusk; // color of the band above a star that has set, and its share of the light
-uniform vec4 uArrives; // light of a blue glow on what faces it, and how many times as bright the land is for an eye that has closed for that glow. See \`glowArriving\`
 uniform vec4 uFair; // share of the ground near the town that small clouds shade, on a fair day, and how much is left of them for an eye high above, where they would lie in the gap as a round patch; and the red and the green that the deck of a gray day leaves on the ground, against its blue
 uniform vec3 uTurn[3]; // the planet's own axes, so that patterns stay with the planet
 
@@ -280,28 +280,14 @@ vec3 duskOver(vec3 n, vec3 up, float clear) {
   vec3 rest = max(1.0 - share * uDusk.rgb, 0.05);
   return rest + share * uDusk.rgb * given.x / given.y;
 }
-`;
-
-/** What haze does to light, for programs that walk through the air. See `grains.ts`. Needs `AIR`. */
-export const HAZE = /* glsl */ `
-uniform vec3 uHazeAlbedo;
-uniform vec3 uHazeForward;
-uniform vec4 uHazeBent; // how strongly light goes straight on that bends around grains, and its share of the lost light, for blue
-/** Of the light that haze scatters, how much has only bent around a grain: most of the blue, and little of the red. */
-vec3 hazeAround() { return uHazeBent.w * vec3(${BENDS.map((share) => share.toFixed(4)).join(', ')}) / max(uHazeAlbedo, vec3(max(uHazeBent.w, 1e-3))); }
 vec3 hazePhase(float cosine) {
   float back = 0.18 * lobe(-0.25, cosine);
-  vec3 through = vec3(
+  return vec3(
     0.82 * lobe(uHazeForward.r, cosine) + back,
     0.82 * lobe(uHazeForward.g, cosine) + back,
     0.82 * lobe(uHazeForward.b, cosine) + back
   );
-  if (uHazeBent.w <= 0.0) return through;
-  vec3 around = vec3(lobe(uHazeBent.r, cosine), lobe(uHazeBent.g, cosine), lobe(uHazeBent.b, cosine));
-  return mix(through, around, hazeAround());
 }
-/** Share of the scattered light that goes straight on, as if nothing had met it. */
-vec3 hazeStraight() { return mix(${THROUGH} * uHazeForward, uHazeBent.rgb, hazeAround()); }
 `;
 
 /** Where clouds are, for programs that draw them or mirror them. Needs `AIR`. */
@@ -875,17 +861,6 @@ vec3 colonyAt(vec3 p, vec3 n, float upward) {
   return light + uWindowLight * (LAMP_ON_GROUND * lampReach(p, n) * uLampPosition.w);
 }
 
-/** The way to the eye, for the rim that a blue glow draws around things. Whoever does not say it gets none. */
-vec3 viewer = vec3(0.0);
-/** Light of that glow. It is wide, so it reaches a little around each edge, and into the shadows as well. */
-vec3 arriving(vec3 n, vec3 up, float shade) {
-  vec3 glow = normalize(uStarDirection + 0.1 * up);
-  float facing = dot(n, glow);
-  float before = max(-dot(viewer, glow), 0.0);
-  float rim = pow(clamp(1.0 - dot(n, viewer), 0.0, 1.0), 4.0) * before * before * smoothstep(-0.3, 0.2, facing);
-  return uArrives.rgb * (max(facing + 0.2, 0.0) / 1.2 + 1.5 * rim) * mix(0.3, 1.0, shade);
-}
-
 /** What a surface gets of the light that arrives. \`open\` is how much of the sky the point sees. */
 Light lightIn(Weather weather, vec3 p, vec3 n, float open, vec3 ground) {
   vec3 up = normalize(p - uCenter);
@@ -908,7 +883,6 @@ Light lightIn(Weather weather, vec3 p, vec3 n, float open, vec3 ground) {
     weather.sky -= unseen;
     light.star = light.beam * facing
       + uStarLight * unseen * skyOver(n, up, sine, weather.overcast) * shade * min(facing / max(sine, 0.01), 1.0);
-    if (uArrives.g > 0.0) light.star += arriving(n, up, shade) * (1.0 - weather.overcast);
   } else byNight(light, p, n, up, open);
 
   vec3 last = duskOver(n, up, 1.0 - weather.overcast);
@@ -929,10 +903,6 @@ Light lightIn(Weather weather, vec3 p, vec3 n, float open, vec3 ground) {
     vec3 flash = flashAt(p, way);
     light.sky += flash * (0.75 * max(dot(n, way), 0.0) + 0.3 * dome) * open;
   }
-  light.beam *= uArrives.a;
-  light.star *= uArrives.a;
-  light.sky *= uArrives.a;
-  light.night *= uArrives.a;
   light.colony = colonyAt(p, n, upward);
   return light;
 }

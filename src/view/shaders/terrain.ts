@@ -1379,7 +1379,6 @@ void main() {
   for (int i = isOpen ? 1 : 0; i < (isWet ? 2 : 1); i++) {
     bool onLand = i == 0;
     facet = onLand ? across : vec3(0.0);
-    viewer = onLand ? eye : vec3(0.0);
     Light one = lightAt(onLand ? vPosition + up * settled.lift : vPosition, onLand ? n : up, onLand ? open * mix(1.0, craters.open, dug) : openSea, uPlain);
     if (onLand) light = one;
     else calm = one;

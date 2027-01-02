@@ -51,8 +51,6 @@ interface LabRequest {
   crew?: number;
   /** How far the tide has fallen, from 0 to 1. Left out, the sea has no bed. A trial. */
   fallen?: number;
-  /** Fine dust bends blue light toward the eye, so a low star shines blue behind it. With 'arrives', that blue also lights the land. A trial. */
-  blueEvenings?: boolean | 'arrives';
   quality?: Quality['name'];
   /** Whether the skin of the land is kept in pages, which is usual, or worked out for each pixel. */
   land?: 'pages' | 'pixels';
@@ -89,6 +87,11 @@ export interface LabShot {
   s?: number;
   /** Stands where the eye rests on its way. */
   rest?: boolean;
+  /**
+   * On the day on which the page shows this world to somebody who comes for the first time, and at the hour
+   * too unless `clock` or `sine` says another one.
+   */
+  opens?: boolean;
   year?: number;
   /**
    * Instead of a year, a moment in the life of the colony: its day with its fraction. The hour of that
@@ -300,10 +303,11 @@ export const lab = {
       ? life.experiment.planet
       : { ...base, parameters: settle({ ...base.parameters, ...request.changes }) };
     const t0 = performance.now();
-    const world = buildWorld(planet, quality.terrainSegments, {
-      ...(request.fallen !== undefined && { tide: { fallen: request.fallen } }),
-      trials: { blueEvenings: request.blueEvenings ?? false },
-    });
+    const world = buildWorld(
+      planet,
+      quality.terrainSegments,
+      request.fallen === undefined ? {} : { tide: { fallen: request.fallen } },
+    );
     const t1 = performance.now();
     const changes = request.crew === undefined ? {} : { crew: request.crew };
     const state = life
@@ -412,18 +416,21 @@ export const lab = {
   shoot(shot: LabShot): Record<string, unknown> {
     if (!view || !planet) throw new Error('Load a planet first.');
     const facts = derivePlanet(planet.parameters);
+    const opensOn = shot.opens ? view.clearDayFrom(0, 6) : undefined;
+    const isAsked = shot.clock !== undefined || shot.sine !== undefined;
+    const opening = shot.opens && !isAsked ? view.openingClock : null;
     const clock = shot.lives
       ? moment.clock
       : shot.day !== undefined && shot.clock === undefined && shot.sine === undefined
         ? clockThere(planet, shot.day)
-        : clockOf(shot, planet);
+        : clockOf(opening === null ? shot : { clock: opening }, planet);
     const t0 = performance.now();
     if (view.camera.isFree) view.camera.leave();
     view.stage.hasGrayDays = shot.grayDay ?? true;
     view.livesAt = shot.paced && shot.day !== undefined ? () => shot.day! : null;
     // From orbit, the eye is at its next place at once instead of walking there.
     if (!shot.lives) view.position = 0;
-    const day = founded ?? shot.day ?? (shot.year ?? 20) * 365;
+    const day = founded ?? shot.day ?? opensOn ?? (shot.year ?? 20) * 365;
     const near = shot.near && { ...shot.near, ...(shot.near.now && { day }) };
     const host = near && view.placeOf(near);
     const { x = 0, z = 0, heading = 0 } = host ?? {};
@@ -587,7 +594,8 @@ export const lab = {
       ...(found && { found, above: Math.round(eyeAbove(pose ?? own) * 10) / 10 }),
       star: Math.round(starDirection(planet.parameters, facts, clock).y * 100) / 100,
       ...(shot.grayDay !== false && { gray: view.stage.darkness }),
-      ...(shot.day !== undefined && {
+      ...(opensOn !== undefined && { day: opensOn }),
+      ...((shot.day !== undefined || shot.opens) && {
         clock: Math.round(clock * 1000) / 1000,
         rain: Math.round(view.stage.rainOver(view.stage.town) * 10) / 10,
       }),
