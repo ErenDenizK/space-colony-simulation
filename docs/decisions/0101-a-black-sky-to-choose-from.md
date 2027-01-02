@@ -70,5 +70,5 @@ Three judges who knew nothing about it chose between today and each way in ten p
 - Nothing changes until somebody asks. The lead's first picture of a world without air stays as it is.
 - The brightest stars look like small crosses, because the last step of the picture smooths edges and takes a point for one. Judges named it in both rounds.
 - The dust light can look like haze where the star stands close above a ridge.
-- What it costs on a real card is not measured. By day and night, the new sky reads its noise about 14 times for each pixel of open sky, and today's four times. Each point of the ground in a town reads the picture of the pools five times with `night=near`, and once without.
+- What it costs on a real card is not measured. By day and night, the new sky reads its noise ten to twelve times for each pixel of open sky, and today's four times. Each point of the ground in a town reads the picture of the pools five times with `night=near`, and once without.
 - How the other eyes see all of this was not looked at.
