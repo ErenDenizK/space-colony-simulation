@@ -34,6 +34,7 @@ float depthOf(float share) { return share <= 0.0 ? -9.0 : (share - 0.5) * 1.15 -
  * ground keeps its tone from every height.
  */
 export const MIDDLE = /* glsl */ `
+uniform float uStanding; // see standing.ts
 uniform vec4 uMiddleSize; // meters between ridges, across a net, across a plate; how much blocks are rounded
 ${COVER_DEPTH}
 /** Three numbers from 0 to 1 that belong to a cell of this world. In whole numbers, so every machine
@@ -327,7 +328,8 @@ Middle middleOf(vec2 at, float texel, float sag, float coarse, vec2 yards) {
   // thrown them off the lane.
   float aside = smoothstep(0.03, 0.2, yards.x) * smoothstep(0.95, 0.5, yards.x) * (1.0 - uFeel.w);
   float crumbs = max(max(0.95 * near * step(0.001, share), 1.6 * stray), max(0.35 * aside, 0.6 * pit.z)) * smoothstep(0.1, 0.5, rough.a + 0.3 * near) * (1.0 - pit.y);
-  vec2 crumb = blocksAt(at, 0.55, crumbs, texel, 61);
+  // The widest are two hands wide, and those may be bodies as well.
+  vec2 crumb = blocksAt(at, 0.55, crumbs, texel, 61) * (uStanding > 0.5 ? drawn : 1.0);
   m.height += crumb.x;
   if (abs(crumb.y) > abs(m.stone)) m.stone = crumb.y;
 

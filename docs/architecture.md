@@ -33,7 +33,7 @@ Two consequences matter most:
 
 ## The simulation
 
-`runColony` founds a colony and steps it ten days at a time. In every step, 26 systems run in a fixed order, from the interventions and the weather to the chronicle. Each one is a module in `src/core/colony/systems` that declares which parts of the state it reads and writes; two tests compare that declaration with what the module really does, one for what it changes and one, through a proxy that records every lookup, for what it reads.
+`runColony` founds a colony and steps it ten days at a time. In every step, 25 systems run in a fixed order, from the interventions and the weather to the chronicle. Each one is a module in `src/core/colony/systems` that declares which parts of the state it reads and writes; two tests compare that declaration with what the module really does, one for what it changes and one, through a proxy that records every lookup, for what it reads.
 
 - **Stocks move only through `move()`.** It keeps a ledger, and a test checks that every stock equals the sum of what moved.
 - **A link holds a whole experiment.** `src/core/changes.ts` writes what differs from the preset or the imagined planet as one short text. The address also carries the seed and the version of the rules, so the page can say when an old link may tell another story.
@@ -355,8 +355,6 @@ A world without land has no ground to stand on, so other files lay out its town.
 ### Storms
 
 A storm is a depth of dust or cloud over the town on a day. `weather.ts` works out the light of the planet's air ahead of time for a few depths and mixes the nearest two, so a storm can rise and settle within days without a new computation. Each town has its own weather, because two futures may differ in it.
-
-The front of a storm of dust is a body, and a trial that is off ([0096](decisions/0096-a-wall-of-dust.md)). `dust-front.ts` says where it is and how large, and `marchFront` in `shaders/dust-front.ts` marches through it in the pass for the air. Ground and things only ask how much of the star it takes (`pastFront`). Their programs have no uniform left, so those numbers lie in the unused alpha of the first texels of the air tables. Its dust over the town is added to the depth of the storm.
 
 Where storms are cloud and something liquid can fall, a storm brings showers. `src/core/planet/showers.ts` works out how much one holds, how long it lasts, and how far they lie apart from the heat, the air, and the sunlight of the planet and from the liquid. The seed and the day then decide by lot, so everybody sees the same shower at the same moment, and nothing about it is stored. A cloud takes the strength that the storm has when it gathers, so it never tells when the storm ends. `rains.ts` follows these showers on the page. While years pass, it shows how wet the ground is and no single shower. The cloud of a shower is a band that the wind carries over the land: `SHOWER` in `shaders/air.ts` knows for each place how much of it has passed there, and `underShower` in `passes.ts` draws it ([decision 0081](decisions/0081-storms-bring-rain.md)). `rain.ts` turns a rate into drops, and `rainfall.ts` draws them: each has a place in a box that repeats all over the world, and the eye only chooses which box it sees. A map from above, along the way of the rain, says what stays dry and where water leaves the roofs.
 
