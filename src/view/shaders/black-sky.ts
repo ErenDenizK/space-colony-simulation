@@ -5,7 +5,7 @@ import { RAY } from './passes.ts';
 /**
  * Light of the crown against the disc of a star, by the distance from its middle in radii. The law is that of
  * Baumbach for the quiet Sun (from memory): 1e-6 (0.0532 x^-2.5 + 1.425 x^-7 + 2.565 x^-17). Close to the disc,
- * it is as bright as dark ground under that star, and four radii out a hundredth of that.
+ * it is as bright as dark ground under that star, and four radii out a 2300th of that.
  */
 const CROWN = /* glsl */ `
 uniform vec4 uCrown; // radius of the star as a tangent, light of its crown close to the disc, light of a veil in the eye, and the power by which it sees the crown fall off
@@ -27,7 +27,7 @@ float dustLight(vec3 ray) {
   float above = dot(ray, uStarAxis);
   // Round at the middle of the plane, or a line would stand there.
   float aside = sqrt(above * above + 0.0025 * (0.3 + apart)) - 0.03;
-  return 0.024 * pow(sqrt(apart * apart + 0.0035), -1.15) * exp(-aside / (0.07 + 0.2 * apart)) * smoothstep(1.2, 0.2, apart);
+  return 0.02 * pow(sqrt(apart * apart + 0.0035), -1.15) * exp(-aside / (0.05 + 0.15 * apart)) * smoothstep(1.2, 0.2, apart);
 }
 vec3 crown(vec3 ray) {
   float ahead = dot(ray, uStarDirection);
@@ -40,7 +40,7 @@ vec3 crown(vec3 ray) {
   float rays = textureLod(uNoise, way * 0.13 + 0.17, 0.0).r * 0.65 + textureLod(uNoise, way * 0.42 + 0.61, 0.0).g * 0.35;
   float stream = mix(0.25, 1.9, smoothstep(0.36, 0.64, rays)) * mix(1.25, 0.45, pole * pole);
   float out_ = smoothstep(1.0, 2.2, x);
-  // The crown falls off over seven powers of ten, far more than any screen or eye holds at once. So its
+  // The crown falls off over more than five powers of ten within its streamers, far more than any screen or eye holds at once. So its
   // light counts by a power, as when somebody lays many exposures of an eclipse over each other.
   float seen = pow(crownAt(x / mix(1.0, mix(0.72, 1.5, clamp(stream - 0.3, 0.0, 1.0)), out_)), uCrown.w) * mix(1.0, stream, out_);
   float veil = uCrown.z / (1.0 + 0.25 * x * x);
@@ -58,11 +58,11 @@ void main() {
   vec2 p = gl_PointCoord * 2.0 - 1.0;
   float r2 = dot(p, p);
   float edge = max(1.0 - r2, 0.0);
-  outColor = vec4(vTint * uStars * edge * edge * (exp(-r2 * 9.0) + 0.06), 0.0);
+  outColor = vec4(vTint * uStars * edge * edge * (exp(-r2 * 6.0) + 0.04), 0.0);
 }
 `;
 
-/** Takes the place of \`GALAXY_FRAGMENT\`, along the same great circle. */
+/** Takes the place of `GALAXY_FRAGMENT`, along the same great circle. */
 export const BLACK_SKY_FRAGMENT = /* glsl */ `
 precision highp float;
 ${RAY}
@@ -86,23 +86,27 @@ vec3 band(vec3 ray) {
   float off = dot(ray, POLE);
   float toCore = 0.5 + 0.5 * dot(ray, CORE);
   float core = toCore * toCore;
-  float wide = soft(ray * 1.3) - 0.5;
-  float bent = off + wide * 0.05;
+  // Everything there is drawn out along the disc, by its own turning.
+  vec3 at = ray + POLE * off * 1.5;
+  float wide = soft(at * 0.9) - 0.5;
+  float bent = off + wide * 0.045;
   // Far stars, which the disc is made of, and the bulge around its middle.
-  float disc = exp(-bent * bent / mix(0.006, 0.02, core));
+  float disc = exp(-bent * bent / mix(0.008, 0.024, core));
   float around = exp(-bent * bent / mix(0.05, 0.11, core));
   vec3 from = ray - CORE;
   float bulge = exp(-(dot(from, from) + 2.5 * off * off) / 0.09);
-  // Clouds of stars, finer and finer.
-  float heaps = soft(ray * 1.9 + 0.4) * 0.45 + soft(ray * 4.3 + 0.2) * 0.3 + soft(ray * 9.7) * 0.25;
-  // Lanes of dust lie before them, split the band along its middle, and send arms out of it.
-  float arms = soft(ray * 1.1 + 0.7) * 0.42 + soft(ray * 2.7 + 0.3) * 0.32 + soft(ray * 6.9 + 0.5) * 0.26;
-  float lane = smoothstep(0.075, 0.0, abs(bent + (arms - 0.5) * 0.16));
-  float dust = clamp(smoothstep(0.40, 0.62, arms) * 0.75 + lane * smoothstep(0.34, 0.56, arms), 0.0, 1.0) * around;
-  float light = disc * (0.15 + 0.75 * core) * smoothstep(0.28, 0.72, heaps) * 1.5 + around * (0.05 + 0.12 * core) + 0.8 * bulge;
-  vec3 tint = mix(vec3(0.74, 0.86, 1.12), vec3(1.2, 1.0, 0.76), clamp(core * disc + bulge, 0.0, 1.0));
-  // What shines through dust has lost its blue.
-  return tint * light * mix(vec3(1.0), vec3(0.16, 0.10, 0.07), dust);
+  // Clouds of stars, and a grain of those that are too many to tell apart.
+  float heaps = soft(at * 1.7 + 0.4) * 0.4 + soft(at * 4.9 + 0.2) * 0.35 + soft(at * 12.7) * 0.25;
+  float grain = soft(ray * 31.0 + 0.1) * 0.5 + soft(ray * 67.0 + 0.6) * 0.5;
+  // Lanes of dust lie before them and split the band along its middle. They thin out at their edges.
+  float arms = soft(at * 1.3 + 0.7) * 0.36 + soft(at * 3.4 + 0.3) * 0.3 + soft(at * 8.3 + 0.5) * 0.22 + soft(at * 19.0 + 0.9) * 0.12;
+  float lane = exp(-pow((bent + (arms - 0.5) * 0.12) / 0.045, 2.0));
+  float deep = (1.1 * lane + 0.5 * around) * smoothstep(0.34, 0.72, arms) * 1.8;
+  float light = disc * (0.18 + 0.62 * core) * (0.55 + 0.8 * smoothstep(0.25, 0.75, heaps)) * (0.7 + 0.6 * grain)
+    + around * (0.04 + 0.08 * core) + 0.45 * bulge;
+  vec3 tint = mix(vec3(0.82, 0.9, 1.06), vec3(1.14, 1.0, 0.82), clamp(core * disc + bulge, 0.0, 1.0));
+  // Dust swallows blue light first, so its edges are a little warmer than the rest.
+  return tint * light * exp(-deep * vec3(0.8, 0.95, 1.1));
 }
 void main() {
   vec3 ray = rayAt(vUv);

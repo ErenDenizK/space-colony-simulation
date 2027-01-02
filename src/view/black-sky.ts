@@ -6,12 +6,14 @@
  * that at once: lit ground is a million times brighter than the band of the galaxy. So the ways differ in
  * what the eye has settled for, and each keeps the order of the lights as it is.
  *
- * Nothing here knows a world by its name. All of it fades with the air, by `bareShare`. None of it counts
- * unless somebody asks for it: the picture of today is the normal one.
+ * Nothing here knows a world by its name. By day, all of it fades with the air, by `bareShare`. None of it
+ * counts unless somebody asks for it: the picture of today is the normal one. Whoever asks for any of it also
+ * gets the finer stars and band of `black-sky-drawn.ts`, at every hour and on every world, so that no two skies
+ * ever have to change places while somebody looks.
  */
 
 import { lerp, smoothstep } from '../core/math.ts';
-import type { Look, Rgb } from './look.ts';
+import type { Look } from './look.ts';
 
 /**
  * - `glare`: the eye has settled for the ground, which is nearly white. The sky is black and empty.
@@ -36,6 +38,8 @@ export function bareShare({ gas, haze, cloudWorld, cloud }: Look): number {
 
 /** What a way to look at such a day changes. Everything is 0, or 1 for a factor, where nothing changes. */
 export interface BlackDay {
+  /** How far this way has the say, from 0 by night, in orbit, and in air to 1. */
+  rules: number;
   /** Stops by which the eye opens further. */
   stops: number;
   /** Contrast on top of the usual one. */
@@ -54,14 +58,14 @@ export interface BlackDay {
 }
 
 export const NO_BLACK_DAY: BlackDay = {
-  ...{ stops: 0, contrast: 0, stars: 0, band: 0, crown: 0 },
+  ...{ rules: 0, stops: 0, contrast: 0, stars: 0, band: 0, crown: 0 },
   ...{ lamps: 1, burns: 0, thrown: 0, cools: 0 },
 };
 
 /** All of these are chosen by eye, on two worlds. */
-const WAYS: Record<BlackSky, BlackDay> = {
+const WAYS: Record<BlackSky, Omit<BlackDay, 'rules'>> = {
   glare: { ...NO_BLACK_DAY, stops: 1.45, contrast: 0.14, crown: 0.2, thrown: 0.14 },
-  stars: { ...NO_BLACK_DAY, stops: 0.1, stars: 11, band: 0.8, crown: 2.2, thrown: 0.09 },
+  stars: { ...NO_BLACK_DAY, stops: 0.1, stars: 9, band: 0.48, crown: 2.2, thrown: 0.09 },
   lamps: {
     ...{ stops: -1.1, contrast: 0.04, stars: 2, band: 0.03, crown: 0.5 },
     ...{ lamps: 9, burns: 1, thrown: 0.08, cools: 0.3 },
@@ -73,8 +77,10 @@ export function blackDay(way: BlackSky | null, bare: number, daylight: number): 
   const share = way ? bare * smoothstep(0.08, 0.42, daylight) : 0;
   if (!way || share <= 0) return NO_BLACK_DAY;
   const whole = WAYS[way];
-  const part = (key: keyof BlackDay): number => lerp(NO_BLACK_DAY[key], whole[key], share);
+  const part = (key: Exclude<keyof BlackDay, 'rules'>): number =>
+    lerp(NO_BLACK_DAY[key], whole[key], share);
   return {
+    rules: share,
     ...{ stops: part('stops'), contrast: part('contrast'), stars: part('stars') },
     ...{ band: part('band'), crown: part('crown'), lamps: part('lamps') },
     ...{ burns: whole.burns * bare, thrown: part('thrown'), cools: part('cools') },
@@ -82,13 +88,19 @@ export function blackDay(way: BlackSky | null, bare: number, daylight: number): 
 }
 
 /**
- * Light that lit land sends into a shadow on level ground, from every side alike. It has the color of the star
- * and of the soil, so shade on red ground is red and not blue.
- *
- * @param light Light of the star on a surface that faces it.
- * @param sine How high it stands. Slopes and walls face a low star, so they still send something.
+ * Light of a night from one side and from everywhere, as factors for an eye near the ground that asks for shape.
+ * What comes from one side counts almost six times as much against the rest as it does today.
  */
-export function thrownInto(light: Rgb, ground: Rgb, sine: number, share: number): Rgb {
-  const lit = share * Math.max(sine, 0.12 * smoothstep(-0.02, 0.05, sine));
-  return [0, 1, 2].map((c) => (light[c]! * ground[c]! * lit) / Math.PI) as unknown as Rgb;
+const SIDED = { beam: 3.4, dome: 0.6 };
+/** All of that on level ground against today, whatever lights the night. Chosen by eye. */
+const SIDED_LEVEL = 1.5;
+
+/**
+ * @param dome Share of the light on level ground that comes from everywhere, see `NightLamp`.
+ * @param near 1 for an eye near the ground, and 0 for one in orbit, for which nothing changes.
+ */
+export function sidedNight(dome: number, near: number): { beam: number; dome: number } {
+  const level = (1 - dome) * SIDED.beam + dome * SIDED.dome;
+  const factor = (own: number): number => lerp(1, (SIDED_LEVEL * own) / level, near);
+  return { beam: factor(SIDED.beam), dome: factor(SIDED.dome) };
 }

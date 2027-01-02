@@ -43,7 +43,7 @@ function starField(): BufferGeometry {
   const random = new RandomStream('stars in depth');
   const positions = new Float32Array(COUNT * 3);
   const tints = new Float32Array(COUNT * 4);
-  // The same great circle as in \`createStars\` of \`stage.ts\`.
+  // The same great circle as in `createStars` of `stage.ts`.
   const axis = new Vector3(0.6, 0.1, 0.79).normalize();
   for (let i = 0; i < COUNT; i += 1) {
     const y = random.chance(IN_BAND)
@@ -62,7 +62,7 @@ function starField(): BufferGeometry {
     const color = blackBodyColor(kelvin);
     const most = Math.max(...color);
     const [r, g, b] = color.map((c) => bright * (0.35 + (0.65 * c) / most));
-    tints.set([r!, g!, b!, 2.6 + 4.4 * Math.sqrt(bright)], i * 4);
+    tints.set([r!, g!, b!, 3.2 + 4 * Math.sqrt(bright)], i * 4);
   }
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new BufferAttribute(positions, 3));

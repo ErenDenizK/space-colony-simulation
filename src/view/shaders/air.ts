@@ -151,7 +151,7 @@ uniform vec3 uNight;
 uniform vec3 uNightSide; // toward the side of the night sky that is brighter than the rest, and shorter than 1 where no side is
 uniform vec4 uNightTo; // direction to what throws the shadows of the night, and the sine of half its width
 uniform vec4 uNightBeam; // its light on a surface that faces it, and share of its shadows that the maps know, or 0 while they are those of the star
-uniform vec4 uNightFrom; // 2 where it is always night, share of the night's light that still comes from everywhere, 1 where the lamp is the band of stars, and how silver the light of the sky is on land
+uniform vec4 uNightFrom; // 2 where it is always night, and else the share of the star's light on level ground that lit land sends on into a shade, share of the night's light that still comes from everywhere, 1 where the lamp is the band of stars, and how silver the light of the sky is on land
 uniform sampler2D uAirTables; // see AIR_TABLES
 uniform highp sampler3D uNoise;
 uniform vec3 uDrift;
@@ -861,16 +861,22 @@ float lampSide(vec2 at, float pool, vec3 n, float upward) {
   vec2 uv = at * 0.5 + 0.5;
   const vec3 GRAY = vec3(0.3, 0.55, 0.15);
   vec2 more = vec2(
-    dot(texture(uPools, uv + o.xy).rgb - texture(uPools, uv - o.xy).rgb, GRAY),
-    dot(texture(uPools, uv + o.yx).rgb - texture(uPools, uv - o.yx).rgb, GRAY)
+    dot(textureLod(uPools, uv + o.xy, 0.0).rgb - textureLod(uPools, uv - o.xy, 0.0).rgb, GRAY),
+    dot(textureLod(uPools, uv + o.yx, 0.0).rgb - textureLod(uPools, uv - o.yx, 0.0).rgb, GRAY)
   ) / (2.0 * STRIDE * max(pool, 1e-7));
   float steep = length(more);
-  float sure = smoothstep(0.02, 0.16, steep);
-  // Light that falls with the third power of the way halves its height where it grows by a third per meter.
-  float high = mix(0.9, 0.26, sure);
+  // With a lamp at a usual height, light grows by 3 d / (d * d + h * h) per meter at the distance d. Where it
+  // grows slower than it ever could that way, the lamp is far, or else right above, which is where it is bright.
+  const float LAMP_HIGH = 2.2;
+  float reach = 1.5 / max(steep, 1e-4);
+  float far = reach + sqrt(max(reach * reach - LAMP_HIGH * LAMP_HIGH, 0.0));
+  float high = max(mix(LAMP_HIGH / sqrt(far * far + LAMP_HIGH * LAMP_HIGH), 0.95, smoothstep(0.08, 0.5, pool)), 0.2);
+  // Right below a window its light still grows away from the wall, and steeper than any lamp could do it.
+  float sure = smoothstep(0.008, 0.03, steep) * (1.0 - smoothstep(0.65, 1.0, steep));
   vec3 to = vec3(more / max(steep, 1e-6) * sqrt(1.0 - high * high), high).xzy;
-  // A ball of light and lit walls around it still reach into what turns away.
-  return 0.16 + 0.84 * clamp(dot(n, to), 0.0, 1.0) / max(high, mix(0.26, 1.0, max(upward, 0.0) * high));
+  // Level ground keeps its light. A ball of light and lit walls around it still reach into what turns away.
+  float gets = 0.16 + 0.84 * max(dot(n, to), 0.0) / high;
+  return mix(1.0, min(gets, mix(1.7, 3.5, max(upward, 0.0))), sure);
 }
 /**
  * How much farther a lamp is seen to carry than the picture of the pools has it. An eye sees light by powers,
@@ -887,7 +893,7 @@ vec3 colonyAt(vec3 p, vec3 n, float upward) {
     float low = exp(-aboveGround(p) * 0.45);
     light = uWindowLight * pool.rgb * low * max(0.45 + 0.55 * upward, 0.0);
     if (uPoolArea.w > 0.0 && pool.g > 1e-6) light *= uPoolArea.w * lampCarries(dot(pool.rgb, vec3(0.3, 0.55, 0.15))) + 1.0 - uPoolArea.w;
-    if (uPoolArea.w > 0.0 && pool.g > 1e-6) light *= mix(1.0, min(lampSide(at, dot(pool.rgb, vec3(0.3, 0.55, 0.15)), n, upward), 3.5), uPoolArea.w);
+    if (uPoolArea.w > 0.0 && pool.g > 1e-6) light *= mix(1.0, lampSide(at, dot(pool.rgb, vec3(0.3, 0.55, 0.15)), n, upward), uPoolArea.w);
   }
   return light + uWindowLight * (LAMP_ON_GROUND * (1.0 + 1.2 * uPoolArea.w) * lampReach(p, n) * uLampPosition.w);
 }
@@ -928,6 +934,9 @@ Light lightIn(Weather weather, vec3 p, vec3 n, float open, vec3 ground) {
   // Snow and pale dust send some of the night back up.
   light.night += (light.level + nightSky() * PI * evenShare() * key.night) * ground * (0.4 - 0.4 * upward) * open;
   light.sky = uStarLight * (sky * skyOver(n, up, sine, weather.overcast) + bounce * 0.8) * open + light.night;
+  // Slopes and walls face a low star, so they still send something. It comes from all sides.
+  if (uNightFrom.x > 0.0 && uNightFrom.x < 1.0)
+    light.sky += uStarLight * weather.direct * ground * (uNightFrom.x * max(sine, 0.12 * smoothstep(-0.02, 0.05, sine)) * open);
   if (uFlashLight.g > 0.0) {
     // One part comes straight from the bright place in the cloud, and the other from all of the cloud.
     vec3 way;

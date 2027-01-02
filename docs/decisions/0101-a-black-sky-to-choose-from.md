@@ -28,17 +28,19 @@ The upper three rows are the far side of the Moon. The next two are Vemuta (`r2`
 
 **The order of the lights stays true.** No way makes something bright that is not there. Each opens or closes the eye, and says which faint lights it still shows.
 
-**It follows from the air and not from a name.** `bareShare` goes from 1 to 0 as the air over the town gets an optical depth between 0.004 and 0.04. Mars, with its dust, has none of it.
+**No two skies change places while somebody looks.** Whoever asks for any of this also gets the finer stars and the finer band, at every hour and on every world. By night they are as bright as those of today.
+
+**By day it follows from the air and not from a name.** `bareShare` goes from 1 to 0 as the air over the town gets an optical depth between 0.004 and 0.04. Mars, with its dust, has nothing of the three ways but that sky.
 
 **Lit ground lights the shade.** It has the color of the soil and of the star. Before, shade had the blue of the night.
 
 **Lamps burn at noon in `lamps`.** No sky looks in at a window there, so a room on the side away from the star is as dark as by night.
 
-**The crown falls off as that of the quiet Sun.** Close to the disc it is about as bright as dark ground under that star. It falls over seven powers of ten, so the picture counts its light by a power, as photographers of eclipses do when they lay many exposures over each other. Without that, nothing of it would be left three radii out.
+**The crown falls off as that of the quiet Sun.** Close to the disc it is about as bright as dark ground under that star. Four radii out, only a 2300th of that is left, so the picture counts its light by a power, as photographers of eclipses do when they lay many exposures over each other. Without that, nothing of it would be left three radii out.
 
 **Dust leads to the star.** The dust of a system lies in the plane of its orbits, and lit by the star it stands over it as a pale, leaning cone. The band of the galaxy is often out of the picture, and this cone gives the sky a shape whenever one looks toward the star.
 
-**By night near the ground, light comes from a side.** `night=near` asks for it. The slope of the picture of the pools tells the way to the lamp, so no new map and no new number for the card was needed. What a night sends from one side counts twice, and what it sends from everywhere half. The last light of a lamp carries farther, because an eye sees by powers. It holds for every world and not only for those without air.
+**By night near the ground, light comes from a side.** `night=near` asks for it. The slope of the picture of the pools tells the way to the lamp, so no new map and no new number for the card was needed. Against the light from everywhere, what a night sends from one side counts almost six times as much as today, and level ground gets one and a half times its light. The last light of a lamp carries farther, because an eye sees by powers. It holds for every world and not only for those without air.
 
 ## Where the numbers come from
 

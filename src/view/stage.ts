@@ -120,7 +120,7 @@ import { askForPlainest, decodeWith, onArrival } from './objects/library.ts';
 import { MOTIONS } from './objects/motions.ts';
 import { MAX_LAMPS, type ObjectModel } from './objects/model.ts';
 import { Town, NO_ROOM } from './town.ts';
-import { bareShare, blackDay, NO_BLACK_DAY, thrownInto, type BlackSky } from './black-sky.ts';
+import { bareShare, blackDay, NO_BLACK_DAY, sidedNight, type BlackSky } from './black-sky.ts';
 import { BlackSkyDrawn } from './black-sky-drawn.ts';
 import {
   OBJECT_DEPTH_VERTEX,
@@ -444,11 +444,8 @@ const FOCAL_LENGTH = 0.037;
 const NIGHT_BLUE: Rgb = [0.27, 0.48, 1.05];
 /** Strength of a lamp over a door or in a store, next to one in a room that has a window. */
 const PASSAGE_LAMP = 0.1;
-/**
- * Light of the night from one side and from everywhere, for an eye near the ground that asks for shape
- * (chosen by eye). Ground gets a little more than before, and ridges part from hollows.
- */
-const NEAR_NIGHT = { beam: 3.4, dome: 0.6 };
+/** Brightness of the finer stars against those of today, because most of them are faint. Chosen by eye. */
+const FINER_STARS = 1.5;
 /** Contrast that the picture has at dusk in clear air, where lamps look as they should. */
 const CLEAR_CONTRAST = 1.32;
 /** Steam above molten rock, lit from below. */
@@ -3699,25 +3696,23 @@ export class Stage {
     // sky at dawn, and by day none of them is left.
     (this.stars.material as RawShaderMaterial).uniforms.uStars!.value =
       (7 / exposure) * Math.min(1.15, (2 * dark) / total);
-    this.blacken(exposure, sine);
+    this.blacken(exposure);
   }
 
-  /** Lets lit ground light the shade where no sky does, and tells the black sky how bright it is. */
-  private blacken(exposure: number, sine: number): void {
-    const { shared, way, blackNow: black, bare, blackDrawn } = this;
+  /** Tells the black sky how bright it is, and how much of its light lit ground sends on into the shade. */
+  private blacken(exposure: number): void {
+    const { shared, blackNow: black, blackDrawn } = this;
     const { look } = this.world!;
-    // By day neither sky shows a star to an eye of today, so the two change places there unseen.
-    const byNight = this.hasNearNight && this.daylight < 0.6;
-    const hides = bare > 0 && (way !== null || byNight);
-    this.stars.visible = this.galaxy.visible = !hides;
-    blackDrawn?.appear(hides);
-    if (!hides || !blackDrawn) return;
+    const shows = blackDrawn !== null && (this.way !== null || this.nearNight);
+    this.stars.visible = this.galaxy.visible = !shows;
+    blackDrawn?.appear(shows);
+    if (!shows) return;
     const night = shared.uNight!.value as Vector3;
-    // The band is as bright by night as it was. By day the eye has closed, and only a way can show it.
-    const dark = (1 - this.daylight) ** 2;
-    const band = Math.max((night.x + night.y + night.z) * 0.36 * dark, black.band / exposure);
+    // Where no way rules, stars and band are as bright as those of today would be.
+    const usual = 1 - black.rules;
+    const band = (night.x + night.y + night.z) * 0.36 * usual + black.band / exposure;
     const stars = (this.stars.material as RawShaderMaterial).uniforms.uStars!;
-    stars.value = Math.max(1.5 * (stars.value as number) * dark, black.stars / exposure);
+    stars.value = FINER_STARS * (stars.value as number) * usual + black.stars / exposure;
     const light = shared.uStarLight!.value as Vector3;
     light.multiply(vector(adaptedBy(WARM, black.cools)));
     blackDrawn.show({
@@ -3729,11 +3724,7 @@ export class Stage {
         pole: this.company?.plane ?? null,
       },
     });
-    if (black.thrown <= 0) return;
-    const ground = look.ground.plain;
-    night.add(vector(thrownInto(light.toArray(), ground, sine, black.thrown)));
-    // It has the color of the ground, and eyes that are used to the day see all of it.
-    (shared.uNightFrom!.value as Vector4).w *= 1 - this.daylight;
+    if (look.star) (shared.uNightFrom!.value as Vector4).x = black.thrown;
   }
 
   /** Shares out the light that level ground gets by night: to what throws shadows, and to all the sky. */
@@ -3748,9 +3739,9 @@ export class Stage {
     if (!lamp) return;
     const beam = shared.uNightBeam!.value as Vector4;
     // Near the ground, what comes from one side tells its shape, and what comes from everywhere hides it.
-    const near = this.hasNearNight ? 1 - height : 0;
-    (shared.uNightFrom!.value as Vector4).y *= lerp(1, NEAR_NIGHT.dome, near);
-    const [r, g, b] = lamp.tint.map((c) => c * lamp.beam * level * lerp(1, NEAR_NIGHT.beam, near));
+    const near = sidedNight(lamp.dome, this.nearNight ? 1 - height : 0);
+    (shared.uNightFrom!.value as Vector4).y *= near.dome;
+    const [r, g, b] = lamp.tint.map((c) => c * lamp.beam * level * near.beam);
     beam.set(r!, g!, b!, Math.max(beam.w, this.town.shadesNight ? 1e-6 : 0));
     (shared.uNightSide!.value as Vector3).copy(lamp.side);
   }
