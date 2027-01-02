@@ -320,6 +320,8 @@ export class Visit {
   private runTicket = 0;
   /** Counts the landings. All lives of one landing share the ground that they stand on. */
   private landed = 0;
+  /** Whether all that the address asks for has been shown once. */
+  private hasArrived = false;
   private town: { state: ColonyState; landed: number } | null = null;
 
   private worldShown = false;
@@ -1041,7 +1043,8 @@ export class Visit {
   /** Sends the eye somewhere, and lets the years begin once it is there. */
   private playFrom(goal: 1 | 'rest'): void {
     const { view } = this;
-    const still = this.options.has('still');
+    // Only the moment that the address asks for stands still, and nothing that somebody asks later.
+    const still = this.options.has('still') && !this.hasArrived;
     const place = goal === 'rest' ? this.restOn : goal;
     const { isFree } = view.camera;
     const isAbove = isFree || view.position < place;
@@ -1624,6 +1627,7 @@ export class Visit {
    */
   private build(state: ColonyState): void {
     const isHere = this.town?.state === state;
+    this.hasArrived = true;
     if (!this.face.canStepIn || isHere) this.view.setRun(state);
     else {
       // The same place with another past is another town.
