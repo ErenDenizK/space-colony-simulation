@@ -1018,7 +1018,7 @@ export class Stage {
       uCloud: value(new Vector4()),
       uCloudColor: value(new Vector4()),
       uFar: value(0),
-      uStanding: value(0),
+      uStanding: value(1),
       uStrewnEye: value(new Vector3()),
       uAfar: value(0),
       uTones: value(new Vector4()),

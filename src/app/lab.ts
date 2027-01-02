@@ -320,7 +320,7 @@ export const lab = {
     // A picture that is compared with another one waits for all of its pages.
     view.stage.keepLand(request.land !== 'pixels', true);
     if (request.foresees) view.stage.foresee();
-    view.stage.hasStandingGround = request.standing ?? false;
+    view.stage.hasStandingGround = request.standing ?? true;
     wind = world.surface;
     view.setWorld(planet, world, drawn);
     view.setStormAir(planet, buildStormAir(world.look));
@@ -566,11 +566,17 @@ export const lab = {
     const took: number[] = [];
     const dot = new Uint8Array(4);
     for (let i = 0; i < (shot.loops ?? 0); i += 1) {
+      const glide = (shot as { glide?: number[] }).glide;
+      if (glide && pose) {
+        const by = new Vector3(glide[0], glide[1], glide[2]);
+        pose = { ...pose, position: pose.position.clone().add(by), target: pose.target.clone().add(by) };
+      }
       const from = performance.now();
       view.render(aspect, pose);
       gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, dot);
       took.push(performance.now() - from);
     }
+    const mean = took.reduce((a, b) => a + b, 0) / Math.max(1, took.length);
     took.sort((a, b) => a - b);
     const own = view.pose(aspect);
     const textures = view.stage.mostTextures();
@@ -579,6 +585,7 @@ export const lab = {
     if (broken > 0) console.error(`${broken} pixels are darker than black or not a number.`);
     return {
       ms: Math.round(performance.now() - t0),
+      mean: Number(mean.toFixed(1)), p90: took[Math.floor(took.length * 0.9)], top: took.at(-1),
       each: took.length > 0 ? Number(took[took.length >> 1]!.toFixed(1)) : undefined,
       eye: own ? own.position.toArray().map(Math.round) : null,
       ...(shot.first && own && { lens: { fieldOfView: own.fieldOfView, shift: own.shift } }),
