@@ -1,10 +1,22 @@
-import { Vector3 } from 'three';
-import { PALETTE } from '../../kit/palette';
+import { type Color, Vector3 } from 'three';
+import { blend, PALETTE } from '../../kit/palette';
 import { gridSurface, lerp, rod, smoothstep, softBox, turned } from '../../kit/shapes';
 import { buildBerm } from './berm';
 import { buildBlocks } from './blocks';
 import { frontPosts } from './fly';
-import { bamboo, facing, iceBlock, sackAt, set, stone, TINT, toward, v3, vary } from './make';
+import {
+  bamboo,
+  brick,
+  facing,
+  iceBlock,
+  sackAt,
+  set,
+  stone,
+  TINT,
+  toward,
+  v3,
+  vary,
+} from './make';
 import { addPatches } from './mending';
 import {
   addFooting,
@@ -21,6 +33,7 @@ import {
   TERRACES,
 } from './mound';
 import { RIGHT, type Site } from './site';
+import { addPorchFoot, addWay, CURTAIN_Z } from './porch-foot';
 import { bench, type Masonry, plank, wall } from './walls';
 
 /**
@@ -311,15 +324,17 @@ function addFrontFrame(site: Site, kind: Masonry, plan: HillPlan): void {
   );
   const rim = plan.front + (isIce ? 0.02 : 0);
   const base = bearing(plan, rim) + 0.012;
-  wall(site, isIce ? 'ice' : 'stones', {
+  const masonry = isIce ? 'ice' : 'bricks';
+  wall(site, masonry, {
     from: v3(right, base, rim),
     to: v3(left, base, rim),
     thick: 0.36,
-    height: (u) => plan.frontMeters - base + (isIce ? 0.03 : 0.07 + 0.03 * Math.sin(u * 21)),
+    height: () => plan.frontMeters - base + (isIce ? 0.03 : 0.04),
     sunk: 0,
   });
+  if (!isIce) addRimEdge(site, plan, rim, base);
   // Where the heap steps back beside the door, a short return holds it.
-  wall(site, isIce ? 'ice' : 'stones', {
+  wall(site, masonry, {
     from: v3(right - 0.02, base, 1.9),
     to: v3(right - 0.02, base, rim - 0.18),
     thick: 0.32,
@@ -329,13 +344,61 @@ function addFrontFrame(site: Site, kind: Masonry, plan: HillPlan): void {
 }
 
 /**
+ * What keeps the rim in its place: a board on the ends of the rafters before its lowest course, and a
+ * course on top that lies across the others. A few bricks wait there for the next repair.
+ */
+function addRimEdge(site: Site, plan: HillPlan, rim: number, base: number): void {
+  const { parts, random, between } = site;
+  const [left, right] = [plan.left, plan.court + 0.02];
+  plank(
+    site,
+    v3((left + right) / 2, base + 0.03, rim + 0.215),
+    [right - left + 0.06, 0.13, 0.05],
+    0,
+    TINT.bambooOld,
+  );
+  const top = plan.frontMeters + 0.04;
+  const turn = facing(v3(1, 0, 0));
+  const count = Math.round((right - left) / 0.42);
+  const size = (right - left) / count;
+  const tint = (): Color => vary(blend(TINT.earth, TINT.earthPale, 0.55), random, 0.07);
+  for (let i = 0; i < count; i += 1)
+    parts.add(
+      'earth',
+      brick(
+        [size - 0.012, 0.085, 0.45],
+        v3(left + (i + 0.5) * size, top + 0.042, rim + 0.01),
+        turn,
+      ),
+      tint(),
+    );
+  const pile = lerp(left, right, between(0.66, 0.74));
+  for (const [x, level, angle] of [
+    [0, 0, 0.1],
+    [0.43, 0, -0.16],
+    [0.2, 1, 0.3],
+    [-2.3, 0, 0.5],
+  ] as const)
+    parts.add(
+      'earth',
+      brick(
+        [0.36, 0.13, 0.2],
+        v3(pile + x, top + 0.15 + level * 0.13, rim - 0.02),
+        facing(v3(Math.cos(angle), 0, Math.sin(angle))),
+      ),
+      tint(),
+    );
+}
+
+/**
  * The heap ends in a wall on the edge of the crate, whose steel carries it. The lock behind the door
  * stays bare, because nobody spends more than minutes there, and nothing weighs on its hood.
  */
 function addEndWall(site: Site, kind: Masonry, plan: HillPlan, heightAt: HeightAt): void {
   const x = plan.court + 0.31;
   const [low, back, front] = [3.06, -2.0, 1.94];
-  wall(site, kind === 'ice' ? 'ice' : 'stones', {
+  wall(site, kind === 'ice' ? 'ice' : 'bricks', {
+    coarse: 1.35,
     from: v3(x, low, back),
     to: v3(x, low, front),
     thick: 0.42,
@@ -346,6 +409,9 @@ function addEndWall(site: Site, kind: Masonry, plan: HillPlan, heightAt: HeightA
   });
 }
 
+/** Height of the tall wall beside the door. */
+const PORCH_METERS = 2.62;
+
 /** Two walls that shelter the door from dust, cold, and glare, and a bench on their quiet side. */
 function addPorchWalls(site: Site, kind: Masonry): void {
   const { parts, random } = site;
@@ -354,7 +420,8 @@ function addPorchWalls(site: Site, kind: Masonry): void {
     from: v3(x, 0, 1.92),
     to: v3(x, 0, 4.75),
     thick: 0.42,
-    height: (u) => (u < 0.34 ? 2.62 : u < 0.62 ? 1.95 : u < 0.84 ? 1.25 : 0.72),
+    // It is tall as far as the beam over the way in, which it carries.
+    height: (u) => (u < 0.73 ? PORCH_METERS : u < 0.87 ? 1.25 : 0.72),
   });
   const low = 2.98;
   wall(site, kind, {
@@ -376,7 +443,7 @@ function addPorchWalls(site: Site, kind: Masonry): void {
     });
     wall(site, 'stones', {
       from: v3(x, 2.59, 1.9),
-      to: v3(x, 2.59, 2.88),
+      to: v3(x, 2.59, CURTAIN_Z + 0.24),
       thick: 0.5,
       height: () => 0.11,
       sunk: 0,
@@ -396,6 +463,10 @@ function addPorchWalls(site: Site, kind: Masonry): void {
     -Math.PI / 2,
     random() < 0.5 ? PALETTE.wool : PALETTE.ink,
   );
+  addWay(site, kind, {
+    from: v3(low, kind === 'rammed' ? 1.18 : 1.1, CURTAIN_Z),
+    to: v3(x, PORCH_METERS + (kind === 'rammed' ? 0.07 : 0), CURTAIN_Z),
+  });
   // Painted stones, one for each child of the house, on the wall by the door.
   const paints = [PALETTE.wool, PALETTE.ink, PALETTE.accent, PALETTE.leaf, PALETTE.linen];
   const count = 3 + Math.floor(random() * 3);
@@ -405,7 +476,7 @@ function addPorchWalls(site: Site, kind: Masonry): void {
       'hard',
       softBox(
         [size, size * 0.62, size * 0.8],
-        [low + 0.02, 1.2 + size * 0.28, 3.12 + i * 0.2],
+        [low + 0.02, 1.2 + size * 0.28, 3.05 + i * 0.13],
         0.03,
         [0, i, 0],
         2,
@@ -566,7 +637,7 @@ function buildHill(site: Site, kind: 'rammed' | 'ice'): void {
     from: v3(plan.court, 0, plan.back - 0.16),
     to: v3(plan.left, 0, plan.back - 0.16),
     thick: 0.42,
-    coarse: household.raised ? 1.45 : 1.2,
+    coarse: household.raised ? 1.9 : 1.65,
     height: (u) => plan.backMeters + 0.08 + (isIce ? 0 : 0.05 * Math.sin(u * 17)),
   });
   // Soil and snow against the foot of all walls, down to wherever the ground lies.
@@ -590,6 +661,7 @@ function buildHill(site: Site, kind: 'rammed' | 'ice'): void {
   addVent(site, 1.6, -0.75, heightAt);
   addLightPipe(site, endX + 2.7, -0.9, heightAt);
   addPorchWalls(site, kind);
+  addPorchFoot(site, kind);
 }
 
 export function buildBuried(site: Site, kind: 'rammed' | 'ice'): void {

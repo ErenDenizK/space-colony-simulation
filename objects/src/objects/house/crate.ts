@@ -113,11 +113,22 @@ function addShell(house: House): void {
   addSkid(house);
 }
 
-/** A screw foot on a round plate. It takes the slope out of the ground. */
+/** How far below the door the ground may lie around the house. */
+const DEEP_METERS = 0.8;
+
+/** A screw foot, on a round plate where it stands on a deck. It takes the slope out of the ground. */
 function addJack(parts: PartBin, foot: Vector3, height: number, isOnDeck: boolean): void {
   const up = new Vector3(0, 1, 0);
-  const sunk = isOnDeck ? 0 : 0.01;
-  parts.add('hard', cap(foot.clone().setY(foot.y - sunk), up, 0.12, 0.03, 8), PALETTE.fitting);
+  // On land it is screwed in, because the ground may lie lower here than at the door.
+  if (isOnDeck) parts.add('hard', cap(foot, up, 0.12, 0.03, 8), PALETTE.fitting);
+  else
+    parts.add(
+      'hard',
+      slab([0.085, DEEP_METERS + 0.06, 0.085], at3(foot.x, 0.03 - DEEP_METERS / 2, foot.z), {
+        hidden: ['bottom'],
+      }),
+      PALETTE.fitting,
+    );
   parts.add('fittings', rod(foot, foot.clone().setY(foot.y + height), 0.024, 5), PALETTE.steel);
   parts.add(
     'hard',
@@ -651,6 +662,19 @@ function addLid(house: House): void {
       );
   }
   steps(parts, { at: { position: [DOOR.x, 0, z0 + length] }, height: deck, width: 1.25 });
+  // Its cheeks stand on two legs, and a rung between them helps where the last step is high.
+  if (footing !== 'deck') {
+    const z = z0 + length + 0.24;
+    for (const side of [-1, 1])
+      parts.add(
+        'hard',
+        slab([0.035, DEEP_METERS + 0.03, 0.12], [DOOR.x + side * 0.6, 0.015 - DEEP_METERS / 2, z], {
+          hidden: ['bottom', 'top'],
+        }),
+        PALETTE.shell,
+      );
+    parts.add('hard', slab([1.18, 0.04, 0.16], [DOOR.x, -0.06, z]), PALETTE.canvasSoil);
+  }
   lampStrip(parts, {
     at: {
       position: hoodEdge

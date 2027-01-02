@@ -152,6 +152,28 @@ export function stone(
   return set(broken, at, turn);
 }
 
+/** A brick pressed from the soil of the place. Its upper edges are worn, so each course shows a line. */
+export function brick(
+  size: readonly [length: number, height: number, depth: number],
+  at: Vector3,
+  turn: Quaternion,
+): BufferGeometry {
+  const [length, height, depth] = size.map((n) => n / 2) as [number, number, number];
+  const worn = 0.016;
+  const loop = (inset: number, y: number): Vector3[] =>
+    [
+      [1, 1],
+      [-1, 1],
+      [-1, -1],
+      [1, -1],
+    ].map(([x, z]) => v3(x! * (length - inset), y, z! * (depth - inset)));
+  const pressed = loftLoops([loop(0, -height), loop(0, height - worn), loop(worn, height)], {
+    capEnd: true,
+  }).toNonIndexed();
+  pressed.computeVertexNormals();
+  return set(pressed, at, turn);
+}
+
 /** A block sawn from the ice: true faces, and edges that wind and hands have rounded. */
 export function iceBlock(
   size: readonly [length: number, height: number, depth: number],
@@ -233,7 +255,7 @@ export function bamboo(
 }
 
 /** Whatever stands on natural ground goes on this far below it, because no ground is level. */
-export const SUNK_METERS = 0.6;
+export const SUNK_METERS = 0.95;
 
 /** A post of bamboo that was dug in. Below the ground it has no knots. */
 export function post(
@@ -421,7 +443,11 @@ export function woven(
         [half, 0.005],
         [-half, 0.005],
       ].map(([u, lift]) => at(i / stakes + u!, v, lift!));
-    parts.add('hard', orientOutward(gridSurface([ring(-0.02), ring(top)], { closed: true })), TINT.bambooOld);
+    parts.add(
+      'hard',
+      orientOutward(gridSurface([ring(-0.02), ring(top)], { closed: true })),
+      TINT.bambooOld,
+    );
   }
   const gap = 0.1 / strips;
   for (let row = 0; row < strips; row += 1) {

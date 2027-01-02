@@ -1,12 +1,24 @@
-import { Vector3 } from 'three';
+import { type Quaternion, Vector3 } from 'three';
 import { PALETTE } from '../../kit/palette';
 import { blend, shade } from '../../kit/palette';
-import { gridSurface, lerp, loftLoops, softBox } from '../../kit/shapes';
+import { gridSurface, lerp, loftLoops, smoothstep, softBox } from '../../kit/shapes';
 import type { Site } from './site';
-import { facing, iceBlock, stone, SUNK_METERS, TINT, toward, uneven, UP, v3, vary } from './make';
+import {
+  brick,
+  facing,
+  iceBlock,
+  stone,
+  SUNK_METERS,
+  TINT,
+  toward,
+  uneven,
+  UP,
+  v3,
+  vary,
+} from './make';
 
-/** What a wall is made of: rammed soil, sawn ice, or flat stones without mortar. */
-export type Masonry = 'rammed' | 'ice' | 'stones';
+/** What a wall is made of: rammed soil, sawn ice, flat stones without mortar, or pressed bricks. */
+export type Masonry = 'rammed' | 'ice' | 'stones' | 'bricks';
 
 export interface WallPlan {
   /** Plan of the middle of the wall. */
@@ -25,7 +37,7 @@ export interface WallPlan {
   coarse?: number;
 }
 
-const COURSE: Record<Masonry, number> = { rammed: 0.17, ice: 0.38, stones: 0.17 };
+const COURSE: Record<Masonry, number> = { rammed: 0.17, ice: 0.38, stones: 0.17, bricks: 0.165 };
 
 /** Parts of one course that stand below the outline of the wall and beside its opening. */
 function runsOf(plan: WallPlan, length: number, low: number, high: number): [number, number][] {
@@ -110,6 +122,16 @@ export function wall(site: Site, kind: Masonry, plan: WallPlan): void {
       const usual = (kind === 'ice' ? 0.74 : 0.44) * coarse;
       // The first one of every second course is a half one, so that no joint runs through.
       let first = level % 2 === 0 ? 1 : 0.55;
+      if (kind === 'bricks') {
+        brickCourse(
+          site,
+          { start, end, low, high, deep, middle, level, seed },
+          0.46 * coarse,
+          turn,
+          at,
+        );
+        continue;
+      }
       while (run < end - 0.02) {
         let size =
           usual * between(kind === 'ice' ? 0.72 : 0.65, kind === 'ice' ? 1.25 : 1.4) * first;
@@ -175,6 +197,33 @@ function snowOnSteps(
   }
 }
 
+/** One course of bricks of one size, laid in bond. Only the last one is cut to fit. */
+function brickCourse(
+  { parts, random, between }: Site,
+  { start, end, low, high, deep, middle, level }: Lift,
+  usual: number,
+  turn: Quaternion,
+  at: (run: number, y: number, across: number) => Vector3,
+): void {
+  const count = Math.max(1, Math.round((end - start) / usual));
+  const size = (end - start) / count;
+  const isOdd = level % 2 === 1;
+  for (let i = 0; i < count + (isOdd ? 1 : 0); i += 1) {
+    const from = isOdd ? Math.max(0, i - 0.5) : i;
+    const to = Math.min(count, isOdd ? i + 0.5 : i + 1);
+    const place = at(
+      start + ((from + to) / 2) * size,
+      (low + high) / 2,
+      middle + between(-0.008, 0.008),
+    );
+    parts.add(
+      'earth',
+      brick([(to - from) * size - 0.014, high - low, deep], place, turn),
+      vary(blend(TINT.earth, TINT.earthDark, random()), random, 0.09),
+    );
+  }
+}
+
 interface Lift {
   start: number;
   end: number;
@@ -227,6 +276,8 @@ function rammedLift(
       shade(
         base,
         (1 + 0.09 * uneven(p.x, p.y * 3, p.z, 1.1, seed) + 0.1 * Math.max(0, normal.y)) *
+          // Damp climbs out of the bank, and blown soil clings to it.
+          lerp(0.58, 1, smoothstep(0.35, 1.05, p.y)) *
           // Soil of the next layer never quite fills the edge of the one below.
           (p.y < at(start, low, 0).y + seam * 0.5 ? 0.74 : 1),
       ),
