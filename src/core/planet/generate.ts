@@ -726,7 +726,12 @@ export function describePlanet(parameters: PlanetParameters, facts: PlanetFacts)
     );
   else if (parameters.tidallyLocked) {
     const angle = parameters.siteAngleDegrees;
-    parts.push(angle > 70 ? 'A star that never leaves the horizon' : 'A star that never sets');
+    const red = facts.star.temperatureKelvin < 3900 ? 'red ' : '';
+    parts.push(
+      angle > 80
+        ? `A ${red}star that never leaves the horizon`
+        : `A ${angle > 60 ? 'low ' : ''}${red}star that never sets`,
+    );
   } else if (facts.star.temperatureKelvin < 3900) parts.push('A small red star');
   // As astronomers name them: K is orange, and G is yellow.
   else if (facts.star.temperatureKelvin < 5300) parts.push('An orange star');
@@ -771,9 +776,11 @@ export function describePlanet(parameters: PlanetParameters, facts: PlanetFacts)
   const trials = describeTrials(parameters, facts);
   parts.push(...trials.slice(0, Math.max(1, 4 - parts.length)));
   if (parts.length === 1) parts.push('and nothing that stands in the way');
-  if (!facts.supply) parts.push('no help from outside');
+  // The hardest fact of all has its place, however much there is to say.
+  const said = parts.slice(0, facts.supply ? 5 : 4);
+  if (!facts.supply) said.push('no help from outside');
   const below = describeBelow(facts);
-  return `${parts.slice(0, 5).join(', ')}.${below ? ` ${below}` : ''}`;
+  return `${said.join(', ')}.${below ? ` ${below}` : ''}`;
 }
 
 function inventedProvenance(
