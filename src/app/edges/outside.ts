@@ -24,6 +24,7 @@ import {
   eclipseInWords,
   forPeople,
   lightInWords,
+  tideInWords,
   waterInWords,
   whyDay,
 } from './reasons.ts';
@@ -45,7 +46,7 @@ const BESIDE = 14;
 
 type Row = 'Light' | 'Temperature' | 'Water' | 'Year';
 const ROWS: readonly Row[] = ['Light', 'Temperature', 'Water', 'Year'];
-type Word = 'day' | 'star' | 'belt' | 'shadow';
+type Word = 'day' | 'star' | 'belt' | 'shadow' | 'tide';
 
 /** What a pane of four rows says about a world. */
 function rowsOf(visit: Visit, parameters = visit.planet.parameters, facts = visit.facts) {
@@ -94,6 +95,7 @@ export class Outside {
       star: word('star'),
       belt: word('belt'),
       shadow: word('shadow'),
+      tide: word('tide'),
     };
     this.grip = make('div', {
       class: 'grip',
@@ -234,12 +236,15 @@ export class Outside {
       const was = before[row].replace(/ of Earth’s$/, '');
       say(numbers[row], isChanged ? `${was} → ${now[row]}` : now[row]);
     }
-    say(this.people, forPeople(planet.parameters, facts));
+    say(this.people, forPeople([planet.parameters, facts], [base.parameters, this.first.facts]));
     show(this.back, dial.isChanged);
     show(this.hint, !dial.isChanged);
     dial.write();
     say(this.words.day, whyDay(planet.parameters, facts));
-    say(this.words.star, facts.star ? `Light: ${lightInWords(facts)}` : '');
+    const pull = tideInWords(facts) ?? '';
+    say(this.words.tide, facts.giant ? pull : '');
+    const light = facts.star ? `Light: ${lightInWords(facts)}` : '';
+    say(this.words.star, facts.giant ? light : `${light}\n${pull}`.trim());
     say(this.words.belt, 'Here, water would flow');
     say(this.words.shadow, eclipseInWords(facts) ?? '');
   }
@@ -311,20 +316,25 @@ export class Outside {
       y: isLow ? planet.y - planet.radius - BESIDE - 18 : planet.y + planet.radius + BESIDE,
     });
     this.put(words.star, star && { x: star.x, y: star.y + star.radius + BESIDE });
-    const noteOf = (id: string): OnCanvas | undefined => {
-      const note = notes.find((one) => one.id === id);
-      return note && inPixels(note);
-    };
-    const belt = noteOf('belt');
-    // In a narrow belt, or behind something, words would belong to nothing.
-    const isFree =
-      belt !== undefined &&
-      [planet, star].every(
-        (ball) => !ball || Math.hypot(ball.x - belt.x, ball.y - belt.y) > ball.radius + 40,
-      );
-    this.put(words.belt, isFree ? belt : undefined);
-    const shadow = noteOf('shadow');
-    this.put(words.shadow, shadow && { x: shadow.x, y: shadow.y - 30 });
+    const giant = markOf('giant');
+    this.put(words.tide, giant && { x: giant.x, y: giant.y + giant.radius + BESIDE });
+    const notesOf = (id: string): OnCanvas[] => notes.filter((one) => one.id === id).map(inPixels);
+    // In front of a ball, or under the pane, words would belong to something else.
+    const pane = this.pane.itself;
+    const half = words.belt.offsetWidth / 2;
+    const isFree = ({ x, y }: OnCanvas): boolean =>
+      x > half + edge.left &&
+      x < innerWidth - half - inset.right() &&
+      y > inset.top() + 90 &&
+      y < innerHeight - inset.bottom() - 30 &&
+      [planet, star, giant].every(
+        (ball) => !ball || Math.hypot(ball.x - x, ball.y - y) > ball.radius + half + 12,
+      ) &&
+      (!this.pane.isOpen ||
+        Math.abs(x - pane.x) > (pane.width ?? 0) / 2 + half ||
+        Math.abs(y - pane.y) > (pane.height ?? 0) / 2 + 20);
+    this.put(words.belt, notesOf('belt').find(isFree));
+    this.put(words.shadow, notesOf('shadow')[0]);
   }
 
   /** Words stay whole inside of the window, and go where there is no place for them. */

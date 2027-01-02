@@ -12,7 +12,11 @@ import { foundingFacts } from '../founding.ts';
 
 /** How long something takes, in hours as long as a clock could count them. */
 export const inHours = (hours: number): string =>
-  hours > 96 ? spokenDays(hours / 24) : hours < 1 ? 'less than 1 hour' : `${spoken(hours)} hours`;
+  hours > 96
+    ? spokenDays(hours / 24)
+    : hours < 1
+      ? 'less than 1 hour'
+      : `${Number(hours.toFixed(1))} hours`;
 
 /** Why the day there is as long as it is. */
 export function whyDay(parameters: PlanetParameters, { star, site, giant }: PlanetFacts): string {
@@ -42,16 +46,33 @@ const WATER: Record<WaterState, string> = {
 };
 export const waterInWords = ({ water }: PlanetFacts): string => WATER[water];
 
-/** What the world asks of the people who land there: the heaviest facts of its founding. */
-export function forPeople(parameters: PlanetParameters, facts: PlanetFacts): string {
-  const text = foundingFacts(parameters, facts)[0]?.text ?? '';
-  return text;
+/** A world with everything that follows from its values. */
+export type Known = readonly [PlanetParameters, PlanetFacts];
+
+/**
+ * What the world asks of the people who land there: the heaviest fact of its founding. Once somebody
+ * has moved it, the heaviest one that did not hold before, because that is what the hand has done.
+ */
+export function forPeople(now: Known, before: Known = now): string {
+  const held = new Set(foundingFacts(...before).map(({ text }) => text));
+  const all = foundingFacts(...now);
+  return (all.find(({ text }) => !held.has(text)) ?? all[0])?.text ?? '';
 }
 
 /** How long the giant takes the star away, or null where its shadow never falls on the town. */
 export function eclipseInWords({ giant }: PlanetFacts): string | null {
   if (!giant || giant.eclipseHours <= 0) return null;
   return `In its shadow: dark for up to ${inHours(giant.eclipseHours)}`;
+}
+
+/** Least rise of the sea, in meters, and least heat in the ground, in watts per square meter, that count. */
+const FELT = { meters: 0.1, heat: 0.15 };
+
+/** What the pull of the giant, or of a star that is very near, does to sea and ground. Null where nobody feels it. */
+export function tideInWords({ water, tideMeters, tidalHeat }: PlanetFacts): string | null {
+  if (water === 'sea' && tideMeters >= FELT.meters)
+    return `Its pull lifts the sea by ${Number(tideMeters.toFixed(1))} m`;
+  return tidalHeat >= FELT.heat ? 'Its pull kneads the ground and warms it' : null;
 }
 
 const DRAWN =

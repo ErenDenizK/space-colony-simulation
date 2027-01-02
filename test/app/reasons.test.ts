@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { eclipseInWords, lightInWords, whyDay } from '../../src/app/edges/reasons.ts';
+import {
+  eclipseInWords,
+  forPeople,
+  lightInWords,
+  tideInWords,
+  whyDay,
+  type Known,
+} from '../../src/app/edges/reasons.ts';
 import { generatePlanet } from '../../src/core/planet/generate.ts';
 import { derivePlanet } from '../../src/core/planet/physics.ts';
 import { findPreset, PRESETS } from '../../src/core/planet/presets.ts';
@@ -29,5 +36,26 @@ describe('why a day is as long as it is', () => {
       ];
       for (const one of words) expect(one).not.toMatch(/NaN|Infinity|undefined|^$/);
     }
+  });
+});
+
+describe('what a moved orbit means for the people', () => {
+  const at = (id: string, orbitAu?: number): Known => {
+    const { parameters } = findPreset(id);
+    const moved = { ...parameters, orbitAu: orbitAu ?? parameters.orbitAu };
+    return [moved, derivePlanet(moved)];
+  };
+
+  it('tells what has become true, and not what held before', () => {
+    const before = at('undine');
+    expect(forPeople(before)).toContain('only sea');
+    const near = forPeople(at('undine', 0.3), before);
+    expect(near).toMatch(/°C outside/);
+    expect(near).not.toBe(forPeople(before));
+  });
+
+  it('says nothing of a pull that nobody feels', () => {
+    expect(tideInWords(at('mars')[1])).toBeNull();
+    expect(tideInWords(at('maren')[1])).toMatch(/lifts the sea by \d/);
   });
 });

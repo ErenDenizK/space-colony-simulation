@@ -62,6 +62,8 @@ const DAY_SECONDS = [7, 150] as const;
 const FOLLOWS_SECONDS = 1.1;
 /** The bright middle of the galaxy, along the axes of the sky. Matches `GALAXY_FRAGMENT`. */
 const GALAXY_CORE = new Vector3(-0.628, 0.05, -0.777);
+/** Places in the belt of water at which its name can stand. */
+const BELT_PLACES = 24;
 /** Smaller pictures of a world that never turns against what it circles, on one way around it. */
 const TWINS = 8;
 
@@ -720,14 +722,14 @@ export class Surroundings {
     if (thaw) {
       const { orbitAu } = this.planet.parameters;
       const orbit = (Math.sqrt(thaw.innerAu * thaw.outerAu) / orbitAu) * system.star.distance;
-      // Between the star and the eye, where the belt is widest.
       const side = eyeSide(this.closerWay(new Vector3()));
-      const way = toStar.clone().negate().addScaledVector(side, 1.15).normalize();
-      way.addScaledVector(plane, -way.dot(plane)).normalize();
-      notes.push({
-        id: 'belt',
-        position: star.clone().addScaledVector(way, nearOrbit(system, closer, orbit)),
-      });
+      const radius = nearOrbit(system, closer, orbit);
+      // Places all around, those between the star and the eye first. Whoever writes takes one that is free.
+      for (let i = 0; i < BELT_PLACES; i += 1) {
+        const turn = (i % 2 === 0 ? 1 : -1) * Math.ceil(i / 2) * (TAU / BELT_PLACES);
+        const way = side.clone().applyAxisAngle(plane, turn).multiplyScalar(radius);
+        notes.push({ id: 'belt', position: star.clone().add(way) });
+      }
     }
     if (closer.giant && this.facts.giant!.eclipseHours > 0) {
       const giant = system.giant!.direction.clone().multiplyScalar(closer.giant.distance);
@@ -735,7 +737,7 @@ export class Surroundings {
       behind.addScaledVector(system.pole, -behind.dot(system.pole)).normalize();
       notes.push({
         id: 'shadow',
-        position: giant.addScaledVector(behind, closer.giant.distance),
+        position: giant.addScaledVector(behind, 0.62 * closer.giant.distance),
       });
     }
     return notes.map(({ id, position }) => ({
