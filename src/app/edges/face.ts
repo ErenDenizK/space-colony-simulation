@@ -15,7 +15,6 @@
  * - `distance.ts`, lower right: how far away the eye is. Without it nobody would find the window or
  *   the system. The way home went into the sign of the town. A needle joins it once somebody has
  *   turned the eye, and `first-steps.ts` tells a first visitor that the eye is theirs.
- * - `outside.ts`, in the system only: why a day is as long as it is, and the orbit to pull at.
  * - `news.ts`, upper right: what has just happened. Without it a death would be a smaller number
  *   and nothing else. Once it is read, only the sign of the story is left.
  *
@@ -54,7 +53,6 @@ import './css/readings.css';
 import './css/world.css';
 import './css/story.css';
 import './css/over.css';
-import './css/outside.css';
 import './css/film.css';
 import { PlayFace } from '../play/play-face.ts';
 import { atAGlance, measuresOn } from '../play/measures.ts';
@@ -66,7 +64,6 @@ import { Distance } from './distance.ts';
 import { isCornerHeld } from './flight.ts';
 import { thingsOf } from './leads.ts';
 import { Marks } from './marks.ts';
-import { Outside } from './outside.ts';
 import { News } from './news.ts';
 import { pointerWith } from './pointer.ts';
 import { Pointing } from './pointing.ts';
@@ -104,7 +101,6 @@ export class Edges extends PlayFace {
   private readonly time: Years;
   private readonly dock: Dock;
   private readonly distance: Distance;
-  private readonly outside: Outside;
   private readonly told: News;
   private readonly world: World;
   private readonly beside: Beside;
@@ -126,7 +122,6 @@ export class Edges extends PlayFace {
     if (visit.options.get('glass') === 'off') classList.add('without-glass');
     const { play } = this;
     this.room = new Room(visit.view.calm);
-    this.outside = new Outside(this.room, visit, play, this.over);
     const marks = new Marks();
     this.tip = new Tip(this.room);
     this.beside = new Beside(this.room, visit, play, marks);
@@ -181,7 +176,6 @@ export class Edges extends PlayFace {
     this.dock.settle();
     this.time.settle();
     this.distance.settle();
-    this.outside.settle();
     this.world.settle();
     this.touch();
   }
@@ -311,7 +305,6 @@ export class Edges extends PlayFace {
     // It reads sizes, and the room writes them. In this order nothing is laid out twice.
     this.beside.place(seconds);
     this.distance.advance(now, seconds);
-    this.outside.advance(seconds);
     this.time.advance(now, seconds);
     this.dock.advance(seconds);
     this.world.advance(seconds);

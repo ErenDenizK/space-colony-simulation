@@ -13,6 +13,7 @@ import { deriveUnseen } from '../core/planet/unseen.ts';
 import { PRESETS } from '../core/planet/presets.ts';
 import type { CameraTarget } from '../view/camera/camera.ts';
 import type { ErrandKind } from '../view/errands.ts';
+import { chooseFigures } from '../view/figures.ts';
 import type { Placement } from '../view/settlement.ts';
 import type { Staged } from '../view/shown.ts';
 import { allArrived, meshesOnTheWay } from '../view/objects/library.ts';
@@ -32,6 +33,8 @@ import { FilmedPage, type PageRequest, type PageShot } from './lab-page.ts';
 import { find, plainEye, type Found, type Look } from './lab-places.ts';
 
 interface LabRequest {
+  /** The look of people outside, as in `src/view/figures.ts`. Counts in the first call. */
+  people?: string;
   /** Opens the page itself instead of one world, for a film of what a visitor sees. */
   page?: PageRequest;
   /** A preset's id, or `r` and a number for an imagined planet. */
@@ -147,7 +150,16 @@ export interface LabShot {
     Partial<
       Pick<
         Staged,
-        'variant' | 'heading' | 'scale' | 'motion' | 'walks' | 'up' | 'dark' | 'fixed' | 'lit'
+        | 'variant'
+        | 'heading'
+        | 'scale'
+        | 'motion'
+        | 'walks'
+        | 'up'
+        | 'dark'
+        | 'fixed'
+        | 'lit'
+        | 'shade'
       >
     > & {
       at: [x: number, z: number];
@@ -184,10 +196,6 @@ export interface LabShot {
   /** Another way of seeing the scene, and how far it has opened, from 0 to 1. */
   sight?: EyeKind;
   opened?: number;
-  /** Outside, every distance stays true, as before the system was drawn together. To compare. */
-  apart?: boolean;
-  /** Seconds that the world has turned on under an eye outside. */
-  lingers?: number;
   /** A free eye drawn by lot. See `tools/lots.ts`. */
   look?: Look;
   /** An eye in space, placed by the star, so that every planet shows the same phase of light. */
@@ -290,6 +298,7 @@ export const lab = {
         filmed = opened;
         return { page: request.page!.address };
       });
+    if (!view) chooseFigures(request.people);
     const known = QUALITIES[request.quality ?? 'high'];
     const { samples = known.samples } = request;
     // For three.js, a single one is an image that is never mixed, which it calls 0.
@@ -478,8 +487,6 @@ export const lab = {
       view.camera.goTo(shot.goes);
       for (let passed = 0; passed < 15; passed += 0.05) view.camera.advance(0.05);
     }
-    if (shot.apart) view.showTrueDistances();
-    for (let passed = 0; passed < (shot.lingers ?? 0); passed += 0.1) view.advance(0.1);
     view.weather(1);
     view.stage.unseen = shot.unseen ? deriveUnseen(planet.parameters, facts) : null;
     view.setEye(null, true);

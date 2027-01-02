@@ -54,6 +54,9 @@ import { meshesArrived, meshesOnTheWay } from './objects/library.ts';
 import { isEarthen } from './objects/homes.ts';
 import { MAX_LAMPS } from './objects/model.ts';
 import { figureOf, RESIDENTS } from './objects/people.ts';
+import { colored, isNewLook } from './figures.ts';
+import type { Feet } from './foot-shade.ts';
+import { PLAIN_SHADE } from './suits.ts';
 import { PANELS_IN_STACK, withPieces } from './objects/plots.ts';
 import { Reading, slopeBelow, type Grounds, type Place } from './reading.ts';
 import { atOnce } from './work.ts';
@@ -2184,7 +2187,8 @@ export class ShownColony {
       });
     const moving = this.outside.map((one, row): Placement => {
       const motion = moves?.get(row);
-      return motion ? { ...one, y: this.openAt(one), motion } : one;
+      const seen = isNewLook() ? { ...one, shade: this.coloredShade(one) } : one;
+      return motion ? { ...seen, y: this.openAt(one), motion } : seen;
     });
     moving.push(...carried);
     const ship = this.ship();
@@ -2196,7 +2200,8 @@ export class ShownColony {
       const body = walks && this.walkers.rehearse(thing, walks, walked, this.floor);
       const ground = over ?? thing;
       const y = this.floor(ground.x, ground.z) + up;
-      moving.push({ ...thing, ...body, y: body ? this.openAt({ ...thing, y }) : y });
+      const shade = body && isNewLook() ? { shade: dressedFor(walks!, thing.shade) } : {};
+      moving.push({ ...thing, ...body, ...shade, y: body ? this.openAt({ ...thing, y }) : y });
     }
     this.seated = [];
     const isByDay = this.hour !== null && this.hour > 0.27 && this.hour < 0.7;
@@ -2231,7 +2236,40 @@ export class ShownColony {
       for (const thing of bench)
         moving.push({ ...thing, dark: thing.kind === 'bench' && !isBenchLit, neglect });
     }
-    this.town.setTraffic(moving, shadows);
+    this.town.setTraffic(moving, shadows, isNewLook() ? this.feetOf(moving) : null);
+  }
+
+  /** The shade of a suit, with the colors of whoever wears it in a new look of `figures.ts`. */
+  private coloredShade({ person, shade = PLAIN_SHADE }: Outsider): number {
+    return person < 0 ? shade : colored(shade, this.colorsOf(person));
+  }
+
+  /** Skin, hair, and clothes of somebody, the same as at home. */
+  private colorsOf(id: number): number {
+    const { people } = this.state;
+    const { female, bornDay } = people[id]!;
+    const ageYears = (this.day - bornDay) / DAYS_PER_YEAR;
+    return figureOf({ key: id, skin: skinOf(people, id), female, ageYears }, 'talking').dyes;
+  }
+
+  /** Where those who are outside take light from the ground. */
+  private feetOf(moving: readonly Placement[]): Feet {
+    const people = moving.flatMap((one) => {
+      if (one.kind !== 'walker') return [];
+      const { x, z, heading, scale } = one;
+      // Somebody on a step or on the stair of a ship is above the ground that all others stand on.
+      const isRaised = Math.abs(one.y - this.openAt({ x, y: this.floor(x, z), z })) > 0.1;
+      const rise = (dx: number, dz: number): number =>
+        isRaised ? 0 : (this.floor(x + dx, z + dz) - this.floor(x - dx, z - dz)) / 0.6;
+      const slope = [rise(0.3, 0), rise(0, 0.3)] as const;
+      return [{ x, y: one.y, z, heading, scale, slope }];
+    });
+    // On a pad, the map of what has settled lifts all of this once more. See `openAt`.
+    const soles = this.walkers.soles.map((sole) => ({
+      ...sole,
+      ground: this.openAt({ x: sole.x, y: sole.ground, z: sole.z }),
+    }));
+    return { people, soles };
   }
 
   /** Whoever sits on the bench wears the same suit as on the way there. */
@@ -2623,4 +2661,10 @@ const heightOf = ({ kind, variant, scale }: Placement): number =>
 function box({ kind, variant, scale }: Placement, high?: number): Answering['size'] {
   const { width, height, depth } = objectModel(kind, variant);
   return [width * scale, high ?? height * scale, depth * scale];
+}
+
+/** The shade of a suit and the colors of somebody whom only a tool has put there. */
+function dressedFor({ self, skin = 3 }: Rehearsal, shade = PLAIN_SHADE): number {
+  const { key = 7, female = true, ageYears = 34 } = self;
+  return colored(shade, figureOf({ key, skin, female, ageYears }, 'talking').dyes);
 }
