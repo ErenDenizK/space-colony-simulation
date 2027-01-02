@@ -158,7 +158,7 @@ export class Jobs {
    * One core stays free for the picture.
    */
   tryLucks(
-    experiment: Experiment,
+    both: readonly [was: Experiment, now: Experiment],
     question: Question,
     count: number,
     tell: (trial: Trial) => void,
@@ -174,7 +174,7 @@ export class Jobs {
         if (data.kind === 'trial') tell(data.trial);
         if (data.kind === 'error') console.error(data.message);
       };
-      const request: Request = { kind: 'lucks', experiment, question, lucks };
+      const request: Request = { kind: 'lucks', both, question, lucks };
       worker.postMessage(request);
       return worker;
     });

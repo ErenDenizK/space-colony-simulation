@@ -1195,7 +1195,11 @@ export class Visit {
     this.running = true;
     this.stopYears();
     this.face.showActions();
-    const deeds = lived.deeds.filter(({ intervention }) => intervention.day <= question.day);
+    // Whoever steps in lives on from that day. Two futures side by side differ in one thing only, so what
+    // was done later happens in both, as it does under the other lucks.
+    const deeds = lived.deeds.filter(
+      ({ intervention }) => isBeside || intervention.day <= question.day,
+    );
     this.runTicket += 1;
     const ticket = this.runTicket;
     let result: Awaited<ReturnType<Jobs['fork']>> = null;
@@ -1249,7 +1253,11 @@ export class Visit {
       this.showAlone(lived, this.day),
     );
     this.face.tellBoth(answer.node);
-    this.jobs.tryLucks(this.experimentWith(lived.deeds), question, LUCKS, (trial) => {
+    const both = [lived, changed].map(({ deeds }) => this.experimentWith(deeds)) as [
+      Experiment,
+      Experiment,
+    ];
+    this.jobs.tryLucks(both, question, LUCKS, (trial) => {
       if (this.other?.question === question) answer.add(trial);
     });
     this.borderStart = performance.now();
@@ -1514,7 +1522,9 @@ export class Visit {
       set('rules', this.run && String(RULES_VERSION));
       // Whoever steps in has made a colony of their own. Loading the page anew may not take it away.
       if (this.face.canStepIn) set('settle', this.run && 'yes');
-      set('did', this.run && this.run.deeds.map(writeQuestion).join('*'));
+      // Done again in the order of their days, or an earlier one would take back what was done after it.
+      const inOrder = this.run?.deeds.toSorted((a, b) => a.intervention.day - b.intervention.day);
+      set('did', inOrder ? inOrder.map(writeQuestion).join('*') : null);
       set('if', this.other && writeQuestion(this.other.question));
       set('life', this.followed && String(this.followed.life.person));
     }
@@ -1617,6 +1627,7 @@ export class Visit {
     this.face.showActions();
     if (question) await this.ask(question, this.day);
     if (person && !question) this.follow(lifeOf(now, person));
+    this.hasArrived = true;
   }
 
   /** Does everything again that was done to the colony of the address. */
@@ -1635,7 +1646,6 @@ export class Visit {
    */
   private build(state: ColonyState): void {
     const isHere = this.town?.state === state;
-    this.hasArrived = true;
     if (!this.face.canStepIn || isHere) this.view.setRun(state);
     else {
       // The same place with another past is another town.

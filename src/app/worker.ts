@@ -24,7 +24,13 @@ export type Request =
   /** The same colony with one thing changed. */
   | { kind: 'fork'; experiment: Experiment; question: Question }
   /** The same question under other lucks. Each is answered with a trial as soon as it is known. */
-  | { kind: 'lucks'; experiment: Experiment; question: Question; lucks: readonly number[] }
+  | {
+      kind: 'lucks';
+      /** The colony as it was and with what was asked. Both are the same up to the day of the question. */
+      both: readonly [was: Experiment, now: Experiment];
+      question: Question;
+      lucks: readonly number[];
+    }
   /** The shared colony on a day. */
   | { kind: 'shared'; source: SharedSource; day: number };
 
@@ -63,11 +69,11 @@ const scope = self as unknown as {
   postMessage(message: Response, transfer?: Transferable[]): void;
 };
 
-function tryLucks({ experiment, question, lucks }: Request & { kind: 'lucks' }): void {
-  const shared = runColonyUntil(experiment, question.day);
+function tryLucks({ both, question, lucks }: Request & { kind: 'lucks' }): void {
+  const shared = runColonyUntil(both[0], question.day);
   for (const luck of lucks) {
-    const [was, now] = [false, true].map((changed) =>
-      fateOf(continueColony(shared, askedOf(experiment, question, changed, luck)).state),
+    const [was, now] = both.map((one) =>
+      fateOf(continueColony(shared, askedOf(one, question, false, luck)).state),
     );
     scope.postMessage({ kind: 'trial', trial: { luck, was: was!, now: now! } });
   }
