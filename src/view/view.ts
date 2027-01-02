@@ -570,6 +570,11 @@ export class ColonyView {
     this.day = day;
   }
 
+  /** Whether clouds pass over this world, so that its light changes even under a star that stands still. */
+  get hasWeather(): boolean {
+    return !!this.place?.world.clouds;
+  }
+
   /** Days in which every neighbor in this sky comes by, or 0 where the star moves. */
   get skyLength(): number {
     const { place, around } = this;

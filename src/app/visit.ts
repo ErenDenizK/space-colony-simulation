@@ -105,6 +105,8 @@ const EVENING_SECONDS = 4;
 const ECLIPSE_SECONDS = 8;
 /** Milliseconds after which shadows, lamps, and people follow a light that goes on. The light itself never waits. */
 const LIGHT_MILLISECONDS = 1000;
+/** How fast weather goes on over a world whose star stands still: a week in an hour, as over a living colony. */
+const WEATHER_DAYS_PER_SECOND = 7 / 3600;
 /** Days that the window of someone who has died is still watched. */
 const AFTER_LIFE_DAYS = 60;
 /** Days between two moments of the shared colony, 4 s apart there. Its sun moves by a fifth of a degree. */
@@ -316,6 +318,8 @@ export class Visit {
   /** The light as it goes on while nobody chooses an hour, and when shadows and lamps last followed it. */
   private goingOn: GoingOn | null = null;
   private litAt = 0;
+  /** Where the star stands still, the weather goes on: days that it has come past the calendar, which waits. */
+  private weatherAhead = { from: 0, days: 0 };
   /** Whether somebody has chosen the hour that is shown. It then stays. */
   private holdsHour = false;
   private dirty = true;
@@ -2219,13 +2223,16 @@ export class Visit {
     const { view, facts, planet } = this;
     const isOwn = this.run && !this.shared && !this.recap && !this.evening && !this.holdsHour;
     if (!isOwn || view.calm || view.position < 0 || !facts.star) return false;
-    if (view.skyLength > 0) {
-      // While years pass, the neighbors wait where they are.
+    if (planet.parameters.tidallyLocked) {
+      // While years pass, the weather goes with them, and the neighbors wait where they are.
       if (this.playing) return false;
+      const { weatherAhead: ahead, day } = this;
+      if (ahead.from !== day) this.weatherAhead = { from: day, days: 0 };
+      else ahead.days += seconds * WEATHER_DAYS_PER_SECOND;
+      if (view.skyLength <= 0) return view.hasWeather;
       view.skyDays = (view.skyDays + (seconds * view.skyLength) / SKY_SECONDS) % view.skyLength;
       return true;
     }
-    if (planet.parameters.tidallyLocked) return false;
     if (this.goingOn?.clock !== this.clock)
       this.goingOn = new GoingOn(
         this.clock,
@@ -2332,7 +2339,10 @@ export class Visit {
     view.playing = this.playing;
     view.seed = this.experiment.seed;
     view.skims = this.recap !== null;
-    view.livesAt = this.shared && this.isToday && !this.recap ? this.dayNow : null;
+    const isLiving = this.shared && this.isToday && !this.recap;
+    const { from, days } = this.weatherAhead;
+    const isAhead = !this.shared && !this.playing && days > 0 && from === this.day;
+    view.livesAt = isLiving ? this.dayNow : isAhead ? () => from + days : null;
     return view.advance(seconds);
   }
 

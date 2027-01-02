@@ -16,7 +16,15 @@ function lookingAt(world: string, changes: object = {}, seen: object = {}) {
   const visit = Object.assign(Object.create(Visit.prototype) as object, {
     ...{ base: planet, planet, facts: derivePlanet(planet.parameters), view },
     face: { showHour: nothing, say: nothing },
-    ...{ run: {}, shared: null, recap: null, evening: null, goingOn: null, answer: null },
+    ...{
+      run: {},
+      shared: null,
+      recap: null,
+      weatherAhead: { from: 0, days: 0 },
+      evening: null,
+      goingOn: null,
+      answer: null,
+    },
     ...{ clock: 0.76, holdsHour: false, litAt: 0, day: 0, playing: false, redraw: nothing },
     say: nothing,
     ...changes,
@@ -66,6 +74,17 @@ describe('light while nobody touches the page', () => {
     wait(60);
     expect(view.skyDays).toBeGreaterThan(0.5);
     expect(visit.clock).toBe(0.76);
+  });
+
+  it('lets the weather go on there, and waits for the years with it', () => {
+    const ahead = (visit: unknown): number =>
+      (visit as { weatherAhead: { days: number } }).weatherAhead.days;
+    const { visit, wait } = lookingAt('trappist-1e', {}, { hasWeather: true });
+    wait(3600);
+    expect(ahead(visit)).toBeCloseTo(7, 1);
+    const busy = lookingAt('trappist-1e', { playing: true }, { hasWeather: true });
+    busy.wait(60);
+    expect(ahead(busy.visit)).toBe(0);
   });
 
   it('comes to the hour of its world forward, whatever hour it was', () => {
