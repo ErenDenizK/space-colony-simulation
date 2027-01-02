@@ -53,7 +53,7 @@ function planKitchen(form: Form, stand: Placing): RoomPlan {
       stand(w - 1.02, -0.32, 0.75, { seated: true }),
       stand(w + 0.92, -0.32, -0.35, { seated: true }),
       stand(w + 0.32, 0.5, 0.15, { low: true }),
-      stand(w - 0.25, -1.16, 0.05, { task: 'table' }),
+      stand(w - 0.44, -1.08, 0.05, { task: 'table' }),
       stand(w + 0.74, -1.12, -0.1),
     ],
   };

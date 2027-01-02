@@ -714,8 +714,9 @@ function addRoundTable({ parts, form }: House, { table }: RoomPlan): void {
     ),
     PALETTE.shellDark,
   );
-  addBread(parts, at(x + 0.1, top, z - 0.1), wishes.weight);
-  mug(parts, x - 0.33, top, z + 0.08, PALETTE.linen);
+  // At the right, so that the left is free for whoever kneads the next one.
+  addBread(parts, at(x + 0.2, top, z - 0.08), wishes.weight);
+  mug(parts, x + 0.04, top, z + 0.34, PALETTE.linen);
   mug(parts, x + 0.36, top, z + 0.2, PALETTE.ink);
 }
 

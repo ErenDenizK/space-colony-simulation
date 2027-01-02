@@ -644,7 +644,8 @@ function addTable(parts: PartBin): void {
     rod(from(x - 0.52, FLOOR_METERS + 0.37, z), from(x + 0.52, FLOOR_METERS + 0.37, z), 0.014, 5),
     PALETTE.woodDark,
   );
-  mug(parts, x - 0.36, top, z + 0.12, PALETTE.linen);
+  // The left end stays free: who works there should be seen with what lies between the hands.
+  mug(parts, x - 0.08, top, z - 0.2, PALETTE.linen);
   mug(parts, x + 0.47, top, z - 0.02, PALETTE.ink);
   // Seen from the street, it lies between the hands of whoever stands behind the table.
   const bowl = x + 0.24;
@@ -672,7 +673,7 @@ function addTable(parts: PartBin): void {
     ] as const
   ).entries())
     addFruit(parts, from(bowl + dx, top + dy, z - 0.1 + dz), r, i);
-  addOpenBook(parts, from(x - 0.13, top, z + 0.2), 0.25);
+  addOpenBook(parts, from(x + 0.1, top, z + 0.22), 0.25);
   // Two folding stools, one pushed back.
   for (const [sx, sz, turn] of STOOLS)
     addStool(parts, from(sx, FLOOR_METERS, sz), turn, 'room', 0.5);
