@@ -86,8 +86,8 @@ import {
   isStacked,
   measureEdges,
 } from './room.ts';
-import { SoundKey } from './sound.ts';
 import { State } from './state.ts';
+import { SoundKey } from './sound.ts';
 import { Tip } from './tip.ts';
 import { TOOL_SIGNS } from './trays.ts';
 import { World } from './world.ts';
@@ -113,8 +113,8 @@ export class Edges extends PlayFace {
   private readonly beside: Beside;
   private readonly tip: Tip;
   private readonly pointing: Pointing;
-  private readonly sound: SoundKey;
   private readonly quiet = new Quiet();
+  private readonly sound: SoundKey;
   /** Words that are said once in place of the news, because something went wrong. */
   private failure = '';
   /** Whether the story lay open in the last picture. */
