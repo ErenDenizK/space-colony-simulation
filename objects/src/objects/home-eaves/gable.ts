@@ -9,7 +9,7 @@ import {
   softBox,
   sweepInPlane,
 } from '../../kit/shapes';
-import { crateWeight } from './things-outside';
+import { ballastCrate, tightLine } from './things-outside';
 import { addRime } from './coat';
 import { addDormer, addSkylight, type Glazed, glazedIn } from './back';
 import { byWeight, DEEP, type Form, type House } from './form';
@@ -123,7 +123,7 @@ function addTiles(house: House): void {
     }
   }
   // Half-round saddles along the ridge.
-  const saddles = Math.round((2 * reach) / 0.62);
+  const saddles = Math.round((2 * reach) / 0.78);
   for (let i = 0; i < saddles; i += 1) {
     const [x0, x1] = [0, 1].map((k) => lerp(-reach - 0.05, reach + 0.05, (i + k) / saddles));
     const path = [x0! + 0.004, (x0! + x1!) / 2, x1! + 0.03].map((x) =>
@@ -131,12 +131,12 @@ function addTiles(house: House): void {
     );
     parts.add(
       'hard',
-      rope(path, (t) => 0.115 + 0.012 * (1 - t), 10),
+      rope(path, (t) => 0.115 + 0.012 * (1 - t), 7),
       vary(shade(TILE, 1.12), 0.08, random),
     );
     parts.add(
       'hard',
-      rope([path[0]!, path[0]!.clone().add(at(0.05, 0, 0))], 0.14, 10),
+      rope([path[0]!, path[0]!.clone().add(at(0.05, 0, 0))], 0.14, 7),
       shade(TILE, 1.35),
     );
   }
@@ -154,7 +154,7 @@ function addUnderside({ parts, form, random }: House): void {
     return x > from && x < to && t > low && t < high;
   };
   const tone = shade(BEAM, 0.95);
-  const rows = 15;
+  const rows = 13;
   for (let r = 0; r < rows; r += 1) {
     const [a, b] = [0.004 + (0.985 * r) / rows, 0.004 + (0.985 * (r + 1)) / rows - 0.0015];
     const color = vary(tone, 0.1, random);
@@ -293,29 +293,33 @@ function addFrontBeam({ parts, form }: House): void {
 
 /**
  * On a light world a roof from Earth weighs a third of what its tiles promised, and the first storm
- * lifted it. Since then straps of the ship and full crates hold it down.
+ * lifted it. Since then straps of the ship run over it. At both ends they pull on crates of stones in
+ * the ground, and between door and windows on the beam of the veranda.
  */
 function addTies(house: House): void {
   const { parts, form } = house;
-  const { roof, second } = form;
-  // None hangs in front of a window, and none lies on glass.
-  for (const x of second ? [-5.3, -3.35, 0.4, 4.9] : [-5.6, -2.2, 2.2, 5.9]) {
-    const over = Array.from({ length: 34 }, (_, i) => roof.at(x, i / 33, 0.105));
+  const { roof, second, floor, hallZ } = form;
+  const ties = second ? [-6.05, -3.35, 1.1, 6.05] : [-6.25, -2.35, 1.62, 6.25];
+  // None hangs in front of a window or in the way out of the door, and none lies on glass.
+  for (const [i, x] of ties.entries()) {
+    const over = Array.from({ length: 23 }, (_, i) => roof.at(x, i / 22, 0.105));
     const eave = roof.at(x, -0.006, 0.02);
-    const low = eave.y - 0.75;
-    const path = [
-      at(x, eave.y - 0.1, eave.z + 0.03),
-      ...over,
-      at(x, 0.05, over.at(-1)!.z - 0.35),
-    ];
+    const path = [at(x, eave.y - 0.1, eave.z + 0.03), ...over, at(x, 0.05, over.at(-1)!.z - 0.35)];
     const normals = path.map((_, i) =>
-      i < 1 ? at(0, 0, 1) : roof.normal(x, Math.min(1, (i - 1) / 33)),
+      i < 1 ? at(0, 0, 1) : roof.normal(x, Math.min(1, (i - 1) / 22)),
     );
     parts.add('hard', strap(path, normals, 0.075), PALETTE.webbing);
-    // The crate hangs on a round rope. Seen from the street, a flat strap is so thin that the plainer
-    // meshes lose it, and the crate would float.
-    parts.add('hard', rope([at(x, low - 0.02, eave.z + 0.02), at(x, eave.y, eave.z + 0.03)], 0.016, 8), PALETTE.webbing);
-    crateWeight(house, at(x, low, eave.z + 0.01));
+    const hook = at(x, eave.y - 0.02, eave.z + 0.02);
+    if (i % 3 === 0) ballastCrate(house, hook, eave.z - 0.4, i ? -0.14 : 0.1);
+    else {
+      const eye = at(x, floor - 0.1, hallZ + 0.02);
+      tightLine(house, hook, eye);
+      parts.add(
+        'hard',
+        softBox([0.1, 0.14, 0.05], [x, eye.y, hallZ + 0.005], 0.012),
+        PALETTE.shellDark,
+      );
+    }
     // Behind the house a stake goes deep, and the strap runs through its eye.
     const { z } = path.at(-1)!;
     parts.add('hard', rod(at(x, DEEP, z + 0.1), at(x, 0.16, z - 0.04), 0.05, 9), PALETTE.steel);

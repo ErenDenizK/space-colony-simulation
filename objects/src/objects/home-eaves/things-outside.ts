@@ -1,29 +1,56 @@
 import { type Color, Vector3 } from 'three';
 import { blend, PALETTE, shade } from '../../kit/palette';
 import { gridSurface, orientOutward, place, rod, rope, softBox, turned } from '../../kit/shapes';
-import type { House } from './form';
+import { DEEP, type House } from './form';
 import { at } from './things';
-import { CANE, CORD, REED_NEW, STONE, vary } from './tints';
+import { CANE, CORD, REED_NEW, SAGE, STONE, vary } from './tints';
 
-/** A small crate of the ship, hung from a strap and filled with whatever is heavy. */
-export function crateWeight({ parts }: House, hook: Vector3): void {
-  const { x, y, z } = hook;
+/**
+ * A crate of the ship, dug in below the edge of the roof and filled with stones. Ropes run from its
+ * corners to a ring, and from there one tight line goes up to `hook`.
+ */
+export function ballastCrate(house: House, hook: Vector3, z: number, turn: number): void {
+  const { parts, random } = house;
+  const [wide, deep, rim] = [0.86, 0.6, 0.44];
+  const { x } = hook;
+  const corner = (sx: number, sz: number, y: number): Vector3 =>
+    at((sx * wide) / 2, 0, (sz * deep) / 2)
+      .applyAxisAngle(at(0, 1, 0), turn)
+      .add(at(x, y, z));
   parts.add(
     'hard',
-    softBox([0.42, 0.34, 0.3], [x, y - 0.3, z], 0.05, [0, 0.1, 0.02], 2),
-    PALETTE.shell,
+    softBox([wide, rim - DEEP, deep], [x, (rim + DEEP) / 2, z], 0.05, [0, turn, 0]),
+    SAGE,
   );
   parts.add(
     'hard',
-    softBox([0.44, 0.05, 0.32], [x, y - 0.17, z], 0.02, [0, 0.1, 0.02]),
+    softBox([wide + 0.05, 0.07, deep + 0.05], [x, rim - 0.03, z], 0.014, [0, turn, 0]),
     PALETTE.shellDark,
   );
-  for (const side of [-1, 1])
-    parts.add(
-      'hard',
-      rod(at(x + side * 0.2, y - 0.16, z), at(x, y + 0.01, z), 0.009, 6),
-      PALETTE.fitting,
+  for (const [dx, dz, size] of [
+    [-0.24, 0.02, 0.21],
+    [0.08, -0.08, 0.24],
+    [0.27, 0.1, 0.18],
+  ] as const)
+    stone(
+      house,
+      corner((dx * 2) / wide, (dz * 2) / deep, rim + 0.03 + 0.05 * random()),
+      size,
+      shade(STONE, 0.72),
     );
+  const ring = at(x, 1.18, z).lerp(hook, 0.02);
+  for (const sx of [-1, 1])
+    for (const sz of [-1, 1])
+      parts.add('hard', rod(corner(sx, sz, rim - 0.02), ring, 0.016, 5), PALETTE.webbing);
+  tightLine(house, hook, ring);
+}
+
+/** A rope under tension. The grip that tightens it sits where a hand reaches it. */
+export function tightLine({ parts }: House, hook: Vector3, low: Vector3): void {
+  parts.add('hard', rod(hook, low, 0.019, 6), PALETTE.webbing);
+  const along = (meters: number): Vector3 => low.clone().lerp(hook, meters / low.distanceTo(hook));
+  const from = Math.max(0.05, 1.3 - low.y);
+  parts.add('hard', rod(along(from), along(from + 0.3), 0.036, 8), PALETTE.accent);
 }
 
 /** A round stone, a little different each time. */

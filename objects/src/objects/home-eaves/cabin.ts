@@ -7,7 +7,6 @@ import {
   doorHole,
   hoseReel,
   jackFoot,
-  lampStrip,
   steps,
 } from '../../kit/hard-parts';
 import { blend, PALETTE, shade } from '../../kit/palette';
@@ -296,10 +295,7 @@ function addLock(house: House): void {
     skin: PALETTE.lining,
     hatch: SAGE,
   });
-  lampStrip(parts, {
-    at: { position: [door.x, floor + 2.13, front - 0.13], facing: [0, -1, 0] },
-    length: 0.5,
-  });
+  addDoorLamp(house);
   // The sleeve between crate and cabin.
   const [a, b] = [door.x + CRATE.width / 2 - 0.05, form.left + 0.2];
   parts.add(
@@ -349,6 +345,38 @@ function addLock(house: House): void {
   parts.add('hard', gridSurface(drapeRows, { flip: true }), PALETTE.webbing);
 }
 
+/** Where the lamp over the door of the ship shines from: out on an arm, clear of the leaf. */
+export const doorLampOf = ({ door, floor, wishes }: Form): Vector3 =>
+  at(door.x, floor + (wishes.isFrigid ? 2.02 : 2.16), door.z + (wishes.isFrigid ? 1.3 : 0.36));
+
+/** A bulb in a shade, large enough that one finds the door by it from the street. */
+function addDoorLamp({ parts, form }: House): void {
+  const lamp = doorLampOf(form);
+  const arm = at(lamp.x, lamp.y + 0.19, lamp.z);
+  parts.add('hard', rod(arm, at(arm.x, arm.y, form.door.z - 0.06), 0.018, 8), PALETTE.shellDark);
+  parts.add(
+    'hard',
+    turned(
+      [
+        [0.03, 0.22],
+        [0.06, 0.17],
+        [0.19, 0.06],
+        [0.2, 0.045],
+        [0.18, 0.05],
+        [0.05, 0.14],
+      ],
+      lamp.toArray(),
+      16,
+    ),
+    PALETTE.shell,
+  );
+  parts.add(
+    'glow',
+    new SphereGeometry(0.095, 10, 8).translate(lamp.x, lamp.y + 0.05, lamp.z),
+    PALETTE.linen,
+  );
+}
+
 /** Few blocks, wide enough that one sees them carry. The jacks of the ship level the cabin on them. */
 function addFeet(house: House, { from: left, to: right }: Hull): void {
   const { parts, form, footing } = house;
@@ -394,6 +422,9 @@ function addFeet(house: House, { from: left, to: right }: Hull): void {
 
 const blockTone = ({ wishes }: Form) => (wishes.isIce ? ICE : PALETTE.shellInside);
 
+/** Stone that boots and mud have darkened. */
+const treadTone = (form: Form) => shade(blockTone(form), form.wishes.isIce ? 0.9 : 0.62);
+
 /** Boards as at home, a rail as at home, and steps of eighteen centimeters. */
 function addVeranda(house: House): void {
   const { parts, form, random } = house;
@@ -427,11 +458,6 @@ function addVeranda(house: House): void {
     softBox([to - from, 0.17, 0.06], [(from + to) / 2, floor - 0.13, hallZ - 0.03], 0.012),
     BEAM,
   );
-  parts.add(
-    'hard',
-    softBox([to - from, 0.13, 0.06], [(from + to) / 2, floor - 0.11, 1.85], 0.012),
-    BEAM,
-  );
   const piers = byWeight(wishes, 3, 4, 6);
   const spots = Array.from({ length: piers }, (_, i): [number, number] => [
     lerp(from + 0.3, to - 0.3, i / (piers - 1)),
@@ -439,19 +465,39 @@ function addVeranda(house: House): void {
   ]);
   if (second) for (const x of [right + 0.2, second.from - 0.2]) spots.push([x, BACK + 0.2]);
   for (const [x, z] of spots) {
-    const wide = byWeight(wishes, 0.24, 0.3, 0.44);
+    const wide = byWeight(wishes, 0.34, 0.38, 0.48);
+    // Those in front stand a little proud of the skirt.
+    const [low, front] = [floor - 0.2, z > 0 ? hallZ + 0.01 - wide / 2 : z];
     parts.add(
       'hard',
-      softBox([wide, floor - 0.2 - DEEP, wide], [x, (floor - 0.2 + DEEP) / 2, z], 0.03),
-      blockTone(form),
+      softBox([wide, low - DEEP, wide], [x, (low + DEEP) / 2, front], 0.03),
+      treadTone(form),
     );
+  }
+  // Boards below the deck go on into the ground, so that no slope leaves it in the air.
+  // The last one is as tall as all the earth it stands in.
+  const board = 0.2;
+  const top = floor - 0.24;
+  const rows = Math.ceil((top + 0.25) / board);
+  for (let i = 0; i <= rows; i += 1) {
+    const upper = top - board * i;
+    const high = (i < rows ? board : upper - DEEP) - 0.022;
+    const y = upper - 0.011 - high / 2;
+    const tone = vary(shade(BEAM, 0.72), 0.08, random);
+    parts.add(
+      'hard',
+      softBox([to - from - 0.08, high, 0.03], [(from + to) / 2, y, hallZ - 0.06], 0.009),
+      tone,
+    );
+    for (const x of [from + 0.05, to - 0.05])
+      parts.add('hard', softBox([0.03, high, 1.62], [x, y, hallZ - 0.87], 0.009), tone);
   }
   // The cheeks of the stairs stand on a sill in the ground.
   const run = (Math.ceil(floor / 0.2) - 1) * 0.3;
   parts.add(
     'hard',
-    softBox([1.44, -DEEP, run + 0.12], [door.x, DEEP / 2 - 0.02, hallZ + run / 2], 0.02),
-    blockTone(form),
+    softBox([1.5, 0.05 - DEEP, run + 0.1], [door.x, (0.05 + DEEP) / 2, hallZ + run / 2], 0.02),
+    treadTone(form),
   );
   steps(parts, {
     at: { position: [door.x, 0, hallZ] },
@@ -460,20 +506,23 @@ function addVeranda(house: House): void {
     handrail: wishes.weight === 2 ? 'both' : 'left',
     paint: PALETTE.shell,
   });
-  // On to the path: two slabs of whatever the place gives.
-  for (const [i, z] of [0.62, 1.32].entries()) {
-    const reach = hallZ + (Math.ceil(floor / 0.2) - 1) * 0.3 + z;
-    if (reach > 5.15) continue;
-    parts.add(
-      'hard',
-      softBox([1.15 - i * 0.12, 0.96, 0.56], [door.x + 0.06 * i, -0.417, reach - 0.1], 0.025, [
-        0,
-        0.05 - i * 0.11,
-        0,
-      ]),
-      blockTone(form),
-    );
-  }
+  // Before the last step lie two slabs side by side, close against its sill.
+  const landing = hallZ + run + 0.4;
+  if (landing < 4.5)
+    for (const [dx, wide, long, top, turn] of [
+      [-0.36, 0.78, 0.68, 0.075, 0.05],
+      [0.43, 0.7, 0.6, 0.045, -0.07],
+    ] as const)
+      parts.add(
+        'hard',
+        softBox(
+          [wide, top - DEEP, long],
+          [door.x + dx, (top + DEEP) / 2, landing + 0.02 * dx],
+          0.035,
+          [0, turn, 0],
+        ),
+        shade(treadTone(form), 1 + 0.1 * dx),
+      );
   // A rail between the posts to the right of the window, where the ground is farther down.
   const railFrom = form.posts.find((x) => x > (second?.from ?? form.window.x + 1.2))!;
   const railTo = Math.min(to - 0.05, form.bays.at(-1)!);

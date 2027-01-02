@@ -3,7 +3,7 @@ import type { ColonyObject, Lamp, ObjectDefinition, ParameterValues } from '../.
 import { HOME_PARAMETERS, type HomeDescription, type HomeModule } from '../../homes/description';
 import { clearOfLeaf, type HomeDoorway, intoLock } from '../../homes/doorway';
 import { PartBin } from '../../kit/shapes';
-import { addCabin } from './cabin';
+import { addCabin, doorLampOf } from './cabin';
 import { doorMotion, type Hinged } from './door';
 import { type Form, type House, planHouse, readWishes } from './form';
 import { addGable } from './gable';
@@ -14,6 +14,8 @@ import { addRoom, planRoom, type RoomPlan } from './rooms';
 import { addSweep } from './thatch';
 import { addWalls, wayUpOf } from './walls';
 
+/** From the middle of the bulb over a door of the ship to where its light leaves the shade. */
+const UNDER_SHADE = new Vector3(0, -0.06, 0);
 const WARM = new Color(1, 0.66, 0.36);
 const ROOM_LIGHT = new Color(1, 0.75, 0.5);
 const EMPTY_ROOM = new Color(0.085, 0.12, 0.16);
@@ -23,7 +25,7 @@ function lampsOutside(form: Form): { hall: Vector3; lock: Vector3 } {
   const { door, floor, wishes } = form;
   if (!wishes.isBorn)
     return {
-      hall: new Vector3(door.x, floor + 2.02, door.z - 0.13),
+      hall: doorLampOf(form),
       lock: new Vector3(door.x, floor + 1.96, door.z - 1.2),
     };
   return {
@@ -151,14 +153,14 @@ function build(
 }
 
 function lampsFor(form: Form, plan: RoomPlan, hall: Vector3, home: number): Lamp[] {
-  const { window, floor, wallZ, door, others } = form;
+  const { window, floor, wallZ, door, others, wishes } = form;
   const lamps: Lamp[] = [
     {
-      position: hall.clone().add(new Vector3(0, -0.02, 0.12)),
-      target: new Vector3(door.x + 0.3, 0, door.z + 1.2),
+      position: hall.clone().add(wishes.isBorn ? new Vector3(0, -0.02, 0.12) : UNDER_SHADE),
+      target: new Vector3(door.x + 0.3, 0, door.z + (wishes.isBorn ? 1.2 : 0.5)),
       halfAngle: 1.15,
       color: new Color(1, 0.76, 0.48),
-      intensity: home ? 1.4 : 0.5,
+      intensity: (home ? 1.4 : 0.5) * (wishes.isBorn ? 1 : 3.8),
       sizeMeters: 0.2,
     },
   ];
