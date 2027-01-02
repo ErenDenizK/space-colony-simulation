@@ -6,7 +6,6 @@
 import { LAND_AFAR } from './afar.ts';
 import { AIR, LIGHT } from './air.ts';
 import { CRATERS } from './craters.ts';
-import { GRIT } from './grit.ts';
 import { FIND_KEY } from './night-light.ts';
 import { LEVELED, ON_MAP, PAGES } from './pages.ts';
 import { BESIDE_SEA, SURF } from './sea.ts';
@@ -19,7 +18,6 @@ precision highp sampler2DShadow;
 ${AIR}
 ${LIGHT}
 ${GROUND}
-${GRIT}
 ${CRATERS}
 ${LEVELED}
 ${ON_MAP}
@@ -132,18 +130,6 @@ void main() {
   } else skin.lit = mix(1.0, unshaded(page.horizon, leveled(key.to, up)), nightSharp() * page.fresh);
 
   vec3 color = page.color * grainsAt(at, skin.foot, skin.snow);
-  float openTo = page.open;
-  if (uStanding > 0.5 && away < 30.0) {
-    float bare = (1.0 - skin.snow) * (1.0 - skin.film);
-    float coarse = smoothstep(2e-5, 3e-4, uWindFeel.z);
-    Grit grit = gritAt(at, skin.foot, bare * mix(0.55, 1.0, coarse) * smoothstep(0.6, 0.9, dot(n, up)), bare, smoothstep(0.15, 0.4, uFeel.z), leveled(key.to, up));
-    float speckle = 0.8 + 0.4 * texture(uNoise, cutAt(at / 0.05)).r;
-    color = mix(color, mix(color, uPlain * 1.1, 0.4) * speckle, grit.crumb) * grit.tone;
-    openTo *= grit.open;
-    vec2 slope = grit.slope;
-    n = normalize(n - vec3(slope.x, 0.0, slope.y));
-    skin.lit *= mix(1.0, grit.lit, nightSharp());
-  }
   if (afar > 0.0) {
     Afar land = landAfar(planet, up, broad, vGround, vCover.w, away / uPixelsPerRadian, afar);
 #ifdef CRATERS
@@ -172,7 +158,8 @@ void main() {
   n = leaned(n, up, craters.slope);
   filled = -up * vHole;
   facet = cross(dFdx(vPosition), dFdy(vPosition));
-  Light light = lightAt(vPosition + up * vRaise, n, mix(openTo, 1.0, afar) * standingShade(vPosition) * craters.open, uPlain);
+  viewer = eye;
+  Light light = lightAt(vPosition + up * vRaise, n, mix(page.open, 1.0, afar) * standingShade(vPosition) * craters.open, uPlain);
   holeLight(craters, 1.0, uPlain, altitude, dot(up, uStarDirection), color, light);
   vec3 result = answered(skin, color, vPosition, n, up, eye, light);
 #ifdef VENTS
