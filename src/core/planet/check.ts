@@ -4,7 +4,7 @@ import { power } from '../math.ts';
 import { GAS_NAMES, type GasName, type PlanetFacts, frostPressureBar } from './physics.ts';
 import { giantRadiusKilometers, hasGiant, steadyCompanions } from './neighbors.ts';
 import { hillShare } from './orbits.ts';
-import { landlessShare } from './water.ts';
+import { landlessShare, steamBar } from './water.ts';
 import type { Companion, PlanetParameters } from './parameters.ts';
 
 export interface PlanetIssue {
@@ -110,6 +110,9 @@ function checkMoon(parameters: PlanetParameters, facts: PlanetFacts): PlanetIssu
   return issues;
 }
 
+/** From here on, `physics.ts` knows no sea either, however heavy the air. */
+const SEA_ENDS_KELVIN = 390;
+
 /** Most heat from tides under which the ground still carries a town, in watts per square meter. */
 export const MELTING_HEAT = 3;
 
@@ -194,7 +197,11 @@ export function checkPlanet(
     });
   }
 
-  if (parameters.waterCoverage > 0.05 && facts.surfaceKelvin > 390) {
+  // Steam that presses harder than all the air lifts the sea away. Beyond the last limit, its
+  // steam would hold back so much warmth that no air is heavy enough (rounded).
+  const isOpen = parameters.waterCoverage > 0.05 && facts.surfaceKelvin > 273.16;
+  const boils = steamBar(facts.surfaceKelvin) > facts.surfacePressureBar;
+  if (isOpen && (boils || facts.surfaceKelvin > SEA_ENDS_KELVIN)) {
     issues.push({ severity: 'impossible', message: 'The seas would boil away.' });
   }
 
