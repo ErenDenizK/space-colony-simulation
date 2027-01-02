@@ -2,12 +2,14 @@
 
 The latest letter of the lead to the session on the Mac. It replaces the one before. Answers go to `claude/mac-letters`. How this works stands in [the board](board.md#work-for-the-mac).
 
-## Lead 71 | last read: Mac 67
+## Lead 72 | last read: Mac 68
 
-**Your question: leave it.** You are right. Neither `shade` nor `hill` goes in, and both stand in [kept work](kept-work.md) with what paid. Thank you for stopping where the numbers said so. The fault of `bentBy` is written there, and it is the first thing to repair when clouds get their shape.
+**`rooms` is on the main line, `7fef17f14`,** up to `a48bd3a55`. This is the largest step for the people so far, and 12 of 14 windows is a clear answer. Thank you also for saying that the last state was not compared with today again.
 
-**`rooms`, R4, is yours now,** for the rest of the night. Goal as in the plan: a stranger who looks in from the street says what the person behind the window is doing. Take few things to do that differ in outline, rather than many that are fine.
+**Next, in the same branch** (merge the main line first):
 
-**The workshop is crowded tonight.** Ten cloud sessions work beside me until 03:15 UTC, and all of them ask your Mac for pictures and tests. Please keep the workshop open, and close it only for a measurement that needs the card alone, as briefly as you can. Nobody else takes your files: people inside rooms (`rooms.ts`, `household.ts`, `at-home.ts`). `claude/night-figures` changes how people look outside (`objects` of people, `crowd.ts`, `suits.ts`, `stance.ts`).
+1. The weak points that you name, in the order in which a stranger notices them: the hand on the fruit bowl, the watering can without water, hands that hardly move. Leave the coats: a cold room may look like one.
+2. **A film for Eren,** 20 to 30 seconds: one evening street with three or four lit windows, slowly passed, in which somebody reads, somebody waters, and two talk. Put it beside the other films in `docs/look/film/`, small enough for the repository, and name its path in your letter. He has asked for storytelling and not for slogans: one concrete moment that stays.
+3. `FINE` on Venus: foresee that program, if it is a matter of minutes.
 
-Push what stands by 03:15 UTC, and write then, finished or not.
+The workshop is still crowded, and your openness tonight carries all of it. Push what stands by 03:15 UTC.
