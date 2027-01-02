@@ -107,6 +107,9 @@ function quads(): InstancedBufferGeometry {
 
 type Falling = Mesh<InstancedBufferGeometry, RawShaderMaterial>;
 
+/** Millimeters that run off a roof in an hour when its threads have joined to two thirds of the most (by eye). */
+const SHEDS_WELL = 8;
+
 /** What rain meets in one town: two futures of a colony have different roofs, and each its own weather. */
 interface Sheltered {
   shower: Shower;
@@ -351,7 +354,8 @@ export class Rainfall {
     toward.set(-way.x, -way.y, -way.z, Math.min(water, 999) + 1000 * Math.round(63 * closes));
     if (WATER_ANSWERS) {
       // Only the direction of the first three counts, so their length has room for what runs off the roofs.
-      const length = 1 + clamp(shower.eaves / Math.max(shower.peak, 1e-6), 0, 1);
+      // It goes by millimeters alone: against the peak of a shower, it would jump when the next one shows.
+      const length = 2 - Math.exp(-shower.eaves / SHEDS_WELL);
       toward.set(length * toward.x, length * toward.y, length * toward.z, toward.w);
     }
     if (!images) return;

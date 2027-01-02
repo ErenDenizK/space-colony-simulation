@@ -440,8 +440,8 @@ const ROOFS = /* glsl */ `  float runsOff = length(uRainUp.xyz) - 1.0;
   vec3 rainUp = uRainUp.xyz / (1.0 + runsOff);
   // The first of it lies in the soil, see \`waterAfter\`. Roofs and decks hold nothing in themselves.
   if (finish != 1) lain = max(lain - ${SKIN.toFixed(1)}, 0.0);
-  // A roof is dry again long before the ground.
-  if (finish != 1 && level < 0.99) lain *= mix(0.25, 1.0, smoothstep(0.0, 0.2, runsOff));
+  // Whatever slopes is dry again long before the ground.
+  if (finish != 1) lain *= mix(1.0, mix(0.25, 1.0, smoothstep(0.0, 0.2, runsOff)), smoothstep(0.995, 0.94, level));
 `;
 const SHEDS = /* glsl */ `#ifndef BAR
     float steep = sqrt(max(1.0 - level * level, 0.0));

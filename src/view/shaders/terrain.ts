@@ -634,7 +634,7 @@ ${ifAnswers(GATHERS, GATHERED)}      soft += 0.012 * smoothstep(0.05, 0.5, wide)
     if (tide.share > 0.0) {
       // Rain on the bed runs down into the same pools, and fills the troughs of the ripples. High sand lets it through.
       coats = 0.5 * soak * falls;
-      float level = tide.level + 0.0025 * told * exp(min(tide.level, 0.0) / 0.1);
+      float level = tide.level + 0.0025 * ${ifAnswers('max(told - SKIN, 0.0)', 'told')} * exp(min(tide.level, 0.0) / 0.1);
       // Sand is uneven by a centimeter or two, which frays the edge of water on so gentle a slope.
       level += 0.014 * (0.5 - texture(uNoise, cutAt(at / 3.1 + 1.0)).b) + 0.006 * (0.5 - texture(uNoise, cutAt(at / 0.8 + 3.0)).r);
       wetness = blended(wetness, wetAt(level - skin.relief, within + tide.hidden, tide.hidden, tide.climbs, tide.mud, 1.0, soak), tide.share);

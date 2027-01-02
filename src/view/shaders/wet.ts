@@ -137,7 +137,7 @@ Wet blended(Wet a, Wet b, float share) {
  */
 vec3 moistened(vec3 color, float moist, float full) {
   float mean = max(dot(color, vec3(0.3, 0.5, 0.2)), 1e-3);
-  return mix(color, color * mix(vec3(1.0), color / mean, 0.3) * ${ifAnswers('mix(0.32, 0.2, full)', 'mix(0.4, 0.25, full)')}, moist);
+  return mix(color, color * mix(vec3(1.0), color / mean, 0.3) * ${ifAnswers('mix(mix(0.4, 0.25, full), mix(0.32, 0.2, full), smoothstep(0.0, 0.3, told))', 'mix(0.4, 0.25, full)')}, moist);
 }
 
 /** Sky that a wet place mirrors. It is brightest low above the horizon and toward the star. */
