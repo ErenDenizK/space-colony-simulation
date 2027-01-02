@@ -38,6 +38,7 @@ This is row R1 of [the roadmap](../plan.md#now). One weather, the shore, people 
 | `claude/mac-noon-shadows`, `439d32b8` and `489a6b6b` | Short shadows reach the ground at noon (C9). `ac82ffa4` adds a dark line where small things stand | It stands on `568bea33`, the trial of noon, and is no quick merge: taken by itself, it conflicts in seven files of `src/view` today. Take it over by hand, without the rest of the trial |
 | `claude/night-objects`, `a6ddfc1b` | Ten objects that looked careless, repaired: heat well, turbine, batteries, solar rows, stores, three homes, greenhouse, oxygen plant (R54, [sheet](https://github.com/ErenDenizK/space-colony-simulation/blob/claude/night-objects/docs/look/used-things.jpg)) | Merge the main line, draw the twenty pairs from one state, blind judges, somebody who tries to break it, one round of repairs. Drop each object that does not win |
 | `work/lamps`, `09a503bda`, kept under `claude/backup` | The blue evening around the star alone. Checked with the switch off: nothing changes | Conflicts in `stage.ts`, `lab.ts`, `look.ts`, and `world.ts`. Before it is switched on: the sky shows a soft curtain 45 to 50 degrees from the star (`heldBack` in `src/view/grains.ts`), and after sunset it swells to cream white (`dustyEvening` fades too early) |
+| `work/feet`, `b927d7a23`, kept under `claude/backup` | Ground with stones and crumbs that stand up (R50). Checked: no stone jumps while one walks, none hangs, and the dark rings are gone. Merge it, switched off | Conflicts in `land.ts`, `stage.ts`, and `test/view/standing.test.ts`, which both sides made anew. Before it is switched on: straight down on a screen of 2560 x 1440 it costs 7.8 ms against a limit of 4, likely the crumbs; the walk through the page stalled 49 times with it and 27 without, one run each; stones of up to 43 pixels appear 60 m up on the way down. Nobody has seen it in motion |
 
 ## Work for the Mac
 
@@ -56,7 +57,7 @@ The Mac has a graphics card, and the lead has none. So it is a leg of its own fo
 | | Row | What should be better in the end | Where to begin, and when to stop |
 |---|---|---|---|
 | 1 | `clouds`, R7 | Joined on 2 January behind `hasCloudBodies`, and off. Two rounds of blind votes won 14 of 14, and looking up or away from the star it is better at first sight. **Not on yet, for its shape:** beside a low star the lumps are round like pillows and do not tear into wisps, and a bank in the middle distance keeps rows of small dots. Their cause is known: the outline is drawn as a straight line across a whole step, while the shade asks the real one. The next round is about shape, not light |
-| 2 | `ground`, R50 | The ground near the eye has depth: stones and edges stand up and throw shade. The same three worlds, in the street and from the hill | The sketch `92b6d754d` under `claude/backup`, and [the design](../look/depth-and-distance.md). The same limits |
+| 2 | `ground`, R50 | Built as `work/feet`, see [above](#finished-and-not-joined). Next, cheaper crumbs and a film of a walk | The price on a large screen, first |
 | 3 | `walk`, R3 | Numbers for the first build, with nothing else running: stop the workshop, then make, gate, and walk as in [builds](builds.md) | Begin only when a letter or this row names the frozen commit. None is named yet |
 
 **Older entries**
