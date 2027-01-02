@@ -1,0 +1,210 @@
+{
+  "hill-calm-a": {
+    "ms": 2063,
+    "each": 49.6,
+    "eye": [
+      205,
+      14,
+      -31
+    ],
+    "star": 0.5,
+    "gray": [
+      0,
+      0,
+      0,
+      19269.1,
+      0,
+      1
+    ],
+    "error": 0,
+    "triangles": 1186555,
+    "calls": 246,
+    "textures": 14,
+    "pages": {
+      "kept": 907,
+      "drawn": 1119
+    }
+  },
+  "hill-today-a": {
+    "ms": 2065,
+    "each": 50,
+    "eye": [
+      205,
+      14,
+      -31
+    ],
+    "star": 0.37,
+    "gray": [
+      0,
+      0,
+      0,
+      5434.23,
+      0.41,
+      1
+    ],
+    "error": 0,
+    "triangles": 1207803,
+    "calls": 254,
+    "textures": 14,
+    "pages": {
+      "kept": 907,
+      "drawn": 1699
+    }
+  },
+  "street-calm-a": {
+    "ms": 1557,
+    "each": 36.9,
+    "eye": [
+      13561,
+      25867,
+      16605
+    ],
+    "star": 0.5,
+    "gray": [
+      0,
+      0,
+      0,
+      19269.1,
+      0,
+      1
+    ],
+    "error": 0,
+    "triangles": 1368979,
+    "calls": 227,
+    "textures": 14,
+    "pages": {
+      "kept": 1024,
+      "drawn": 2105
+    }
+  },
+  "street-today-a": {
+    "ms": 2341,
+    "each": 53.1,
+    "eye": [
+      10701,
+      25867,
+      18589
+    ],
+    "star": 0.37,
+    "gray": [
+      0,
+      0,
+      0,
+      5434.23,
+      0.41,
+      1
+    ],
+    "error": 0,
+    "triangles": 1401736,
+    "calls": 241,
+    "textures": 15,
+    "pages": {
+      "kept": 1024,
+      "drawn": 2401
+    }
+  },
+  "hill-calm-b": {
+    "ms": 2657,
+    "each": 49.6,
+    "eye": [
+      205,
+      14,
+      -31
+    ],
+    "star": 0.5,
+    "gray": [
+      0,
+      0,
+      0,
+      19269.1,
+      0,
+      1
+    ],
+    "error": 0,
+    "triangles": 1186342,
+    "calls": 246,
+    "textures": 15,
+    "pages": {
+      "kept": 1024,
+      "drawn": 2722
+    }
+  },
+  "hill-today-b": {
+    "ms": 2354,
+    "each": 49.2,
+    "eye": [
+      205,
+      14,
+      -31
+    ],
+    "star": 0.37,
+    "gray": [
+      0,
+      0,
+      0,
+      5434.23,
+      0.41,
+      1
+    ],
+    "error": 0,
+    "triangles": 1207803,
+    "calls": 254,
+    "textures": 15,
+    "pages": {
+      "kept": 1024,
+      "drawn": 2961
+    }
+  },
+  "street-calm-b": {
+    "ms": 1897,
+    "each": 36.9,
+    "eye": [
+      13561,
+      25867,
+      16605
+    ],
+    "star": 0.5,
+    "gray": [
+      0,
+      0,
+      0,
+      19269.1,
+      0,
+      1
+    ],
+    "error": 0,
+    "triangles": 1368979,
+    "calls": 227,
+    "textures": 15,
+    "pages": {
+      "kept": 1024,
+      "drawn": 3257
+    }
+  },
+  "street-today-b": {
+    "ms": 1796,
+    "each": 37.8,
+    "eye": [
+      10701,
+      25867,
+      18589
+    ],
+    "star": 0.37,
+    "gray": [
+      0,
+      0,
+      0,
+      5434.23,
+      0.41,
+      1
+    ],
+    "error": 0,
+    "triangles": 1401736,
+    "calls": 241,
+    "textures": 15,
+    "pages": {
+      "kept": 1024,
+      "drawn": 3428
+    }
+  }
+}
