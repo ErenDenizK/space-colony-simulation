@@ -2,6 +2,7 @@ import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { chooseBeats } from '../../src/app/beats.ts';
 import { SecondLine } from '../../src/app/edges/second-line.ts';
 import { WayBack } from '../../src/app/edges/last-lamp.ts';
+import { lastLampOf } from '../../src/app/last-lamp.ts';
 import type { Progress } from '../../src/app/search.ts';
 import { Story } from '../../src/app/story.ts';
 import type { Visit } from '../../src/app/visit.ts';
@@ -65,7 +66,7 @@ function endThere() {
 
 it('names the last one at once, and the turn only once the search is over', () => {
   const { way, story, asked, finish } = endThere();
-  expect(way.node.textContent).toContain('Malia Tekin was among the last');
+  expect(way.node.textContent).toContain(lastLampOf(state)!.title);
   expect(way.node.textContent).not.toContain('Here it could still have turned.');
   story.doubts!.findOut();
   story.doubts!.findOut();
