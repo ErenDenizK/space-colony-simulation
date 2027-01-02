@@ -204,6 +204,8 @@ export class News {
       this.seenFor = 0;
     }
     if (!visit.run) {
+      this.secondLine.forget();
+      this.wayBack = null;
       this.isStory = false;
       this.shown = '';
       this.account = null;
