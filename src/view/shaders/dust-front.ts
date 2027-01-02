@@ -112,7 +112,7 @@ vec2 riverDust(vec3 at, float pixel) {
   vec2 q = vec2(at.x + 1.7 * uFront.z, at.y + 46.0 * size * bends) / size;
   float level = log2(max(pixel * 64.0 / (26.0 * size), 1.0));
   float streams = textureLod(uNoise, vec3(q.x / 150.0, q.y / 26.0, 0.13), level).r;
-  float fine = textureLod(uNoise, vec3(q.x / 34.0, q.y / 7.0, at.z / (9.0 * size) + 0.4), level + 1.9).g;
+  float fine = textureLod(uNoise, vec3(q.x / 34.0, q.y / 7.0, at.z / (2.5 * size) + 0.4), level + 1.9).g;
   // Tongues run ahead of it, and its rear breaks up into single ones.
   float comes = smoothstep(-26.0, 60.0, at.x / size + 90.0 * (streams - 0.5));
   float leaves = smoothstep(0.45, 1.0, at.x / uFrontSize.y);
@@ -120,7 +120,8 @@ vec2 riverDust(vec3 at, float pixel) {
   thick *= comes * (1.0 - smoothstep(0.75, 1.0, abs(at.y) / uFrontSize.z)) * uFront.w;
   // The first gusts throw it up, so its head stands over the roofs before the rest comes.
   float head = 1.0 + 1.3 * exp(-max(at.x, 0.0) / (34.0 * size));
-  return vec2(thick * 1.9, size * (0.08 + 0.5 * thick * (0.6 + 0.8 * fine) * head));
+  // Its top hardly changes from stream to stream, or each of them would stand there as a curtain.
+  return vec2(thick * 2.6, size * (0.3 + 0.16 * bends) * head);
 }
 
 /** How much of the light from a flash gets through so many meters of dust and around the corner. */
