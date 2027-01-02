@@ -140,7 +140,7 @@ export function undoingOf(state: ColonyState, event: ColonyEvent): Undoing | nul
       return undo(
         length === 1
           ? `With ${state.people[event.people[0]!]!.name} still there`
-          : `With the ${length} who went home`,
+          : `With the ${length} who went home still there`,
         length === 1 ? 'Did it matter that one of them left?' : 'Did it matter that they left?',
       );
     }
@@ -195,7 +195,7 @@ export function undoingOf(state: ColonyState, event: ColonyEvent): Undoing | nul
             { structures: [first] },
           )
         : undo(
-            `Without the ${structures.length} broken ${pluralOf(STRUCTURE_TYPES[machine].label)}`,
+            `With those ${structures.length} ${pluralOf(STRUCTURE_TYPES[machine].label)} in order`,
             'Did these breakdowns decide it?',
             { structures, since, days: day - since },
           );

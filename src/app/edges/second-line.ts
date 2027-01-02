@@ -122,7 +122,11 @@ export class SecondLine {
       const text = line.isDone
         ? sayWithout(name, undoing.label, was, line, until, !isOver)
         : 'The town lives these years once more.';
-      if (words.textContent !== text) words.textContent = text;
+      if (words.textContent !== text) {
+        words.textContent = text;
+        // Below a long way back, the sentence would stand under the edge of the glass.
+        node.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      }
       if (line.isDone) picture.setAttribute('aria-label', `People who live there. ${text}`);
     };
     draw({ counts: [], end: null }, false);

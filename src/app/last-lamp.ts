@@ -6,7 +6,7 @@
 import type { Findings, TriedCause } from '../core/colony/causes.ts';
 import { LONGER_DAYS, oddsOf, whatDecided } from '../core/colony/causes.ts';
 import { currentHome, listOf, spokenDays, structureName } from '../core/colony/colony.ts';
-import { HOW_THEY_DIE, type Report } from '../core/colony/report.ts';
+import { HOW_THEY_DIE, waveOf, type Report } from '../core/colony/report.ts';
 import { wordFor } from '../core/colony/ties.ts';
 import {
   DAYS_PER_YEAR,
@@ -185,9 +185,10 @@ function countsOf({ undoing, was, now }: TriedCause, name: string): string {
   return `${undoing.label}, ${after.livedOn} of ${after.of} such towns lived ${longer} longer than ${name} did. As it was, ${few(before.livedOn)} did.`;
 }
 
-const turnOf = (cause: TriedCause, head: string, name: string): Turn => ({
+const turnOf = (state: ColonyState, cause: TriedCause, head: string, name: string): Turn => ({
   day: cause.event.day,
-  text: cause.event.text,
+  // Where many machines of a kind went together, they are taken out together.
+  text: waveOf(state, cause.event),
   event: cause.event.id,
   head,
   counts: [countsOf(cause, name)],
@@ -227,6 +228,7 @@ function turnsOf(state: ColonyState, name: string, answer: ReturnType<typeof wha
         .slice(0, 3)
         .map((cause, i) =>
           turnOf(
+            state,
             cause,
             i === 0 ? 'Here it could still have turned.' : 'And here, before that.',
             name,
@@ -240,8 +242,8 @@ function turnsOf(state: ColonyState, name: string, answer: ReturnType<typeof wha
           day: 0,
           event: null,
           head: isLong
-            ? 'Nothing after the landing decided it.'
-            : 'It was lost when it landed, and nothing later could turn it.',
+            ? 'No later day decided it. Few such towns last much longer.'
+            : 'It was as good as lost when it landed.',
           text: 'The landing.',
           counts: [
             `We let ${of} such towns land here, each with other luck. ${livedOn === 0 ? 'None' : livedOn === 1 ? 'One' : livedOn} lived ${longer} longer than ${name} did.`,
