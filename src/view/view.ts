@@ -61,7 +61,6 @@ import { WALKERS_REACH } from './walkers.ts';
 import { FlyingStar } from './flying-star.ts';
 import { clearDayFrom } from './clear-day.ts';
 import { Rains } from './rains.ts';
-import { frontOn, type DustKind } from './dust-front.ts';
 import { knownStorms, stormDepthOn, type StormAir, type StormRecord } from './weather.ts';
 import { groundAt, terrainOf, type WorldData } from './world.ts';
 
@@ -1052,34 +1051,7 @@ export class ColonyView {
       this.stage.setStorm(town, depth);
       changed = true;
     });
-    return this.blowFront() || changed;
-  }
-
-  /**
-   * In which of its three directions the front of a storm of dust comes, or null for a storm without one. A
-   * trial: Eren has not chosen yet, see `docs/decisions/0096-a-wall-of-dust.md`.
-   */
-  dustFront: DustKind | null = null;
-  /** Day on which a front was last shown, or null without one. */
-  private frontStood: number | null = null;
-
-  /** Brings the front of each storm to where it is on the shown day. Returns whether any has moved. */
-  private blowFront(): boolean {
-    const { dustFront: kind, stage, place } = this;
-    if ((!kind && this.frontStood === null) || !place) return false;
-    // While years race by, it would flash over the town like a lamp.
-    const isSeen = !this.playing && !this.skims;
-    const law = kind && isSeen ? stage.frontLaw(kind) : null;
-    const day = this.livesAt?.() ?? this.day;
-    const usual = place.facts.stormOpticalDepth;
-    const last = this.frontStood;
-    this.frontStood = null;
-    for (const colony of this.colonies) {
-      const front = law && frontOn(law, this.recordOver(colony), day, usual);
-      stage.setDustFront(colony.town, front);
-      if (front) this.frontStood = day;
-    }
-    return this.frontStood !== last;
+    return changed;
   }
 
   /** Lets the clouds of the planet go on to the moment of the next picture. */
