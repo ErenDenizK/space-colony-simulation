@@ -21,8 +21,7 @@ function dial() {
   } as never);
   const hand = made.node.firstElementChild as unknown as Hand;
   hand.setPointerCapture = () => undefined;
-  const line =
-    made.node.querySelector?.('.dial-line') ?? (made as unknown as { line: object }).line;
+  const { line } = made as unknown as { line: object };
   Object.assign(line, { getBoundingClientRect: () => ({ top: 0, width: 270 }) });
   const on = (name: string, pointerType = 'mouse', x = 100, y = 0): void =>
     hand.listeners.get(name)!({ button: 0, pointerId: 1, pointerType, clientX: x, clientY: y });
@@ -43,7 +42,14 @@ it.each([2, 3])('says where the needle came to rest after %d clicks', (count) =>
 });
 
 describe('a finger on a line', () => {
-  const SCROLL = [[100, -3], [101, -7], [103, -12], [104, -18], [105, -26], [108, -90]] as const; // prettier-ignore
+  const SCROLL = [
+    [100, -3],
+    [101, -7],
+    [103, -12],
+    [104, -18],
+    [105, -26],
+    [108, -90],
+  ] as const;
 
   it.each(['pointercancel', 'pointerup'])('that scrolls the list changes nothing (%s)', (end) => {
     const { change, on } = dial();
