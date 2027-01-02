@@ -1639,7 +1639,10 @@ void main() {
       grays = roofed * smoothstep(-0.06, 0.2, cloudWeather(p, 700.0).x - 1.0 + uCloud.x);
       dims *= mix(1.0, uShower.w, grays);
     }
-    vec3 direct = starlightAt(height, sine) * farShadow(site) * (1.0 - hides) * pastFront(site);
+    float past = pastFront(site);
+    // So large a body takes half of the sky as well.
+    dims *= mix(0.5, 1.0, past);
+    vec3 direct = starlightAt(height, sine) * farShadow(site) * (1.0 - hides) * past;
     vec3 many = scatteredAt(height, sine, bright) * filtered * dims;
     many = mix(many, vec3(dot(many, vec3(0.33, 0.45, 0.22))), 0.8 * grays);
     // What haze throws straight on is neither scattered nor lost.

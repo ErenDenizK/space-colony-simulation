@@ -11,6 +11,7 @@
 export const FRONT_SHADE = /* glsl */ `
 uniform vec4 uFront; // way that it goes, x and z; meters that its nose has come past the town; how far it has risen, or 0
 uniform vec4 uFrontSize; // height, length, half its width, extinction per meter
+uniform vec4 uFrontShape; // meters by which its crest leans forward, size of its billows, 1 where it runs along the ground as a river, and how much light of the sky gets into it
 /** Meters behind its nose, to the side of its middle, and above the ground of the town. */
 vec3 inFront(vec3 site) {
   float along = dot(site.xz, uFront.xy);
@@ -31,10 +32,10 @@ float pastFront(vec3 site) {
   float high = uFrontSize.x * uFront.w;
   float wide = 1.0 - smoothstep(0.75, 1.0, abs(at.y) / uFrontSize.z);
   // Before it, a ray that runs toward it meets its nose, and behind it, one that follows it meets its rear.
-  float gap = at.x < 0.0 ? -at.x / max(way.x, 1e-3) : max(at.x - 0.6 * uFrontSize.y, 0.0) / max(-way.x, 1e-3);
+  float gap = at.x < 0.0 ? max(-at.x - uFrontShape.x, 0.0) / max(way.x, 1e-3) : max(at.x - 0.6 * uFrontSize.y, 0.0) / max(-way.x, 1e-3);
   float meets = at.z + gap * way.z + gap * gap * (1.0 - way.z * way.z) / (2.0 * uRadius);
-  float hides = wide * (1.0 - smoothstep(0.55 * high, 1.05 * high, meets));
-  float deep = uFrontSize.w * min(max(high - meets, 0.0) / max(way.z, 0.05), uFrontSize.y);
+  float hides = wide * (1.0 - smoothstep(0.8 * high, 1.15 * high, meets));
+  float deep = uFrontSize.w * min(max(1.15 * high - meets, 0.0) / max(way.z, 0.05), uFrontSize.y);
   return 1.0 - hides * (1.0 - exp(-0.6 * deep));
 }
 `;
@@ -42,8 +43,7 @@ float pastFront(vec3 site) {
 /** Marches through it. Needs `AIR`, `FRONT_SHADE`, and `Cloud` and `sphere` of `AIR_FRAGMENT`. */
 export const FRONT_BODY = /* glsl */ `
 #define FRONT_STEPS 40
-uniform vec4 uFrontShape; // meters by which its crest leans forward, size of its billows, 1 where it runs along the ground as a river, and how much light of the sky gets into it
-uniform vec3 uFrontTint; // color that its dust gives to light that wanders in it
+uniform vec4 uFrontTint; // color that its dust gives to light that wanders in it, and how far the tables of the air know already that the town lies under it
 uniform vec4 uFrontSpark; // a flash in it, in its own space, and how bright it is
 uniform vec3 uFrontSparkColor;
 
@@ -72,6 +72,8 @@ float frontBillows(vec3 at, float pixel, bool isFine) {
   // The block holds six bulges of its third pattern along each side.
   float texels = pixel * 64.0 / size;
   float large = textureLod(uNoise, q / 5.2, log2(max(texels / 5.2, 1.0))).b;
+  // From space its bulges are finer than hair, and what one sees are the swells of the whole body.
+  if (uFar > 0.0) large = mix(large, 0.35 + 0.6 * textureLod(uNoise, q / vec3(31.0, 47.0, 31.0), 0.0).g, 0.7 * uFar);
   float sum = 0.62 * large;
   if (!isFine) return 0.38 - sum - 0.19;
   float middle = textureLod(uNoise, q / 1.9 + 0.37, log2(max(texels / 1.9, 1.0))).b;
@@ -170,7 +172,7 @@ Cloud marchFront(vec3 from, vec3 ray, float t0, float t1, float cosine) {
     stride = min(stride, max(0.35 * (t + 6.0), 0.01 * size));
     stride = min(max(stride, far / float(FRONT_STEPS - i) * (runs ? 0.25 : 0.0)), far + 0.01);
     if (dust.x > 0.002) {
-      float foot = runs ? 1.0 : 1.0 + 1.6 * exp(-max(at.z, 0.0) / (0.09 * size));
+      float foot = runs ? 1.0 : 1.0 + 0.35 * exp(-max(at.z, 0.0) / (0.09 * size));
       float thins = runs ? 1.0 : 1.0 - 0.75 * smoothstep(0.3, 1.0, at.x / uFrontSize.y);
       float lost = extinction * dust.x * foot * thins;
       float keeps = exp(-lost * stride);
@@ -189,6 +191,7 @@ Cloud marchFront(vec3 from, vec3 ray, float t0, float t1, float cosine) {
           ago = ahead;
         }
         shade += 1.5 * extinction * max(frontHull(at + way * 0.75 * size), 0.0);
+        shade *= 1.0 - uFrontTint.a;
         over = extinction * max(size * uFront.w * 0.9 - at.z, 0.0) * step(0.0, dust.y);
       }
       float height = max(length(p) - uRadius, 0.0);
@@ -199,10 +202,14 @@ Cloud marchFront(vec3 from, vec3 ray, float t0, float t1, float cosine) {
       // The sky lights its crest and its outer side, and its foot hardly gets anything.
       float rises = clamp(at.z / max(size * uFront.w, 1.0), 0.0, 1.0);
       float creases = runs ? 1.0 : mix(0.35, 1.0, smoothstep(0.34 * uFrontShape.y, 0.0, dust.y));
+      // A bulge is lit from above and dark below, where more of the body hangs over it.
+      if (!runs) creases *= 1.0 / (1.0 + 2.2 * extinction * max(frontDust(at + vec3(0.0, 0.0, 0.11 * size), pixel, true).y, 0.0));
       float sees = 1.0 / (1.0 + 0.45 * over) * creases * (runs ? 1.0 : mix(0.45, 1.0, rises));
-      vec3 sky = (uStarLight * skyAt(height, sine) / PI + uNight * 0.6) * 0.75 * sees * uFrontShape.w;
-      vec3 source = (lit + sky) * uFrontTint;
-      if (uFrontSpark.w > 0.0) source += sparkAt(at, lost) * mix(vec3(1.0), uFrontTint, 0.35);
+      // Around a town that lies under it, the light of the sky has come through its dust already.
+      sees = mix(sees * uFrontShape.w, 0.1 + 0.16 * uFrontShape.w, uFrontTint.a);
+      vec3 sky = (uStarLight * skyAt(height, sine) / PI + uNight * 0.6) * 0.75 * sees;
+      vec3 source = (lit * mix(1.0, 0.4, uFrontTint.a) + sky) * uFrontTint.rgb;
+      if (uFrontSpark.w > 0.0) source += sparkAt(at, lost) * mix(vec3(1.0), uFrontTint.rgb, 0.35);
       body.light += shows * source;
       sum += shows * t;
       weight += shows;

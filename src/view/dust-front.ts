@@ -25,7 +25,7 @@ export type DustKind = (typeof DUST_KINDS)[number];
 
 /** What a direction makes of the same front. All chosen by eye. */
 interface Manner {
-  /** Height against that of the law. */
+  /** Height against that of the law. A river of sand has one of its own. */
   tall: number;
   /** Dust overhead, against that of the storm in the record. */
   dense: number;
@@ -45,15 +45,15 @@ interface Manner {
 
 const MANNERS: Record<DustKind, Manner> = {
   wall: {
-    ...{ tall: 1, dense: 2.2, leans: 0.12, billows: 0.42 },
+    ...{ tall: 1, dense: 1.5, leans: 0.12, billows: 0.42 },
     ...{ darkens: 1, open: 1, sparks: 0, runs: 0 },
   },
   night: {
-    ...{ tall: 1.7, dense: 4, leans: 0.75, billows: 0.34 },
+    ...{ tall: 1.7, dense: 2.5, leans: 0.75, billows: 0.34 },
     ...{ darkens: 1.9, open: 0.16, sparks: 11, runs: 0 },
   },
   river: {
-    ...{ tall: 0.05, dense: 0.3, leans: 0, billows: 0.8 },
+    ...{ tall: 1, dense: 0.1, leans: 0, billows: 0.8 },
     ...{ darkens: 1.6, open: 0.8, sparks: 0, runs: 1 },
   },
 };
@@ -66,12 +66,21 @@ const FROUDE = 0.8;
 const COLDER = 10;
 /** Share of a scale height that a front reaches at most. Above it, air is no longer stirred (estimate). */
 const HIGHEST = 0.35;
+/** Grains that hop fly so high: a part of speed squared over gravity, and what gusts add, in meters (estimate). */
+const HOPS = { share: 0.06, least: 1.5 };
+/** What a meter of sand takes that runs along the ground, for each unit of depth of the storm. */
+const RUNS = 0.016;
+/**
+ * How many times denser a body is than its dust overhead alone asks for. Else one would look so far into it
+ * that its billows would have no skin (chosen by eye).
+ */
+const PACKED = 3;
 /** Gusts over the wind that lifts grains, from which on a front carries some dust, and all that it can. */
 const LIFTS = { some: 0.15, all: 0.45 };
 /** Air thinner than this, in bar, carries none. `power.ts` draws the same line for panels. */
 const THINNEST = 0.001;
 /** Hours that it takes to pass, and ways to the horizon from which it starts and at which it is gone. */
-const PASSES_HOURS = 2.5;
+const PASSES_HOURS = 1.25;
 const BEYOND = 1.5;
 /** Half its width, in radii of the planet. */
 const HALF_WIDTH = 0.42;
@@ -90,6 +99,8 @@ export interface FrontLaw {
   /** Way from the place where it rises over the horizon to the town. */
   sight: number;
   metersPerHour: number;
+  /** Its optical depth over a place, as the light that arrives there knows it. */
+  overhead: number;
   /** What a meter of it takes of the light, in its middle. */
   extinction: number;
   tint: Rgb;
@@ -119,10 +130,12 @@ export function frontLawOf(
   const real = Math.min(speed ** 2 / (FROUDE ** 2 * buoyancy), highest);
   // The air of the picture is pressed flat, and with the same share of it a front would be a low hedge. Its
   // square root keeps the order of worlds and lets it stand over hills.
-  const height =
+  const stands =
     look.gas.scaleHeight * 2 * Math.sqrt(real / (scaleHeightKilometers * 1000)) * manner.tall;
+  const height = manner.runs ? HOPS.least + (HOPS.share * speed ** 2) / gravity : stands;
   // A river of sand runs under the same wind, so it comes from as far away as a wall would.
-  const sight = Math.sqrt(2 * look.radius * height * Math.max(1, 1 / manner.tall));
+  const sight = Math.sqrt(2 * look.radius * stands);
+  const overhead = manner.dense * lifted * facts.stormOpticalDepth;
   const hours = Math.sqrt(2 * radiusKilometers * 1000 * real) / speed / 3600;
   const metersPerHour = sight / clamp(hours, 0.75, 12);
   const peak = Math.max(...look.ground.plain);
@@ -130,11 +143,14 @@ export function frontLawOf(
     kind,
     way: wind,
     height,
-    length: clamp(PASSES_HOURS * metersPerHour, 6 * height, 0.5 * look.radius),
+    length: clamp(PASSES_HOURS * metersPerHour, 6 * stands, 0.5 * look.radius),
     halfWidth: HALF_WIDTH * look.radius,
     sight,
     metersPerHour,
-    extinction: (manner.dense * lifted * facts.stormOpticalDepth) / height,
+    overhead,
+    extinction: manner.runs
+      ? RUNS * lifted * facts.stormOpticalDepth
+      : (PACKED * overhead) / height,
     // Light that wanders from grain to grain takes on the color of the ground that the grains come from.
     tint: look.ground.plain.map((c, i) =>
       Math.pow(0.94 * lerp(c / peak, look.haze.albedo[i]!, 0.35), manner.darkens),
@@ -199,7 +215,7 @@ export function frontDepthOver(moment: FrontMoment): number {
   const { law, strength } = moment;
   const inside = noseOf(moment);
   const { height, length } = law;
-  const whole = law.extinction * height * strength * risenOf(moment);
+  const whole = law.overhead * strength * risenOf(moment);
   const passed = smoothstep(-0.2 * height, 1.1 * height, inside);
   const left = 1 - smoothstep(0.45 * length, length, inside);
   // Steps of a twentieth keep the tables of the air from being mixed anew for nothing.

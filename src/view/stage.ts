@@ -1052,7 +1052,7 @@ export class Stage {
       uFront: value(new Vector4()),
       uFrontSize: value(new Vector4(1, 1, 1, 0)),
       uFrontShape: value(new Vector4()),
-      uFrontTint: value(new Vector3()),
+      uFrontTint: value(new Vector4()),
       uFrontSpark: value(new Vector4()),
       uFrontSparkColor: value(new Vector3()),
       uAfar: value(0),
@@ -3240,7 +3240,9 @@ export class Stage {
     place.set(...at);
     (shared.uFrontSize!.value as Vector4).set(...size);
     (shared.uFrontShape!.value as Vector4).set(...shape);
-    (shared.uFrontTint!.value as Vector3).set(...tint);
+    // Above it nobody has its dust overhead, and the tables of the air say so.
+    const buried = (frontDepthOver(front) * this.underFront) / Math.max(front.law.overhead, 1e-6);
+    (shared.uFrontTint!.value as Vector4).set(...tint, Math.min(buried, 1));
     const lit = this.sparkIn(front, this.skySeconds);
     if (!lit) return;
     spark.set(lit.behind, lit.across, lit.up, lit.power * at[3]);
