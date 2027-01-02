@@ -218,24 +218,28 @@ describe('a town that people build on its survey', () => {
     expect(new Set(loads)).toEqual(new Set(LOADS));
   });
 
-  it('puts up the tunnels of a greenhouse one after the other', () => {
+  it('puts up the tunnels of a greenhouse two by two, the outer rows first', () => {
     // People work on the first greenhouse from day 210 to day 265.
-    for (const [day, least, most] of [
-      [220, 1, 2],
-      [240, 3, 4],
-      [260, 5, 6],
+    for (const [day, done, under] of [
+      [220, [], 0],
+      [240, [0, 1], 4],
+      [260, [0, 1, 4, 5], 2],
     ] as const) {
       const living = townOn(day);
       const { covers } = living.colony;
       const { plot } = living.colony.state.projects.find(({ kind }) => kind === 'greenhouse')!;
-      const cloth = rowsOf(living, 'greenhouse')
-        .filter(({ p }) => p.plot === plot)
-        .map(({ row }) => covers.find(({ over }) => over === row)?.cover ?? 0);
-      expect(cloth).toHaveLength(6);
-      expect(cloth, `day ${day}`).toEqual(cloth.toSorted((a, b) => b - a));
-      const begun = cloth.filter((cover) => cover > 0).length;
-      expect(begun, `day ${day}`).toBeGreaterThanOrEqual(least);
-      expect(begun, `day ${day}`).toBeLessThanOrEqual(most);
+      const tunnels = rowsOf(living, 'greenhouse').filter(({ p }) => p.plot === plot);
+      expect(tunnels).toHaveLength(6);
+      const cloth = tunnels.map(({ row }) => covers.find(({ over }) => over === row)?.cover ?? 0);
+      // One cloth hangs over two of them, and it is around the first one.
+      expect(
+        cloth.flatMap((cover, i) => (cover > 0 ? [i] : [])),
+        `day ${day}`,
+      ).toEqual([under]);
+      const open = tunnels.flatMap(({ row }, i) =>
+        living.told.growth[row] === 1 && i !== under && i !== under + 1 ? [i] : [],
+      );
+      expect(open, `day ${day}`).toEqual(done);
     }
   });
 

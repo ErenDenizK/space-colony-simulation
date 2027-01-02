@@ -8,14 +8,16 @@
 import { clamp } from '../../core/math.ts';
 import { bulkOf, type Bulk } from './bulk.ts';
 import type { ObjectModel } from './model.ts';
-import type { Act } from './raising.ts';
+import { ACTS_IN_STAGE, type Act } from './raising.ts';
 
-/** One building behind the cloth. All of them have the same middle. */
+/** One building behind the cloth. */
 export interface Block {
   bulk: Bulk;
   scale: number;
   /** Half of its designed width and depth, which are more exact than its bulk. */
   half: readonly [number, number];
+  /** Where its middle is, to the right and ahead. Nearly all stand in the middle of the site. */
+  at?: readonly [number, number];
   /** Nobody takes anything in around a wreck, so the cloth goes around all of it. */
   isWreck?: boolean;
 }
@@ -117,8 +119,9 @@ interface Cell {
 }
 
 /** The squares of a building that need cover. */
-function cellsOf({ bulk, scale, half }: Block, above: number): Cell[] {
-  const within = (value: number, axis: 0 | 1): number => clamp(value, -half[axis], half[axis]) * scale;
+function cellsOf({ bulk, scale, half, at = [0, 0] }: Block, above: number): Cell[] {
+  const within = (value: number, axis: 0 | 1): number =>
+    at[axis] + clamp(value, -half[axis], half[axis]) * scale;
   return bulk.heights.flatMap((height, i): Cell[] => {
     if (height <= above) return [];
     const [column, row] = [bulk.x + (i % bulk.columns), bulk.z + Math.floor(i / bulk.columns)];
@@ -634,7 +637,7 @@ export class Acts {
     const isBack = wall.side === 0 || wall.side === 1 ? 0 : 1;
     const along = isBack ? wall.fields - 1 - field : field;
     const step = Math.floor((this.before[i]! + along) / each);
-    return this.beside(1000 * stage + step, wall, (wall.lines[field]! + wall.lines[field + 1]!) / 2);
+    return this.beside(ACTS_IN_STAGE * stage + step, wall, (wall.lines[field]! + wall.lines[field + 1]!) / 2);
   }
 
   private beside(order: number, wall: Wall, along: number): Act {
@@ -653,6 +656,6 @@ export class Acts {
   /** What lies across the roof is pulled over it from the front or from the right. */
   roof(line: number, along: number, isAlongX: boolean, stage: number = STAGES.roof): Act {
     const wall = this.walls[isAlongX ? 1 : 0]!;
-    return this.beside(1000 * stage + line, wall, along);
+    return this.beside(ACTS_IN_STAGE * stage + line, wall, along);
   }
 }
