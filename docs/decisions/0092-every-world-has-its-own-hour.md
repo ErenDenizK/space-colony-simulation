@@ -23,11 +23,22 @@ One number set the star 6 degrees below the horizon of every world, and it staye
 
 All but the eclipse go over into each other, by how much light the sky gives and how deep the dust is, and how bright noon is. All but the eclipses are evenings, because in the morning most windows are dark. An eclipse can come at any hour, since lamps burn in its dark.
 
-**Then the light goes on by itself** (`src/app/going-on.ts`). It waits until the eye has come to rest, and lingers each time at the hour at which the world opened, where its light is rarest: half a minute later, a clean evening still has about two thirds of it, and an eclipse lasts a bit more than a minute. Without that, a day of 24 hours takes 12 minutes, a fast world 9, and a slow one up to 25. A low star takes longer than a high one, and the night is short. The calendar does not wait for it, so no pause gives away what comes.
+**Then the light goes on by itself** (`src/app/going-on.ts`, [half a minute on the page](../look/light-goes-on.jpg)). It waits until the eye has come to rest, and lingers each time at the hour at which the world opened, where its light is rarest: half a minute later, a clean evening still has about two thirds of it, and an eclipse lasts a bit more than a minute. Without that, a day of 24 hours takes 12 minutes, a fast world 9, and a slow one up to 25. A low star takes longer than a high one, and the night is short. The calendar does not wait for it, so no pause gives away what comes.
 
 **A locked world has no hours,** so its light changes in the other two ways that are true there: clouds go on at a week in an hour, as over a living colony, and its neighbors wander through the sky. Storms and rain wait for the calendar, or a pause would show what comes. Its first day is the clear one that `clear-day.ts` finds, as before.
 
 **It stands still** for somebody who has chosen an hour or an eclipse, for whoever asks for less movement, and for `?hour`. A page that is loaded anew comes back to its hour and goes on from there, also from an hour that somebody had chosen. A colony that lives by the real clock keeps the hour of its calendar.
+
+## What came of it
+
+Twelve worlds were drawn by lot for each test, the law was tuned on the first lot and never on the second, and judges who knew nothing of old and new sorted the pictures by their light alone. Each judge saw the old pictures of one lot and the new ones of the other, so a pair was never judged by the same eye.
+
+| | Different lights, old and new | Alone in their light, old and new |
+|---|---|---|
+| The lot it was tuned on | 8 and 9 | 6 and 7 |
+| A fresh lot | 9 and 10 | 7 and 8 |
+
+**The goal was nine of twelve that can be told apart, and none flat or black.** Counted as different lights it is reached, by one in each lot. Counted as worlds alone in their light it is not, and the judges still called one new picture mostly too black (without air, a low star over gray ground) and two or three flat. In the fresh lot, half of the worlds have a star that never moves, or none, so no hour can help them. What is left there has to come from weather and place. [Before and after](../look/own-hours-before-and-after.jpg) shows eight of the worlds, the old one always on the left, and [the fresh lot](../look/own-hours-twelve-by-lot.jpg).
 
 ## What it costs
 
