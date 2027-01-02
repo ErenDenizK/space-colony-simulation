@@ -76,6 +76,9 @@ import type { ModelMaterials } from './copies.ts';
 import {
   adaptedBy,
   adaptedToLowStar,
+  blueHeart,
+  closedForHeart,
+  HEART_SHOWN,
   lightOnWalls,
   openedFor,
   openSeaShare,
@@ -172,7 +175,6 @@ import {
 import { landCorners } from './land-corners.ts';
 import { chopImages, NOISE_SIDE, noiseBlock, type ChopImage } from './patterns.ts';
 import { sendOnlyNew } from './only-new.ts';
-import { PlaceMarks } from './place-marks.ts';
 import { Programs } from './programs.ts';
 import { NOT_THINNED, sunk, sunkClouds, thinningAt, type Thinning } from './rim.ts';
 import { SWELL_WAVES } from './sea.ts';
@@ -197,19 +199,6 @@ import { SHORE_STONES, pickStones } from './shore-stones.ts';
 import { sprayPlaces } from './spray.ts';
 import { hoodOf, suitDyes, type SuitedModel } from './suits.ts';
 import { Water } from './water.ts';
-import {
-  buriedUnder,
-  frontDepthOver,
-  frontLawOf,
-  FRONT_TEXELS,
-  numbersOf,
-  sparkOn,
-  texelsOf,
-  type DustKind,
-  type FrontLaw,
-  type FrontMoment,
-  type FrontNumbers,
-} from './dust-front.ts';
 import { airIn, hazeIn, stormCover, wetStorm, type StormAir } from './weather.ts';
 import { WeatherMap, type Drawing, type WeatherMoment } from './weather-map.ts';
 import type { Work } from './work.ts';
@@ -221,7 +210,7 @@ import { bowAngles, bowBlur, deepAt, thinsAt, throughPart, throughWater } from '
 import { FAR_CUT, SURF_STEP, surfWidening } from './shore-mesh.ts';
 import { sandOf } from './sea-bed.ts';
 import { groundTable, TABLE_SIZE } from './ground-table.ts';
-import { directionFromSite, type SiteFrame, type Vector } from './terrain.ts';
+import { directionFromSite, type Vector } from './terrain.ts';
 import { MAX_VENTS, ventNumbers } from './vents.ts';
 import { afarPart, afarShare, drawersOf, type AfarPart } from './afar.ts';
 import { FINE_SEGMENTS, type WorldData } from './world.ts';
@@ -437,8 +426,8 @@ const STORM_DIMMING = 0.42;
  */
 const RAIN_DIMMING = 0.34;
 const RAIN_CONTRAST = 0.2;
-/** How bright the middle of a spark in a front of dust is, for the eye of the moment (chosen by eye). */
-const FRONT_SPARK = 0.3;
+/** Haze without grains. */
+const NOT_BENT: Rgb = [0, 0, 0];
 /** Share of the light of a usual cloud that the far deeper one of a storm lets through (estimate). */
 const STORM_LETS = 0.36;
 /** Lightning that the picture can hold at once. As `FLASHES` in the pass that draws the air. */
@@ -599,7 +588,6 @@ function tablesTexture(tables: AirTables): DataTexture {
 
 function fillTables(texture: DataTexture, tables: AirTables): void {
   const half = texture.image.data as Uint16Array;
-  const alphas = Array.from({ length: FRONT_TEXELS }, (_, i) => half[i * 4 + 3]!);
   for (const name of ['transmittance', 'scatter', 'scatterOverDark', 'sky'] as const) {
     const { width, height, row, column } = AIR_TABLES.places[name];
     const { data } = tables[name];
@@ -609,20 +597,7 @@ function fillTables(texture: DataTexture, tables: AirTables): void {
           data[y * width * 4 + x]!,
         );
   }
-  // A front writes its own numbers there.
-  alphas.forEach((value, i) => (half[i * 4 + 3] = value));
   texture.needsUpdate = true;
-}
-
-/** Writes the front of a storm of dust where `pastFront` in the shaders looks for it. */
-function writeFront(texture: DataTexture, front: FrontNumbers | null): void {
-  const half = texture.image.data as Uint16Array;
-  texelsOf(front).forEach((value, i) => {
-    const number = DataUtils.toHalfFloat(value);
-    if (half[i * 4 + 3] === number) return;
-    half[i * 4 + 3] = number;
-    texture.needsUpdate = true;
-  });
 }
 
 /** Height at which the way through the air begins, as with `airEye` in the shaders. */
@@ -655,10 +630,6 @@ function upInView({ position, target }: EyePose, center: Vector3, radius: number
 interface ShownAir {
   /** Optical depth of the storm. 0 in calm weather. */
   depth: number;
-  /** The same as the weather asks for it, before the body of a front adds its dust. */
-  veil: number;
-  /** The front of a storm of dust, or null. */
-  front: FrontMoment | null;
   tables: AirTables;
   haze: Medium;
   texture: DataTexture;
@@ -901,7 +872,6 @@ export class Stage {
   private readonly bodies: Bodies;
   /** The settled world from far away. */
   private readonly point: Bodies;
-  private readonly placeMarks: PlaceMarks;
   /** Orbits, and the light and the shadows between the planets. */
   readonly causes: Causes;
   /** Spray above the surf. */
@@ -923,7 +893,6 @@ export class Stage {
   private storms: StormAir = [];
   /** The front of the storms of this planet. */
   private stormFront: StormFront | null = null;
-  private facts: PlanetFacts | null = null;
   /** What the weather follows from at this moment. */
   private moment: WeatherMoment = {
     ...{ day: 0, seconds: 0, runs: 'stands', seed: 0 },
@@ -1048,6 +1017,8 @@ export class Stage {
       uHaze: value(new Vector3()),
       uHazeAlbedo: value(new Vector3()),
       uHazeForward: value(new Vector3()),
+      uHazeBent: value(new Vector4()),
+      uHeartLimit: value(1),
       uStarDirection: value(this.starDirection),
       uStarLight: value(new Vector3()),
       uNight: value(new Vector3()),
@@ -1074,12 +1045,6 @@ export class Stage {
       uCloudColor: value(new Vector4()),
       uFar: value(0),
       uCloudBodies: value(0),
-      uFront: value(new Vector4()),
-      uFrontSize: value(new Vector4(1, 1, 1, 0)),
-      uFrontShape: value(new Vector4()),
-      uFrontTint: value(new Vector4()),
-      uFrontSpark: value(new Vector4()),
-      uFrontSparkColor: value(new Vector3()),
       uAfar: value(0),
       uTones: value(new Vector4()),
       uBrightBelow: value(1),
@@ -1284,8 +1249,7 @@ export class Stage {
       this.rimSpray,
     );
     this.shadowScene.add(this.terrainDepth, this.depths);
-    this.placeMarks = new PlaceMarks(this.shared);
-    this.barScene.add(this.lines, this.point.mesh, this.placeMarks.points);
+    this.barScene.add(this.lines, this.point.mesh);
     this.depthSample = this.objectDepth({ value: new Vector3(1, 1, 1) }, { value: new Vector4() });
     const [part, whole] = [true, false].map((hosted) =>
       this.objectMaterials({ hosted, width: 1, height: 1, depth: 1 }),
@@ -1559,7 +1523,6 @@ export class Stage {
     thick.set(...cloud.color, thick.w);
     set('uBrightBelow', 1 - openSeaShare(look));
     this.stormFront = null;
-    this.facts = null;
     this.weatherMap.setWorld(world.clouds, null, look.radius);
     set('uPlain', vector(look.ground.plain));
     set(
@@ -1612,7 +1575,7 @@ export class Stage {
     set('uGrain', new Vector3(look.grain.streaks, look.grain.pits, look.grain.nets));
     set('uBelts', new Vector2(look.belts.count, look.belts.contrast));
     const craters = new Craters(look);
-    craters.settle(frame.up, !world.isWild);
+    craters.settle(frame.up);
     this.craters = craters;
     this.nearFits = '';
     this.shoreIce = world.sea ? shoreIceOf(world.mesh.patches) : 'none';
@@ -1620,7 +1583,7 @@ export class Stage {
     this.fitGround(world);
     const { shares, filled, seed, flatter } = craters.numbers;
     set('uCraters', new Vector4(...shares, filled));
-    set('uCraterSeed', new Vector3(...seed, world.isWild ? -flatter : flatter));
+    set('uCraterSeed', new Vector3(...seed, flatter));
     const young = craters.withRays();
     set(
       'uRays',
@@ -2346,11 +2309,6 @@ export class Stage {
     this.layPages(this.world);
   }
 
-  /** Puts small lights on the globe, given as directions from the middle of the planet. */
-  setMarks(places: readonly Vector[], frame: SiteFrame): void {
-    this.placeMarks.show(places, frame);
-  }
-
   /** How many pages of the land are kept, and how many have been drawn so far. Null without any. */
   get pageCount(): { kept: number; drawn: number } | null {
     return this.pages && { kept: this.pages.kept, drawn: this.pages.drawn };
@@ -2888,7 +2846,6 @@ export class Stage {
   setPlanet({ parameters }: Planet, facts: PlanetFacts): void {
     const { world } = this;
     if (!world) return;
-    this.facts = facts;
     this.stormFront = frontOf(parameters, facts);
     this.hasEvenings = facts.star !== null && !parameters.tidallyLocked;
     this.isLidKnown = false;
@@ -2932,9 +2889,7 @@ export class Stage {
   /** Whether lightning is alight, or was in the last picture, so that the next one has to be drawn. */
   isFlashing(day: number | null, seconds: number): boolean {
     const lit = (this.shared.uFlashColor!.value as Vector3).y > 0;
-    if (lit || (this.shared.uFrontSpark!.value as Vector4).w > 0) return true;
-    if ([...this.towns].some((town) => this.sparkIn(this.airOver(town).front, seconds)))
-      return true;
+    if (lit) return true;
     return this.flashesAt({ ...this.moment, day: day ?? this.moment.day }, seconds).length > 0;
   }
 
@@ -3192,8 +3147,6 @@ export class Stage {
     const { look, air, sea } = this.world!;
     const shown: ShownAir = {
       depth: 0,
-      veil: 0,
-      front: null,
       tables: air,
       haze: look.haze,
       texture: tablesTexture(air),
@@ -3221,11 +3174,7 @@ export class Stage {
   setStorm(town: Town, depth: number): void {
     if (!this.world) return;
     const shown = this.airOver(town);
-    shown.veil = depth;
-    const { front } = shown;
-    // Under the body of a front, its dust lies above the town as that of a storm does.
-    const whole = front ? Math.max(depth, frontDepthOver(front) * this.underFront) : depth;
-    const wanted = this.storms.length > 0 ? whole : 0;
+    const wanted = this.storms.length > 0 ? depth : 0;
     if (Math.abs(shown.depth - wanted) < 0.004 && (wanted > 0 || shown.depth === 0)) return;
     const { look, air } = this.world;
     shown.depth = wanted;
@@ -3233,66 +3182,6 @@ export class Stage {
     shown.haze = hazeIn(look, wanted);
     shown.water?.setStorm(wanted);
     fillTables(shown.texture, shown.tables);
-  }
-
-  /** How a front of dust would be on this world, or null where there is none. */
-  frontLaw(kind: DustKind): FrontLaw | null {
-    const { world, facts } = this;
-    return world && facts ? frontLawOf(world.look, facts, world.surface, kind) : null;
-  }
-
-  /** Lets the front of a storm of dust stand, come, or go. Without one, every picture is as before. */
-  setDustFront(town: Town, front: FrontMoment | null): void {
-    if (!this.world) return;
-    const shown = this.airOver(town);
-    shown.front = front;
-    this.setStorm(town, shown.veil);
-  }
-
-  /** 1 for an eye below the crest of a front, and 0 far above it, where its dust is only a body below. */
-  private underFront = 1;
-
-  /** The same air is thick for whoever stands in the front, and clear for whoever looks at it from above. */
-  private riseOverFront(towns: readonly Town[], { position }: EyePose): void {
-    const front = towns.map((town) => this.airOver(town).front).find((one) => one);
-    const high = front?.law.height ?? 0;
-    const under = front ? 1 - smoothstep(0.7 * high, 2.5 * high, position.y) : 1;
-    if (Math.abs(under - this.underFront) < 0.01) return;
-    this.underFront = under;
-    for (const town of towns) this.setStorm(town, this.airOver(town).veil);
-  }
-
-  /** Tells the shaders where the front over a town is. */
-  private standFront({ front, texture }: ShownAir): void {
-    const { shared } = this;
-    const numbers = front && numbersOf(front);
-    writeFront(texture, numbers);
-    const place = shared.uFront!.value as Vector4;
-    const spark = shared.uFrontSpark!.value as Vector4;
-    spark.w = 0;
-    if (!front || !numbers) {
-      place.w = 0;
-      return;
-    }
-    const { place: at, size, shape, tint } = numbers;
-    place.set(...at);
-    (shared.uFrontSize!.value as Vector4).set(...size);
-    (shared.uFrontShape!.value as Vector4).set(...shape);
-    // Above it nobody has its dust overhead, and the tables of the air say so.
-    const buried = buriedUnder(front) * this.underFront;
-    (shared.uFrontTint!.value as Vector4).set(...tint, Math.min(buried, 1));
-    const lit = this.sparkIn(front, this.skySeconds);
-    if (!lit) return;
-    spark.set(lit.behind, lit.across, lit.up, lit.power * at[3]);
-    const open = 1 / Math.max(this.exposureNow, 1e-9);
-    (shared.uFrontSparkColor!.value as Vector3).copy(
-      vector(front.law.sparks.color, FRONT_SPARK * open),
-    );
-  }
-
-  private sparkIn(front: FrontMoment | null, seconds: number): ReturnType<typeof sparkOn> {
-    if (!front || this.moment.runs === 'races') return null;
-    return sparkOn(front, seconds, this.moment.seed, this.isStill);
   }
 
   /** Whether a storm here is made of clouds and drops, and something liquid can fall from them. */
@@ -3618,7 +3507,18 @@ export class Stage {
     const gloomy = lerp(1, LID.eye.settles * (1 - guards), deep);
     // Smog is a lid as well, and one that never opens.
     const smoggy = lerp(1, LID.smog.settles, this.smogLid);
-    const near = (key * dimmed * gloomy * smoggy * Math.PI) / (white * total);
+    // Only whoever looks toward a blue heart sees it, and everybody else has the evening as it always was.
+    const heart = star ? blueHeart(look, airs, sine, star.color) : { opens: 0, closes: 0 };
+    const sees = (1 - Math.max(closes, stands)) * (1 - height) * (1 - hides * (1 - aboveClouds));
+    const closed = closedForHeart(
+      heart.closes * sees,
+      this.starDirection.dot(new Vector3(...facing)),
+    );
+    (this.shared.uHazeBent!.value as Vector4).set(
+      ...(look.haze.bent?.forward ?? NOT_BENT),
+      heart.opens * sees,
+    );
+    const near = (key * dimmed * gloomy * smoggy * closed * Math.PI) / (white * total);
     // From orbit the lit side is in view, so the eye settles for it. Above the night there is none,
     // and the eye stays as wide as it is on the ground there.
     const orbit = star
@@ -3663,8 +3563,9 @@ export class Stage {
     // What the eye has adapted to stays; what is brighter or darker moves away from it. Before a low
     // star it closes further than it adapts, so that all of the land sinks below the lights in it.
     const adaptedTo = lerp(0.05, wide * lerp(1, lowStar, 0.4), this.daylight);
-    develop.uPivot!.value = lerp(adaptedTo * 0.62, ORBIT_PIVOT, toDay) * (1 - 1.1 * veil);
+    develop.uPivot!.value = lerp(adaptedTo * 0.62 * closed, ORBIT_PIVOT, toDay) * (1 - 1.1 * veil);
     this.shared.uExposure!.value = exposure;
+    this.shared.uHeartLimit!.value = HEART_SHOWN / exposure;
     this.sideTheSky(airs, sine, height, town);
     // Drops between a lamp and the eye turn a part of its light aside, by a little and often. The
     // thicker the air, the wider and the softer the light around everything bright.
@@ -3972,7 +3873,6 @@ export class Stage {
   /** Puts the air over a town into the shaders. */
   private breathe(town: Town): void {
     const { texture, haze, water, depth } = this.airOver(town);
-    this.standFront(this.airOver(town));
     const { cloud, low } = this.world!.look;
     const wet = wetStorm(this.world!.look, depth);
     // Heights count from the mean ground. Above a deep sea that covers it, clouds would hang so low
@@ -4294,10 +4194,6 @@ export class Stage {
           { town: split.other, from: split.at, to: 1 },
         ].filter(({ from, to }) => to > from)
       : [{ town: this.town, from: 0, to: 1 }];
-    this.riseOverFront(
-      parts.map(({ town }) => town),
-      eye,
-    );
     this.measureLid();
     MOTIONS.upload(renderer);
     const outlook = {
@@ -4510,7 +4406,6 @@ export class Stage {
       renderer.setRenderTarget(image);
       renderer.clear(false, true, false);
       const late = this.leaveOut(this.barScene);
-      this.placeMarks.adapt(this.exposureNow);
       renderer.render(this.barScene, camera);
       for (const one of late) one.visible = true;
     });

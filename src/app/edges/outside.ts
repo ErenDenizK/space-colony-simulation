@@ -209,9 +209,7 @@ export class Outside {
   private wheel(event: WheelEvent, way: 1 | -1): void {
     const { eye } = this.play;
     if (way < 0) event.preventDefault();
-    // Whoever stands at a place before the landing has nothing to turn a wheel for.
-    const { view, isLooking } = this.visit;
-    const isAtEnd = way < 0 || (view.isFarOut && !isLooking);
+    const isAtEnd = way < 0 || this.visit.view.isFarOut;
     if (!isAtEnd || eye.isTravelling || event.deltaY * way <= 0) {
       this.wheeled = 0;
       return;

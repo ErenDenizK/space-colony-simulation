@@ -57,16 +57,13 @@ import type { Survey } from './survey/survey.ts';
 import type { Vector } from './terrain.ts';
 import type { Town } from './town.ts';
 import type { Gone, Outsider } from './traffic.ts';
-import { standingPose, type Gaze } from './standing.ts';
 import { lookedAt, poseOn, type Tripod } from './tripod.ts';
 import { WALKERS_REACH } from './walkers.ts';
 import { FlyingStar } from './flying-star.ts';
 import { clearDayFrom } from './clear-day.ts';
 import { openingClock } from './own-hour.ts';
 import { Rains } from './rains.ts';
-import { frontOn, noseOf, type DustKind, type FrontMoment } from './dust-front.ts';
 import { knownStorms, stormDepthOn, type StormAir, type StormRecord } from './weather.ts';
-import type { SiteFrame } from './terrain.ts';
 import { groundAt, terrainOf, type WorldData } from './world.ts';
 
 /** Seconds in which the eye turns from one window to another, low between both or from higher up. */
@@ -307,11 +304,6 @@ export class ColonyView {
   readonly covered = { left: 0, right: 0, top: 0, bottom: 0 };
   /** Moves the planet sideways out of the picture. 1 is far enough to hide it. */
   slide = 0;
-  /**
-   * Somebody who looks at the place before anybody has landed: where to, and how much of the fall out of orbit
-   * is over, from 0 to 1. Null while the film or a hand moves the eye.
-   */
-  stands: { gaze: Gaze; share: number } | null = null;
 
   /** `onChange` is called when something new can be drawn although nothing was asked for. */
   constructor(canvas: HTMLCanvasElement, quality: Quality, onChange: () => void = () => {}) {
@@ -406,11 +398,6 @@ export class ColonyView {
     return true;
   }
 
-  /** The axes of the place around which this world is drawn, or null before there is one. */
-  get frame(): SiteFrame | null {
-    return this.place?.world.frame ?? null;
-  }
-
   /** Takes the settlement away, because nobody has settled under these conditions. */
   clearRun(): void {
     for (const colony of this.colonies) colony.dispose();
@@ -424,9 +411,7 @@ export class ColonyView {
     this.visited.clear();
     for (const town of [this.stage.town, this.otherTown]) {
       town?.clear();
-      if (!town) continue;
-      this.stage.setRain(town, null);
-      this.calmFront(town);
+      if (town) this.stage.setRain(town, null);
     }
     this.updatePath();
   }
@@ -457,7 +442,6 @@ export class ColonyView {
     if (!this.otherTown) return;
     this.otherTown.clear();
     this.stage.setRain(this.otherTown, null);
-    this.calmFront(this.otherTown);
   }
 
   /**
@@ -1081,58 +1065,7 @@ export class ColonyView {
       this.stage.setStorm(town, depth);
       changed = true;
     });
-    return this.blowFront(share) || changed;
-  }
-
-  /**
-   * In which of its three directions the front of a storm of dust comes, or null for a storm without one. A
-   * trial: Eren has not chosen yet, see `docs/decisions/0096-a-wall-of-dust.md`.
-   */
-  dustFront: DustKind | null = null;
-  /** The front that each town has in the picture. */
-  private readonly fronts = new Map<Town, FrontMoment>();
-  /** How far fronts are shown, from 0 to 1. */
-  private frontShows = 0;
-
-  /**
-   * Brings the front of each storm to where it is on the shown day. Returns whether any has moved so far that
-   * somebody could see it. While years race by, it would flash over the town like a lamp, so it fades then
-   * where it stood last.
-   */
-  private blowFront(share: number): boolean {
-    const { dustFront: kind, stage, place, fronts } = this;
-    if ((!kind && fronts.size === 0) || !place) return false;
-    const wanted = kind && !this.playing && !this.skims ? 1 : 0;
-    const before = this.frontShows;
-    let shown = lerp(before, wanted, share);
-    if (Math.abs(wanted - shown) < 0.01) shown = wanted;
-    this.frontShows = shown;
-    const law = kind && wanted ? stage.frontLaw(kind) : null;
-    const day = this.livesAt?.() ?? this.day;
-    const usual = place.facts.stormOpticalDepth;
-    let changed = false;
-    for (const colony of this.colonies) {
-      const { town } = colony;
-      const last = fronts.get(town) ?? null;
-      const now = wanted ? law && frontOn(law, this.recordOver(colony), day, usual) : last;
-      const next = now && shown > 0 ? { ...now, shown } : null;
-      if (!next && !last) continue;
-      // A hundredth of its height is less than anybody sees of it in a moment, and the page may rest till then.
-      const step = next ? Math.max(0.01 * next.law.height, 2) : 0;
-      if (next && last && shown === before && Math.abs(noseOf(next) - noseOf(last)) < step)
-        continue;
-      if (next) fronts.set(town, next);
-      else fronts.delete(town);
-      stage.setDustFront(town, next);
-      changed = true;
-    }
     return changed;
-  }
-
-  /** Takes the front away from a town that is no longer shown, or else it would stand there for ever. */
-  private calmFront(town: Town): void {
-    this.fronts.delete(town);
-    this.stage.setDustFront(town, null);
   }
 
   /** Lets the clouds of the planet go on to the moment of the next picture. */
@@ -1434,15 +1367,8 @@ export class ColonyView {
 
   pose(aspect: number): EyePose | null {
     const free = this.freeAspect(aspect);
-    const orbit = this.camera.isFree ? this.freePose(free) : this.filmPose(free);
-    if (!orbit) return null;
-    const { stands, place } = this;
-    const pose =
-      stands && place
-        ? standingPose(orbit, stands.gaze, stands.share, free, (x, z) =>
-            groundAt(place.world, place.terrain, x, z),
-          )
-        : orbit;
+    const pose = this.camera.isFree ? this.freePose(free) : this.filmPose(free);
+    if (!pose) return null;
     const [aside, lowered] = pose.shift;
     const { fieldOfView, shift } = onCanvas(
       {

@@ -11,7 +11,7 @@
 
 import { lerp, smoothstep } from '../core/math.ts';
 import { lightThrough } from '../core/planet/physics.ts';
-import { lightAtSite, type AirTables } from './air.ts';
+import { lightAtSite, skyAbove, type AirTables } from './air.ts';
 import { cloudGrowth, cloudDepthAt } from './clouds.ts';
 import { weigh } from './develop.ts';
 import type { Look, Rgb } from './look.ts';
@@ -76,6 +76,69 @@ export function adaptedToLowStar(look: Look, tables: AirTables, sine: number): R
   const now = lightOnWalls(look, tables, Math.min(sine, WHITE_SINE));
   return adaptedBy(now.map((c, i) => c / noon[i]!) as unknown as Rgb, share);
 }
+
+/** Depths of dust overhead between which it takes over an evening. Below the first, a sky is as good as clean. */
+const DUST_COUNTS = { from: 0.02, to: 0.08 };
+/** Shares of dust in all that turns light aside. Where gas lies as deep as dust, it alone colors the evening. */
+const DUST_RULES = { from: 0.5, to: 0.7 };
+
+/**
+ * How far an evening belongs to fine dust, from 0 to 1. There has to be enough of it, more than of the gas, and
+ * the star has to be low, or has just set. The haze of a storm has none left, see `hazeIn`.
+ */
+export function dustyEvening({ haze, gas }: Pick<Look, 'haze' | 'gas'>, sine: number): number {
+  const dust = (haze.bent?.dust ?? 0) * haze.extinction[1] * haze.scaleHeight;
+  if (dust <= 0) return 0;
+  const clean = gas.extinction[1] * gas.scaleHeight;
+  return (
+    haze.bent!.dust *
+    smoothstep(DUST_COUNTS.from, DUST_COUNTS.to, dust) *
+    smoothstep(DUST_RULES.from, DUST_RULES.to, dust / (dust + clean)) *
+    smoothstep(0.38, 0.12, sine) *
+    smoothstep(-0.14, -0.04, sine)
+  );
+}
+
+/** Where beside the star its glow has to be blue, in radians. */
+const HEART_BESIDE = 0.1;
+/** Blue against red there, between which a heart opens at all, and between which the whole eye closes for it. */
+const IS_BLUE = { from: 0.9, to: 1.15 };
+const DEEPLY_BLUE = { from: 1.3, to: 2 };
+
+/**
+ * How far a blue heart opens around the star, and how far the eye closes for it, both from 0 to 1. A red star
+ * in the same dust has nothing blue to show, and its evening stays as it is. `light` is the color of the star.
+ */
+export function blueHeart(
+  look: Look,
+  airs: readonly { tables: AirTables; haze: Look['haze'] }[],
+  sine: number,
+  light: Rgb,
+): { opens: number; closes: number } {
+  const found = { opens: 0, closes: 0 };
+  for (const { tables, haze } of airs) {
+    const here = { ...look, haze };
+    const evening = dustyEvening(here, sine);
+    if (evening <= 0) continue;
+    const [red, , blue] = skyAbove(here, tables, sine, HEART_BESIDE, evening);
+    const bluer = (blue * light[2]) / Math.max(red * light[0], 1e-12);
+    const opens = (evening * smoothstep(IS_BLUE.from, IS_BLUE.to, bluer)) / airs.length;
+    found.opens += opens;
+    found.closes += opens * smoothstep(DEEPLY_BLUE.from, DEEPLY_BLUE.to, bluer);
+  }
+  return found;
+}
+
+/** How bright a blue heart may be shown before the eye holds it back (chosen by eye). */
+export const HEART_SHOWN = 0.15;
+/** What is left of the light in an eye that looks into a deeply blue heart (chosen by eye). */
+const HEART_LEAVES = 0.65;
+/** Cosines of the angles from the star between which it begins to close, and has closed: 50 and 10 degrees. */
+const LOOKS_THERE = { from: Math.cos((50 * Math.PI) / 180), to: Math.cos((10 * Math.PI) / 180) };
+
+/** By how much an eye closes for a blue heart, by the cosine of the angle between its view and the star. */
+export const closedForHeart = (closes: number, cosine: number): number =>
+  HEART_LEAVES ** (closes * smoothstep(LOOKS_THERE.from, LOOKS_THERE.to, cosine));
 
 /** Light of the star as an eye in orbit sees it, which has got used to a part of its color. */
 export function starlightInSpace({ star }: Pick<Look, 'star'>): Rgb {
