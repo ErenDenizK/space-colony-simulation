@@ -63,6 +63,8 @@ interface LabRequest {
   foresees?: boolean;
   /** Samples for each pixel of the scene, instead of what the quality says. Counts in the first call. */
   samples?: number;
+  /** Small stones near the eye are bodies that stand on the ground, with crumbs between them. */
+  standing?: boolean;
   /** Leaves the planet to itself, as whoever opens the page finds it. */
   empty?: boolean;
   /** The moment that decides which window the pictures are about. */
@@ -87,11 +89,6 @@ export interface LabShot {
   s?: number;
   /** Stands where the eye rests on its way. */
   rest?: boolean;
-  /**
-   * On the day on which the page shows this world to somebody who comes for the first time, and at the hour
-   * too unless `clock` or `sine` says another one.
-   */
-  opens?: boolean;
   year?: number;
   /**
    * Instead of a year, a moment in the life of the colony: its day with its fraction. The hour of that
@@ -109,8 +106,6 @@ export interface LabShot {
   scale?: number;
   /** False takes away the lamps of dull days and the dark lid of a closed deck, to compare. */
   grayDay?: boolean;
-  /** Clouds are bodies for an eye below them. Without it, the picture as before. A trial. */
-  cloudBodies?: boolean;
   /** Without it, the finest map of shadows lies where it did before it reached toward the eye. */
   nearShadows?: boolean;
   /** Rain that falls, or that has fallen. A trial. */
@@ -325,6 +320,7 @@ export const lab = {
     // A picture that is compared with another one waits for all of its pages.
     view.stage.keepLand(request.land !== 'pixels', true);
     if (request.foresees) view.stage.foresee();
+    view.stage.hasStandingGround = request.standing ?? false;
     wind = world.surface;
     view.setWorld(planet, world, drawn);
     view.setStormAir(planet, buildStormAir(world.look));
@@ -416,21 +412,18 @@ export const lab = {
   shoot(shot: LabShot): Record<string, unknown> {
     if (!view || !planet) throw new Error('Load a planet first.');
     const facts = derivePlanet(planet.parameters);
-    const opensOn = shot.opens ? view.clearDayFrom(0, 6) : undefined;
-    const isAsked = shot.clock !== undefined || shot.sine !== undefined;
-    const opening = shot.opens && !isAsked ? view.openingClock : null;
     const clock = shot.lives
       ? moment.clock
       : shot.day !== undefined && shot.clock === undefined && shot.sine === undefined
         ? clockThere(planet, shot.day)
-        : clockOf(opening === null ? shot : { clock: opening }, planet);
+        : clockOf(shot, planet);
     const t0 = performance.now();
     if (view.camera.isFree) view.camera.leave();
     view.stage.hasGrayDays = shot.grayDay ?? true;
     view.livesAt = shot.paced && shot.day !== undefined ? () => shot.day! : null;
     // From orbit, the eye is at its next place at once instead of walking there.
     if (!shot.lives) view.position = 0;
-    const day = founded ?? shot.day ?? opensOn ?? (shot.year ?? 20) * 365;
+    const day = founded ?? shot.day ?? (shot.year ?? 20) * 365;
     const near = shot.near && { ...shot.near, ...(shot.near.now && { day }) };
     const host = near && view.placeOf(near);
     const { x = 0, z = 0, heading = 0 } = host ?? {};
@@ -494,7 +487,6 @@ export const lab = {
     const gone = (shot.blown ?? 0) * 3600 * wind.windMetersPerSecond;
     const hand_ = view as unknown as { drift: Vector3 };
     hand_.drift.set(-Math.sin(wind.wind) * gone, 0, -Math.cos(wind.wind) * gone);
-    view.stage.hasCloudBodies = shot.cloudBodies ?? false;
     view.stage.hasNearShadows = shot.nearShadows ?? true;
     if (shot.storm !== undefined) view.stage.setStorm(view.stage.town, shot.storm);
     const { liquid } = wind.footing;
@@ -594,8 +586,7 @@ export const lab = {
       ...(found && { found, above: Math.round(eyeAbove(pose ?? own) * 10) / 10 }),
       star: Math.round(starDirection(planet.parameters, facts, clock).y * 100) / 100,
       ...(shot.grayDay !== false && { gray: view.stage.darkness }),
-      ...(opensOn !== undefined && { day: opensOn }),
-      ...((shot.day !== undefined || shot.opens) && {
+      ...(shot.day !== undefined && {
         clock: Math.round(clock * 1000) / 1000,
         rain: Math.round(view.stage.rainOver(view.stage.town) * 10) / 10,
       }),
