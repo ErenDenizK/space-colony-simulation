@@ -675,3 +675,9 @@ An entry is a few lines: what happened, why, and what it cost or saved. Name the
 - **One run each is no pair.** The very first visitor seemed to wait 38 s on the branch and 34 s on the main line. Eight runs of the main line that evening took 34.5 to 39.3 s, 36.4 on average, and 18 of the branch 33.7 to 39.4 s, 37.0 on average. The hour changed more than the branch did. The main line is over its limit of 35 s as well.
 - **Ask how many bytes a number needs before making a picture smaller.** The weather map was over the limit of memory, and the plan was a map with fewer texels. One byte for each number instead of two saved the same 45 MB, and the picture stayed.
 - **The tool that compiles all shaders says nothing about how long a visitor waits.** The same program took 60 ms or 700, and other ones the next time, because the Mac keeps what it has compiled.
+
+## 2027-01-02: What the night of the water taught
+
+- **`DRAW=here` still fetched the 4 GB of old pictures.** `drawAway` asks whether the Mac is open before it draws here, only to say so, and that question fetches `claude/workshop-results`. In a fresh clone it ran for minutes and filled the disk with 5 GB. Without the variable `CLAUDECODE`, `shoot.ts` asks nobody: `env -u CLAUDECODE node tools/shoot.ts ...`. The tool itself is not repaired yet.
+- **Four drawings at once on four cores took as long as all of them one after the other, and one browser was killed for memory.** One lock for each worktree did better than one for all, because whoever waits at a lock is not served in order.
+- **A rule that compares with the shower that is shown jumps when another one is shown.** See `eaves` in `rainfall.ts`. Whatever fades has to go by its own number.
