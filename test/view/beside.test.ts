@@ -17,9 +17,10 @@ import { doorstepOf } from '../../src/view/doors.ts';
 import { spotsOf } from '../../src/view/beside.ts';
 import { buildWorld, terrainOf } from '../../src/view/world.ts';
 import { makeObjects } from '../../tools/objects/make.ts';
+import { storedTown } from './stored.ts';
 
 const planet = findPreset('mars');
-const { state } = runColony(createExperiment(planet, 3, {}, 60));
+const state = storedTown('mars', 3, 60);
 const world = buildWorld(planet, 120);
 const place = {
   ...{ planet, facts: derivePlanet(planet.parameters), world, terrain: terrainOf(world) },
