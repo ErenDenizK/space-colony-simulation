@@ -1,6 +1,5 @@
 /** The ground: quiet open plains, layered rock walls, frost, and water. */
 
-import { ifAnswers } from '../wet-switch.ts';
 import { RAINED } from './rained.ts';
 import { RAYS } from '../craters.ts';
 import { LAND_AFAR } from './afar.ts';
