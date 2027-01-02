@@ -1,0 +1,24 @@
+{"name":"Maren","worldMs":6086,"runMs":184,"outcome":{"kind":"alive","day":18250,"event":763},"structures":48}
+maren-walk-off1 {"ms":12090,"mean":50.2,"p90":53.400000005960464,"top":95.79999999701977,"each":49.6,"eye":[-84385,12220,1679],"star":0.81,"gray":[0,0,0,48042.92,0,1],"error":0,"triangles":973498,"calls":244,"textures":14,"pages":{"kept":948,"drawn":1434}}
+maren-down-off1 {"ms":8962,"mean":74.5,"p90":107.6000000089407,"top":151.19999998807907,"each":72.3,"eye":[-84385,12220,1679],"star":0.81,"gray":[0,0,0,48042.92,0,1],"error":0,"triangles":868842,"calls":201,"textures":14,"pages":{"kept":1024,"drawn":1933}}
+{"name":"Mars","worldMs":4512,"runMs":539,"outcome":{"kind":"alive","day":18250,"event":3200},"structures":394}
+mars-walk-off1 {"ms":9000,"mean":37.3,"p90":39.599999994039536,"top":64.59999999403954,"each":36.8,"eye":[13682,25867,-16516],"star":0.67,"gray":[0,0,0,27468.45,0,1],"error":0,"triangles":1540387,"calls":227,"textures":14,"pages":{"kept":854,"drawn":1228}}
+mars-down-off1 {"ms":4585,"mean":38,"p90":54.20000000298023,"top":97.29999999701977,"each":35.7,"eye":[13682,25867,-16516],"star":0.67,"gray":[0,0,0,27468.45,0,1],"error":0,"triangles":1042444,"calls":94,"textures":14,"pages":{"kept":1024,"drawn":2377}}
+{"name":"Maren","worldMs":6084,"runMs":178,"outcome":{"kind":"alive","day":18250,"event":763},"structures":48}
+maren-walk-on1 {"ms":11753,"mean":48.8,"p90":51.6000000089407,"top":109.20000000298023,"each":47.5,"eye":[-84385,12220,1679],"star":0.81,"gray":[0,0,0,48042.92,0,1],"error":0,"triangles":996370,"calls":248,"textures":14,"pages":{"kept":948,"drawn":1854}}
+maren-down-on1 {"ms":8863,"mean":73.7,"p90":104,"top":139.09999999403954,"each":71.7,"eye":[-84385,12220,1679],"star":0.81,"gray":[0,0,0,48042.92,0,1],"error":0,"triangles":984862,"calls":283,"textures":14,"pages":{"kept":1024,"drawn":2851}}
+{"name":"Mars","worldMs":5017,"runMs":551,"outcome":{"kind":"alive","day":18250,"event":3200},"structures":394}
+mars-walk-on1 {"ms":9728,"mean":40.3,"p90":42.6000000089407,"top":72.5,"each":39.7,"eye":[13682,25867,-16516],"star":0.67,"gray":[0,0,0,27468.45,0,1],"error":0,"triangles":1550841,"calls":227,"textures":14,"pages":{"kept":854,"drawn":1296}}
+mars-down-on1 {"ms":5034,"mean":41.7,"p90":60.3999999910593,"top":107.59999999403954,"each":38.1,"eye":[13682,25867,-16516],"star":0.67,"gray":[0,0,0,27468.45,0,1],"error":0,"triangles":1316166,"calls":175,"textures":14,"pages":{"kept":1024,"drawn":2625}}
+{"name":"Maren","worldMs":6463,"runMs":198,"outcome":{"kind":"alive","day":18250,"event":763},"structures":48}
+maren-walk-off2 {"ms":12314,"mean":51.1,"p90":57,"top":89.5,"each":50.3,"eye":[-84385,12220,1679],"star":0.81,"gray":[0,0,0,48042.92,0,1],"error":0,"triangles":973498,"calls":244,"textures":14,"pages":{"kept":948,"drawn":1434}}
+maren-down-off2 {"ms":9084,"mean":75.5,"p90":107.79999999701977,"top":144.5,"each":76.4,"eye":[-84385,12220,1679],"star":0.81,"gray":[0,0,0,48042.92,0,1],"error":0,"triangles":868842,"calls":201,"textures":14,"pages":{"kept":1024,"drawn":1933}}
+{"name":"Mars","worldMs":4512,"runMs":544,"outcome":{"kind":"alive","day":18250,"event":3200},"structures":394}
+mars-walk-off2 {"ms":9193,"mean":38.1,"p90":40.6000000089407,"top":64.69999998807907,"each":37.6,"eye":[13682,25867,-16516],"star":0.67,"gray":[0,0,0,27468.45,0,1],"error":0,"triangles":1540387,"calls":227,"textures":14,"pages":{"kept":854,"drawn":1228}}
+mars-down-off2 {"ms":4621,"mean":38.3,"p90":55,"top":98.70000000298023,"each":36.1,"eye":[13682,25867,-16516],"star":0.67,"gray":[0,0,0,27468.45,0,1],"error":0,"triangles":1042444,"calls":94,"textures":14,"pages":{"kept":1024,"drawn":2377}}
+{"name":"Maren","worldMs":6088,"runMs":179,"outcome":{"kind":"alive","day":18250,"event":763},"structures":48}
+maren-walk-on2 {"ms":11762,"mean":48.8,"p90":51.599999994039536,"top":112.29999999701977,"each":47.6,"eye":[-84385,12220,1679],"star":0.81,"gray":[0,0,0,48042.92,0,1],"error":0,"triangles":996370,"calls":248,"textures":14,"pages":{"kept":948,"drawn":1854}}
+maren-down-on2 {"ms":8695,"mean":72.3,"p90":103.5,"top":138.29999999701977,"each":69.4,"eye":[-84385,12220,1679],"star":0.81,"gray":[0,0,0,48042.92,0,1],"error":0,"triangles":984862,"calls":283,"textures":14,"pages":{"kept":1024,"drawn":2851}}
+{"name":"Mars","worldMs":4264,"runMs":510,"outcome":{"kind":"alive","day":18250,"event":3200},"structures":394}
+mars-walk-on2 {"ms":9585,"mean":39.7,"p90":42.6000000089407,"top":72,"each":39.1,"eye":[13682,25867,-16516],"star":0.67,"gray":[0,0,0,27468.45,0,1],"error":0,"triangles":1550841,"calls":227,"textures":14,"pages":{"kept":854,"drawn":1296}}
+mars-down-on2 {"ms":4839,"mean":40.1,"p90":56.3999999910593,"top":101.70000000298023,"each":37,"eye":[13682,25867,-16516],"star":0.67,"gray":[0,0,0,27468.45,0,1],"error":0,"triangles":1316166,"calls":175,"textures":14,"pages":{"kept":1024,"drawn":2625}}
