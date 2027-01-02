@@ -281,8 +281,8 @@ export const kneading: Act = {
     const { push, turn, wipe, lean } = kneadingAt(moment);
     const { load } = moment.temper;
     const lift = turn * (1 - turn) * 4;
-    draft.chestTurn[0] += 0.09 * push + 0.12 * lean + 0.05 * wipe;
-    draft.pelvis[2] += 0.022 * push - 0.012;
+    draft.chestTurn[0] += 0.15 * push + 0.12 * lean + 0.05 * wipe;
+    draft.pelvis[2] += 0.035 * push - 0.018;
     draft.pelvis[1] -= 0.006 * push;
     draft.chestTurn[1] += 0.05 * lift;
     draft.headTurn[0] += 0.03 * push + 0.2 * lean - 0.24 * wipe;
@@ -297,7 +297,8 @@ export const kneading: Act = {
     const { push, turn, half, wipe, stroke } = kneadingAt(moment);
     turnPoles(moment, trunk, pose);
     const lift = Math.sin(Math.PI * turn);
-    const dig: V3 = [0, -0.016 * push + 0.05 * lift, 0.034 * push - 0.012];
+    // As far as one sees it from the street: back to the body, and away over the heels of the hands.
+    const dig: V3 = [0, -0.018 * push + 0.07 * lift, 0.085 * push - 0.03];
     for (const [side, sign] of [
       ['L', 1],
       ['R', -1],
@@ -338,7 +339,7 @@ export const kneading: Act = {
     pose.thing = about(add(thing!.at, [0, 0.04, 0]), turnOf(0, Math.PI * (half + turn), 0), [
       0,
       0.012 * lift - 0.011 * push,
-      0.012 * push,
+      0.03 * push,
     ]);
     // Half of the push goes down into the board, and dough that was lifted draws together.
     pose.thingSize = 1 - 0.05 * lift;
