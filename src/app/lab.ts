@@ -25,6 +25,7 @@ import { rainFactsOf } from '../view/rains.ts';
 import type { Survey } from '../view/survey/survey.ts';
 import type { Tripod } from '../view/tripod.ts';
 import { ColonyView, type Wanted } from '../view/view.ts';
+import type { DustKind } from '../view/dust-front.ts';
 import { buildStormAir } from '../view/weather.ts';
 import { buildWorld } from '../view/world.ts';
 import { Vector3, type WebGLRenderer } from 'three';
@@ -87,8 +88,6 @@ export interface LabShot {
   s?: number;
   /** Stands where the eye rests on its way. */
   rest?: boolean;
-  /** On the day on which the page shows this world to somebody who comes for the first time. */
-  opens?: boolean;
   year?: number;
   /**
    * Instead of a year, a moment in the life of the colony: its day with its fraction. The hour of that
@@ -102,6 +101,11 @@ export interface LabShot {
   sine?: number;
   /** Optical depth of a storm, whatever the weather of that day was. */
   storm?: number;
+  /**
+   * The front of a storm of dust, in one of its three directions, so many hours after its nose reached the
+   * town, or before it with a number below 0.
+   */
+  front?: { kind: DustKind; hours: number; strength?: number };
   /** From here on, pictures have this share of the size, where the call of the planet had one too. */
   scale?: number;
   /** False takes away the lamps of dull days and the dark lid of a closed deck, to compare. */
@@ -413,7 +417,6 @@ export const lab = {
   shoot(shot: LabShot): Record<string, unknown> {
     if (!view || !planet) throw new Error('Load a planet first.');
     const facts = derivePlanet(planet.parameters);
-    const opensOn = shot.opens ? view.clearDayFrom(0, 6) : undefined;
     const clock = shot.lives
       ? moment.clock
       : shot.day !== undefined && shot.clock === undefined && shot.sine === undefined
@@ -425,7 +428,7 @@ export const lab = {
     view.livesAt = shot.paced && shot.day !== undefined ? () => shot.day! : null;
     // From orbit, the eye is at its next place at once instead of walking there.
     if (!shot.lives) view.position = 0;
-    const day = founded ?? shot.day ?? opensOn ?? (shot.year ?? 20) * 365;
+    const day = founded ?? shot.day ?? (shot.year ?? 20) * 365;
     const near = shot.near && { ...shot.near, ...(shot.near.now && { day }) };
     const host = near && view.placeOf(near);
     const { x = 0, z = 0, heading = 0 } = host ?? {};
@@ -492,6 +495,10 @@ export const lab = {
     view.stage.hasCloudBodies = shot.cloudBodies ?? false;
     view.stage.hasNearShadows = shot.nearShadows ?? true;
     if (shot.storm !== undefined) view.stage.setStorm(view.stage.town, shot.storm);
+    const law = shot.front && view.stage.frontLaw(shot.front.kind);
+    if (shot.front && !law) throw new Error('No storm carries dust here.');
+    const { hours = 0, strength = 1 } = shot.front ?? {};
+    view.stage.setDustFront(view.stage.town, law ? { law, hours, strength } : null);
     const { liquid } = wind.footing;
     // Long enough for the picture to have gone over from the weather of the one before.
     if (shot.day !== undefined && !shot.rain) view.letRain(10);
@@ -589,11 +596,11 @@ export const lab = {
       ...(found && { found, above: Math.round(eyeAbove(pose ?? own) * 10) / 10 }),
       star: Math.round(starDirection(planet.parameters, facts, clock).y * 100) / 100,
       ...(shot.grayDay !== false && { gray: view.stage.darkness }),
-      ...(opensOn !== undefined && { day: opensOn }),
-      ...((shot.day !== undefined || shot.opens) && {
+      ...(shot.day !== undefined && {
         clock: Math.round(clock * 1000) / 1000,
         rain: Math.round(view.stage.rainOver(view.stage.town) * 10) / 10,
       }),
+      ...(law && { front: { way: law.way, height: law.height, sight: law.sight } }),
       error: gl.getError(),
       triangles: view.stage.renderer.info.render.triangles,
       calls: view.stage.renderer.info.render.calls,
