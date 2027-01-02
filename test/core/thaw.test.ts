@@ -4,9 +4,6 @@ import { derivePlanet } from '../../src/core/planet/physics.ts';
 import { findPreset } from '../../src/core/planet/presets.ts';
 import { findThaw } from '../../src/core/planet/thaw.ts';
 
-const kelvinAt = (id: string, orbitAu: number): number =>
-  derivePlanet({ ...findPreset(id).parameters, orbitAu }).site.temperatureKelvin;
-
 describe('the belt in which water flows', () => {
   it('holds the planet whose sea is open', () => {
     const { parameters } = findPreset('undine');
@@ -15,10 +12,14 @@ describe('the belt in which water flows', () => {
     expect(outerAu).toBeGreaterThan(parameters.orbitAu);
   });
 
-  it('ends where water freezes, by the same climate as that of the colony', () => {
-    const { outerAu } = findThaw(findPreset('undine').parameters)!;
-    expect(kelvinAt('undine', outerAu * 0.97)).toBeGreaterThan(273.15);
-    expect(kelvinAt('undine', outerAu * 1.03)).toBeLessThan(273.15);
+  it('ends where the sea of the same world freezes', () => {
+    const { parameters } = findPreset('undine');
+    const { innerAu, outerAu } = findThaw(parameters)!;
+    const waterAt = (orbitAu: number): string => derivePlanet({ ...parameters, orbitAu }).water;
+    expect(waterAt(outerAu * 0.97)).toBe('sea');
+    expect(waterAt(outerAu * 1.03)).toBe('ice');
+    expect(waterAt(innerAu * 1.03)).toBe('sea');
+    expect(waterAt(innerAu * 0.97)).not.toBe('sea');
   });
 
   it('does not exist without a star, nor where the air is too thin for any water', () => {
