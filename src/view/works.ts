@@ -12,10 +12,26 @@
  * kind. Who has which act, tool, piece, or cart is in the `Site` and in the `Job` alone.
  */
 
+import {
+  AT_ARM,
+  facing,
+  inOrder,
+  IS_LIFTED,
+  letGoOf,
+  lifting,
+  secondsOf,
+  stickOf,
+  takesFork,
+  type ActKind,
+  type SiteAct,
+  type Stick,
+} from './bars.ts';
+import { below, besidePose, between, inHand, onPanel, slot } from './pieces.ts';
+import { BESIDE_PORCH, inSpaceOf, porchOn, roomBetween } from './porch-place.ts';
 import type { Triple } from '../../objects/src/body/skeleton.ts';
-import { clamp, lerp, smoothstep } from '../core/math.ts';
+import { clamp, smoothstep } from '../core/math.ts';
 import { RandomStream } from '../core/random.ts';
-import { doneOn, partAt, type HandWork, type PorchAt } from './by-hand.ts';
+import { doneOn, partAt, type HandWork } from './by-hand.ts';
 import type { Goal } from './errands.ts';
 import { Carts, reachOf, type Cart, type Piece, type Pose, type Stand } from './carts.ts';
 import {
@@ -31,17 +47,7 @@ import {
   type Rod,
 } from './carrying.ts';
 import type { Handling } from './holding.ts';
-import {
-  forkTo,
-  goesDown,
-  lifted,
-  outside,
-  OUTSIDE,
-  pushedIn,
-  pushedOn,
-  IS_STOOD,
-  type Lifted,
-} from './lifting.ts';
+import { forkTo, pushedOn } from './lifting.ts';
 import {
   CART_HOLDS,
   DOLLY,
@@ -54,54 +60,25 @@ import {
   WAGON,
 } from './objects/haulage.ts';
 import { objectModel, type ObjectKind } from './objects/catalog.ts';
-import { OUT, wallsOf } from './objects/frame.ts';
-import { loadOf, loadVariant, PANELS_IN_STACK, RACK, slotOf } from './objects/plots.ts';
+import { RACK } from './objects/plots.ts';
 import { PORCH } from './objects/porch.ts';
-import {
-  ACTS_IN_STAGE,
-  afterActs,
-  stickPose,
-  type RaisedModel,
-  type TimedAct,
-} from './objects/raising.ts';
-import { actVariant, stickVariant } from './objects/scaffold.ts';
+import { ACTS_IN_STAGE, afterActs, stickPose, type RaisedModel } from './objects/raising.ts';
+import { actVariant } from './objects/scaffold.ts';
 import { siteAt, type Place } from './places.ts';
 import { besideOf, isIn, isThrough, routeAround, type Block } from './routes.ts';
 import type { Placement } from './settlement.ts';
 import type { Ground } from './site-ground.ts';
 import { isBehind, type Cover } from './sites.ts';
-import { stacked } from './survey/panels.ts';
 import type { Spot } from './together.ts';
 import type { Outsider } from './traffic.ts';
 import { turnTo } from './walk.ts';
 
 /** How far before the front of a site its porch begins, in meters. */
 const PORCH_FROM = 0.16;
-/** From a porch to the racks or the wagon beside it, in meters. */
-const BESIDE_PORCH = 1.6;
-/** People hang a porch where the cloth behind it is at least so high, if they can, in meters. */
-const PORCH_WALL = 2.9;
 /** What stands beside a site is in the way of a shoulder, in meters. */
 const FROM_WALLS = 0.3;
-/** How far from the cloth somebody stands who works on it, in meters. */
-const AT_ARM = 0.56;
-/** The same below an eave over which somebody pushes bars. */
-const UNDER_EAVE = 1.05;
-/** Two arms put a bar no higher than this above the ground, in meters. */
-const IN_REACH = 1.95;
-/** After this share of its time, an outer bar goes in over the eave. */
-const GOES_IN = 0.68;
-/** After this share of its time, a high bar is in its place, and the fork comes back. */
-const IS_LIFTED = 0.8;
-/**
- * How somebody rolls a piece on a dolly: how far it is to their left, or with a roll of canvas before
- * its poles, how far its middle is behind them, and how far they pull it off its rack, in meters.
- */
-const ROLLS = { aside: 0.38, asideRoll: 0.6, behind: 0.8, out: 0.42 };
 /** A piece that heavy turns no faster than this, in radians in a second. */
 const TURNS = 0.9;
-/** It is so much higher on its way from a rack to a dolly, in meters. */
-const LIFTED = 0.03;
 /** Seconds to pull a panel off its rack or push it onto one, and the shares for the dolly. */
 const LIFTS = 5;
 const LAYS = 0.3;
@@ -110,15 +87,8 @@ const HOLDS = 1.2;
 const STRAIGHTENS = 2.4;
 /** How fast people walk with what they pull, as a share of their usual speed. */
 const PACE = { panel: 0.6, load: 0.8 };
-/** Seconds to take a load from the wagon, to put up one bar or one pole, and to set a roll down. */
+/** Seconds to take a load from the wagon, and to set a roll down. */
 const TAKES = 2.6;
-const STICKS = { bar: 2.8, pole: 5.2, high: 8.8, outer: 12 };
-/** The end of a long bar swings far, so it takes more time. */
-const secondsOf = ({ isPole, lift, part, load, rod }: Stick): number => {
-  const seconds = STICKS[isPole ? 'pole' : !lift ? 'bar' : part === 'outer' ? 'outer' : 'high'];
-  // So does a fork that has to go up far.
-  return seconds * (lift ? Math.max(1, load.long / 3, (rod.at[1] - lift.floor) / 3.2) : 1);
-};
 const SETS = 2.2;
 /** Where people stand along a wagon who take bars, the rake, and the lamp, in meters. */
 const ALONG_WAGON: readonly number[] = [0, 0.75, -0.75];
@@ -127,8 +97,6 @@ const SEES_SITE = 5;
 const MOST_BESIDE = 1.2;
 const SEES_THING = 4;
 const LOOKS_AHEAD = [0, 0.7, 1.4];
-/** Where somebody stands at a pole: how far along the wall from it, and how far out, in meters. */
-const AT_POLE = { along: 0.34, out: 0.4 };
 const AT_RAKE = [1.2, 0.95];
 const AT_LAMP = [-1.2, -0.95];
 const AT_DOLLY = [0, 0.35, -0.35];
@@ -230,26 +198,6 @@ interface Job {
   resign: (() => void) | null;
 }
 
-type ActKind = 'scaffold' | 'cloth' | 'porch';
-interface SiteAct extends TimedAct {
-  kind: ActKind;
-  index: number;
-}
-
-/** A bar of a scaffold, and where it belongs. */
-interface Stick {
-  readonly load: Omit<Load, 'rod'>;
-  readonly rod: Rod;
-  readonly stand: Stand;
-  readonly isPole: boolean;
-  /** How somebody lifts it who cannot reach its place, and the bar behind which it goes. */
-  readonly lift: Lifted | null;
-  readonly part: 'outer' | 'inner' | null;
-  other: Stick | null;
-  isUp: boolean;
-  /** Where it is while it is up, as long as its act is not over. */
-  now: Rod;
-}
 /** An act at which somebody is, or that is over before an earlier one. */
 interface Doing {
   readonly act: SiteAct;
@@ -350,16 +298,6 @@ export type WayBetween = (from: ArrayLike<number>, to: ArrayLike<number>) => num
 /** Whether somebody still has the dolly with which they rolled in a panel. */
 const hasDolly = ({ loads }: Job): boolean => loads.some(({ style }) => style === 'dolly');
 
-const between = (a: Pose, b: Pose, share: number): Pose => {
-  const t = share * share * (3 - 2 * share);
-  return {
-    x: lerp(a.x, b.x, t),
-    z: lerp(a.z, b.z, t),
-    up: lerp(a.up, b.up, t) + 4 * LIFTED * t * (1 - t),
-    face: a.face + turnTo(a.face, b.face) * t,
-  };
-};
-const facing = (x: number, z: number): number => Math.atan2(x, z);
 const pairs = (line: ArrayLike<number>): Spot[] =>
   Array.from({ length: line.length / 2 }, (_, i): Spot => [line[2 * i]!, line[2 * i + 1]!]);
 
@@ -802,137 +740,6 @@ export class Works {
   // -------------------------------------------------------------------------
   // Where things are
 
-  /** Where the piece number `i` of some racks leans. */
-  private slot(racks: readonly Placement[], i: number): { pose: Pose; variant: number } {
-    // It is the one that lies there with `i` others, and not without it.
-    const [less, more] = [i, i + 1].map((n) => stacked(n, racks.length, PANELS_IN_STACK));
-    const on = Math.max(
-      0,
-      more!.findIndex((count, k) => count > less![k]!),
-    );
-    const rack = racks[on]!;
-    const row = Math.max(0, more![on]! - 1);
-    const load = loadOf(rack.variant);
-    const { isAhead, out, up } = slotOf(load, row);
-    const face = rack.heading + (isAhead ? 0 : Math.PI);
-    const [x, z] = besideOf({ x: rack.x, z: rack.z, heading: face }, 0, out);
-    return { pose: { x, z, up, face }, variant: loadVariant(load, row + 1) };
-  }
-
-  /** How far a piece is beside somebody who rolls it. */
-  private asideOf(variant: number): number {
-    return loadOf(variant) === 'frames' ? ROLLS.asideRoll : ROLLS.aside;
-  }
-
-  /** A piece on its dolly at the left side of somebody, with its face toward them. */
-  private inHand({ x, z }: Pick<Outsider, 'x' | 'z'>, heading: number, variant: number): Pose {
-    const [atX, atZ] = besideOf({ x, z, heading }, this.asideOf(variant), -ROLLS.behind);
-    return { x: atX, z: atZ, up: DOLLY.up, face: heading - Math.PI / 2 };
-  }
-
-  /** Where somebody stands to pull a piece off its place, with that place at their left side. */
-  private besidePose({ x, z, face }: Pose, variant: number): Stand {
-    const out = ROLLS.out + this.asideOf(variant);
-    return {
-      spot: besideOf({ x, z, heading: face }, ROLLS.behind, out),
-      heading: face + Math.PI / 2,
-    };
-  }
-
-  /** The dolly below a piece. */
-  private below({ x, z, face }: Pose): Rod {
-    const [atX, atZ] = besideOf({ x, z, heading: face }, DOLLY.long / 2, 0);
-    return { at: [atX, this.floor(atX, atZ), atZ], way: [-Math.cos(face), 0, Math.sin(face)] };
-  }
-
-  /** The hands of somebody on the edge of a panel that they pull. */
-  private onPanel({ x, z, up, face }: Pose, by: Bearer): Handling {
-    // Its face leans back a little, and both hands lie on it.
-    const at = (right: number, high: number): Triple => {
-      const [px, pz] = besideOf({ x, z, heading: face }, right, 0.12 - 0.085 * high);
-      return [px, by.y + up + high, pz];
-    };
-    return { grips: { L: at(0.68, 0.86), R: at(1.05, 0.98) }, stoop: 0.24 };
-  }
-
-  /** The bar of an act where it belongs, and where somebody stands who puts it there. */
-  private stickOf(site: Site, act: SiteAct, i: number): Stick {
-    const { from, to, act: own } = act.sticks[i]!;
-    const { at } = site;
-    const [x, z] = besideOf(at, from[0], from[2]);
-    const [dx, dy, dz] = [to[0] - from[0], to[1] - from[1], to[2] - from[2]];
-    const long = Math.hypot(dx, dy, dz);
-    const [wx, wz] = besideOf({ x: 0, z: 0, heading: at.heading }, dx / long, dz / long);
-    const isPole = dy > 0.9 * long && from[1] < 0;
-    const [ox, oz] = own.out;
-    const [midX, midZ] = isPole
-      ? [from[0], from[2]]
-      : [(from[0] + to[0]) / 2, (from[2] + to[2]) / 2];
-    // Beside a pole, so that it never stands between them and whoever looks at the wall.
-    const aside = isPole ? AT_POLE.along : 0;
-    const out = isPole ? AT_POLE.out : AT_ARM;
-    const along = (midX - own.at[0]) * -oz + (midZ - own.at[2]) * ox + aside;
-    const spot = besideOf(at, own.at[0] - oz * along + ox * out, own.at[2] + ox * along + oz * out);
-    const rod: Rod = { at: [x, at.y + from[1], z], way: [wx, dy / long, wz] };
-    const load: Stick['load'] = {
-      ...{ kind: 'scaffold-stick', variant: stickVariant(at.variant, act.index, i) },
-      ...{ long, style: 'pole', isTurned: !isPole && goesDown({ to: rod }) },
-    };
-    const rest = { load, rod, isPole, other: null, isUp: false, now: rod };
-    const eave = this.eaveOf(site, act, i);
-    const [outX, outZ] = eave ? eave.out : own.out;
-    const stands = eave
-      ? besideOf(at, eave.at[0] + outX * UNDER_EAVE, eave.at[2] + outZ * UNDER_EAVE)
-      : spot;
-    const heading = at.heading + facing(aside * outZ - outX * out, -aside * outX - outZ * out);
-    const floor = this.floor(...stands);
-    const high = eave ? at.y + eave.at[1] : at.y + (from[1] + to[1]) / 2;
-    const ahead = (eave ? UNDER_EAVE : AT_ARM) - OUTSIDE;
-    const [edgeX, edgeZ] = besideOf({ x: stands[0], z: stands[1], heading }, 0, ahead);
-    const isHigh = !isPole && (eave !== null || high - floor > IN_REACH);
-    return {
-      ...rest,
-      stand: { spot: stands, heading },
-      part: eave?.part ?? null,
-      lift: isHigh
-        ? {
-            ...{ to: rod, long, floor, edge: [edgeX, high, edgeZ] },
-            out: besideOf({ x: 0, z: 0, heading: at.heading }, outX, outZ),
-          }
-        : null,
-    };
-  }
-
-  /**
-   * The eave over which a bar of a roof goes to its place, or null if it belongs to the edge. Two
-   * bars of one act that lie behind each other go in over the same place.
-   */
-  private eaveOf(
-    { frame: { xs, zs } }: Site,
-    { sticks }: SiteAct,
-    i: number,
-  ): { at: Triple; out: readonly [number, number]; part: 'outer' | 'inner' } | null {
-    const outOf = ([x, , z]: Triple): readonly [number, number] | null => {
-      const sides = [
-        [x - xs[0]!, -1, 0],
-        [xs.at(-1)! - x, 1, 0],
-        [z - zs[0]!, 0, -1],
-        [zs.at(-1)! - z, 0, 1],
-      ] as const;
-      const side = sides.find(([far]) => Math.abs(far) < 0.3);
-      return side ? [side[1], side[2]] : null;
-    };
-    const { from, to } = sticks[i]!;
-    const own = outOf(from);
-    if (own) {
-      // What ends at the edge again belongs to a wall.
-      if (outOf(to)) return null;
-      return { at: from, out: own, part: 'outer' };
-    }
-    const outer = sticks.find((one) => outOf(one.from) && isSame(one.to, from));
-    return outer ? { at: outer.from, out: outOf(outer.from)!, part: 'inner' } : null;
-  }
-
   /** Where a thing lies on a wagon. */
   private onWagon(
     cart: Cart,
@@ -1320,7 +1127,7 @@ export class Works {
     if (next >= acts.length && (site.bearer !== null || this.wantsPiece(site))) return null;
     // There are as many forks as hang on the wagon.
     const act = this.actAt(acts, next);
-    const isHigh = act.sticks.some((_, i) => this.stickOf(site, act, i).lift !== null);
+    const isHigh = act.sticks.some((_, i) => stickOf(site, act, i, this.floor).lift !== null);
     if (isHigh && this.freeFork(site) === null) return null;
     const stage = (number: number): string => {
       const { kind, order } = this.actAt(acts, number);
@@ -1426,7 +1233,7 @@ export class Works {
     const left = site.doing.get(number);
     const doing: Doing = left ?? {
       ...{ act, share: act.kind === 'scaffold' ? null : isDown ? 1 : 0, roll: null },
-      ...{ sticks: act.sticks.map((_, i) => this.stickOf(site, act, i)) },
+      ...{ sticks: act.sticks.map((_, i) => stickOf(site, act, i, this.floor)) },
       ...{ hasBegun: isDown, isOver: false, isLeft: false },
     };
     if (!left) for (const stick of doing.sticks) stick.isUp = isDown;
@@ -1533,7 +1340,7 @@ export class Works {
       },
       done: () => {
         doing.hasBegun = stick.isUp = true;
-        settle(stick, true);
+        letGoOf(stick, true);
         if (stick.part === 'inner' && stick.lift && stick.other?.lift)
           stick.now = pushedOn(stick.lift, stick.other.lift, 0);
         job.loads = job.loads.filter((load) => load !== own.get(stick));
@@ -1555,7 +1362,7 @@ export class Works {
         },
         done: () => {
           take();
-          settle(stick, false);
+          letGoOf(stick, false);
           if (stick === sticks[0]) end();
         },
         hands: hands(stick),
@@ -1799,7 +1606,7 @@ export class Works {
         take();
         if (!by) return;
         const { variant } = job.held!;
-        const stands = this.inHand(by, by.heading, variant);
+        const stands = inHand(by, by.heading, variant);
         job.held!.pose = between(start!, stands, clamp((share - LAYS) / (1 - LAYS), 0, 1));
         this.lay(job, by, stands, share / LAYS);
       },
@@ -1841,7 +1648,7 @@ export class Works {
     const dolly = job.loads.find(({ style }) => style === 'dolly');
     if (!dolly) return;
     job.inWork = [dolly];
-    dolly.rod = swung(onShoulder(by, dolly), this.below(piece), clamp(share, 0, 1));
+    dolly.rod = swung(onShoulder(by, dolly), below(piece, this.floor), clamp(share, 0, 1));
   }
 
   /** Takes the dolly from below a cart, or hangs it up there again. */
@@ -2011,11 +1818,11 @@ export class Works {
     };
     job.next.push(takes);
     for (let i = 0; i < load; i += 1) {
-      const { variant } = this.slot(site.racks, first + i);
+      const { variant } = slot(site.racks, first + i);
       job.next.push(
         () => {
           const top = this.inYard;
-          const { pose } = this.slot(yard.racks, Math.max(0, top - 1));
+          const { pose } = slot(yard.racks, Math.max(0, top - 1));
           const task = this.lift(
             job,
             () => ({ variant, pose }),
@@ -2031,12 +1838,12 @@ export class Works {
               isReady: () => this.atYardPile === null && this.inYard === top,
             },
           );
-          return to(this.besidePose(pose, variant), task);
+          return to(besidePose(pose, variant), task);
         },
         () => {
           const slot = (): Pose => this.carts.slot(cart, i);
           const task = this.set(job, slot, (piece) => (cart.pieces[i] = piece));
-          return to(this.besidePose(slot(), variant), task, 'panel');
+          return to(besidePose(slot(), variant), task, 'panel');
         },
       );
     }
@@ -2061,11 +1868,11 @@ export class Works {
             () => slot,
             () => (cart.pieces[i] = null),
           );
-          return to(this.besidePose(slot, piece.variant), task);
+          return to(besidePose(slot, piece.variant), task);
         },
         () => {
           const top = this.pile(site.plot);
-          const { pose, variant } = this.slot(site.racks, top);
+          const { pose, variant } = slot(site.racks, top);
           const task = this.set(
             job,
             () => pose,
@@ -2078,7 +1885,7 @@ export class Works {
               isReady: () => site.atPile === null && this.pile(site.plot) === top,
             },
           );
-          return to(this.besidePose(pose, variant), task, 'panel');
+          return to(besidePose(pose, variant), task, 'panel');
         },
       );
     job.next.push(
@@ -2113,7 +1920,7 @@ export class Works {
       () => {
         // What lies on top is known once they set out, and looked at again when they are there.
         const top = this.pile(site.plot);
-        const { pose, variant: own } = this.slot(site.racks, top - 1);
+        const { pose, variant: own } = slot(site.racks, top - 1);
         variant = own;
         const take = this.lift(
           job,
@@ -2128,7 +1935,7 @@ export class Works {
             isReady: () => site.atPile === null && this.pile(site.plot) === top,
           },
         );
-        return go(this.besidePose(pose, variant), take);
+        return go(besidePose(pose, variant), take);
       },
       () => {
         const give = this.set(
@@ -2136,7 +1943,7 @@ export class Works {
           () => inWall,
           () => (site.bearer = null),
         );
-        return go(this.besidePose(inWall, variant), give, 'panel');
+        return go(besidePose(inWall, variant), give, 'panel');
       },
     );
   }
@@ -2159,7 +1966,7 @@ export class Works {
     }
     const poles = site.acts
       .slice(0, scaffold)
-      .flatMap((act) => act.sticks.map((_, i) => this.stickOf(site, act, i)))
+      .flatMap((act) => act.sticks.map((_, i) => stickOf(site, act, i, this.floor)))
       .filter(
         (stick) => stick.isPole && isFree(stick.stand) && apart(stick.stand.spot, here) > 0.5,
       );
@@ -2392,11 +2199,11 @@ export class Works {
       if (job.held) {
         const most = TURNS * Math.max(0, seconds - this.seenAt);
         job.rolls += clamp(turnTo(job.rolls, by.heading), -most, most);
-        job.held.pose = this.inHand(by, job.rolls, job.held.variant);
-        for (const load of job.loads) load.rod = this.below(job.held.pose);
+        job.held.pose = inHand(by, job.rolls, job.held.variant);
+        for (const load of job.loads) load.rod = below(job.held.pose, this.floor);
       }
       const [load] = job.loads;
-      if (job.held) hands.set(job.person, this.onPanel(job.held.pose, by));
+      if (job.held) hands.set(job.person, onPanel(job.held.pose, by));
       else if (load) hands.set(job.person, { grips: carryingGrips(load, by), stoop: 0 });
       const { step } = job;
       if (!step?.task || by.there !== step.place.key) continue;
@@ -2410,7 +2217,7 @@ export class Works {
       job.undo = null;
       const share = clamp((seconds - job.began) / step.task.seconds, 0, 1);
       step.task.show?.(share, by);
-      const own = job.held ? this.onPanel(job.held.pose, by) : step.task.hands?.(by, share);
+      const own = job.held ? onPanel(job.held.pose, by) : step.task.hands?.(by, share);
       if (own) hands.set(job.person, own);
       if (share >= 1) this.finish(job);
     }
@@ -2564,55 +2371,6 @@ const nowhereAt = (spot: Spot, heading: number): Place => ({
   ...{ key: 'unseen', path: [...spot, ...spot], passage: null, heading, staySeconds: 0 },
 });
 
-/** How far a place is to the right of a ground and ahead of its middle, in meters. */
-const inSpaceOf = (
-  ground: Pick<Ground, 'x' | 'z' | 'heading'>,
-  { x, z }: { x: number; z: number },
-): Spot => {
-  const [sin, cos] = [Math.sin(ground.heading), Math.cos(ground.heading)];
-  const [dx, dz] = [x - ground.x, z - ground.z];
-  return [cos * dx - sin * dz, sin * dx + cos * dz];
-};
-
-/** How far to each side of a gate a porch leaves room for whoever walks past the racks there. */
-const roomBetween = (racks: readonly Placement[], ground: Ground): number =>
-  racks.length === 0
-    ? 0
-    : Math.min(...racks.map((rack) => Math.abs(inSpaceOf(ground, rack)[0]) - RACK.width / 2)) -
-      PORCH.width / 2 -
-      BESIDE_PORCH;
-
-/**
- * Where the porch of a part hangs, in the space of its scaffold. Nobody hangs it where the cloth
- * behind it is lower than the porch, if there is a better place within `room` beside the middle.
- */
-function porchOn(
-  frame: Cover['frame'],
-  { side, toward }: PorchAt,
-  room: number,
-): { x: number; z: number; out: readonly [number, number] } {
-  const wall = wallsOf(frame)[side]!;
-  const [from, to] = [wall.lines[0]!, wall.lines.at(-1)!];
-  const half = PORCH.width / 2;
-  const highAt = (along: number): number =>
-    Math.min(
-      ...wall.lines.flatMap((line, i) =>
-        line > along - half - 1.1 && line < along + half + 1.1 ? [wall.high(i)] : [],
-      ),
-    );
-  let along = toward === undefined ? 0 : (from + to) / 2 + (toward * (to - from)) / 2;
-  if (toward === undefined) {
-    const places = Array.from({ length: 1 + 2 * Math.floor(Math.max(0, room) / 0.5) }, (_, i) => i);
-    const costOf = (at: number): number =>
-      Math.max(0, PORCH_WALL - highAt(at)) + 0.05 * Math.abs(at);
-    along = places
-      .map((i) => (i % 2 === 0 ? -1 : 1) * 0.5 * Math.ceil(i / 2))
-      .reduce((best, one) => (costOf(one) < costOf(best) - 1e-6 ? one : best), 0);
-  }
-  const [x, , z] = wall.at(along, 0, 0);
-  return { x, z, out: OUT[side]! };
-}
-
 /** What somebody pulls: a panel on its dolly, a cart with something on it, or an empty one. */
 type Pulls = 'panel' | 'load' | 'cart';
 
@@ -2634,57 +2392,7 @@ const forkIn = (slot: number): Load[] =>
     rod: { at: [0, -100, 0], way: [0, 1, 0] },
   }));
 
-/** Bars in the order in which they go up: an inner one before the one that pushes it in. */
-function inOrder(sticks: readonly Stick[]): Stick[] {
-  const inner = new Map(
-    sticks
-      .filter(({ part }) => part === 'inner')
-      .map((stick) => [`${stick.stand.spot}`, stick] as const),
-  );
-  return sticks.flatMap((stick) => {
-    if (stick.part === 'inner') return [];
-    const pushed = stick.part === 'outer' ? inner.get(`${stick.stand.spot}`) : undefined;
-    if (!pushed) return [stick];
-    stick.other = pushed;
-    pushed.other = stick;
-    return [pushed, stick];
-  });
-}
-
-/** The share of its way after which a high bar stands on the ground, and a fork takes it. */
-const takesFork = ({ part }: Stick): number => (part === 'outer' ? IS_STOOD * GOES_IN : IS_STOOD);
-
-/** Where a high bar is on its way from a shoulder, and where a fork holds it. */
-function lifting(
-  { part, other }: Stick,
-  lift: Lifted,
-  from: Rod,
-  share: number,
-): ReturnType<typeof lifted> {
-  if (part === 'inner' && other?.lift)
-    return lifted({ ...lift, to: pushedOn(lift, other.lift, 0) }, from, share);
-  if (part !== 'outer') return lifted(lift, from, share);
-  const isIn = share > GOES_IN;
-  if (other?.lift)
-    other.now =
-      share >= 1
-        ? other.rod
-        : pushedOn(other.lift, lift, isIn ? (share - GOES_IN) / (1 - GOES_IN) : 0);
-  if (isIn) return pushedIn(lift, (share - GOES_IN) / (1 - GOES_IN));
-  return lifted({ ...lift, to: outside(lift), isWaiting: true }, from, share / GOES_IN);
-}
-
-/** Where a bar rests that somebody has let go of, and the one that it moved. */
-function settle({ part, other, ...stick }: Stick, isUp: boolean): void {
-  if (part === 'outer' && other?.lift && stick.lift)
-    other.now = isUp ? other.rod : pushedOn(other.lift, stick.lift, 0);
-}
-
 type Go = (stand: Stand, task: Task) => Planned;
-
-/** Whether two places of a scaffold are one, where bars overlap a little. */
-const isSame = (a: Triple, b: Triple): boolean =>
-  Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) < 0.35;
 
 const apart = (a: readonly [number, number], b: readonly [number, number]): number =>
   Math.hypot(a[0] - b[0], a[1] - b[1]);
