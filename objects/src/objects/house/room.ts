@@ -645,7 +645,9 @@ function addTable(parts: PartBin): void {
     PALETTE.woodDark,
   );
   mug(parts, x - 0.36, top, z + 0.12, PALETTE.linen);
-  mug(parts, x + 0.4, top, z - 0.08, PALETTE.ink);
+  mug(parts, x + 0.47, top, z - 0.02, PALETTE.ink);
+  // Seen from the street, it lies between the hands of whoever stands behind the table.
+  const bowl = x + 0.24;
   parts.add(
     'room',
     turned(
@@ -656,7 +658,7 @@ function addTable(parts: PartBin): void {
         [0.128, 0.075],
         [0.08, 0.026],
       ],
-      [x + 0.05, top, z - 0.1],
+      [bowl, top, z - 0.1],
       12,
     ),
     PALETTE.linen,
@@ -669,7 +671,7 @@ function addTable(parts: PartBin): void {
       [0.004, 0.112, 0.002, 0.04],
     ] as const
   ).entries())
-    addFruit(parts, from(x + 0.05 + dx, top + dy, z - 0.1 + dz), r, i);
+    addFruit(parts, from(bowl + dx, top + dy, z - 0.1 + dz), r, i);
   addOpenBook(parts, from(x - 0.13, top, z + 0.2), 0.25);
   // Two folding stools, one pushed back.
   for (const [sx, sz, turn] of STOOLS)
