@@ -108,7 +108,7 @@ export class Lives extends Wishes {
       this.say(
         refused
           ? `${capital(this.ago(day))}, ${her(one)} own ${words[0]!.replace(/^(?:her|his) /, '')} died ${how}.`
-          : `${voice.begin(person)} lost ${kin.join(' and ')} ${this.ago(day)}, ${lost}.`,
+          : `${voice.begin(person)} lost ${listOf(kin)} ${this.ago(day)}, ${lost}.`,
       );
     }
     const silence = turns.find(
