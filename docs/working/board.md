@@ -31,8 +31,11 @@ The measure for the picture: "Her açıdan, her uzaklıktan, her mesafeden her �
 | Landing | `claude/night-landing` | Choosing where the ship comes down, and the proposed places | R14, R1 |
 | System | `claude/night-system` | The planet in its system: star, moons, orbit, and what they cause | R20 |
 | Figures | `claude/night-figures` | How people look from 4 m and from 15 m, in `objects` and the crowd | R36 |
+| Space | `claude/night-space` | The planet from space: coasts, land, ice, and the edge | R51 |
+| Black sky | `claude/night-black-sky` | Day and night of a world without air, and the night near the ground | R12, R53 |
+| Rules | `claude/night-rules` | `src/core/colony/systems`, after the leader and opponent are merged | R15 |
 
-The eight sessions of the night to 2 January each have a cloud machine of their own, and only the lead merges them.
+The sessions of the night to 2 January each have a cloud machine of their own, and only the lead merges them. Their decisions have the numbers 0092 to 0102.
 
 The objects, interface, and eyes sessions have ended. All of their work is merged: `claude/youthful-sagan-fspb3n` up to `6e3d56d`, `claude/interface` up to `a1d2a9a`, and `claude/eyes` up to `0708f8a`. What was left on branches that nobody could merge is listed in [kept work](kept-work.md).
 
@@ -342,7 +345,7 @@ Some pages were written for a stage that is over. Where they disagree with this 
 
 - [Batch 1](../batches/01-foundation.md), [batch 1b](../batches/01b-objects.md), and [batch 2](../batches/02-depth.md) tell the story of finished tasks. Their hours, their numbers of helpers, and "no ultracode" no longer apply. Their limits do: nothing goes to `main`, nothing is published, no money is spent, nothing personal is written down, and nobody claims what was not run.
 - The look is settled: [docs/look/choice.md](../look/choice.md) wins over [the art directions](../art-directions.md) and the three directions in [visual-direction](../visual-direction/README.md).
-- The numbers of decisions 0001 to 0039 and 0060 to 0062 are taken. The interface uses 0040 to 0049, the camera and the eyes use 0050 to 0059. 0063 to 0085 and 0087 are taken as well. `work/places` gets 0086. 0088 to 0090 are taken. The next free one is 0091.
+- The numbers of decisions 0001 to 0039 and 0060 to 0062 are taken. The interface uses 0040 to 0049, the camera and the eyes use 0050 to 0059. 0063 to 0085 and 0087 are taken as well. `work/places` gets 0086. 0088 to 0090 are taken. 0091 to 0102 are given to the work of the night to 2 January. The next free one is 0103.
 
 ## For Eren
 
