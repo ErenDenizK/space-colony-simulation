@@ -1,5 +1,6 @@
 /** Everything that people built, with one shader for outside and inside. */
 
+import { SKIN } from '../../core/planet/showers.ts';
 import { DUG_EDGE } from '../lookout.ts';
 import { FLOOR_LEFT, LAST_UNWALLED, MARK_CHOICES, MARK_PLACES, TONE_ROOM } from '../marks.ts';
 import { BED_STEPS, BED_UNIT, WRECK_STEPS } from '../neglect.ts';
@@ -437,6 +438,8 @@ float shallowsAt(vec3 p, float full) {
 /** The way that rain comes from is longer than 1 by how much runs off the roofs, see `Rainfall.hold`. */
 const ROOFS = /* glsl */ `  float runsOff = length(uRainUp.xyz) - 1.0;
   vec3 rainUp = uRainUp.xyz / (1.0 + runsOff);
+  // The first of it lies in the soil, see \`waterAfter\`. Roofs and decks hold nothing in themselves.
+  if (finish != 1) lain = max(lain - ${SKIN.toFixed(1)}, 0.0);
   // A roof is dry again long before the ground.
   if (finish != 1 && level < 0.99) lain *= mix(0.25, 1.0, smoothstep(0.0, 0.2, runsOff));
 `;
