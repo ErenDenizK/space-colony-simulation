@@ -8,10 +8,11 @@ on:
     branches: [main, claude/clever-gates-t2r33z, 'claude/night-*']
     paths-ignore: ['docs/**']
 
-# One check runs to its end, and only the newest state waits behind it.
+# One check runs to its end, and only the newest state waits behind it. The branches of the night push
+# often, so that there a newer state takes the place of the older one.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: ${{ startsWith(github.ref, 'refs/heads/claude/night-') }}
 
 permissions:
   contents: read
