@@ -25,7 +25,6 @@ import { rainFactsOf } from '../view/rains.ts';
 import type { Survey } from '../view/survey/survey.ts';
 import type { Tripod } from '../view/tripod.ts';
 import { ColonyView, type Wanted } from '../view/view.ts';
-import type { DustKind } from '../view/dust-front.ts';
 import { buildStormAir } from '../view/weather.ts';
 import { buildWorld } from '../view/world.ts';
 import { Vector3, type WebGLRenderer } from 'three';
@@ -52,6 +51,8 @@ interface LabRequest {
   crew?: number;
   /** How far the tide has fallen, from 0 to 1. Left out, the sea has no bed. A trial. */
   fallen?: number;
+  /** Fine dust bends blue light toward the eye, so a low star stands in a blue heart. A trial. */
+  blueEvenings?: boolean;
   quality?: Quality['name'];
   /** Whether the skin of the land is kept in pages, which is usual, or worked out for each pixel. */
   land?: 'pages' | 'pixels';
@@ -101,11 +102,6 @@ export interface LabShot {
   sine?: number;
   /** Optical depth of a storm, whatever the weather of that day was. */
   storm?: number;
-  /**
-   * The front of a storm of dust, in one of its three directions, so many hours after its nose reached the
-   * town, or before it with a number below 0.
-   */
-  front?: { kind: DustKind; hours: number; strength?: number };
   /** From here on, pictures have this share of the size, where the call of the planet had one too. */
   scale?: number;
   /** False takes away the lamps of dull days and the dark lid of a closed deck, to compare. */
@@ -190,6 +186,10 @@ export interface LabShot {
   /** Another way of seeing the scene, and how far it has opened, from 0 to 1. */
   sight?: EyeKind;
   opened?: number;
+  /** Outside, every distance stays true, as before the system was drawn together. To compare. */
+  apart?: boolean;
+  /** Seconds that the world has turned on under an eye outside. */
+  lingers?: number;
   /** A free eye drawn by lot. See `tools/lots.ts`. */
   look?: Look;
   /** An eye in space, placed by the star, so that every planet shows the same phase of light. */
@@ -304,11 +304,10 @@ export const lab = {
       ? life.experiment.planet
       : { ...base, parameters: settle({ ...base.parameters, ...request.changes }) };
     const t0 = performance.now();
-    const world = buildWorld(
-      planet,
-      quality.terrainSegments,
-      request.fallen === undefined ? {} : { tide: { fallen: request.fallen } },
-    );
+    const world = buildWorld(planet, quality.terrainSegments, {
+      ...(request.fallen !== undefined && { tide: { fallen: request.fallen } }),
+      trials: { blueEvenings: request.blueEvenings ?? false },
+    });
     const t1 = performance.now();
     const changes = request.crew === undefined ? {} : { crew: request.crew };
     const state = life
@@ -480,6 +479,8 @@ export const lab = {
       view.camera.goTo(shot.goes);
       for (let passed = 0; passed < 15; passed += 0.05) view.camera.advance(0.05);
     }
+    if (shot.apart) view.showTrueDistances();
+    for (let passed = 0; passed < (shot.lingers ?? 0); passed += 0.1) view.advance(0.1);
     view.weather(1);
     view.stage.unseen = shot.unseen ? deriveUnseen(planet.parameters, facts) : null;
     view.setEye(null, true);
@@ -495,10 +496,6 @@ export const lab = {
     view.stage.hasCloudBodies = shot.cloudBodies ?? false;
     view.stage.hasNearShadows = shot.nearShadows ?? true;
     if (shot.storm !== undefined) view.stage.setStorm(view.stage.town, shot.storm);
-    const law = shot.front && view.stage.frontLaw(shot.front.kind);
-    if (shot.front && !law) throw new Error('No storm carries dust here.');
-    const { hours = 0, strength = 1 } = shot.front ?? {};
-    view.stage.setDustFront(view.stage.town, law ? { law, hours, strength } : null);
     const { liquid } = wind.footing;
     // Long enough for the picture to have gone over from the weather of the one before.
     if (shot.day !== undefined && !shot.rain) view.letRain(10);
@@ -600,7 +597,6 @@ export const lab = {
         clock: Math.round(clock * 1000) / 1000,
         rain: Math.round(view.stage.rainOver(view.stage.town) * 10) / 10,
       }),
-      ...(law && { front: { way: law.way, height: law.height, sight: law.sight } }),
       error: gl.getError(),
       triangles: view.stage.renderer.info.render.triangles,
       calls: view.stage.renderer.info.render.calls,

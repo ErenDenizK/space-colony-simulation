@@ -4,10 +4,10 @@ import { Vector3 } from 'three';
 import { clamp, lerp, smoothstep } from '../core/math.ts';
 import type { ColonyState } from '../core/colony/types.ts';
 import type { Planet } from '../core/planet/parameters.ts';
-import { derivePlanet } from '../core/planet/physics.ts';
+import { derivePlanet, type PlanetFacts } from '../core/planet/physics.ts';
 import type { Moment } from '../sound/moment.ts';
 import { askAt, type Answering, type Asked, type Pointer } from './asking.ts';
-import { Surroundings, type Landmark } from './company.ts';
+import { Surroundings, type Landmark, type Note } from './company.ts';
 import {
   FILM_FROM,
   mixed,
@@ -44,6 +44,7 @@ import { objectModel, type ObjectKind } from './objects/catalog.ts';
 import { HOUSES } from './objects/homes.ts';
 import type { ErrandKind } from './errands.ts';
 import { freeAspect, onCanvas } from './orbit-view.ts';
+import { CLOSER_SECONDS, closerPose } from './closer.ts';
 import { outwardPose, outwardSeconds, type OutwardPath } from './outward.ts';
 import type { Placement, SettlementPlan } from './settlement.ts';
 import type { Place, Reading } from './reading.ts';
@@ -61,7 +62,6 @@ import { WALKERS_REACH } from './walkers.ts';
 import { FlyingStar } from './flying-star.ts';
 import { clearDayFrom } from './clear-day.ts';
 import { Rains } from './rains.ts';
-import { frontOn, noseOf, type DustKind, type FrontMoment } from './dust-front.ts';
 import { knownStorms, stormDepthOn, type StormAir, type StormRecord } from './weather.ts';
 import { groundAt, terrainOf, type WorldData } from './world.ts';
 
@@ -182,6 +182,8 @@ export interface SystemChart {
   orbits: OnCanvas[][];
   moonOrbit: OnCanvas[][];
   flown: OnCanvas[][];
+  /** Places that words can stand at. */
+  notes: (OnCanvas & { id: Note['id'] })[];
   /** Here, a radius is a share of the height. */
   marks: (Omit<Landmark, 'position'> & OnCanvas)[];
 }
@@ -371,7 +373,9 @@ export class ColonyView {
   setWorld(planet: Planet, world: WorldData, survey: Survey | null = null): void {
     const facts = derivePlanet(planet.parameters);
     this.place = { planet, facts, world, terrain: terrainOf(world), survey };
+    const before = this.position < 0 ? this.around : null;
     this.around = new Surroundings(planet, facts, world.look);
+    if (before) this.around.goOnFrom(before);
     this.begun = null;
     this.thinking?.stop();
     this.skyDays = 0;
@@ -404,9 +408,7 @@ export class ColonyView {
     this.visited.clear();
     for (const town of [this.stage.town, this.otherTown]) {
       town?.clear();
-      if (!town) continue;
-      this.stage.setRain(town, null);
-      this.calmFront(town);
+      if (town) this.stage.setRain(town, null);
     }
     this.updatePath();
   }
@@ -437,7 +439,6 @@ export class ColonyView {
     if (!this.otherTown) return;
     this.otherTown.clear();
     this.stage.setRain(this.otherTown, null);
-    this.calmFront(this.otherTown);
   }
 
   /**
@@ -972,6 +973,7 @@ export class ColonyView {
     const { playing: wait, calm } = this;
     this.keepSky();
     const circling = this.around?.advance(seconds, { wait, follow: this.position < 0, calm });
+    if (this.isCloser && !calm) this.stage.causes.advance(seconds);
     const opening = this.stage.eyes.advance(seconds);
     this.camera.calm = calm;
     this.camera.carry(circling ? (this.around?.turnedBy ?? 0) : 0);
@@ -1055,58 +1057,7 @@ export class ColonyView {
       this.stage.setStorm(town, depth);
       changed = true;
     });
-    return this.blowFront(share) || changed;
-  }
-
-  /**
-   * In which of its three directions the front of a storm of dust comes, or null for a storm without one. A
-   * trial: Eren has not chosen yet, see `docs/decisions/0096-a-wall-of-dust.md`.
-   */
-  dustFront: DustKind | null = null;
-  /** The front that each town has in the picture. */
-  private readonly fronts = new Map<Town, FrontMoment>();
-  /** How far fronts are shown, from 0 to 1. */
-  private frontShows = 0;
-
-  /**
-   * Brings the front of each storm to where it is on the shown day. Returns whether any has moved so far that
-   * somebody could see it. While years race by, it would flash over the town like a lamp, so it fades then
-   * where it stood last.
-   */
-  private blowFront(share: number): boolean {
-    const { dustFront: kind, stage, place, fronts } = this;
-    if ((!kind && fronts.size === 0) || !place) return false;
-    const wanted = kind && !this.playing && !this.skims ? 1 : 0;
-    const before = this.frontShows;
-    let shown = lerp(before, wanted, share);
-    if (Math.abs(wanted - shown) < 0.01) shown = wanted;
-    this.frontShows = shown;
-    const law = kind && wanted ? stage.frontLaw(kind) : null;
-    const day = this.livesAt?.() ?? this.day;
-    const usual = place.facts.stormOpticalDepth;
-    let changed = false;
-    for (const colony of this.colonies) {
-      const { town } = colony;
-      const last = fronts.get(town) ?? null;
-      const now = wanted ? law && frontOn(law, this.recordOver(colony), day, usual) : last;
-      const next = now && shown > 0 ? { ...now, shown } : null;
-      if (!next && !last) continue;
-      // A hundredth of its height is less than anybody sees of it in a moment, and the page may rest till then.
-      const step = next ? Math.max(0.01 * next.law.height, 2) : 0;
-      if (next && last && shown === before && Math.abs(noseOf(next) - noseOf(last)) < step)
-        continue;
-      if (next) fronts.set(town, next);
-      else fronts.delete(town);
-      stage.setDustFront(town, next);
-      changed = true;
-    }
     return changed;
-  }
-
-  /** Takes the front away from a town that is no longer shown, or else it would stand there for ever. */
-  private calmFront(town: Town): void {
-    this.fronts.delete(town);
-    this.stage.setDustFront(town, null);
   }
 
   /** Lets the clouds of the planet go on to the moment of the next picture. */
@@ -1216,8 +1167,58 @@ export class ColonyView {
 
   /** Seconds that the way from orbit to the end outside should take. */
   outwardSeconds(aspect: number): number {
+    if (this.around?.isCloser) return CLOSER_SECONDS;
     const free = this.freeAspect(aspect);
     return this.path ? outwardSeconds(this.ways(), descentPose(this.path, 0, free), free) : 1;
+  }
+
+  /** The eye on its way from orbit to where the whole system is in view. */
+  private outsidePose(path: DescentPath, free: number): EyePose {
+    const start = descentPose(path, 0, free);
+    const { around } = this;
+    return around?.isCloser
+      ? closerPose(around.closerWay(this.ways().center), start, -this.way, free)
+      : outwardPose(this.ways(), start, -this.way, free);
+  }
+
+  /** Whether the eye has left the planet, and the system is drawn together around it. */
+  get isCloser(): boolean {
+    return this.position < 0 && this.around?.isCloser === true;
+  }
+
+  /** Leaves every distance as it is, as the way out did before. To compare pictures. */
+  showTrueDistances(): void {
+    this.around?.drawTrue();
+  }
+
+  /** Turns the eye around the world, for a hand that drags the system. Angles are in radians. */
+  turnOutside(round: number, over: number): void {
+    const turned = this.around?.turned;
+    if (!turned) return;
+    turned.round = Math.atan2(Math.sin(turned.round + round), Math.cos(turned.round + round));
+    turned.over = clamp(turned.over + over, -1.8, 1.05);
+  }
+
+  /** Moves the planet before its land is made anew, so that a hand sees at once what it does. Returns whether anything has changed. */
+  moveTo(planet: Planet, facts: PlanetFacts): boolean {
+    const { place, around } = this;
+    if (!place || !around || place.planet.id !== planet.id) return false;
+    if (around.facts === facts) return false;
+    this.around = new Surroundings(planet, facts, place.world.look);
+    this.around.isCloser = around.isCloser;
+    this.around.goOnFrom(around);
+    return true;
+  }
+
+  /** Whether only the film knows the way to the system, and no free eye flies there. */
+  get filmsSystem(): boolean {
+    return this.around?.isCloser === true;
+  }
+
+  /** Whether a free eye is as far from the planet as it can go. */
+  get isFarOut(): boolean {
+    const { isFree, at } = this.camera;
+    return isFree && this.place !== null && at.size > 2.3 * this.place.world.look.radius;
   }
 
   private ways(): OutwardPath {
@@ -1231,7 +1232,7 @@ export class ColonyView {
     if (this.resting && !this.camera.isFree) this.way = restOn(this.path, free) ?? HOVER;
     if (this.turningFrom) return this.turnPose(this.path, this.turningFrom, free);
     return this.way < 0
-      ? outwardPose(this.ways(), descentPose(this.path, 0, free), -this.way, free)
+      ? this.outsidePose(this.path, free)
       : descentPose(this.path, this.way, free);
   }
 
@@ -1256,9 +1257,7 @@ export class ColonyView {
     const sights = (turned: number): { pose: EyePose; old: EyePose } => {
       const back = rested || this.way < 0 ? 0 : this.way - this.wayBack(far, turned);
       const pose =
-        this.way < 0
-          ? outwardPose(this.ways(), descentPose(path, 0, free), -this.way, free)
-          : descentPose(path, this.way - back, free);
+        this.way < 0 ? this.outsidePose(path, free) : descentPose(path, this.way - back, free);
       if (!('window' in before)) return { pose, old: before };
       return { pose, old: descentPose(before, this.way + shift - back, free) };
     };
@@ -1373,7 +1372,8 @@ export class ColonyView {
       // The triangles of the ground grow with the distance from the town.
       finest: (up) => 0.06 * Math.max(0, Math.hypot(up.x, up.y - 1, up.z) * look.radius - 700),
       walls: () => this.wallsNow(),
-      beyond: () => (this.around && this.colonies.length < 2 ? this.ways() : null),
+      beyond: () =>
+        this.around && !this.around.isCloser && this.colonies.length < 2 ? this.ways() : null,
       whereIs: (target) => this.whereIs(target),
       // From the watch of a town in the air, the film looks past the town and into the clouds.
       meant: () => {
@@ -1464,7 +1464,7 @@ export class ColonyView {
     const seen = ({ fieldOfView, position }: EyePose, from: Vector3): number =>
       2 * Math.tan((fieldOfView * Math.PI) / 360) * position.distanceTo(from);
     const orbit = descentPose(this.path, 0, 1.6);
-    const ways = this.around ? this.ways() : null;
+    const ways = this.around && !this.around.isCloser ? this.ways() : null;
     const isOut = size > seen(orbit, this.path.window) * 1.02 && ways !== null;
     let [low, high] = [0, 1];
     for (let i = 0; i < 14; i += 1) {
@@ -1508,12 +1508,16 @@ export class ColonyView {
         }
         return parts.filter((part) => part.length > 1);
       });
-    const { orbits, moonOrbit, flown, marks } = this.around.chart();
+    const { orbits, moonOrbit, flown, marks, notes } = this.around.chart();
     return {
       way: -this.position,
       orbits: lines(orbits),
       moonOrbit: lines([moonOrbit]),
       flown: lines(flown),
+      notes: notes.flatMap(({ id, position }) => {
+        const at = project(position);
+        return at ? [{ id, ...at }] : [];
+      }),
       marks: marks.flatMap(({ position, radius, ...mark }) => {
         const at = project(position);
         const deep = position.clone().add(from).dot(ahead);

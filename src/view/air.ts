@@ -7,6 +7,7 @@
  * Production Ready Sky and Atmosphere Rendering Technique".
  */
 
+import { eveningPhase } from './grains.ts';
 import type { Look } from './look.ts';
 
 export interface AirTable {
@@ -44,6 +45,7 @@ export const SIDES = { halo: 0, toward: 1, away: 2, beside: 3 } as const;
 export const LOWEST_SINE = -0.5;
 
 type Triple = [number, number, number];
+const CHANNELS = [0, 1, 2] as const;
 
 /** The air of one look, prepared for quick sampling. */
 class AirModel {
@@ -359,12 +361,6 @@ function readScatter(model: AirModel, table: AirTable, r: number, sine: number, 
   }
 }
 
-function hazePhase(forward: number, cosine: number): number {
-  const lobe = (g: number): number =>
-    (1 - g * g) / (4 * Math.PI * Math.pow(1 + g * g - 2 * g * cosine, 1.5));
-  return 0.82 * lobe(forward) + 0.18 * lobe(-0.25);
-}
-
 const K_WIDTH = 48;
 const K_HEIGHT = 8;
 /** Share of the drawn air up to which the light of the sky is known. */
@@ -386,6 +382,7 @@ function glancer(
   model: AirModel,
   transmittance: AirTable,
   scatter: AirTable,
+  evening = 0,
 ): (r: number, sine: number, mu: number, angle: number) => Triple {
   const steps = 16;
   const { bottom, look } = model;
@@ -401,7 +398,7 @@ function glancer(
     const cosine = dx * flat + mu * sine;
     const reach = model.exit(r, mu);
     const gasPhase = (3 / (16 * Math.PI)) * (1 + cosine * cosine);
-    const phases = look.haze.forward.map((forward) => hazePhase(forward, cosine));
+    const phases = CHANNELS.map((c) => eveningPhase(look.haze, c, cosine, evening));
     total.fill(0);
     through.fill(1);
     let before = 0;
@@ -429,6 +426,23 @@ function glancer(
     }
     return total;
   };
+}
+
+/**
+ * Light of the clear sky at so many radians above a star, or above the horizon once it has set, per unit of
+ * starlight, on an evening that belongs to fine dust by this share.
+ */
+export function skyAbove(
+  look: Look,
+  tables: AirTables,
+  sine: number,
+  angle: number,
+  evening: number,
+): Triple {
+  const model = new AirModel(look);
+  const glance = glancer(model, tables.transmittance, tables.scatter, evening);
+  const height = Math.asin(Math.min(1, Math.max(sine, 0)));
+  return [...glance(model.bottom + 1, sine, Math.sin(height + angle), 0)] as Triple;
 }
 
 /** Light from the whole upper half of the sky on level ground. */
