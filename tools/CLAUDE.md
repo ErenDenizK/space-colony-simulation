@@ -16,6 +16,7 @@ Scripts that run the same code without a visitor. Each one says at its top how t
 | In how many towns somebody leads and somebody disagrees, and how many towns live | `node tools/who-decides.ts`, with `--finished` or `--lives` |
 | Another town for the tests of the picture to look at | `node tools/picture-towns.ts` |
 | What decided an end, or which kinds of events cost towns | `node tools/causes.ts ends`, or `kinds` |
+| What the page says at an end, and whether a separate search agrees | `node tools/last-lamps.ts`, then with `truth=yes` |
 | That a change alters no colony | `node tools/same.ts <worktree of the commit before>` |
 | What turning sound on costs the page, and that it is quiet when it should be | `node tools/listen-page.ts` |
 | A letter between the lead and the Mac | `node tools/letters.ts wait <lead\|mac>`, in the background |

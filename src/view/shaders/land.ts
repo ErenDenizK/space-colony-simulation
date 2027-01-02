@@ -36,6 +36,7 @@ in float vSea;
 centroid in vec4 vGround;
 centroid in vec4 vCover;
 centroid in float vHole;
+centroid in vec2 vRiver;
 #ifdef SEA
 in float vLift;
 #endif
@@ -130,8 +131,10 @@ void main() {
   } else skin.lit = mix(1.0, unshaded(page.horizon, leveled(key.to, up)), nightSharp() * page.fresh);
 
   vec3 color = page.color * grainsAt(at, skin.foot, skin.snow);
+  float wide_ = length(vec2(dFdx(vRiver.x), dFdy(vRiver.x)));
   if (afar > 0.0) {
     Afar land = landAfar(planet, up, broad, vGround, vCover.w, away / uPixelsPerRadian, afar);
+    land.color = rivered(land.color, vRiver, away / uPixelsPerRadian, wide_);
 #ifdef CRATERS
     float thrown = 0.8;
 #ifdef VENTS

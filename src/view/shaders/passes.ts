@@ -96,6 +96,7 @@ const GRAZE = {
 export const AIR_FRAGMENT = /* glsl */ `
 precision highp float;
 precision highp sampler2DShadow;
+uniform vec3 uLots; // where this world begins in the block of noise, in widths of it
 ${AIR}
 ${CLOUDS}
 ${SKY_SIDE}
@@ -1481,6 +1482,24 @@ void main() {
     float thick = textureLod(uNoise, d / vec3(83000.0, 26000.0, 83000.0), 0.0).r * 0.6
       + textureLod(uNoise, d / vec3(47000.0, 7300.0, 47000.0), 0.0).g * 0.4;
     filtered = pow(uHazeAlbedo, vec3(smog * 0.9 * smoothstep(0.1, 0.9, thick)));
+  }
+  float veiled = uFar * smoothstep(0.3, 1.1, uHaze.g * uAirShape.z);
+  if (veiled > 0.0) {
+    vec2 face = sphere(from, ray, uRadius + shownHeight(uAirShape.z));
+    vec3 at = from + ray * (face.x < face.y ? max(face.x, 0.0) : max(-dot(from, ray), 0.0));
+    vec3 d = turned(at);
+    // A ray that only grazes the sheet crosses all of its belts at once.
+    veiled *= smoothstep(0.08, 0.5, -dot(ray, normalize(at)));
+    d += uLots * 110000.0;
+    vec3 swirl = textureLod(uNoise, d / 61000.0, 0.0).rgb - 0.5;
+    // From outside one sees the whole sheet at once. Winds run faster at some latitudes than at others, and draw
+    // it out into belts with curled borders. What hangs there longer is darker and redder. The last
+    // number takes away what such a spread adds on average: half the square of the deviation of the belts.
+    float along = d.y + swirl.r * 7000.0 + (textureLod(uNoise, d / vec3(64000.0, 30000.0, 64000.0), 0.0).g - 0.5) * 2600.0;
+    float belts = textureLod(uNoise, vec3(0.31, along / 78000.0, 0.77), 0.0).r * 0.5 + textureLod(uNoise, vec3(0.63, along / 24000.0, 0.17), 0.0).g * 0.3
+      + textureLod(uNoise, d / vec3(110000.0, 11000.0, 110000.0), 0.0).a * 0.2;
+    vec3 strength = veiled * (3.0 * log(max(uHazeAlbedo, 0.01)) - 0.55);
+    filtered *= exp(strength * (belts - 0.5) - 0.0165 * strength * strength);
   }
   filtered *= skySide(cosine);
   Cloud plume = plumeOf(ray, t1);
