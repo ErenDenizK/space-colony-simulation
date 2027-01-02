@@ -161,6 +161,7 @@ uniform float uFar; // 0 near the ground, and 1 for an eye that sees all of the 
 uniform vec4 uSkyHalo; // glow around the star, as a share of its beam, and how many times as much again film takes from the sky, see \`GLOW_ON_FILM\`
 uniform vec4 uSkyFaces; // light of the clear sky on an upright face that looks toward the star, away from it, and neither, as shares of that on level ground; and how much of everything that stands outside hides under dust, which has no place of its own left in the programs for things
 uniform vec4 uDusk; // color of the band above a star that has set, and its share of the light
+uniform vec4 uArrives; // light of a blue glow on what faces it, and how many times as bright the land is for an eye that has closed for that glow. See \`glowArriving\`
 uniform vec4 uFair; // share of the ground near the town that small clouds shade, on a fair day, and how much is left of them for an eye high above, where they would lie in the gap as a round patch; and the red and the green that the deck of a gray day leaves on the ground, against its blue
 uniform vec3 uTurn[3]; // the planet's own axes, so that patterns stay with the planet
 
@@ -874,6 +875,20 @@ vec3 colonyAt(vec3 p, vec3 n, float upward) {
   return light + uWindowLight * (LAMP_ON_GROUND * lampReach(p, n) * uLampPosition.w);
 }
 
+/** The way to the eye, for the rim that a blue glow draws around things. Whoever does not say it gets none. */
+vec3 viewer = vec3(0.0);
+/** Light of that glow. It is wide, so it reaches a little around each edge, and into the shadows as well. */
+vec3 arriving(vec3 n, vec3 up, float shade) {
+  vec3 glow = normalize(uStarDirection + 0.1 * up);
+  float facing = dot(n, glow);
+  float before = max(-dot(viewer, glow), 0.0);
+  float rim = pow(clamp(1.0 - dot(n, viewer), 0.0, 1.0), 4.0) * before * before * smoothstep(-0.3, 0.2, facing);
+  // Level ground gets little of it, and each wall, slope, and stone that looks there gets much. A rim on land
+  // would be all of the land far away, so it is for people and things.
+  float faced = max(facing + 0.2, 0.0) / 1.2;
+  return uArrives.rgb * (faced * sqrt(faced) + (isThing ? 3.0 : 1.0) * rim) * mix(0.3, 1.0, shade);
+}
+
 /** What a surface gets of the light that arrives. \`open\` is how much of the sky the point sees. */
 Light lightIn(Weather weather, vec3 p, vec3 n, float open, vec3 ground) {
   vec3 up = normalize(p - uCenter);
@@ -896,6 +911,11 @@ Light lightIn(Weather weather, vec3 p, vec3 n, float open, vec3 ground) {
     weather.sky -= unseen;
     light.star = light.beam * facing
       + uStarLight * unseen * skyOver(n, up, sine, weather.overcast) * shade * min(facing / max(sine, 0.01), 1.0);
+    if (uArrives.g > 0.0) {
+      // It takes the place of a part of the beam, so a wall turns blue more than it gets brighter.
+      vec3 glow = arriving(n, up, shade) * (1.0 - weather.overcast);
+      light.star = light.star * (1.0 - 0.6 * glow.g / (glow.g + light.star.g + 1e-9)) + glow;
+    }
   } else byNight(light, p, n, up, open);
 
   vec3 last = duskOver(n, up, 1.0 - weather.overcast);
@@ -916,6 +936,10 @@ Light lightIn(Weather weather, vec3 p, vec3 n, float open, vec3 ground) {
     vec3 flash = flashAt(p, way);
     light.sky += flash * (0.75 * max(dot(n, way), 0.0) + 0.3 * dome) * open;
   }
+  light.beam *= uArrives.a;
+  light.star *= uArrives.a;
+  light.sky *= uArrives.a;
+  light.night *= uArrives.a;
   light.colony = colonyAt(p, n, upward);
   return light;
 }

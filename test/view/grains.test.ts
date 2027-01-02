@@ -8,13 +8,14 @@ import {
   adaptedToLowStar,
   closedForGlow,
   dustyEvening,
+  glowArriving,
   glowInSky,
 } from '../../src/view/exposure.ts';
 import { bentAround, dustIn, grainMicrometers, hazePhase, lobe } from '../../src/view/grains.ts';
-import { createLook } from '../../src/view/look.ts';
+import { createLook, type Rgb } from '../../src/view/look.ts';
 import { hazeIn } from '../../src/view/weather.ts';
 
-const lookOf = (id: string, blueEvenings = true) => {
+const lookOf = (id: string, blueEvenings: boolean | 'arrives' = true) => {
   const planet = /^r\d/.test(id) ? generatePlanet(Number(id.slice(1))) : findPreset(id);
   return createLook(planet, derivePlanet(planet.parameters), { blueEvenings });
 };
@@ -120,6 +121,24 @@ describe('light that bends around fine dust', () => {
     expect(dustyEvening({ ...on, haze: hazeIn(on, 4) }, LOW)).toBe(0);
     for (const angle of [0.02, 0.1, 0.5])
       above(on, angle).forEach((c, i) => expect(c).toBeCloseTo(above(off, angle)[i]!, 6));
+  });
+
+  it('lets a glow arrive on the land only where it is blue, and only if asked', () => {
+    const sent = (id: string, blueEvenings: boolean | 'arrives', depth = 0, sine = LOW): Rgb => {
+      const look = lookOf(id, blueEvenings);
+      const haze = depth > 0 ? hazeIn(look, depth) : look.haze;
+      const tables = buildAirTables({ ...look, haze });
+      return glowArriving(look, [{ tables, haze }], sine, look.star!.color);
+    };
+    const [red, , blue] = sent('mars', 'arrives');
+    expect(blue).toBeGreaterThan(1.5 * red);
+    const nothing = [0, 0, 0];
+    expect(sent('mars', true)).toEqual(nothing);
+    expect(sent('mars', 'arrives', 4)).toEqual(nothing);
+    expect(sent('mars', 'arrives', 0, 0.6)).toEqual(nothing);
+    // No air, far more gas than dust, and mist instead of dust.
+    for (const id of ['r3', 'r213', 'trappist-1e'])
+      expect(sent(id, 'arrives'), id).toEqual(nothing);
   });
 
   it('is off without its switch', () => {

@@ -80,6 +80,11 @@ export function adaptedToLowStar(look: Look, tables: AirTables, sine: number): R
 
 /** Share of the tint of a dusty evening that an eye stops seeing (chosen by eye). */
 const DUST_FORGOTTEN = 0.35;
+/**
+ * What is left of green then. Blue that has gathered around the star is missing in all the rest of the sky, which
+ * would look olive. So the sky keeps its rose, and the heart its violet (chosen by eye).
+ */
+const GREEN_LEFT = 0.92;
 
 /** Depths of dust overhead between which it takes over an evening. Below the first, a sky is as good as clean. */
 const DUST_COUNTS = { from: 0.02, to: 0.08 };
@@ -128,7 +133,7 @@ export function adaptedToDust(
   const seen = sky.map((c, i) => c * white[i]! + 1e-6) as unknown as Rgb;
   const [warm, , cold] = adaptedBy(seen, DUST_FORGOTTEN * dusty);
   // An eye follows from warm to cold, and hardly from green to violet. Else the star would turn teal.
-  return [warm, Math.sqrt(warm * cold), cold];
+  return [warm, Math.sqrt(warm * cold) * GREEN_LEFT ** dusty, cold];
 }
 
 /** Share of the glow of fine dust that stands so wide around the star that no ridge or roof before it hides it. */
@@ -171,6 +176,39 @@ export function closedForGlow(
     bright += Math.max(...seen.map((c, i) => c * white[i]!)) / airs.length;
   }
   return 1 / Math.hypot(1, (bright * exposure) / GLOW_SHOWN);
+}
+
+/** Light that a face turned to the glow gets from it, against what it gets from star and sky together (chosen by eye). */
+const ARRIVES = 0.7;
+/** Blue against red in the glow, between which it counts as blue. */
+const IS_BLUE = { from: 1, to: 1.6 };
+
+/**
+ * Light of a blue glow on whatever faces it. An artistic choice: real faces get more of it than the picture can
+ * show, but all colors of it together, and so it would hardly look blue on them. Its color, and where it is at all,
+ * follow from the same dust, gas, and star as the glow itself. `light` is that of the star as the eye sees it.
+ */
+export function glowArriving(
+  look: Look,
+  airs: readonly { tables: AirTables; haze: Look['haze'] }[],
+  sine: number,
+  light: Rgb,
+): Rgb {
+  const dusty = look.glowArrives ? dustyEveningIn(look, airs, sine) : 0;
+  const share = dusty * smoothstep(-0.08, 0.03, sine);
+  if (share <= 0) return [0, 0, 0];
+  const glow: [number, number, number] = [0, 0, 0];
+  let faces = 0;
+  for (const { tables, haze } of airs) {
+    const { direct, sky } = lightAtSite(look, tables, look.floatHeight, sine);
+    const seen = skyAbove({ ...look, haze }, tables, sine, GLOW_BESIDE);
+    for (const c of [0, 1, 2] as const) glow[c] += seen[c] * light[c];
+    const face = light.map((c, i) => c * (0.7 * direct[i]! + sky[i]!)) as unknown as Rgb;
+    faces += luminance(face) / airs.length;
+  }
+  const blue = smoothstep(IS_BLUE.from, IS_BLUE.to, glow[2] / Math.max(glow[0], 1e-9));
+  const sent = (ARRIVES * share * blue * faces) / Math.max(luminance(glow), 1e-9);
+  return glow.map((c) => c * sent) as unknown as Rgb;
 }
 
 /** Light of the star as an eye in orbit sees it, which has got used to a part of its color. */

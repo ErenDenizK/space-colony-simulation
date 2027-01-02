@@ -79,6 +79,7 @@ import {
   adaptedToLowStar,
   closedForGlow,
   dustyEveningIn,
+  glowArriving,
   glowInSky,
   SPILLS,
   lightOnWalls,
@@ -434,6 +435,8 @@ const RAIN_CONTRAST = 0.2;
 const DISC_BLAZES = 6;
 const DUST_COLORS = 0.3;
 const LAND_SEEN = 1.1;
+/** How far it gives the land back what it takes by closing, where the glow is to arrive there (chosen by eye). */
+const LAND_KEPT = 0.45;
 /** Haze without grains. */
 const NOT_BENT: Bent = { forward: [0, 0, 0], share: 0 };
 /** Share of the light of a usual cloud that the far deeper one of a storm lets through (estimate). */
@@ -1045,6 +1048,7 @@ export class Stage {
       uSkyHalo: value(new Vector4()),
       uSkyFaces: value(new Vector4(0.5, 0.5, 0.5, 0)),
       uDusk: value(new Vector4(1, 1, 1, 0)),
+      uArrives: value(new Vector4(0, 0, 0, 1)),
       uLowColor: value(new Vector3()),
       uShells: value([new Vector3(), new Vector3()]),
       uVeil: value(new Vector4()),
@@ -3667,7 +3671,15 @@ export class Stage {
           lerp(c, gray, closes * CLOSED_WHITE) * lerp(1, low[i]! * dust[i]!, opens) * among[i]!,
       ) as unknown as Rgb;
       (this.shared.uStarLight!.value as Vector3).copy(vector(tint, star.irradiance * share));
-    } else (this.shared.uStarLight!.value as Vector3).set(0, 0, 0);
+      const sent = tint.map((c) => c * star.irradiance * share * opens) as unknown as Rgb;
+      (this.shared.uArrives!.value as Vector4).set(
+        ...glowArriving(look, airs, sine, sent),
+        look.glowArrives ? closed ** -LAND_KEPT : 1,
+      );
+    } else {
+      (this.shared.uStarLight!.value as Vector3).set(0, 0, 0);
+      (this.shared.uArrives!.value as Vector4).set(0, 0, 0, 1);
+    }
     // Stars are as bright by day as by night. Only the eye closes, so they sink below the light of the
     // sky at dawn, and by day none of them is left.
     (this.stars.material as RawShaderMaterial).uniforms.uStars!.value =
@@ -3838,7 +3850,8 @@ export class Stage {
     const dusk = 0.75 * last * clear;
     const lit = this.shared.uDusk!.value as Vector4;
     lit.set(band[0]!, band[1]!, band[2]!, dusk);
-    if (dusty <= 0) return;
+    // Where the glow lights the land by itself, it stays a part of the beam, and so the long shadows stay.
+    if (dusty <= 0 || look.glowArrives) return;
     // Above a low star, fine dust glows like a lamp, and whatever looks there takes on its color.
     const lamps = airs.map(({ tables }) => glowInSky(look, tables, sine));
     const given = band.map((value, i) =>
