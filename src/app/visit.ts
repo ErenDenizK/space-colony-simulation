@@ -51,7 +51,7 @@ import { Jobs, startSecondLives } from './jobs.ts';
 import { hostOn, known, knownLine } from './known.ts';
 import { noteVisit } from './leaving.ts';
 import { remember, remembered } from './memory.ts';
-import { MOMENT, type Place } from './place.ts';
+import { MOMENT, type Place, writeAddress } from './place.ts';
 import { lifeOf, type Life } from './lives.ts';
 import type { Arrival } from './arrival/arrival.ts';
 import {
@@ -1510,7 +1510,7 @@ export class Visit {
     for (const name of MOMENT) if (!this.options.has(name)) set(name, null);
     const { parameters } = this.planet;
     set('change', writeChanges(this.untouched, { parameters, colony: this.colony }));
-    window.history.replaceState(null, '', address);
+    writeAddress(address);
   }
 
   /**
@@ -1745,7 +1745,7 @@ export class Visit {
     for (const [name, value] of this.options)
       if (!OF_A_PLANET.includes(name)) address.searchParams.set(name, value);
     address.searchParams.set('shared', OWN);
-    window.history.replaceState(null, '', address);
+    writeAddress(address);
   }
 
   /** Goes from a living colony back to the worlds. It lives on without anybody who looks. */
