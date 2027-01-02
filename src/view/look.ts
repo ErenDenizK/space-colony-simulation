@@ -401,7 +401,7 @@ export function createLook(planet: Planet, facts: PlanetFacts): Look {
   // Level sight lines cross far more haze here than on a real planet for the same depth
   // overhead, because the picture's air is so shallow. A share of it is left out for that.
   const overhead = floating ? 0.45 : 0.62;
-  const hazeDepth = parameters.hazeOpticalDepth * overhead;
+  const hazeDepth = facts.hazeOpticalDepth * overhead;
   const haze = withSmog(
     {
       scaleHeight: hazeHeight,
@@ -413,7 +413,7 @@ export function createLook(planet: Planet, facts: PlanetFacts): Look {
     gasHeight,
   );
 
-  const coverage = floating ? 0 : clamp(1 - exp(-parameters.cloudOpticalDepth * 0.42), 0, 1);
+  const coverage = floating ? 0 : clamp(1 - exp(-facts.cloudOpticalDepth * 0.42), 0, 1);
   const cloudColor = blendWeighted([
     [[0.985, 0.988, 0.995], 1],
     [[0.98, 0.93, 0.78], acid * 4],
@@ -426,12 +426,12 @@ export function createLook(planet: Planet, facts: PlanetFacts): Look {
       ? 0
       : smoothstep(0.08, 0.45, coverage) * (1 - smoothstep(0.75, 0.95, coverage)),
     // From a depth of about 16 on, a cloud looks the same, and only its edges get harder.
-    opticalDepth: coverage > 0 ? Math.min(16, parameters.cloudOpticalDepth) / coverage : 0,
+    opticalDepth: coverage > 0 ? Math.min(16, facts.cloudOpticalDepth) / coverage : 0,
     base: cloudBase,
     top:
       cloudBase +
       gasHeight *
-        (0.35 + 0.35 * smoothstep(1, 12, parameters.cloudOpticalDepth)) *
+        (0.35 + 0.35 * smoothstep(1, 12, facts.cloudOpticalDepth)) *
         (1 + 0.7 * smoothstep(0.4, 0.8, coverage)),
     color: cloudColor,
   };

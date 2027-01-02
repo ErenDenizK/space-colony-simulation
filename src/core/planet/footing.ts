@@ -65,7 +65,7 @@ function streamOf(facts: PlanetFacts): { density: number; viscosity: number } | 
  * about 1 cm on the Moon, 2 cm in dry sand, and a hand's width in fresh snow.
  */
 export function deriveFooting(parameters: PlanetParameters, facts: PlanetFacts): Footing {
-  const { waterCoverage, groundIceShare, internalHeat, hazeOpticalDepth } = parameters;
+  const { waterCoverage, groundIceShare, internalHeat } = parameters;
   const { gravity, surfacePressureBar: bar } = facts;
   const kelvin = facts.site.temperatureKelvin;
   const stream = streamOf(facts);
@@ -141,7 +141,7 @@ export function deriveFooting(parameters: PlanetParameters, facts: PlanetFacts):
     }
   }
   // Dust in the air falls out about once in two months: a few hundredths of a millimeter each time.
-  const settled = stream ? (hazeOpticalDepth * 6e-6) / 60 : 0;
+  const settled = stream ? (facts.hazeOpticalDepth * 6e-6) / 60 : 0;
   // On the Moon, small impacts turn over the top millimeter in about a million years.
   const churned = 1e-3 / 3.65e8;
   const depth = Math.max(sinkMillimeters, 0.2) / 1_000;

@@ -5,6 +5,8 @@ import { hasGiant } from './neighbors.ts';
 import type { NumericParameterKey, PlanetParameters } from './parameters.ts';
 import type { PlanetFacts } from './physics.ts';
 
+const NO_AIR = 'There is too little air to carry it, so it changes nothing.';
+
 /** A sentence for a visitor when moving this value would change nothing, or null. */
 export function whyIdle(
   key: NumericParameterKey,
@@ -37,6 +39,10 @@ export function whyIdle(
       if (facts.water === 'ice' && parameters.waterCoverage > SHEET_FROM)
         return 'The settlement stands on an ice sheet, so it changes nothing.';
       return null;
+    case 'hazeOpticalDepth':
+      return parameters.hazeOpticalDepth > 0 && facts.hazeOpticalDepth === 0 ? NO_AIR : null;
+    case 'cloudOpticalDepth':
+      return parameters.cloudOpticalDepth > 0 && facts.cloudOpticalDepth === 0 ? NO_AIR : null;
     case 'supplyCargoTonnes':
       return facts.supply === null ? 'No ship will come, so it changes nothing.' : null;
     default:
