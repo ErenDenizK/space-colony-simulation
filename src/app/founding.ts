@@ -8,7 +8,7 @@
 
 import { spokenDays } from '../core/colony/colony.ts';
 import type { ColonyState } from '../core/colony/types.ts';
-import { clamp } from '../core/math.ts';
+import { clamp, smoothstep } from '../core/math.ts';
 import { describeBelow } from '../core/planet/below.ts';
 import { LIFE_BELOW } from '../core/planet/neighbors.ts';
 import type { PlanetParameters } from '../core/planet/parameters.ts';
@@ -107,6 +107,12 @@ export function foundingFacts(parameters: PlanetParameters, facts: PlanetFacts):
     weighs > 1.3,
     2 + 5 * (weighs - 1.2),
     `Everything weighs ${weighs.toFixed(1)} times as much as at home. People will tire sooner and get less done.`,
+  );
+  // The same limit as in `systems/population.ts`, where the silence of the nurseries is noticed.
+  add(
+    weighs < 0.35,
+    2 + 2.5 * (1 - smoothstep(0.08, 0.5, weighs)),
+    `Everything weighs only ${Math.round(weighs * 100)}% of what it does at home. Work is light, but few children will be born here.`,
   );
   const freezing = clamp(3 + (170 - kelvin) / 50, 3, 4.5);
   add(
