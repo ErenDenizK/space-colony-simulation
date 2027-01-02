@@ -997,6 +997,14 @@ void throughLow(vec3 ray, float t1, float foot, float cosine, inout vec3 light, 
     around = mix(around, vec3(dot(around, vec3(0.33, 0.45, 0.22))) * 0.8 * uShower.w, under);
   }
   around = mix(around, uRainVeil * 3.0 / 7.0, uCloses);
+  // In the front of a storm of dust it gets no more light than that dust, and lies behind it.
+  float buried = uFront.w > 0.0 ? uFrontTint.a : 0.0;
+  if (uFront.w > 0.0) {
+    float past = pastFront(airEye);
+    star *= past * (1.0 - buried);
+    around *= mix(0.5, 1.0, past) * mix(1.0, 0.25, buried);
+  }
+  float dusty = buried * uFrontSize.w * (1.0 - uFrontShape.z);
   float before = 0.0;
   float gone = 0.0;
   vec3 sum = vec3(0.0);
@@ -1030,7 +1038,7 @@ void throughLow(vec3 ray, float t1, float foot, float cosine, inout vec3 light, 
         * (1.0 + 5.0 * uFogBanks) / PI;
     }
     vec3 here = star * nearShadow(p) + around + lamps;
-    sum += here * exp(-gone) * (1.0 - exp(-loss));
+    sum += here * exp(-gone - dusty * t) * (1.0 - exp(-loss));
     gone += loss;
   }
   light = uLowColor * sum + light * exp(-gone);
