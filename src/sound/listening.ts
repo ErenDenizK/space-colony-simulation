@@ -11,7 +11,7 @@ import { RandomStream } from '../core/random.ts';
 import { dullBy, swallowed, delayOf, weakerBy, type AirSound } from './air.ts';
 import { Attention, noiseOf } from './attention.ts';
 import { Adapting, alone, audible, together } from './ear.ts';
-import type { Ear, Machine, Moment, Passer, Room, Spot } from './moment.ts';
+import type { Ear, Machine, Moment, Passer, Room, SoundWorld, Spot } from './moment.ts';
 import { Practice } from './practice.ts';
 import { LASTING, type Lasting } from './recipes.ts';
 import {
@@ -250,14 +250,10 @@ export class Listening {
     this.weather(moment, seconds, levels);
     this.machines(moment, passed, levels);
     this.people(moment, levels);
-    const { density } = moment.world.air;
-    const calm = moment.world.windMetersPerSecond;
-    // Nobody quite gets used to a storm, so it is played louder than a calm day of the same world.
-    const more = windLevel(density, windIn(calm, moment.storm)) - windLevel(density, calm);
     this.adapting.take(
       together(Object.values(levels).map(({ decibels, loud = decibels }) => loud)),
       passed || 0.1,
-      STORM_STAYS * (Number.isFinite(more) ? more : 0),
+      STORM_STAYS * stormAdds(moment.world, moment.storm),
     );
     const voices = {} as Record<Lasting, VoiceState>;
     for (const name of LASTING) voices[name] = this.played(levels[name]);
@@ -951,6 +947,27 @@ function nearestRoom(ear: Ear, rooms: readonly Room[]): { room: Room; meters: nu
     if (room.people > 0 && (!best || meters < best.meters)) best = { room, meters };
   }
   return best;
+}
+
+/** Most that a storm adds for an ear that does not get used to it, in decibels (invented). */
+const MOST_ADDED = 14;
+
+/**
+ * Decibels that a storm adds to the calm day of its world, in the wind or in the grains that it
+ * throws. Nobody quite gets used to a storm, so it is played louder by as much. Where the air is thin,
+ * most of what one hears of it are the grains.
+ */
+function stormAdds(
+  { air, windMetersPerSecond: calm, windReach, snow, gusty }: SoundWorld,
+  storm: number,
+): number {
+  const { density } = air;
+  if (density <= 0 || calm <= 0) return 0;
+  const wind = windIn(calm, storm);
+  const ofWind = windLevel(density, wind) - windLevel(density, calm);
+  const grainsIn = (speed: number): number =>
+    Math.max(0, grainLevel(((windReach / 2) * speed) / calm, 1, density, snow, gusty));
+  return Math.min(MOST_ADDED, Math.max(ofWind, grainsIn(wind) - grainsIn(calm)));
 }
 
 /** How far a building keeps the wind from the ear, from 0 to 1. */

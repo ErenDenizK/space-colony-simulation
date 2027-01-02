@@ -319,7 +319,7 @@ const LOOPS: Record<LoopName, () => Sample> = {
         const last = Math.min(out.length, at + Math.round(between(chance, 25, 90)));
         for (let i = at; i < last; i += 1) out[i]! += share * noise() * Math.exp((at - i) / 30);
         ping(out, at, between(chance, 1_300, 4_200), 0.0016, share * 0.7);
-      }).map((value) => Math.tanh(value * 1.6)),
+      }).map((value) => Math.tanh(value * 6)),
     ]),
   rain: () =>
     evened([

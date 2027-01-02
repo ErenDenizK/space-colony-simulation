@@ -54,7 +54,7 @@ export const RECIPES: Record<Lasting, Recipe> = {
   front: lasting('wind', 'lowpass', { lift: 1.3, follows: 0.8 }),
   rope: lasting('pink', 'bandpass', { q: 14, times: 2, lift: 10, follows: 0.3 }),
   kite: lasting('pink', 'bandpass', { q: 26, times: 2, lift: 14, follows: 0.5 }),
-  grains: lasting('grains', 'lowpass', { follows: 0.4 }),
+  grains: lasting('grains', 'lowpass', { follows: 0.7 }),
   rain: lasting('rain', 'lowpass', { follows: 0.6 }),
   roof: lasting('roof', 'lowpass', { follows: 0.4 }),
   surf: lasting('pink', 'lowpass', { q: 0.4, follows: 0.6 }),
@@ -79,7 +79,7 @@ export const BANDS = [125, 250, 500, 1_000, 2_000, 4_000, 8_000] as const;
 export const COLORS: Record<LoopName | HitName, readonly number[]> = {
   wind: [-12, -13, -15, -17, -19, -21, -21],
   pink: [-16, -15, -15, -15, -15, -15, -14],
-  grains: [-32, -28, -25, -19, -10, -8, -15],
+  grains: [-33, -30, -27, -19, -9, -9, -17],
   rain: [-34, -30, -26, -14, -12, -8, -12],
   roof: [-24, -11, -7, -14, -17, -29, -26],
   fans: [-9, -13, -13, -15, -17, -20, -25],
