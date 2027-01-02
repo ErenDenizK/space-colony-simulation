@@ -1,0 +1,18 @@
+{"name":"Maren","worldMs":6615,"runMs":188,"outcome":{"kind":"alive","day":18250,"event":763},"structures":48}
+maren-street-old {"ms":67,"eye":[-84385,12220,1679],"star":0.59,"gray":[0,0,0,33363.03,0,1],"error":0,"triangles":3984922,"calls":539,"textures":14,"pages":{"kept":842,"drawn":1264}}
+maren-down-old {"ms":61,"eye":[-84385,12220,1679],"star":0.59,"gray":[0,0,0,33363.03,0,1],"error":0,"triangles":4333537,"calls":599,"textures":15,"pages":{"kept":1024,"drawn":1881}}
+{"name":"Mars","worldMs":4571,"runMs":539,"outcome":{"kind":"alive","day":18250,"event":3200},"structures":394}
+mars-street-old {"ms":69,"eye":[-13124,25866,16920],"star":0.49,"gray":[0,0,0,18623.26,0,1],"error":0,"triangles":6963202,"calls":741,"textures":14,"pages":{"kept":745,"drawn":1018}}
+mars-down-old {"ms":61,"eye":[-13124,25866,16920],"star":0.49,"gray":[0,0,0,18623.26,0,1],"error":0,"triangles":7440119,"calls":811,"textures":14,"pages":{"kept":1024,"drawn":1773}}
+{"name":"Nemulin","worldMs":7384,"runMs":296,"outcome":{"kind":"alive","day":18250,"event":1575},"structures":122}
+r19-street-old {"ms":68,"eye":[34563,42324,6317],"star":0.19,"gray":[0,0.57,0,7074.59,0.16,1],"error":0,"triangles":5141629,"calls":620,"textures":15,"pages":{"kept":706,"drawn":1018}}
+r19-down-old {"ms":69,"eye":[34563,42324,6317],"star":0.19,"gray":[0,0.57,0,7074.59,0.16,1],"error":0,"triangles":5365209,"calls":636,"textures":15,"pages":{"kept":1024,"drawn":1750}}
+{"name":"Maren","worldMs":6380,"runMs":187,"outcome":{"kind":"alive","day":18250,"event":763},"structures":48}
+maren-street-new {"ms":66,"eye":[-84385,12220,1679],"star":0.59,"gray":[0,0,0,33363.03,0,1],"error":0,"triangles":4037758,"calls":547,"textures":14,"pages":{"kept":842,"drawn":1264}}
+maren-down-new {"ms":57,"eye":[-84385,12220,1679],"star":0.59,"gray":[0,0,0,33363.03,0,1],"error":0,"triangles":4379667,"calls":612,"textures":15,"pages":{"kept":1024,"drawn":1881}}
+{"name":"Mars","worldMs":4521,"runMs":533,"outcome":{"kind":"alive","day":18250,"event":3200},"structures":394}
+mars-street-new {"ms":65,"eye":[-13124,25866,16920],"star":0.49,"gray":[0,0,0,18623.26,0,1],"error":0,"triangles":6986886,"calls":741,"textures":14,"pages":{"kept":745,"drawn":1018}}
+mars-down-new {"ms":70,"eye":[-13124,25866,16920],"star":0.49,"gray":[0,0,0,18623.26,0,1],"error":0,"triangles":7470711,"calls":813,"textures":14,"pages":{"kept":1024,"drawn":1773}}
+{"name":"Nemulin","worldMs":7465,"runMs":294,"outcome":{"kind":"alive","day":18250,"event":1575},"structures":122}
+r19-street-new {"ms":67,"eye":[34563,42324,6317],"star":0.19,"gray":[0,0.57,0,7074.59,0.16,1],"error":0,"triangles":5143387,"calls":631,"textures":15,"pages":{"kept":706,"drawn":1018}}
+r19-down-new {"ms":70,"eye":[34563,42324,6317],"star":0.19,"gray":[0,0.57,0,7074.59,0.16,1],"error":0,"triangles":5367153,"calls":648,"textures":15,"pages":{"kept":1024,"drawn":1750}}
