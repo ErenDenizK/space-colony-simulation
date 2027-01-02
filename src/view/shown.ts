@@ -25,6 +25,7 @@ import {
   withGuests,
 } from './household.ts';
 import { BELLY, DECK, DECK_TOP, blockedBy, inFrame, levelAt } from './aloft.ts';
+import type { Passage } from './doors.ts';
 import { bendAround, type Bend } from './descent.ts';
 import { standAmong } from './graves.ts';
 import { castUnderCover, risenAt, SINKING_DAYS } from './afloat.ts';
@@ -59,7 +60,14 @@ import { Reading, slopeBelow, type Grounds, type Place } from './reading.ts';
 import { atOnce } from './work.ts';
 import { AtHome, keepersOf, type Resident } from './at-home.ts';
 import { rotorOf, Spinning, turned, type Rotor } from './rotors.ts';
-import { footprint, isSite, rackStep, type Placement, type SettlementPlan } from './settlement.ts';
+import {
+  footprint,
+  isSite,
+  RACKS,
+  rackStep,
+  type Placement,
+  type SettlementPlan,
+} from './settlement.ts';
 import { CLOSED, shutBy, siteAt, type Cover, type Turn } from './sites.ts';
 import { starDirection } from './sky.ts';
 import {
@@ -81,6 +89,7 @@ import { shadesOn, type Shades } from './shades.ts';
 import { bondsOn, GROWN } from './stance.ts';
 import { Traffic, type Gone, type Outsider } from './traffic.ts';
 import { bedOf, bundlesOf, MovingOut } from './moving-out.ts';
+import { Unloading } from './unloading.ts';
 import { ABOARD, type Errand, type Outings } from './errands.ts';
 import { isAtSite, Works, type SiteNow } from './works.ts';
 import { Walkers, type Rehearsal } from './walkers.ts';
@@ -328,6 +337,7 @@ export class ShownColony {
   /** Those who build a house act by act, and those who move from the ship into one. */
   private readonly works: Works;
   private readonly movingOut = new MovingOut();
+  private readonly unloading: Unloading;
   /** Whether nobody has seen how the picture got to this moment. */
   private isJump = true;
   /** Up to which of its changes the town shows what people have built. */
@@ -399,6 +409,7 @@ export class ShownColony {
     );
     this.works = new Works(this.floor);
     this.traffic.foreman = this.works;
+    this.unloading = new Unloading(this.floor);
   }
 
   /** Reads a colony step by step that nobody has seen yet. What comes out puts it into a town. */
@@ -458,6 +469,7 @@ export class ShownColony {
       this.covers = [];
       this.shut = { key: '', rows: new Set() };
       this.blocked.clear();
+      layout.places.keepUnloading(before.layout.places);
       this.traffic.resettle(plan, layout.places);
       // The last plan knows only the old rows, so the next one must not wait.
       if (this.planned) Object.assign(this.planned, { key: '', seconds: -Infinity });
@@ -1081,6 +1093,7 @@ export class ShownColony {
     );
     this.covers = covers;
     this.directWorks(covers, watch.seen && !watch.calm);
+    const stocks = this.stocksNow(stores, watch.walked, watch.seen && !watch.calm);
     const lanterns: Fixture[] = [];
     for (const cover of covers) {
       const { over, at } = cover;
@@ -1112,9 +1125,9 @@ export class ShownColony {
     const placements = [
       ...plan.placements.map((p, row) => {
         if (p.kind === 'landing-ship' && flying) return { ...p, y: p.y + flying };
-        if (p.kind === 'stores-rack') return { ...p, variant: rackStep(p.variant, stores) };
+        if (p.kind === 'stores-rack') return { ...p, variant: stocks.racks[p.variant]! };
         if (p.kind === 'panels') return { ...p, variant: withPieces(p.variant, panels.get(row)!) };
-        if (p.kind === 'home-ship-load' && ship) return { ...p, variant: loadOn(ship, day) };
+        if (p.kind === 'home-ship-load' && ship) return { ...p, variant: stocks.load };
         if (p.kind === 'stone') {
           const lean = this.reading.leaning.at((stones += 1) - 1, this.day);
           return lean === 0 ? p : { ...p, roll: (p.roll ?? 0) + lean };
@@ -1334,6 +1347,35 @@ export class ShownColony {
       const was = before.get(person);
       if (was?.homeward && !this.gone.has(person)) this.atHome.comes(person, was.errand.kind);
     }
+  }
+
+  /** The way into the hold, to where nobody sees from outside who is there. */
+  get hold(): Passage | null {
+    return this.reading.layout.places.of({ place: 'hold' }, 0)?.passage ?? null;
+  }
+
+  /** What the hold and the shelves show. They change beside whoever unloads, or by themselves. */
+  private stocksNow(
+    stores: number,
+    seconds: number,
+    isSeen: boolean,
+  ): { load: number; racks: readonly number[] } {
+    const { ship } = this.state;
+    const { places } = this.reading.layout;
+    const racks = Array.from({ length: RACKS }, (_, rack) => rackStep(rack, stores));
+    if (!ship) return { load: 0, racks };
+    const atOnce = this.isJump || !isSeen || this.planned === null;
+    const wanted = loadOn(ship, this.day);
+    const next = this.unloading.nextLoad(wanted);
+    // What hides people in the hold goes while none of them is on the ramp.
+    const isHeld = places.hidesElsewhere(next) && this.traffic.isSeenInHold(this.walkedTo);
+    const load = this.unloading.loadAt(isHeld && !atOnce ? null : wanted, seconds, atOnce);
+    const isOther = places.hidesElsewhere(load);
+    places.showLoad(load);
+    if (isOther) this.traffic.moveHold();
+    const isLoaded = unloadedBy(ship, this.day) < 1;
+    this.unloading.lay(isLoaded ? places.unloading : null, atOnce);
+    return { load, racks: this.unloading.shelvesAt(racks, seconds, atOnce) };
   }
 
   /** Tells those who build act by act what the state says now. */
@@ -1777,7 +1819,9 @@ export class ShownColony {
     // While figures change hands, two of them may stand for one person. The one at work counts.
     for (const one of this.outside)
       if (!under.has(one.person) || isAtSite(one)) under.set(one.person, one.errand);
-    const kept = [...works.busy.keys()].flatMap((person) => under.get(person) ?? []);
+    const kept = [...works.busy.keys(), ...this.unloading.busy].flatMap(
+      (person) => under.get(person) ?? [],
+    );
     const isReady = (house: number): boolean => {
       const row = plan.placements.findIndex((p) => p.kind === 'house' && p.structure === house);
       return row >= 0 && this.growthOf(row) >= 1 && !this.shutNow().has(row);
@@ -2169,6 +2213,10 @@ export class ShownColony {
       const works = this.works.at(walked, this.outside);
       carried.push(...works.moving);
       for (const [person, handling] of works.hands) hands.set(person, handling);
+      const crates = this.unloading.at(walked, this.outside);
+      carried.push(...crates.carried);
+      for (const [person, handling] of crates.hands)
+        if (!hands.has(person)) hands.set(person, handling);
     }
     this.movingOut.note(
       new Set(
