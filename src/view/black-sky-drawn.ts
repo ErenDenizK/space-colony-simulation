@@ -14,7 +14,6 @@ import {
   Vector3,
   ZeroFactor,
   type IUniform,
-  type Object3D,
 } from 'three';
 import { clamp } from '../core/math.ts';
 import { blackBodyColor } from '../core/planet/physics.ts';
@@ -118,7 +117,7 @@ export class BlackSkyDrawn {
     for (const one of this.meshes) one.frustumCulled = false;
   }
 
-  get meshes(): Object3D[] {
+  get meshes(): (Mesh | Points)[] {
     return [this.sky, this.stars];
   }
 

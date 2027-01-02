@@ -874,7 +874,8 @@ float lampSide(vec2 at, float pool, vec3 n, float upward) {
 }
 /**
  * How much farther a lamp is seen to carry than the picture of the pools has it. An eye sees light by powers,
- * and a screen does not. An eye for the night also lets a lamp dazzle. So all of its light is more, and far out the last of it still touches ridges.
+ * and a screen does not. An eye for the night also lets a lamp dazzle. So all of its light is more, and far
+ * out the last of it still touches ridges.
  */
 float lampCarries(float pool) { return 2.4 * clamp(pow(0.06 / max(pool, 1e-6), 0.45), 1.0, 9.0); }
 /** Light from the windows and lamps of the colony. */
