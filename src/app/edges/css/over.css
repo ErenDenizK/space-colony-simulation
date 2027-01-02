@@ -60,9 +60,20 @@
   transition: opacity 0.18s;
 }
 
+/* Larger keys reach further down. */
+.fingers .border span {
+  top: calc(var(--edge-top, 14px) + var(--bar) + 6px);
+}
+
 /* In a narrow window, the news stands where they would be. */
 @media (width < 760px) {
   .border span {
+    top: 116px;
+  }
+}
+
+@media (width < 760px) and (height >= 460px) {
+  .fingers .border span {
     top: 116px;
   }
 }
@@ -168,6 +179,11 @@
   min-height: 40px;
 }
 
+/* What is written needs its size, and what is only offered has to fit beside the keys. */
+.fingers .find-page input::placeholder {
+  font-size: 13px;
+}
+
 .fingers .moment.known {
   min-height: 38px;
 }
@@ -189,7 +205,7 @@
 }
 
 /* On a phone held upright, a pane begins below the news and ends over the tools. */
-@media (width < 760px) {
+@media (width < 760px) and (height >= 460px) {
   .fingers {
     --between: calc(
       100dvh - var(--edge-top, 14px) - var(--edge-bottom, 14px) - 4 * var(--bar) - 43px

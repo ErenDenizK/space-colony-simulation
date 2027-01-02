@@ -46,12 +46,14 @@ export const inset = {
   bottom: (): number => edge.bottom + BAR + GAP,
 };
 
-/** Whether the pieces of one edge do not fit beside each other, as on a phone held upright. */
-export const isNarrow = (): boolean => innerWidth < 760;
-/** Whether the tools stand over the line of the years, because there is no room beside it. */
-export const isStacked = (): boolean => innerWidth < (HAS_FINGERS ? 1100 : 760);
 /** Whether a phone lies on its side. It has no height for a column of keys, but width for a row. */
 export const isLying = (): boolean => HAS_FINGERS && innerHeight < 460;
+/** Whether there is little width, whatever the height is. */
+export const isSlim = (): boolean => innerWidth < 760;
+/** Whether the pieces of one edge do not fit beside each other, as on a phone held upright. */
+export const isNarrow = (): boolean => isSlim() && !isLying();
+/** Whether the tools stand over the line of the years, because there is no room beside it. */
+export const isStacked = (): boolean => innerWidth < (HAS_FINGERS ? 1100 : 760);
 /** Whether what stands at the lower edge needs two whole rows, as on a phone held upright. */
 export const isTwoRows = (): boolean => HAS_FINGERS && isNarrow();
 /** What the pieces at the lower edge take away, in one row or in two. */

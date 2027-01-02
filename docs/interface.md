@@ -98,6 +98,15 @@ Each piece has one line here that says why it is there, what would be lost witho
 
 The three tools carry their words until somebody has used them on this device. Three judges looked at the signs alone, and none of them guessed what the hand and the fork do.
 
+### Under fingers
+
+`room.ts` knows the sizes, and the styles that only count here stand at the end of `css/over.css`.
+
+- A key is 44 pixels high. Where its glass is lower, the gap around it answers as well. Only the three speeds are narrower (36), and the lines of a list are 32 to 40 high.
+- **A phone held upright** has two rows below: the worlds over the keys of the landing, and later the tools over the years. The distances stand over both, and the words of the tools make room for what is in the hand. The note under the state of the world folds into its sign while something is open below it.
+- **A phone on its side** has no height. The distances lie in the lowest row, trays scroll, and only the last thing that a key has called is open.
+- A finger that rests on a world hears its name, and may slide on to the next. A short touch chooses, and the name then stands in the upper left corner.
+
 ## The card beside a thing
 
 - **One piece of glass, one name.** What the mouse rests on says its name beside itself. A click lets that same name grow into the card, and closing folds the card back into it. While the thing is out of the picture, the name is left at the edge with an arrow.

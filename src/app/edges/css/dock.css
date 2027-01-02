@@ -65,7 +65,7 @@
  * On a phone held upright, the worlds have the whole width, and the keys stand below them. So each
  * world is as wide as a finger, and every key keeps its words.
  */
-@media (width < 760px) {
+@media (width < 760px) and (height >= 460px) {
   .fingers .landing {
     flex-wrap: wrap;
     width: calc(100vw - var(--edge-left, 14px) - var(--edge-right, 14px));
@@ -98,6 +98,17 @@
 
   .fingers .landing .key.main {
     margin: 0 4px 4px auto;
+  }
+}
+
+/* On a small phone on its side, one row has to do for all of them, without the words of one key. */
+@media (width < 760px) and (height < 460px) {
+  .fingers .landing .key.own {
+    padding: 0;
+  }
+
+  .fingers .landing .key.own > span {
+    display: none;
   }
 }
 
@@ -268,7 +279,7 @@ p.running {
 }
 
 /* On a phone held upright, what is in the hand needs the room of the words that led to it. */
-@media (width < 760px) {
+@media (width < 760px) and (height >= 460px) {
   .fingers .tools:has(> .drawer-words:not([inert])) > .bar .key > span {
     display: none;
   }

@@ -78,6 +78,7 @@ import {
   edge,
   inset,
   isNarrow,
+  isSlim,
   isStacked,
   measureEdges,
 } from './room.ts';
@@ -249,7 +250,7 @@ export class Edges extends PlayFace {
     const glance = new Set(
       atAGlance(
         shown.map(({ now }) => now),
-        isNarrow() ? NARROW_GLANCE : GLANCE,
+        isSlim() ? NARROW_GLANCE : GLANCE,
       ),
     );
     state.showReadings(
