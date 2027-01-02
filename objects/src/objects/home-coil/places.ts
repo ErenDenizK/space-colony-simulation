@@ -158,6 +158,8 @@ export function packedSack(
   [from, to]: readonly [number, number],
   z: number,
   deep: number,
+  /** The part of the gap that it fills, from the frame to the arch. */
+  [under, over]: readonly [number, number] = [0, 1],
 ): BufferGeometry {
   const frame = opening.frame!;
   const wide = to - from;
@@ -165,7 +167,11 @@ export function packedSack(
   const position = sack.getAttribute('position');
   for (let i = 0; i < position.count; i += 1) {
     const x = (from + to) / 2 + position.getX(i);
-    const [low, high] = [frameTop(frame, x) - 0.035, archAt(plan, opening, x) + 0.03];
+    const [bottom, top] = [frameTop(frame, x) - 0.035, archAt(plan, opening, x) + 0.03];
+    const [low, high] = [under, over].map((share) => bottom + (top - bottom) * share) as [
+      number,
+      number,
+    ];
     const v = Math.min(1, Math.max(0, position.getY(i) + 0.5));
     // Full in the middle, drawn in where it is sewn shut.
     const full = 1 - 0.35 * Math.abs((position.getX(i) / wide) * 2) ** 4;

@@ -357,10 +357,16 @@ export function uprightPlant(parts: PartBin, at: Vector3, seed: number, tall = 1
 }
 
 /** One soft boot, its toe to the right. */
-export function addBoot(parts: PartBin, at: Vector3, size: number, color: Color): void {
+export function addBoot(
+  parts: PartBin,
+  at: Vector3,
+  size: number,
+  color: Color,
+  group = 'hall',
+): void {
   const { x, y, z } = at;
   parts.add(
-    'hall',
+    group,
     softBox(
       [0.27 * size, 0.1 * size, 0.1 * size],
       [x + 0.05 * size, y + 0.05 * size, z],
@@ -371,7 +377,7 @@ export function addBoot(parts: PartBin, at: Vector3, size: number, color: Color)
     color,
   );
   parts.add(
-    'hall',
+    group,
     softBox(
       [0.13 * size, 0.3 * size, 0.11 * size],
       [x - 0.02 * size, y + 0.16 * size, z],

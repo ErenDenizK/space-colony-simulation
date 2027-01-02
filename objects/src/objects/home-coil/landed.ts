@@ -30,8 +30,10 @@ import {
   turned,
   webbing,
 } from '../../kit/shapes';
+import { sheet } from '../../kit/yard';
 import { addAirPlant } from './air-plant';
 import { addBedding, addNook, backing, carry, packedSack } from './places';
+import { mix } from './plan-curve';
 import { facePoint, liftedHeight } from './printed-wall';
 import {
   BOTTLE_BAY,
@@ -104,6 +106,8 @@ function addShipDoor(parts: PartBin, options: DoorOptions): void {
 const PALE = blend(PALETTE.canvas, PALETTE.steel, 0.3);
 const STRAP = blend(PALETTE.webbing, PALETTE.accent, 0.35);
 const SACK = blend(PALETTE.ballast, PALETTE.canvas, 0.45);
+/** Dust covers a dark cloth until it looks like soil. */
+const BLANKET = blend(PALETTE.shell, PALETTE.leafDark, 0.25);
 const LEAF_GREEN = blend(PALETTE.leafDark, PALETTE.ink, 0.45);
 const LEAF = { width: 1.02, height: 1.91 };
 /** The floor in it, over the lowest point of the arch around it. */
@@ -201,16 +205,20 @@ function addPorchCrate(parts: PartBin, plan: ShellPlan): Entrance {
   if (!plan.form.isIce)
     for (const [i, span] of (
       [
-        [-0.72, -0.2],
-        [-0.22, 0.27],
-        [0.25, 0.74],
+        [-0.74, -0.22, 0, 0.56],
+        [-0.24, 0.27, 0, 0.53],
+        [0.25, 0.76, 0, 0.56],
+        [-0.5, 0.03, 0.5, 1],
+        [0.01, 0.5, 0.5, 1],
       ] as const
-    ).entries())
+    ).entries()) {
+      const [from, to, under, over] = span;
       parts.add(
         'hard',
-        packedSack(plan, plan.doorOpening, space, span, 0.18, 0.46),
-        shade(SACK, 1 - 0.06 * ((i * 2) % 3)),
+        packedSack(plan, plan.doorOpening, space, [from, to], 0.18, 0.46, [under, over]),
+        shade(SACK, 1 - 0.07 * ((i * 2) % 3)),
       );
+    }
   // The lock behind the round light.
   const back = front - doorAt - 0.17;
   const hall = (x: number, y: number, z: number): Vector3 => space(x, y + leafY, back + z);
@@ -249,7 +257,8 @@ function addPorchCrate(parts: PartBin, plan: ShellPlan): Entrance {
       addBoot(parts, hall(0.36, -1, -0.45 - 0.3 * i + side * 0.07), 1.05, color);
   return {
     lamp: space(0, door.height / 2 - 0.32, front - 0.34),
-    target: space(0, -door.height / 2, front - 0.1),
+    // It shines out over the step, where feet look for it.
+    target: space(0, -door.height / 2, front + 0.45),
     hall: hall(-0.3, 0.72, -0.35),
     way: {
       at: space(0, CRATE_FLOOR - middle + door.floor, front - doorAt),
@@ -435,6 +444,141 @@ function climb(plan: ShellPlan, s: number, from: number, to: number, away: numbe
   return path;
 }
 
+/**
+ * Coils make poor steps: their ends are round, and boots wore them out. So each got a plate of the
+ * hull, and the side where one could fall down got a rail.
+ */
+function addStair(parts: PartBin, plan: ShellPlan): void {
+  const { wall, line } = plan.arm!;
+  const long = line.lengthMeters;
+  /** Where the line comes down to a height, and so where the course there ends. */
+  const endAt = (y: number): number => {
+    let [near, far] = [0.3, long];
+    for (let i = 0; i < 24; i += 1) {
+      const s = (near + far) / 2;
+      if (wall.crest(s) > y) near = s;
+      else far = s;
+    }
+    return near;
+  };
+  const middleOf = (s: number, y: number, aside = 0): Vector3 =>
+    new Vector3(...facePoint(wall, s, y, wall.thickness(s, y) / 2 - aside));
+  const ends = wall.levels
+    .slice(0, -1)
+    .map((low, k) => ({ low, top: wall.levels[k + 1]! }))
+    .filter(({ low, top }) => low > -0.01 && (low + top) / 2 < wall.crest(0.3))
+    .map(({ low, top }) => ({ top, s: endAt((low + top) / 2) }));
+  // The rail stands on the side away from the door.
+  const probe = line.at(long / 2);
+  const door = plan.doorSpace(0, 0, 0);
+  const away = (probe.x - door.x) * probe.nx + (probe.z - door.z) * probe.nz > 0 ? 1 : -1;
+  const rail: Vector3[] = [];
+  ends.forEach(({ top, s }, k) => {
+    const upper = ends[k + 1]?.s ?? s - 0.6;
+    const [from, to] = [upper - 0.05, s + 0.035];
+    const at = (from + to) / 2;
+    const { nx, nz } = line.at(at);
+    const wide = wall.thickness(at, top) + 0.07;
+    const turn = Math.atan2(nx, nz);
+    // The ground falls away from the lowest, so it is a whole block.
+    const thick = k === 0 ? top + 0.75 : 0.1;
+    parts.add(
+      'hard',
+      place(
+        // Each reaches down over the round end of its coil.
+        softBox([to - from, thick, wide], [0, 0, 0], 0.016, [0, 0, 0], 1),
+        middleOf(at, top).setY(top + 0.038 - thick / 2),
+        [0, turn, 0],
+      ),
+      wornEdges(k === 6 ? PALETTE.canvas : PALETTE.shell),
+    );
+    if (k % 4 !== 0 && k !== ends.length - 1) return;
+    const side = away * (wide / 2 - 0.045);
+    const foot = middleOf(at, top, side).setY(top);
+    const hand = foot.clone().setY(top + 0.88);
+    parts.add('hard', rod(foot, hand, 0.021, 5), PALETTE.shellDark);
+    rail.push(hand);
+  });
+  const [first, second] = rail;
+  // Both ends bend down, so that no sleeve catches on them.
+  const beyond = first!
+    .clone()
+    .addScaledVector(first!.clone().sub(second!).setY(0).normalize(), 0.16);
+  rail.unshift(beyond.clone().setY(first!.y - 0.34), beyond.clone().setY(first!.y - 0.1));
+  parts.add(
+    'hard',
+    rope(new CatmullRomCurve3(rail, false, 'centripetal').getPoints(15), 0.027, 6),
+    PALETTE.accent,
+  );
+}
+
+/** Who lives here sits outside: a blanket over the bench, and boots too dusty for the house. */
+function addSeat(parts: PartBin, plan: ShellPlan): void {
+  const { bench } = plan;
+  if (!bench) return;
+  const long = bench.line.lengthMeters;
+  const top = bench.levels.at(-1)!;
+  const at = (s: number, y: number, away: number): Vector3 =>
+    new Vector3(...facePoint(bench, s, Math.min(y, top - 0.02)))
+      .setY(y)
+      .add(new Vector3(bench.line.at(s).nx, 0, bench.line.at(s).nz).multiplyScalar(away));
+  const wide = 0.9;
+  const straps = (plan.form.weight === 0 ? tieDownsOf(plan) : []).map((s) => {
+    const strap = plan.main.ring.at(s);
+    return (along: number): number => {
+      const { x, z } = bench.line.at(along);
+      return Math.hypot(x - strap.x, z - strap.z);
+    };
+  });
+  /** The first of these places that no strap crosses. */
+  const free = (places: readonly number[], half: number): number =>
+    places.find((s) => straps.every((awayFrom) => awayFrom(s) > half)) ?? places[0]!;
+  const from =
+    free(
+      [0.5, 0.35, 0.62, 0.25, 0.75].map((u) => u * long),
+      0.75,
+    ) -
+    wide / 2;
+  // From the back of the seat over its edge, and down in front.
+  const way = [
+    [0.06, -0.36],
+    [0.07, -0.2],
+    [0.065, -0.05],
+    [0.02, 0.065],
+    [-0.24, 0.09],
+    [-0.36, 0.095],
+  ] as const;
+  const strip = (u0: number, u1: number, columns: number, lift: number): Vector3[][] =>
+    way.map(([up, away], r) =>
+      Array.from({ length: columns + 1 }, (_, c) => {
+        const u = mix(u0, u1, c / columns);
+        const hangs = Math.max(0, r - 3) / 2;
+        const fold = 0.022 * Math.sin(u * 16 + 0.6) * hangs;
+        const hem = 0.03 * Math.sin(u * 5) * hangs;
+        return at(from + u * wide, top + up + hem + (r < 3 ? lift : 0), away + fold + lift);
+      }),
+    );
+  const middle = bench.line.at(from + wide / 2);
+  const outward = new Vector3(middle.nx, 1, middle.nz);
+  parts.add('hard', sheet(strip(0, 1, 8, 0), outward), BLANKET);
+  for (const u of [0.1, 0.8])
+    parts.add('hard', sheet(strip(u, u + 0.1, 1, 0.01), outward), PALETTE.linen);
+  const pair = free(
+    [0.75, 1.15, 1.5].map((end) => long - end),
+    0.35,
+  );
+  const seat = at(pair, top, -0.2);
+  const { nx, nz } = bench.line.at(pair);
+  for (const side of [-1, 1])
+    addBoot(
+      parts,
+      seat.clone().add(new Vector3(nz * side * 0.1, 0.005, -nx * side * 0.1)),
+      1,
+      PALETTE.rubber,
+      'hard',
+    );
+}
+
 /** The ladder of the ship leads on from the stair to the light, because someone has to sweep it. */
 function addLadder(parts: PartBin, plan: ShellPlan): void {
   const { ring, body } = plan.main;
@@ -444,21 +588,21 @@ function addLadder(parts: PartBin, plan: ShellPlan): void {
   const path = climb(plan, s, from, body.top - 0.16, 0.11);
   const side = new Vector3(nz, 0, -nx);
   const rail = (k: number): Vector3[] => path.map((p) => p.clone().addScaledVector(side, k * 0.21));
-  for (const k of [-1, 1]) parts.add('hard', rope(rail(k), 0.024, 7), wornEdges(PALETTE.shell));
+  for (const k of [-1, 1]) parts.add('hard', rope(rail(k), 0.024, 5), wornEdges(PALETTE.shell));
   path.forEach((p, i) => {
     if (i === 0) return;
     parts.add(
       'fittings',
-      rod(p.clone().addScaledVector(side, -0.21), p.clone().addScaledVector(side, 0.21), 0.017, 7),
+      rod(p.clone().addScaledVector(side, -0.21), p.clone().addScaledVector(side, 0.21), 0.017, 5),
       PALETTE.steel,
     );
-    // Every fourth rung is pinned into the coils.
-    if (i % 4 === 2)
+    // Every sixth rung is pinned into the coils.
+    if (i % 6 === 2)
       for (const k of [-0.21, 0.21]) {
         const foot = p.clone().addScaledVector(side, k);
         parts.add(
           'fittings',
-          rod(foot, foot.clone().add(new Vector3(-nx * 0.1, -0.12, -nz * 0.1)), 0.016, 6),
+          rod(foot, foot.clone().add(new Vector3(-nx * 0.1, -0.12, -nz * 0.1)), 0.016, 4),
           PALETTE.steel,
         );
       }
@@ -515,8 +659,8 @@ function addRidge(parts: PartBin, plan: ShellPlan): Well {
         webbing(
           path,
           path.map(() => new Vector3(0, 1, 0)),
-          0.07,
-          0.012,
+          0.11,
+          0.04,
         ),
         STRAP,
       );
@@ -649,12 +793,9 @@ function addMachine(parts: PartBin, plan: ShellPlan): void {
   parts.add('hard', rope(new CatmullRomCurve3(hose).getPoints(36), 0.052, 9), PALETTE.rubber);
 }
 
-/**
- * Where things are light, nothing presses the rooms together: the air inside lifts the roof. The
- * first builders knew no better answer than straps from the hold, screwed into the ground.
- */
-function addTieDowns(parts: PartBin, plan: ShellPlan): void {
-  const { ring, wall, body } = plan.main;
+/** Where the straps run down, along the ring. */
+function tieDownsOf(plan: ShellPlan): number[] {
+  const { ring, body } = plan.main;
   // Between the openings, so that none of them runs over a pane.
   const [front, back] = (
     [
@@ -672,10 +813,19 @@ function addTieDowns(parts: PartBin, plan: ShellPlan): void {
       ],
     ] as const
   )[plan.form.plan];
-  const places = [
+  return [
     ...front.map((x) => ring.nearest(x, body.halfDepth)),
     ...back.map((x) => ring.nearest(x, -body.halfDepth)),
   ];
+}
+
+/**
+ * Where things are light, nothing presses the rooms together: the air inside lifts the roof. The
+ * first builders knew no better answer than straps from the hold, screwed into the ground.
+ */
+function addTieDowns(parts: PartBin, plan: ShellPlan): void {
+  const { ring, wall, body } = plan.main;
+  const places = tieDownsOf(plan);
   const bench = plan.bench && [
     plan.windowOpening.center - plan.windowOpening.halfWidth,
     plan.doorOpening.center - plan.doorOpening.halfWidth,
@@ -713,7 +863,7 @@ function addTieDowns(parts: PartBin, plan: ShellPlan): void {
       const normal = b.clone().sub(a).cross(across).normalize();
       return normal.dot(out) + normal.y < 0 ? normal.negate() : normal;
     });
-    parts.add('hard', webbing(path, normals, 0.085, 0.012), STRAP);
+    parts.add('hard', webbing(path, normals, 0.13, 0.045), STRAP);
     // A ratchet at the height of the hands, and a screw in the ground.
     const at = toSpace({ position: hold, facing: out });
     parts.add(
@@ -876,7 +1026,11 @@ export function addLandedParts(parts: PartBin, plan: ShellPlan): Entrance & { we
     wells.push(addRoofLight(parts, crownOf(main).at, 0.72));
     addFlue(parts, plan, main.body.x + (form.plan === 0 ? -2.3 : 1.9), -0.9);
   }
-  if (form.arm === 'stair') addLadder(parts, plan);
+  if (form.arm === 'stair') {
+    addStair(parts, plan);
+    addLadder(parts, plan);
+  }
+  addSeat(parts, plan);
   if (plan.annex) addMachine(parts, plan);
   return { ...entrance, wells };
 }

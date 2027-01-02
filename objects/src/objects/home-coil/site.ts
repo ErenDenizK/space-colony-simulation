@@ -1,6 +1,6 @@
 import { machineAt } from './air-plant';
 import { MeshWriter, type Point3 } from './mesh-writer';
-import { bezierTrace, type Corner, createPlanCurve, mix, smooth } from './plan-curve';
+import { type Corner, mix, smooth } from './plan-curve';
 import { facePoint } from './printed-wall';
 import { DEEP_METERS, type ShellPlan, type Volume } from './shell';
 
@@ -157,35 +157,67 @@ export function writePaving(writer: MeshWriter, plan: ShellPlan): void {
       arc % 3 === 1 ? 0.84 : 0.95,
     );
   }
-  if (form.arm !== 'stair') return;
-  // The loose start of the line still lies in the sand: nobody went back to cut it off.
-  const { line: arm } = plan.arm!;
-  const tip = arm.at(arm.lengthMeters - 0.35);
-  const along = { x: -tip.nz, z: tip.nx };
-  const start = { x: tip.x - tip.nx * 0.24, z: tip.z - tip.nz * 0.24 };
-  const loose = createPlanCurve(
-    bezierTrace(
-      [start.x, start.z],
-      [start.x + along.x * 1.1, start.z + along.z * 1.1],
-      [start.x + along.x * 2.3, start.z + 0.1],
-      [start.x + along.x * 2.9, start.z + 0.42],
-    ),
-    { closed: false, outwardSign: 1, steps: 120 },
-  );
-  writeGroundBead(
-    writer,
-    Array.from({ length: 29 }, (_, index) => {
-      const share = index / 28;
-      const point = loose.at(share * loose.lengthMeters);
-      return {
-        x: point.x,
-        z: point.z,
-        width: mix(0.4, 0.26, share),
-        top: mix(COURSE_METERS, -0.05, share ** 1.8),
-      };
-    }),
-    0.7,
-  );
+}
+
+/**
+ * Around the crate the coils end one by one. Whoever set it there smeared a thick bead of the same
+ * soil into the joint by hand, from the ground over the top and down again.
+ */
+export function writeCollar(writer: MeshWriter, plan: ShellPlan): void {
+  const { form, doorOpening, doorSpace, entry } = plan;
+  if (form.isBorn) return;
+  const { width, height, floor } = form.door;
+  const middle = floor + height / 2;
+  const [half, top, round] = [width / 2 + 0.03, height / 2 + 0.03, 0.34];
+  const origin = doorSpace(0, 0, 0);
+  const ahead = doorSpace(0, 0, 1).sub(origin);
+  /** How far before the middle of the crate the coils beside it stand. */
+  const faceAt = (side: number, y: number): number => {
+    const [x, , z] = facePoint(
+      entry.wall,
+      doorOpening.center + side * (half + 0.12),
+      Math.max(0.05, y + middle),
+    );
+    return Math.min(0.5, (x - origin.x) * ahead.x + (z - origin.z) * ahead.z);
+  };
+  const SACKS = 0.38;
+  const path: { x: number; y: number; z: number; ox: number; oy: number }[] = [];
+  const levels = [-0.75, 0.1, 0.7, 1.3, 1.9];
+  for (const level of levels)
+    path.push({ x: -half, y: level - middle, z: faceAt(-1, level - middle), ox: -1, oy: 0 });
+  for (const side of [-1, 1]) {
+    const z = faceAt(side, top - round);
+    for (let i = 0; i <= 4; i += 1) {
+      const angle = ((side < 0 ? i : 4 - i) / 4) * (Math.PI / 2);
+      const [ox, oy] = [side * Math.cos(angle), Math.sin(angle)];
+      path.push({
+        x: side * (half - round) + ox * round,
+        y: top - round + oy * round,
+        z: mix(z, SACKS, angle / (Math.PI / 2)),
+        ox,
+        oy,
+      });
+    }
+  }
+  for (const level of levels.reverse())
+    path.push({ x: half, y: level - middle, z: faceAt(1, level - middle), ox: 1, oy: 0 });
+  // Nobody sees the half that lies in the joint.
+  const sides = 4;
+  const rows = Array.from({ length: sides + 1 }, (_, k) => {
+    const angle = (k / sides) * Math.PI;
+    return path.map(({ x, y, z, ox, oy }, i): Point3 => {
+      // Pressed in by hand, one grip after the other.
+      const thick = 0.085 + 0.014 * Math.sin(i * 2.3);
+      const out = Math.cos(angle) * thick;
+      const {
+        x: px,
+        y: py,
+        z: pz,
+      } = doorSpace(x + ox * out, y + oy * out, z + Math.sin(angle) * thick * 1.15);
+      return [px, py, pz];
+    });
+  });
+  writer.strip(rows, 0.86, true);
 }
 
 /** Height of the sand blown against a wall. The wind comes from the back and the right. */

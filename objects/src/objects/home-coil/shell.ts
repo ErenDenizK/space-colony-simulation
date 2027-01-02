@@ -718,8 +718,8 @@ function planArm({ main, form, levels, grooves, tones }: Print): NonNullable<She
     }
     const along = s / length;
     if (isLow) return mix(high, 0.4, smooth(0.35, 1, along));
-    const fall = 0.35 * (1 - along) + 0.65 * (1 - smooth(-0.15, 1.05, along));
-    return Math.min(mix(0.36, high * 1.28, fall), high);
+    // An even slope, so that every step is as deep as the next.
+    return mix(high, 0.06, clamp01((s - 0.95) / (length - 1.05)));
   };
   const hugs = (s: number): number => (winds > 0 ? 1 - smooth(winds - 0.6, winds + 1.4, s) : 0);
   /** At its upper end the stair comes out of the wall little by little. */

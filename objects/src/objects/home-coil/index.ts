@@ -40,7 +40,7 @@ import { addLoomRoom } from './room-loom';
 import { addSeedRoom } from './room-seeds';
 import { buildShellGeometry, planShell, type ShellPlan } from './shell';
 import { seenFrom } from './sight';
-import { writeBerm, writeDrift, writePaving } from './site';
+import { writeBerm, writeCollar, writeDrift, writePaving } from './site';
 
 const WARM = new Color(1, 0.72, 0.43);
 const DOOR_SECONDS = 1.8;
@@ -160,6 +160,7 @@ function build(context: BuildContext, values: ParameterValues): ColonyObject {
 
   const paving = new MeshWriter(form.isIce);
   writePaving(paving, plan);
+  writeCollar(paving, plan);
   const dust = surfaces.world.worldDust.value;
   // The wall is the ground of the place, wetted and bound, so it takes its color from there.
   const wallColor = form.isIce
