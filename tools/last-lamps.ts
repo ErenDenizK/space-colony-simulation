@@ -22,14 +22,16 @@ import { createExperiment } from '../src/core/experiment.ts';
 import { generatePlanet } from '../src/core/planet/generate.ts';
 import { PRESETS } from '../src/core/planet/presets.ts';
 
-/** The twenty ends of decision 0093, chosen by a rule before anything was built. */
+/** The ends of decision 0093 under rules 21, chosen by a rule before anything was built. */
 const TOWNS = [
   'mars/1',
   'venus/1',
   'venus/2',
   'titan/2',
   'undine/2',
-  ...[1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 14, 15, 16, 21].map((planet) => `r-${planet}/1`),
+  'mars/2',
+  'trappist-1e/2',
+  ...[1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 14, 15, 16, 21].map((planet) => `r-${planet}/1`),
 ];
 /** Lucks from here on are never tried by the page. */
 const OTHER_LUCKS = 5000;

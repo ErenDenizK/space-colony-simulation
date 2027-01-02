@@ -28,3 +28,36 @@ An ended town said "Nobody knows yet why Perch ended." and offered a search. Who
 - **Of a town that is not over, both lines end on the last day that the visitor has seen.** So [0074](0074-nobody-knows-the-end.md) holds.
 - **The way stays while somebody walks it.** Each stop leads to its day, and the note goes only when the years pass again.
 - **The shared colony has neither,** because its luck is nobody's to try.
+- **A second life that counts deaths still to come does not say how many.** "Without these deaths" stands there instead.
+
+## What was measured
+
+Five judges without context for each page, models that read only its words. "Today" is the old page with its question already asked, so it is the strongest form of it. 21 and 20 towns make 105 and 100 answers.
+
+| | Person right | Turn right | **Both right** |
+|---|---|---|---|
+| Rules 20, today | 70 of 100 | 75 | 55 |
+| Rules 20, the last lamp | 100 of 100 | 95 | **95** |
+| Rules 21, today | 70 of 105 | 85 | 55 |
+| Rules 21, the last lamp | 105 of 105 | 95 | **95**, which is 9 of 10 |
+
+- **Rules 21 came in the middle of the work,** and planet 9 no longer ends. Planet 6 took its place by the same rule, and Mars and TRAPPIST-1e with luck 2 joined the known worlds. Titan 2 is not among the 21, because its separate search was not over. That of planet 12 was cut off after 15 minutes, with its event settled.
+- **The judges hardly differ,** because they read the same words. So the numbers say how often the page is right, and less how well people understand it.
+- **One rule changed after the first look at the answers:** the way back passes by an event without which fewer than half of such towns live on. Without that change, the first result would be 90 of 100. On nine towns that nobody had looked at before (drawn worlds, luck 2), the turn of the page was then confirmed nine times.
+- **It is wrong where a town is lost little by little.** On Undine 2 the page says year 57, and the separate search says 60 to 74. On planet 4 it says year 42, and the search says the landing. There, 20 pairs of lives are few.
+- **Where nothing single did it, a year within one of the span that the search found counts as right.** The goal had not said so.
+
+An independent checker recomputed 82 ends and 96 second lives from the log. Names, ages, causes, and years were right in all of them. Wrong were a lamp in a house that had been given up, and names of second lives that counted other deaths than the line above them. It also stopped the search for good by taking a change back. All of this is mended, and the last was tried again on the page.
+
+![The last house of Saltmarsh on Venus, one day before the end, with the way back beside it](../look/last-lamp.jpg)
+
+![The same town without the end of its ships, as a second line beside the first](../look/last-lamp-without-the-end-of-the-ships.jpg)
+
+`node tools/last-lamps.ts` writes what the page says for these towns, and with `truth=yes` what a separate search says.
+
+## What is open
+
+- **The last lamp does not always burn in the picture.** Windows follow the power over many days ([step 1](../working/worlds-worth-choosing.md#the-end)), and on a world without evenings no dusk comes. That belongs to `src/view`.
+- **40 of 217 stops cannot be taken out.** They only lead to their day, and a hint on the key says which ones do more.
+- **Disputes of rules 21 are never a turn,** because what gets built does not change with them ([0091](0091-who-leads-and-who-disagrees.md)).
+- **No person has read it yet,** nor has a screen reader. A followed life, one's own colony, and the visitor's own deeds were only read in the code.
