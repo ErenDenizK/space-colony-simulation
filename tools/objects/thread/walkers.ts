@@ -90,6 +90,8 @@ export function walkersOf(look: string, definition: ObjectDefinition): Recipe[] 
     seed: 3 + age,
     values: { age },
     footing: 'soil',
+    // Lips, lids, and thin cloth are lost in meshes that are off by more than two millimeters.
+    fine: true,
     motions: (object) =>
       motions(object, stature, ageYears === undefined ? undefined : treadAt(ageYears)),
     describe,

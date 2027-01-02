@@ -377,7 +377,7 @@ void main() {
     // The lamp of the helmet shines down on it.
     vec3 toLamp = uLamps[0].xyz - at;
     if (part > 1 && uOutside >= 0.0)
-      worn = 0.05 * max(dot(n, normalize(toLamp)), 0.0) / (dot(toLamp, toLamp) + 0.06);
+      worn = 0.2 * max(dot(n, normalize(toLamp)), 0.0) / (dot(toLamp, toLamp) + 0.06);
   }
 #endif
   // The hood keeps the color of its canvas, so that a head can be told from a back.

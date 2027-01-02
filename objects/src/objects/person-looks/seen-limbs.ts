@@ -13,7 +13,7 @@ import { worn } from './seen-body';
 
 const at = (x: number, y: number, z: number): Vector3 => new Vector3(x, y, z);
 const GLOVE = new Color(0xe6d6ba);
-const LEATHER = new Color(0x4a3a2c);
+const LEATHER = new Color(0x33291f);
 
 /**
  * From the index to the little finger: place of the knuckle, lengths, thickness, and how far it

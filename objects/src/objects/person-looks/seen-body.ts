@@ -27,6 +27,8 @@ const STRAIGHT: Keys = [
   [1, 0],
 ];
 const WHITE = new Color(1, 1, 1);
+/** Edges are double cloth, a little darker than the rest. */
+const SEWN = new Color(0.8, 0.8, 0.8);
 const at = (x: number, y: number, z: number): Vector3 => new Vector3(x, y, z);
 
 /** Where the sleeve ends at the wrist and the trousers in the boot, along forearm and shin. */
@@ -402,8 +404,7 @@ function addEdge({ bin, rest, age }: Sculpt, trunk: Field, weights: WeightsAt): 
         );
         return on.addScaledVector(slopeAt(trunk, on).normalize(), 0.0115);
       });
-    const shadeOf = new Color(0.8, 0.8, 0.8);
-    bin.add('own', rope(path, thick, 6), shadeOf, weights);
+    bin.add('own', rope(path, thick, 6), SEWN, weights);
   };
   // The holes for the arms are bound in the same way.
   const hole = new Vector3();
@@ -418,9 +419,23 @@ function addEdge({ bin, rest, age }: Sculpt, trunk: Field, weights: WeightsAt): 
       const on = leave(trunk, inside, out.transformDirection(rest.chest), 0.12);
       return on.addScaledVector(slopeAt(trunk, on).normalize(), 0.0115);
     });
-    bin.add('own', rope(path, 0.0062, 6, true), new Color(0.8, 0.8, 0.8), weights);
+    bin.add('own', rope(path, 0.0088, 6, true), SEWN, weights);
   }
-  if (age !== 'old') return lay(places, 20, 0.0052);
+  // So is the hem, from one side of the opening to the other.
+  const gap = age === 'old' ? 0.42 : 0;
+  const hem = Array.from({ length: 25 }, (_, i) => {
+    const turn = gap + (i / 24) * (Math.PI * 2 - 2 * gap);
+    const from = at(0, VEST[age].hem + 0.003, 0).applyMatrix4(rest.pelvis);
+    const on = leave(
+      trunk,
+      from,
+      at(Math.sin(turn), 0, Math.cos(turn)).transformDirection(rest.pelvis),
+      0.3,
+    );
+    return on.addScaledVector(slopeAt(trunk, on).normalize(), 0.0105);
+  });
+  bin.add('own', rope(hem, 0.0075, 6), SEWN, weights);
+  if (age !== 'old') return lay(places, 20, 0.006);
   // One roll from hem to hem, behind the neck.
   const [left, right] = [places.slice(0, half.length), places.slice(half.length)];
   lay([...left.reverse(), at(0, 0.372, -0.1), ...right.reverse()], 40, 0.0155);

@@ -261,13 +261,19 @@ const IRIS = new Color(0x3a2415);
 function addEye(put: Put, { eye, young, smile }: Face, side: 1 | -1): void {
   const center = at(side * eye.x, eye.y, eye.z);
   const R = eye.radius;
-  const rings: readonly (readonly [number, Color])[] = [
-    [0, new Color(0x0a0706)],
-    [14, new Color(0x0a0706)],
-    [14.5, IRIS],
-    [lerp(27, 29, young), IRIS.clone().multiplyScalar(0.7)],
-    [lerp(28, 30, young), WHITE_OF_EYE],
-    [66, WHITE_OF_EYE.clone().multiplyScalar(0.8)],
+  // Iris and white are two pieces with a hard edge between them, which stays when a figure is made
+  // plainer from some steps away. The dark of an eye is what tells where somebody looks.
+  const rim = lerp(29, 31, young);
+  const discs: readonly (readonly (readonly [number, Color])[])[] = [
+    [
+      [0.01, new Color(0x0a0706)],
+      [15, new Color(0x120b07)],
+      [rim, IRIS],
+    ],
+    [
+      [rim, WHITE_OF_EYE],
+      [66, WHITE_OF_EYE.clone().multiplyScalar(0.8)],
+    ],
   ];
   const ahead = at(-side * 0.02, -0.03, 1).normalize();
   const right = at(0, 1, 0).cross(ahead).normalize();
@@ -281,18 +287,19 @@ function addEye(put: Put, { eye, young, smile }: Face, side: 1 | -1): void {
       .addScaledVector(right, Math.sin(angle) * Math.cos(turn) * radius)
       .addScaledVector(up, Math.sin(angle) * Math.sin(turn) * radius);
   };
-  put(
-    'inside',
-    gridSurface(
-      rings.map(([degrees]) =>
-        Array.from({ length: columns + 1 }, (_, i) =>
-          around(Math.max(0.01, degrees), (i / columns) * Math.PI * 2, R),
+  for (const rings of discs)
+    put(
+      'inside',
+      gridSurface(
+        rings.map(([degrees]) =>
+          Array.from({ length: columns + 1 }, (_, i) =>
+            around(degrees, (i / columns) * Math.PI * 2, R),
+          ),
         ),
+        { flip: true },
       ),
-      { flip: true },
-    ),
-    (_position, _normal, index) => rings[Math.floor(index / (columns + 1))]![1],
-  );
+      (_position, _normal, index) => rings[Math.floor(index / (columns + 1))]![1],
+    );
   const edge = (upper: boolean, lean: number): number => {
     const arch = Math.cos(lean * 1.28) ** 0.8;
     return upper ? -0.03 + (0.3 + 0.26 * eye.open) * arch : -0.05 - (0.33 - 0.09 * smile) * arch;
