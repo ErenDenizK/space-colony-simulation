@@ -30,9 +30,10 @@ import {
   type Circle,
   type CirclesOn,
 } from './circles.ts';
+import { isByHand } from './by-hand.ts';
 import { BOARDING_DAYS } from './pad.ts';
 import { gameAt, playingOf, type Playing, type PlayingOn } from './play.ts';
-import { isByHand } from './survey/panels.ts';
+
 import { GROWN } from './stance.ts';
 import { inGroups } from './together.ts';
 import { isTimeOf, visitsOf, type VisitsOn } from './visits.ts';
@@ -614,7 +615,7 @@ export class ErrandRecord {
 
     let shown = 0;
     for (const site of openSites(this.state, day)) {
-      const { kind, plot, begunDay, spells } = site;
+      const { plot, begunDay, spells } = site;
       const isBegun = begunDay !== null && begunDay <= day;
       const turns = crewOn(site, day);
       // Before the first turn, those who will have it look at the ground between the stakes.
@@ -624,8 +625,9 @@ export class ErrandRecord {
         : turns;
       const people = next.map((id) => here.person(id));
       const most = isMeasured ? MEASURES : Math.min(AT_SITE, AT_SITES - shown);
-      // Families wait for a house, so work on it goes on by lamplight while the ship is their home.
-      const isUrgent = kind === 'house' && ship.aboard > 0 && !isMeasured;
+      // Families wait for a house, and for air and food, so work goes on by lamplight while the ship is
+      // their home.
+      const isUrgent = isByHand(this.state, site) && ship.aboard > 0 && !isMeasured;
       const isByNight = isUrgent && !people.some((person) => isDay(person) && isUp(person));
       const crew = isByNight
         ? people

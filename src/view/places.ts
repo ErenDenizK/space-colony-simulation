@@ -1,14 +1,17 @@
 /** Where people go to on foot, and how they get there from anywhere else. */
 
 import type { Stone } from '../core/colony/stones.ts';
+import { clamp } from '../core/math.ts';
 import { RandomStream } from '../core/random.ts';
 import type { AtRail } from './deck-ways.ts';
+import { isAmongCarts } from './carts.ts';
 import type { Circle } from './circles.ts';
 import { passageOf, type Passage } from './doors.ts';
 import { ABOARD, type Goal } from './errands.ts';
 import { ROW_METERS, SLAB_METERS } from './graves.ts';
 import { Meetings, pathOf, type Meeting, type Playground } from './meeting.ts';
 import type { ObjectKind } from './objects/catalog.ts';
+import { CARGO_STEPS } from './objects/home-ship.ts';
 import type { Playing } from './play.ts';
 import type { Placement, SettlementPlan } from './settlement.ts';
 import type { BondOf, Stance } from './stance.ts';
@@ -49,6 +52,8 @@ export interface Place {
   readonly staySeconds: number;
   /** Whether they stand right there for just that long, because of what they do. See `works.ts`. */
   readonly isExact?: true;
+  /** Whether it is the hold of a ship. Nobody lives there, so they come out of it again. */
+  readonly isHold?: true;
   /**
    * So many meters after the beginning of the way there and before its end, nobody keeps to the
    * right, because there is no room beside it.
@@ -72,11 +77,53 @@ const SHIP_STAIR = [
   [1.84, 2.5, 2],
   [1.84, 2.5, 0.2],
 ] as const;
+/** Where people bring what comes out of a hold. */
+export type Unloaded = 'yard' | 'shelves';
 /** What the ways of things lead to from which people carry something away, or to which. */
 const STOCKS: Partial<Record<ObjectKind, 'hold' | 'yard' | 'shelves'>> = {
   'home-ship-load': 'hold',
   panels: 'yard',
   'stores-rack': 'shelves',
+};
+/** Seconds that somebody is in the hold, and that they spend at a pallet with what they bring. */
+const UNLOADS = { hold: 6, pallet: 7.5 };
+/**
+ * Ways into the hold of a ship, to where a wall or the load hides whoever takes something there. In
+ * the space of its load: to the left and ahead, in meters. The first one leads behind what still
+ * stands in the middle, and the second one behind the front wall, once there is room.
+ */
+const INTO_HOLD = {
+  toe: [-1.6, 8.85],
+  sill: [-2.18, 4.76],
+  full: [
+    [-2.18, 2.8],
+    [-1.9, 1.2],
+    [-0.65, 0.95],
+  ],
+  emptier: [
+    [-2.4, 3.6],
+    [-3.85, 3.58],
+  ],
+} as const;
+/** From this version of the load on, nothing stands behind the front wall any more. */
+const EMPTIER_FROM = 2;
+/**
+ * Pallets for what comes out of the hold: how many, how far a person stands beside the way and the
+ * middle of a pallet before them, and how much is free around it and beside
+ * those who pass, in meters. Carts turn before the
+ * gate of the yard, so a pallet there is farther from the end of the way.
+ */
+export const PALLET_AHEAD = 0.69;
+const PALLETS = {
+  ...{
+    yard: 3,
+    shelves: 2,
+    beside: [1.25, 2, 2.75, 3.5, 4.5],
+    free: 0.75,
+    passing: 1.45,
+    apart: 2.6,
+  },
+  ...{ before: { yard: 6.9, shelves: 0.6 }, step: 0.5, most: 16 },
 };
 /** How far in front of a slab people stand, in meters. */
 const BEFORE_STONE = 0.9;
@@ -117,6 +164,10 @@ export class Places {
   private readonly sites = new Map<number, ArrayLike<number>>();
   private readonly stocks = new Map<string, ArrayLike<number>>();
   private readonly known = new Map<string, Place | null>();
+  /** The load of a ship with a hold, and the version of it that shows now. */
+  private readonly load: Placement | null = null;
+  private loadStep = 0;
+  private pallets: Readonly<Record<Unloaded, readonly Place[]>> | null = null;
   /** Made when somebody first sets out. */
   private net: Net | null = null;
   private readonly yards: Yards | null;
@@ -144,6 +195,7 @@ export class Places {
       else {
         const stock = STOCKS[building.kind];
         if (stock) this.stocks.set(stock, points);
+        if (stock === 'hold' && building.variant < CARGO_STEPS) this.load = building;
       }
     }
   }
@@ -176,9 +228,10 @@ export class Places {
     return this.free.hasPlayground(school);
   }
 
-  /** Whether a place belongs to a building, or to a scaffold around one. */
+  /** Whether a place belongs to a building, to a scaffold around one, or to the carts of the yard. */
   isTaken(at: Spot): boolean {
-    return this.yards?.holds(at) ?? false;
+    const { gate } = this.plan;
+    return (this.yards?.holds(at) ?? false) || (!!gate && isAmongCarts(gate, at));
   }
 
   /** Every place at which somebody of a circle stands on this day, whether they are there or not. */
@@ -283,7 +336,8 @@ export class Places {
                 ? this.ship(key)
                 : goal.place === 'square'
                   ? square(key, person)
-                  : before(key, this.stocks.get(goal.place), STAY.crates);
+                  : ((goal.place === 'hold' ? this.hold(key) : null) ??
+                    before(key, this.stocks.get(goal.place), STAY.crates));
       this.known.set(key, place);
     }
     return place;
@@ -349,6 +403,123 @@ export class Places {
     };
   }
 
+  /** Tells how much of the load is left, by its version. Whoever goes in hides behind the rest. */
+  showLoad(variant: number): void {
+    const isOther = this.hidesElsewhere(variant);
+    this.loadStep = variant;
+    if (isOther) this.known.delete('hold ');
+  }
+
+  /** Whether people hide at another place in the hold once another version of the load shows. */
+  hidesElsewhere(variant: number): boolean {
+    return !!this.load && variant >= EMPTIER_FROM !== this.loadStep >= EMPTIER_FROM;
+  }
+
+  /** Up the ramp and into the hold, where nobody sees from outside how somebody takes a crate. */
+  private hold(key: string): Place | null {
+    const path = this.stocks.get('hold');
+    if (!this.load || !path) return null;
+    const { x, y, z, heading } = this.load;
+    const [sin, cos] = [Math.sin(heading), Math.cos(heading)];
+    const at = ([left, ahead]: readonly [number, number]): [number, number, number] => [
+      x + cos * left + sin * ahead,
+      y,
+      z - sin * left + cos * ahead,
+    ];
+    const ground = (spot: readonly [number, number, number]): [number, number, number] => [
+      spot[0],
+      this.height(spot[0], spot[2]),
+      spot[2],
+    ];
+    const inside = this.loadStep < EMPTIER_FROM ? INTO_HOLD.full : INTO_HOLD.emptier;
+    const points = [
+      ground([path[0]!, 0, path[1]!]),
+      ground(at(INTO_HOLD.toe)),
+      at(INTO_HOLD.sill),
+      ...inside.map(at),
+    ];
+    return {
+      ...{ key, path, heading: heading + Math.PI, staySeconds: UNLOADS.hold, isHold: true },
+      passage: { row: -1, openSeconds: 0, innerSeconds: 0, points, heading },
+    };
+  }
+
+  /**
+   * Where somebody puts down what they have carried out of the hold: right before a pallet beside the
+   * way to the yard or the shelves. There is a place for each of a few people.
+   */
+  get unloading(): Readonly<Record<Unloaded, readonly Place[]>> {
+    if (this.pallets) return this.pallets;
+    const taken: Spot[] = [];
+    const walked = this.load ? this.walked : [];
+    const find = (stock: Unloaded): Place[] => {
+      const way = this.load ? spotsOf(this.stocks.get(stock) ?? []) : [];
+      const found: Place[] = [];
+      for (const beside of PALLETS.beside)
+        for (let s = PALLETS.before[stock]; s < PALLETS.most; s += PALLETS.step)
+          for (const side of [1, -1]) {
+            if (found.length >= PALLETS[stock]) return found;
+            const on = alongWay(way, s);
+            if (!on) break;
+            const { spot, ahead, rest } = on;
+            const heading = ahead + (side * Math.PI) / 2;
+            const aside = (meters: number): Spot => [
+              spot[0] + Math.sin(heading) * meters,
+              spot[1] + Math.cos(heading) * meters,
+            ];
+            const pallet = aside(beside + PALLET_AHEAD);
+            if (!this.isFreeFor(pallet, taken, walked)) continue;
+            taken.push(pallet);
+            found.push({
+              key: `${stock} pallet ${found.length}`,
+              path: [...aside(beside), ...spot, ...rest.flat()],
+              ...{ passage: null, isExact: true, heading, staySeconds: UNLOADS.pallet },
+            });
+          }
+      return found;
+    };
+    return (this.pallets = { yard: find('yard'), shelves: find('shelves') });
+  }
+
+  /** People go on to the same pallets and the same place in the hold after the town was laid out anew. */
+  keepUnloading(before: Places): void {
+    this.showLoad(before.loadStep);
+    this.pallets = before.unloading;
+  }
+
+  /** The ways between the ship, the yard, the shelves, and the square, as people walk them. */
+  private get walked(): readonly (readonly Spot[])[] {
+    const ends = [this.paths.get(ABOARD)?.path, ...this.stocks.values()].filter((one) => !!one);
+    const square = ends.slice(0, 1).map((path) => Array.from(path).slice(-4));
+    return ends.flatMap((from, i) =>
+      [...ends.slice(i + 1), ...square].map((to) => spotsOf(this.between(from, to, () => true))),
+    );
+  }
+
+  /** Whether nothing stands near a place, and no way leads over it. */
+  private isFreeFor(
+    at: Spot,
+    taken: readonly Spot[],
+    walked: readonly (readonly Spot[])[],
+  ): boolean {
+    const away = ([x, z]: Spot): number => Math.hypot(at[0] - x, at[1] - z);
+    if (this.isTaken(at) || taken.some((one) => away(one) < PALLETS.apart)) return false;
+    const isClear = (corners: readonly Spot[], room: number): boolean =>
+      corners.every((corner, i) => {
+        const next = corners[i + 1] ?? corner;
+        const [dx, dz] = [next[0] - corner[0], next[1] - corner[1]];
+        const along = (at[0] - corner[0]) * dx + (at[1] - corner[1]) * dz;
+        const t = clamp(along / Math.max(1e-6, dx * dx + dz * dz), 0, 1);
+        return away([corner[0] + dx * t, corner[1] + dz * t]) > room;
+      });
+    return (
+      walked.every((way) => isClear(way, PALLETS.passing)) &&
+      this.plan.paths.every(({ points, width }) =>
+        isClear(spotsOf(points), width / 2 + PALLETS.free),
+      )
+    );
+  }
+
   /** Up the stair of the ship that stands on the pad. */
   private ship(key: string): Place | null {
     if (!this.pad) return null;
@@ -391,6 +562,25 @@ export const movedTo = (place: Place, [x, z]: Spot): Place => ({
   // Nobody walks to the usual spot first. They leave the path at the corner before it.
   path: place.pathFrom?.(x, z) ?? [x, z, ...Array.from(place.path).slice(2)],
 });
+
+/** A place on a way after some meters, where the way leads there, and its corners from there on. */
+function alongWay(
+  way: readonly Spot[],
+  meters: number,
+): { spot: Spot; ahead: number; rest: Spot[] } | null {
+  let left = meters;
+  for (let i = 0; i + 1 < way.length; i += 1) {
+    const [[ax, az], [bx, bz]] = [way[i]!, way[i + 1]!];
+    const long = Math.hypot(bx - ax, bz - az);
+    if (left <= long && long > 0) {
+      const t = left / long;
+      const spot: Spot = [ax + (bx - ax) * t, az + (bz - az) * t];
+      return { spot, ahead: Math.atan2(bx - ax, bz - az), rest: way.slice(i + 1) };
+    }
+    left -= long;
+  }
+  return null;
+}
 
 /** Where people come to the site on a plot, at the end of the way from it. */
 export const siteAt = (plot: number, way: ArrayLike<number> | undefined): Place | null =>

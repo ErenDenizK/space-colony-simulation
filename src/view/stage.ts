@@ -195,15 +195,6 @@ import { SHORE_STONES, pickStones } from './shore-stones.ts';
 import { sprayPlaces } from './spray.ts';
 import { hoodOf, suitDyes, type SuitedModel } from './suits.ts';
 import { Water } from './water.ts';
-import {
-  frontDepthOver,
-  frontLawOf,
-  numbersOf,
-  sparkOn,
-  type DustKind,
-  type FrontLaw,
-  type FrontMoment,
-} from './dust-front.ts';
 import { airIn, hazeIn, stormCover, wetStorm, type StormAir } from './weather.ts';
 import { WeatherMap, type Drawing, type WeatherMoment } from './weather-map.ts';
 import type { Work } from './work.ts';
@@ -429,8 +420,6 @@ const STORM_DIMMING = 0.42;
  */
 const RAIN_DIMMING = 0.34;
 const RAIN_CONTRAST = 0.2;
-/** How bright the middle of a spark in a front of dust is, for the eye of the moment (chosen by eye). */
-const FRONT_SPARK = 0.3;
 /** Share of the light of a usual cloud that the far deeper one of a storm lets through (estimate). */
 const STORM_LETS = 0.36;
 /** Lightning that the picture can hold at once. As `FLASHES` in the pass that draws the air. */
@@ -633,10 +622,6 @@ function upInView({ position, target }: EyePose, center: Vector3, radius: number
 interface ShownAir {
   /** Optical depth of the storm. 0 in calm weather. */
   depth: number;
-  /** The same as the weather asks for it, before the body of a front adds its dust. */
-  veil: number;
-  /** The front of a storm of dust, or null. */
-  front: FrontMoment | null;
   tables: AirTables;
   haze: Medium;
   texture: DataTexture;
@@ -898,7 +883,6 @@ export class Stage {
   private storms: StormAir = [];
   /** The front of the storms of this planet. */
   private stormFront: StormFront | null = null;
-  private facts: PlanetFacts | null = null;
   /** What the weather follows from at this moment. */
   private moment: WeatherMoment = {
     ...{ day: 0, seconds: 0, runs: 'stands', seed: 0 },
@@ -1049,12 +1033,6 @@ export class Stage {
       uCloudColor: value(new Vector4()),
       uFar: value(0),
       uCloudBodies: value(0),
-      uFront: value(new Vector4()),
-      uFrontSize: value(new Vector4(1, 1, 1, 0)),
-      uFrontShape: value(new Vector4()),
-      uFrontTint: value(new Vector4()),
-      uFrontSpark: value(new Vector4()),
-      uFrontSparkColor: value(new Vector3()),
       uAfar: value(0),
       uTones: value(new Vector4()),
       uBrightBelow: value(1),
@@ -1531,7 +1509,6 @@ export class Stage {
     thick.set(...cloud.color, thick.w);
     set('uBrightBelow', 1 - openSeaShare(look));
     this.stormFront = null;
-    this.facts = null;
     this.weatherMap.setWorld(world.clouds, null, look.radius);
     set('uPlain', vector(look.ground.plain));
     set(
@@ -2853,7 +2830,6 @@ export class Stage {
   setPlanet({ parameters }: Planet, facts: PlanetFacts): void {
     const { world } = this;
     if (!world) return;
-    this.facts = facts;
     this.stormFront = frontOf(parameters, facts);
     this.hasEvenings = facts.star !== null && !parameters.tidallyLocked;
     this.isLidKnown = false;
@@ -2897,8 +2873,7 @@ export class Stage {
   /** Whether lightning is alight, or was in the last picture, so that the next one has to be drawn. */
   isFlashing(day: number | null, seconds: number): boolean {
     const lit = (this.shared.uFlashColor!.value as Vector3).y > 0;
-    if (lit || (this.shared.uFrontSpark!.value as Vector4).w > 0) return true;
-    if (this.sparkIn(this.airOver(this.town).front, seconds)) return true;
+    if (lit) return true;
     return this.flashesAt({ ...this.moment, day: day ?? this.moment.day }, seconds).length > 0;
   }
 
@@ -3156,8 +3131,6 @@ export class Stage {
     const { look, air, sea } = this.world!;
     const shown: ShownAir = {
       depth: 0,
-      veil: 0,
-      front: null,
       tables: air,
       haze: look.haze,
       texture: tablesTexture(air),
@@ -3185,11 +3158,7 @@ export class Stage {
   setStorm(town: Town, depth: number): void {
     if (!this.world) return;
     const shown = this.airOver(town);
-    shown.veil = depth;
-    const { front } = shown;
-    // Under the body of a front, its dust lies above the town as that of a storm does.
-    const whole = front ? Math.max(depth, frontDepthOver(front) * this.underFront) : depth;
-    const wanted = this.storms.length > 0 ? whole : 0;
+    const wanted = this.storms.length > 0 ? depth : 0;
     if (Math.abs(shown.depth - wanted) < 0.004 && (wanted > 0 || shown.depth === 0)) return;
     const { look, air } = this.world;
     shown.depth = wanted;
@@ -3197,64 +3166,6 @@ export class Stage {
     shown.haze = hazeIn(look, wanted);
     shown.water?.setStorm(wanted);
     fillTables(shown.texture, shown.tables);
-  }
-
-  /** How a front of dust would be on this world, or null where there is none. */
-  frontLaw(kind: DustKind): FrontLaw | null {
-    const { world, facts } = this;
-    return world && facts ? frontLawOf(world.look, facts, world.surface, kind) : null;
-  }
-
-  /** Lets the front of a storm of dust stand, come, or go. Without one, every picture is as before. */
-  setDustFront(town: Town, front: FrontMoment | null): void {
-    if (!this.world) return;
-    const shown = this.airOver(town);
-    shown.front = front;
-    this.setStorm(town, shown.veil);
-  }
-
-  /** 1 for an eye below the crest of a front, and 0 far above it, where its dust is only a body below. */
-  private underFront = 1;
-
-  /** The same air is thick for whoever stands in the front, and clear for whoever looks at it from above. */
-  private riseOverFront(towns: readonly Town[], { position }: EyePose): void {
-    const front = towns.map((town) => this.airOver(town).front).find((one) => one);
-    const high = front?.law.height ?? 0;
-    const under = front ? 1 - smoothstep(0.7 * high, 2.5 * high, position.y) : 1;
-    if (Math.abs(under - this.underFront) < 0.01) return;
-    this.underFront = under;
-    for (const town of towns) this.setStorm(town, this.airOver(town).veil);
-  }
-
-  /** Tells the shaders where the front over a town is. */
-  private standFront({ front }: ShownAir): void {
-    const { shared } = this;
-    const place = shared.uFront!.value as Vector4;
-    const spark = shared.uFrontSpark!.value as Vector4;
-    spark.w = 0;
-    if (!front) {
-      place.w = 0;
-      return;
-    }
-    const { place: at, size, shape, tint } = numbersOf(front);
-    place.set(...at);
-    (shared.uFrontSize!.value as Vector4).set(...size);
-    (shared.uFrontShape!.value as Vector4).set(...shape);
-    // Above it nobody has its dust overhead, and the tables of the air say so.
-    const buried = (frontDepthOver(front) * this.underFront) / Math.max(front.law.overhead, 1e-6);
-    (shared.uFrontTint!.value as Vector4).set(...tint, Math.min(buried, 1));
-    const lit = this.sparkIn(front, this.skySeconds);
-    if (!lit) return;
-    spark.set(lit.behind, lit.across, lit.up, lit.power * at[3]);
-    const open = 1 / Math.max(this.exposureNow, 1e-9);
-    (shared.uFrontSparkColor!.value as Vector3).copy(
-      vector(front.law.sparks.color, FRONT_SPARK * open),
-    );
-  }
-
-  private sparkIn(front: FrontMoment | null, seconds: number): ReturnType<typeof sparkOn> {
-    if (!front || this.moment.runs === 'races') return null;
-    return sparkOn(front, seconds, this.moment.seed, this.isStill);
   }
 
   /** Whether a storm here is made of clouds and drops, and something liquid can fall from them. */
@@ -3934,7 +3845,6 @@ export class Stage {
   /** Puts the air over a town into the shaders. */
   private breathe(town: Town): void {
     const { texture, haze, water, depth } = this.airOver(town);
-    this.standFront(this.airOver(town));
     const { cloud, low } = this.world!.look;
     const wet = wetStorm(this.world!.look, depth);
     // Heights count from the mean ground. Above a deep sea that covers it, clouds would hang so low
@@ -4256,10 +4166,6 @@ export class Stage {
           { town: split.other, from: split.at, to: 1 },
         ].filter(({ from, to }) => to > from)
       : [{ town: this.town, from: 0, to: 1 }];
-    this.riseOverFront(
-      parts.map(({ town }) => town),
-      eye,
-    );
     this.measureLid();
     MOTIONS.upload(renderer);
     const outlook = {
