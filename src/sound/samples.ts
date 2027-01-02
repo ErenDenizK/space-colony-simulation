@@ -451,6 +451,7 @@ export type HitName =
   | 'door'
   | 'shut'
   | 'step'
+  | 'flap'
   | 'string'
   | 'bell'
   | 'quake'
@@ -586,6 +587,22 @@ const HITS: Record<HitName, (version: number) => Sample> = {
       1.7,
       0.03,
     ),
+  // A fold runs through the cloth and snaps over at its edge, and a smaller one follows.
+  flap: (version) => {
+    const noise = noiseSource(281 + version);
+    const chance = chanceOf(noise);
+    const out = blank(0.6);
+    const second = between(chance, 0.11, 0.2);
+    for (let i = 0; i < out.length; i += 1) {
+      const past = i / RATE;
+      const runs = past < 0.05 ? (past / 0.05) ** 2 : Math.exp((0.05 - past) / 0.025);
+      const again = past < second ? 0 : 0.5 * Math.exp((second - past) / 0.03);
+      out[i] = noise() * (runs + again);
+    }
+    lowpass(lowpass(out, 1_100), 1_500);
+    ping(out, Math.round(0.045 * RATE), between(chance, 85, 120), 0.04, 0.12);
+    return struck(withoutRumble(out, 50, RATE));
+  },
   // A heel, and then the sole, on loose ground.
   step: (version) => {
     const noise = noiseSource(229 + version);
@@ -703,6 +720,7 @@ export const VERSIONS: Record<HitName, number> = {
   door: 1,
   shut: 1,
   step: 4,
+  flap: 4,
   string: 1,
   bell: 1,
   quake: 1,

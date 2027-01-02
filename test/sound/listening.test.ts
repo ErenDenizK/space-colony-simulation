@@ -13,6 +13,7 @@ const WORLD: SoundWorld = {
   gravity: 9.8,
   windMetersPerSecond: 5,
   wind: 0,
+  gusty: 1,
   windReach: 0,
   snow: 0,
   rain: null,

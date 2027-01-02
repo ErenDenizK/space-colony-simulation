@@ -9,8 +9,11 @@
 
 import { clamp, lerp, smoothstep } from '../core/math.ts';
 
-/** Decibels of a scene, and how loud it is played: 0 is the loudest that a speaker can do. */
-const LOUD = { scene: 85, played: -18 };
+/**
+ * Decibels of a scene, and how loud it is played: 0 is the loudest that a speaker can do. Radio and
+ * television stay near -23 as well (EBU R 128), so that a door can still be louder than a storm.
+ */
+const LOUD = { scene: 85, played: -25 };
 /**
  * Decibels played for each one of a scene. An ear gets used to almost everything, but only down to
  * a quiet room. What is quieter stays quiet, or nobody would notice that a hum has stopped.

@@ -46,7 +46,16 @@ import {
   slapLevel,
 } from './water.ts';
 import type { HitName } from './samples.ts';
-import { grainLevel, gustAt, ropeSong, windIn, windLevel, windTone } from './wind.ts';
+import {
+  flapLevel,
+  flapsPerSecond,
+  grainLevel,
+  gustAt,
+  ropeSong,
+  windIn,
+  windLevel,
+  windTone,
+} from './wind.ts';
 
 export { LASTING, type Lasting };
 
@@ -94,8 +103,12 @@ const TOUCHES = [2.2, 4.5] as const;
 /** Width of a usual rope, and of the one that holds a kite, in meters. */
 const ROPE_METERS = 0.012;
 const KITE_ROPE_METERS = 0.02;
-/** Kilometers of it sing at once, so its end is louder than one rope (estimate). */
-const KITE_LEVEL = 6;
+/** Rails and stays that every building has, and what is thinner than a rope sings higher (estimate). */
+const STAY = { meters: 0.006, decibels: -3 };
+/** Meters of rope for which its level is known. A longer one sings along all of its length. */
+const ROPE_LENGTH = 3;
+/** Above a town in the air, its envelopes hang about so far away, in meters (estimate). */
+const CLOTH_METERS = 18;
 /** Hammers and doors are heard up to here, in meters. */
 const NEAR = 260;
 /** Farther away, no machine adds anything to the hum of a town. */
@@ -132,6 +145,8 @@ const FRONT_METERS = 2_500;
 const FRONT_LEVEL = 4;
 /** What a roof adds to the rain below its edge, in decibels, and how far it is heard (estimates). */
 const ROOF = { level: 4, meters: 7 };
+/** Waves slap against so many edges of a hull near the ear in each of their periods (estimate). */
+const SLAPS = 5;
 /** People whose steps are heard one by one, and how far away they may be. */
 const STEPS = { most: 3, meters: 30 };
 /** People who are not farther apart than this talk to each other, in meters. */
@@ -287,7 +302,7 @@ export class Listening {
       of: machines,
       sums: this.sumsOf(moment),
       sheltered: shelter(moment),
-      roped: nearest(ear, machines, ({ kind }) => ROPED.has(kind)),
+      roped: nearest(ear, machines, ({ radius }) => radius >= 2),
       kite: nearest(ear, machines, ({ kind, runs }) => kind === 'high-kite' && runs > 0.2),
       turbine: nearest(
         ear,
@@ -374,7 +389,8 @@ export class Listening {
       const mean = windIn(world.windMetersPerSecond, storm) * Math.min(rises, 1.7);
       const here = 20 * Math.log10(air.carries);
       const at = (place: number, lag = 0): { speed: number; tone: number; level: number } => {
-        const speed = mean * gustAt(seconds - lag, place, storm) * (1 - 0.5 * sheltered);
+        const speed =
+          mean * gustAt(seconds - lag, place, storm, world.gusty) * (1 - 0.5 * sheltered);
         const tone = windTone(air, speed);
         return { speed, tone, level: windLevel(density, speed) + here };
       };
@@ -401,7 +417,13 @@ export class Listening {
       const usual = ((world.windReach / 2) * mean) / world.windMetersPerSecond;
       levels.grains = {
         decibels:
-          grainLevel(usual, gustAt(seconds, 1, storm), density, world.snow) +
+          grainLevel(
+            usual,
+            gustAt(seconds, 1, storm, world.gusty),
+            density,
+            world.snow,
+            world.gusty,
+          ) +
           20 * Math.log10(smoothstep(20, 3, ear.height) + 1e-6),
         hertz: lerp(9_000, 2_600, world.snow),
         pan: 0.2,
@@ -493,11 +515,14 @@ export class Listening {
     const { world, ear, storm } = moment;
     const { roped, kite } = this.around;
     if (roped) {
-      const { hertz, decibels } = ropeSong(
+      const isRope = ROPED.has(roped.machine.kind);
+      const song = ropeSong(
         world.air,
-        mean * gustAt(seconds, 5, storm),
-        ROPE_METERS,
+        mean * gustAt(seconds, 5, storm, world.gusty),
+        isRope ? ROPE_METERS : STAY.meters,
       );
+      const { hertz } = song;
+      const decibels = song.decibels + (isRope ? 0 : STAY.decibels);
       levels.rope = {
         decibels: decibels - this.airWay(moment, roped.meters, hertz),
         loud: decibels - this.airWay(moment, roped.meters, hertz) + audible(hertz),
@@ -516,7 +541,7 @@ export class Listening {
     );
     const level =
       song.decibels +
-      KITE_LEVEL -
+      10 * Math.log10((Math.PI * kite.meters) / ROPE_LENGTH) -
       weakerBy(world.air, 'wall') -
       this.airWay(moment, kite.meters, song.hertz);
     levels.kite = {
@@ -759,7 +784,7 @@ export class Listening {
     const random = this.random;
     if (swell && footing === 'sea' && ear.height < 12) {
       const near = -this.above(ear);
-      if (random.chance((passed * 2.2) / Math.max(swell.period, 1)))
+      if (random.chance((passed * SLAPS) / Math.max(swell.period, 1)))
         add('slap', {
           decibels: slapLevel(air, swell.heightMeters) + near + random.between(-9, 3),
           pan: random.between(-0.8, 0.8),
@@ -781,6 +806,19 @@ export class Listening {
           rate: random.between(0.6, 1.25),
         });
     }
+    if (footing === 'air') {
+      const wind = windIn(world.windMetersPerSecond, storm) * gustAt(this.last!, 4, storm);
+      if (random.chance(passed * flapsPerSecond(wind)))
+        add('flap', {
+          decibels:
+            flapLevel(air.density * ear.airShare, wind) -
+            this.airWay(moment, CLOTH_METERS, 400) +
+            random.between(-6, 2),
+          pan: random.between(-0.7, 0.7),
+          hertz: Math.min(3_000, dullBy(air, CLOTH_METERS)),
+          rate: random.between(0.8, 1.2),
+        });
+    }
     const seen = new Set<number>();
     for (const { key, open, ...spot } of doors) {
       seen.add(key);
@@ -791,7 +829,8 @@ export class Listening {
       if (!isMoving || meters > NEAR) continue;
       const opens = open > before;
       // The wind tears at a leaf that swings, and throws it into its frame.
-      const wind = windIn(world.windMetersPerSecond, storm) * gustAt(this.last!, 1, storm);
+      const wind =
+        windIn(world.windMetersPerSecond, storm) * gustAt(this.last!, 1, storm, world.gusty);
       const level = DOOR_LEVEL + (opens ? 0 : slammed(air.density * ear.airShare, wind));
       add(opens ? 'door' : 'shut', this.near(moment, spot, level, 26, 500, 1));
     }

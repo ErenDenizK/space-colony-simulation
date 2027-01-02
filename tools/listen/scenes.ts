@@ -264,5 +264,10 @@ export function sceneOf(wish: SceneWish): Scene {
       ].join(', ');
     }
   }
+  const struck = new Map<string, number[]>();
+  for (const { sound, gain } of steps.flatMap(({ strokes }) => strokes))
+    struck.set(sound, [...(struck.get(sound) ?? []), 20 * Math.log10(gain)]);
+  for (const [sound, levels] of struck)
+    notes += `, ${levels.length} x ${sound} up to ${Math.max(...levels).toFixed(0)} dB`;
   return { name: wish.name, seconds, steps, notes, cost: spent / steps.length };
 }

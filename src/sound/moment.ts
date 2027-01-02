@@ -34,6 +34,8 @@ export interface SoundWorld {
   windMetersPerSecond: number;
   /** Direction toward which it blows. */
   wind: number;
+  /** How much the wind comes in gusts, against Earth. See `gustiness`. */
+  gusty: number;
   /** How often gusts reach the wind that lifts loose grains. 0 without air. See `Footing`. */
   windReach: number;
   /** Share of the ground under snow. */

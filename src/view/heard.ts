@@ -22,6 +22,7 @@ import type {
 } from '../sound/moment.ts';
 import { VOICES } from '../sound/town.ts';
 import { dropsOf } from '../sound/water.ts';
+import { gustiness } from '../sound/wind.ts';
 import { inFrame } from './aloft.ts';
 import { MAX_LAMPS } from './objects/model.ts';
 import type { Movement } from './objects/motions.ts';
@@ -173,7 +174,8 @@ export class Hearing {
       // Nothing is below a floating town. What counts is the deck under the eye.
       let nearest = 40;
       for (const p of town?.placements ?? []) {
-        const away = Math.hypot(p.x - x, p.z - z);
+        // Decks hang above each other, and the one right below the feet counts.
+        const away = Math.hypot(p.x - x, p.y - y, p.z - z);
         if (away >= nearest || p.y > y) continue;
         nearest = away;
         ground = p.y;
@@ -338,6 +340,7 @@ function soundWorldOf(facts: PlanetFacts, world: WorldData): SoundWorld {
     gravity,
     windMetersPerSecond: site.windMetersPerSecond,
     wind,
+    gusty: gustiness(site.temperatureSwingKelvin),
     windReach: look.cloudWorld || look.landless ? 0 : footing.windReach,
     snow: footing.snow,
     rain: drops && { share: 1, drops },
