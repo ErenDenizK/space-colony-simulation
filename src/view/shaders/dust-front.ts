@@ -116,9 +116,9 @@ vec2 frontDust(vec3 at, float pixel, bool isFine) {
 /**
  * Sand that runs along the ground in streams. They lie along the wind, wind around each other, and leave
  * ground free between them, and the sky above them is clear. Gives
- * how much there is at the ground, and the height over which that falls to a third.
+ * how much there is at the ground, and the height over which that falls to a third, and then the same for what hangs above it.
  */
-vec2 riverDust(vec3 at, float pixel) {
+vec4 riverDust(vec3 at, float pixel) {
   float size = uFrontSize.x;
   float bends = textureLod(uNoise, vec3(at.x + 0.5 * uFront.z, at.y, 0.0) / (190.0 * size), 0.0).g - 0.5;
   vec2 q = vec2(at.x + 1.7 * uFront.z, at.y + 46.0 * size * bends) / size;
@@ -133,7 +133,19 @@ vec2 riverDust(vec3 at, float pixel) {
   // The first gusts throw it up, so its head stands over the roofs before the rest comes.
   float head = 1.0 + 1.3 * exp(-max(at.x, 0.0) / (34.0 * size));
   // Its top hardly changes from stream to stream, or each of them would stand there as a curtain.
-  return vec2(thick * 2.6, size * (0.3 + 0.16 * bends) * head);
+  float low = size * (0.3 + 0.16 * bends) * head;
+  // Above the streams hangs what is finer than sand: a long, low bank that one sees from far away.
+  float swells = textureLod(uNoise, vec3(q.x / 420.0, at.y / (300.0 * size), at.z / (60.0 * size)), 0.0).r;
+  float aloft = 0.16 * smoothstep(-20.0, 90.0, at.x / size) * (1.0 - smoothstep(0.9, 1.0, at.x / uFrontSize.y));
+  aloft *= (1.0 - smoothstep(0.75, 1.0, abs(at.y) / uFrontSize.z)) * uFront.w * (0.5 + swells);
+  return vec4(thick * 2.6, low, aloft, size * (1.6 + 4.0 * swells * swells));
+}
+
+/** Mean of a layer over a step that leads from one height to another. */
+float meanLies(float from, float to, float high) {
+  float za = max(from, 0.0) / high;
+  float zb = max(to, 0.0) / high;
+  return abs(zb - za) < 0.02 ? exp(-0.5 * (za + zb)) : (exp(-za) - exp(-zb)) / (zb - za);
 }
 
 /** How much of the light from a flash gets through so many meters of dust and around the corner. */
@@ -151,7 +163,7 @@ Cloud marchFront(vec3 from, vec3 ray, float t0, float t1, float cosine) {
   bool runs = uFrontShape.z > 0.5;
   // The shell in which it stands. The town stands at its foot.
   float ground = -uCenter.y - uRadius;
-  float most = runs ? 6.0 * size : size * uFront.w + 0.5 * uFrontShape.y;
+  float most = runs ? 17.0 * size : size * uFront.w + 0.5 * uFrontShape.y;
   vec2 outer = sphere(from, ray, uRadius + ground + most + 1200.0 * uFar);
   if (outer.x > outer.y || outer.y <= t0) return body;
   float a = max(outer.x, t0);
@@ -189,17 +201,19 @@ Cloud marchFront(vec3 from, vec3 ray, float t0, float t1, float cosine) {
     vec3 p = from + ray * t;
     vec3 at = inFront(p + uCenter) - vec3(0.0, 0.0, lift);
     float pixel = uAirFoot * t;
-    // Sand lies lower than a step is long. So each step asks for it in its middle, and gets the mean over its
-    // heights. A single look would draw each step as a ring around the eye.
-    float runsOn = max(finest, 0.13 * t * (1.0 - down)) + max(at.z - 5.0 * size, 0.0) * 0.5;
-    runsOn = min(min(runsOn, 0.35 * (t + 6.0)), b - t + 0.01);
-    vec3 next = inFront(from + ray * (t + runsOn) + uCenter) - vec3(0.0, 0.0, lift);
-    vec2 dust = runs ? riverDust(0.5 * (at + next), pixel) : frontDust(at, pixel, true);
+    vec2 dust;
+    float runsOn = 0.0;
     if (runs) {
-      float za = max(at.z, 0.0) / dust.y;
-      float zb = max(next.z, 0.0) / dust.y;
-      dust.x *= abs(zb - za) < 0.02 ? exp(-0.5 * (za + zb)) : (exp(-za) - exp(-zb)) / (zb - za);
-    }
+      // Sand lies lower than a step is long. So each step asks for it in its middle, and gets the mean over its
+      // heights. A single look would draw each step as a ring around the eye.
+      runsOn = max(finest, 0.13 * t * (1.0 - down)) + max(at.z - 15.0 * size, 0.0) * 0.5;
+      runsOn = min(min(runsOn, 0.35 * (t + 6.0)), b - t + 0.01);
+      vec3 next = inFront(from + ray * (t + runsOn) + uCenter) - vec3(0.0, 0.0, lift);
+      vec4 sand = riverDust(0.5 * (at + next), pixel);
+      float below = sand.x * meanLies(at.z, next.z, sand.y);
+      float above = sand.z * meanLies(at.z, next.z, sand.w);
+      dust = vec2(below + above, mix(sand.y, sand.w, above / max(below + above, 1e-5)));
+    } else dust = frontDust(at, pixel, true);
     // No rim is thinner than a step, or it would be cut into slices.
     float far = b - t;
     float stride = dust.y < 0.0 ? max(-dust.y * 0.7, max(finest, 0.0015 * t)) : max(max(finest, 0.35 * min(dust.y, 0.5 * size) + 0.05 * (t - last)), 0.45 / extinction);
@@ -212,6 +226,15 @@ Cloud marchFront(vec3 from, vec3 ray, float t0, float t1, float cosine) {
       float lost = extinction * dust.x * foot * thins;
       // An eye in space gets used to the land, and sees sand on its way as a pale breath over it.
       if (runs) lost *= 1.0 + 2.0 * uFar;
+      float gusts = 1.0;
+      if (!runs) {
+        // Nothing in a storm is even. Swaths of thicker dust lie along the wind and race through it.
+        vec3 blows = vec3(at.x + 2.6 * uFront.z, at.y, at.z) / (size * vec3(1.5, 0.75, 0.5));
+        gusts = textureLod(uNoise, blows, log2(max(pixel * 64.0 / size, 1.0))).g;
+        // Whoever stands in it sees into its gaps, and some lamps come through there.
+        lost *= mix(1.0, 0.16 + 1.1 * smoothstep(0.25, 0.85, gusts), uFrontTint.a);
+        gusts = mix(0.72 + 0.56 * gusts, 0.3 + 1.4 * gusts, uFrontTint.a);
+      }
       float keeps = exp(-lost * stride);
       float shows = body.kept * (1.0 - keeps);
       // How much of it lies between here and the star, and above.
@@ -244,7 +267,11 @@ Cloud marchFront(vec3 from, vec3 ray, float t0, float t1, float cosine) {
       // Around a town that lies under it, the light of the sky has come through its dust already.
       sees = mix(sees * uFrontShape.w, 0.07 + 0.11 * min(uFrontShape.w, 1.0), uFrontTint.a);
       vec3 sky = (uStarLight * skyAt(height, sine) / PI + uNight * 0.6) * 0.75 * sees;
-      vec3 source = (lit * mix(1.0, 0.25, uFrontTint.a) + sky) * uFrontTint.rgb;
+      vec3 source = (lit * mix(1.0, 0.25, uFrontTint.a) + sky) * uFrontTint.rgb * gusts;
+      // Light that falls out of doors and windows fills the dust around each house.
+      vec2 lot = ((p + uCenter).xz - uPoolArea.xy) / max(uPoolArea.z, 1.0);
+      if (uFrontTint.a > 0.0 && max(abs(lot.x), abs(lot.y)) < 1.0)
+        source += uFrontTint.a * uFrontTint.rgb * uWindowLight * textureLod(uPools, lot * 0.5 + 0.5, 1.5).rgb * exp(-max(at.z, 0.0) / 7.0) / PI;
       if (uFrontSpark.w > 0.0) source += sparkAt(at, lost) * mix(vec3(1.0), uFrontTint.rgb, 0.35);
       body.light += shows * source;
       sum += shows * t;
