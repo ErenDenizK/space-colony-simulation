@@ -69,7 +69,6 @@ import { SHADOW_HALVES, ShadowAreas, starCamera } from './shadow-areas.ts';
 import type { Bank, Obstacle, Settling, Treading } from './settling.ts';
 import { SEA_LAMPS } from './shaders/sea.ts';
 import type { Lay } from './shore.ts';
-import { LIES_LOOSE } from './shaders/standing.ts';
 import { stonesAtShore, type ShoreStone } from './shore-stones.ts';
 import type { EyePose } from './stage.ts';
 import { Turns } from './turns.ts';
@@ -920,7 +919,7 @@ export class Town {
       this.stones.map((p) => ({
         model: objectModel(p.kind, p.variant),
         matrix: placed(p, turn, p.flat),
-        state: [this.placements.length + LIES_LOOSE, 0, p.chance, 1],
+        state: [this.placements.length, 0, p.chance, 1],
         scale: p.scale,
         motion: undefined,
       })),
