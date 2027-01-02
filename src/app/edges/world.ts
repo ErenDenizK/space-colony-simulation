@@ -12,12 +12,14 @@ import { CREW_ROWS } from '../controls.ts';
 import { make } from '../dom.ts';
 import { factRows } from '../facts.ts';
 import { Globe } from '../frost/globe.ts';
+import { copyLink } from '../link.ts';
 import { ownStore } from '../own.ts';
 import type { Visit } from '../visit.ts';
 import { Choice } from './choice.ts';
 import type { Dial } from './dial.ts';
 import { Flyout } from './flyout.ts';
 import { heldKey } from './held-key.ts';
+import { Hour } from './hour.ts';
 import { key, mark, say, show } from './parts.ts';
 import { type Room, edge, underTop } from './room.ts';
 import { GROUPS, dialsOf, familiesOf, type Group } from './values.ts';
@@ -31,6 +33,7 @@ const ALWAYS = ['Gravity', 'Temperature', 'Air pressure', 'Starlight'];
 const HOW = 'Pull a line to change it. The further your hand is from the line, the finer it pulls.';
 const ANEW = 'Whatever you change here begins the century anew.';
 const SHARED = 'Nobody can change what happens here.';
+const LINK = 'Copy the link';
 
 /** The line below which it stands whether families land. */
 const PEOPLE_ABOARD = CREW_ROWS.find(({ key }) => key === 'crew')!.label;
@@ -67,6 +70,10 @@ export class World {
   /** What somebody can do with a colony of their own: leave it alone, or let it go. */
   private readonly ownDeeds: HTMLElement;
   private readonly luckKey: HTMLButtonElement;
+  private readonly letGoKey: HTMLButtonElement;
+  private readonly linkKey: HTMLButtonElement;
+  /** The hour at which the planet is seen from space. In a town it stands with the ways of seeing. */
+  private readonly hour: Hour;
   private readonly shelves: Shelf[];
   private shelf: Shelf;
   /** The line that the mouse rests on, and the one that somebody has clicked. */
@@ -124,6 +131,13 @@ export class World {
       this.locked,
     );
     this.families = new Choice(familiesOf(visit), () => this.isFixed);
+    this.hour = new Hour(visit);
+    this.linkKey = key({
+      words: LINK,
+      name: 'Whoever opens it comes to the same place',
+      data: { do: 'link' },
+      act: (own) => void copyLink().then((words) => say(own.querySelector('span')!, words)),
+    });
     this.deeds = make('div', { class: 'deeds' }, this.luckKey, leaveKey);
     const leave = (isForGood: boolean): void => {
       const plan = visit.shared?.ownPlan;
@@ -131,19 +145,20 @@ export class World {
       if (plan && isForGood) void ownStore().letGo(plan);
       afterPicture(() => visit.leaveLiving());
     };
+    this.letGoKey = heldKey({
+      ...{ words: 'Let it go', data: { own: 'let go' } },
+      name: 'let this colony go for good',
+      act: () => leave(true),
+    });
     this.ownDeeds = make(
       'div',
       { class: 'deeds' },
       key({
         ...{ words: 'Other worlds', data: { own: 'leave' } },
-        name: 'Back to where all worlds are. Your colony lives on',
+        name: 'Back to where all worlds are. This colony lives on',
         act: () => leave(false),
       }),
-      heldKey({
-        ...{ words: 'Let it go', data: { own: 'let go' } },
-        name: 'let this colony go for good',
-        act: () => leave(true),
-      }),
+      this.letGoKey,
     );
     this.page = make(
       'section',
@@ -152,11 +167,13 @@ export class World {
         'div',
         { class: 'scroll' },
         make('header', {}, this.globe.node, make('div', {}, this.name, this.facts)),
+        this.hour.node,
         make('div', { class: 'tabs' }, ...this.shelves.map((shelf) => shelf.key)),
         this.list,
         this.words,
         this.deeds,
         this.ownDeeds,
+        make('div', { class: 'deeds share' }, this.linkKey),
       ),
     );
     this.list.addEventListener('pointerover', ({ target }) => this.point(target));
@@ -187,7 +204,10 @@ export class World {
   }
 
   toggle(origin: HTMLElement): void {
-    if (!this.isOpen) this.turnTo(this.shelf.group);
+    if (!this.isOpen) {
+      this.turnTo(this.shelf.group);
+      say(this.linkKey.querySelector('span')!, LINK);
+    }
     this.flyout.toggle(origin, this.page);
   }
 
@@ -321,7 +341,13 @@ export class World {
     this.findIssues();
     this.say();
     show(this.deeds, run !== null && !this.visit.shared);
-    show(this.ownDeeds, this.visit.shared?.ownPlan != null);
+    show(this.ownDeeds, visit.shared !== null);
+    const isOwn = visit.shared?.ownPlan != null;
+    show(this.letGoKey, isOwn);
+    // One's own colony lives in this browser, and a link leads nobody else to it.
+    show(this.linkKey, !isOwn);
+    if (run) show(this.hour.node, false);
+    else this.hour.write();
     this.luckKey.disabled = !this.luck;
   }
 
