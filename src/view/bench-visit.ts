@@ -7,7 +7,6 @@
  */
 
 import { smoothstep } from '../core/math.ts';
-import { figureAt } from './figures.ts';
 import { figureFor, growthOf, type Appearance } from './appearance.ts';
 import type { Sitter } from './bench.ts';
 import type { Placement } from './settlement.ts';
@@ -109,8 +108,7 @@ export class BenchVisit {
       const z = seat.z - sin * left + cos * ahead;
       const way = Math.atan2(cos * ASIDE - sin * BACK, -sin * ASIDE - cos * BACK);
       const looks = looksOf(person);
-      const { variant: byHeight, size } = figureFor(growthOf(looks), looks.height);
-      const variant = figureAt(byHeight, looks.ageYears);
+      const { variant, size } = figureFor(growthOf(looks), looks.height);
       return [
         {
           ...{ kind: 'walker', variant, structure: null, shade },
