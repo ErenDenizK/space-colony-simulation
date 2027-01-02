@@ -1,0 +1,66 @@
+{"name":"Mars","worldMs":4395,"runMs":415,"outcome":{"kind":"alive","day":14600,"event":2791},"structures":396}
+mars-hill-toward-off {"ms":63,"eye":[5622,25866,20711],"star":0.1,"gray":[0,0.94,0,3468.54,0.86,1],"error":0,"triangles":7299832,"calls":973,"textures":14,"pages":{"kept":654,"drawn":897}}
+mars-hill-behind-off {"ms":52,"eye":[5622,25866,20711],"star":0.1,"gray":[0,0.94,0,3468.54,0.86,1],"error":0,"triangles":7450242,"calls":938,"textures":14,"pages":{"kept":1024,"drawn":1402}}
+mars-street-toward-off {"ms":54,"eye":[5622,25866,20711],"star":0.1,"gray":[0,0.94,0,3468.54,0.86,1],"error":0,"triangles":7327411,"calls":858,"textures":14,"pages":{"kept":1024,"drawn":1784}}
+mars-street-aside-off {"ms":447,"eye":[5622,25866,20711],"star":0.1,"gray":[0,0.94,0,3468.54,0.86,1],"error":0,"triangles":9128770,"calls":2227,"textures":14,"pages":{"kept":1024,"drawn":2189}}
+mars-street-person-off {"ms":43,"eye":[5622,25866,20711],"star":0.1,"gray":[0,0.94,0,3468.54,0.86,1],"error":0,"triangles":1325889,"calls":236,"textures":14,"pages":{"kept":1024,"drawn":2579}}
+mars-rest-off {"ms":50,"eye":[281,16,-11],"star":0.1,"gray":[0,0.94,0,3468.54,0.86,1],"error":0,"triangles":1513119,"calls":391,"textures":14,"pages":{"kept":1024,"drawn":3326}}
+mars-storm-off {"ms":52,"eye":[5622,25866,20711],"star":0.1,"gray":[0,0.94,0,1609.64,1,1.22],"error":0,"triangles":1871375,"calls":397,"textures":14,"pages":{"kept":1024,"drawn":3511}}
+{"name":"Mars","worldMs":4239,"runMs":420,"outcome":{"kind":"alive","day":14600,"event":2791},"structures":396}
+mars-hill-toward-on {"ms":62,"eye":[5622,25866,20711],"star":0.1,"gray":[0,0.94,0,3260.6,0.9,1],"error":0,"triangles":7299832,"calls":973,"textures":14,"pages":{"kept":654,"drawn":897}}
+mars-hill-behind-on {"ms":57,"eye":[5622,25866,20711],"star":0.1,"gray":[0,0.94,0,3260.6,0.9,1],"error":0,"triangles":7450242,"calls":938,"textures":14,"pages":{"kept":1024,"drawn":1402}}
+mars-street-toward-on {"ms":52,"eye":[5622,25866,20711],"star":0.1,"gray":[0,0.94,0,3260.6,0.9,1],"error":0,"triangles":7327411,"calls":858,"textures":14,"pages":{"kept":1024,"drawn":1784}}
+mars-street-aside-on {"ms":444,"eye":[5622,25866,20711],"star":0.1,"gray":[0,0.94,0,3260.6,0.9,1],"error":0,"triangles":9128770,"calls":2227,"textures":14,"pages":{"kept":1024,"drawn":2189}}
+mars-street-person-on {"ms":42,"eye":[5622,25866,20711],"star":0.1,"gray":[0,0.94,0,3260.6,0.9,1],"error":0,"triangles":1325889,"calls":236,"textures":14,"pages":{"kept":1024,"drawn":2579}}
+mars-rest-on {"ms":49,"eye":[281,16,-11],"star":0.1,"gray":[0,0.94,0,3260.6,0.9,1],"error":0,"triangles":1513119,"calls":391,"textures":14,"pages":{"kept":1024,"drawn":3326}}
+mars-storm-on {"ms":79,"eye":[5622,25866,20711],"star":0.1,"gray":[0,0.94,0,1609.64,1,1.23],"error":0,"triangles":1871375,"calls":397,"textures":14,"pages":{"kept":1024,"drawn":3511}}
+{"name":"Mars","worldMs":4261,"runMs":411,"outcome":{"kind":"alive","day":14600,"event":2791},"structures":396}
+mars-hill-toward-arrives {"ms":62,"eye":[5622,25866,20711],"star":0.1,"gray":[0,0.94,0,3260.6,0.9,1],"error":0,"triangles":7299832,"calls":973,"textures":14,"pages":{"kept":654,"drawn":897}}
+mars-hill-behind-arrives {"ms":57,"eye":[5622,25866,20711],"star":0.1,"gray":[0,0.94,0,3260.6,0.9,1],"error":0,"triangles":7450242,"calls":938,"textures":14,"pages":{"kept":1024,"drawn":1402}}
+mars-street-toward-arrives {"ms":62,"eye":[5622,25866,20711],"star":0.1,"gray":[0,0.94,0,3260.6,0.9,1],"error":0,"triangles":7327411,"calls":858,"textures":14,"pages":{"kept":1024,"drawn":1784}}
+mars-street-aside-arrives {"ms":544,"eye":[5622,25866,20711],"star":0.1,"gray":[0,0.94,0,3260.6,0.9,1],"error":0,"triangles":9128770,"calls":2227,"textures":14,"pages":{"kept":1024,"drawn":2189}}
+mars-street-person-arrives {"ms":43,"eye":[5622,25866,20711],"star":0.1,"gray":[0,0.94,0,3260.6,0.9,1],"error":0,"triangles":1325889,"calls":236,"textures":14,"pages":{"kept":1024,"drawn":2579}}
+mars-rest-arrives {"ms":69,"eye":[281,16,-11],"star":0.1,"gray":[0,0.94,0,3260.6,0.9,1],"error":0,"triangles":1513119,"calls":391,"textures":14,"pages":{"kept":1024,"drawn":3326}}
+mars-storm-arrives {"ms":80,"eye":[5622,25866,20711],"star":0.1,"gray":[0,0.94,0,1609.64,1,1.23],"error":0,"triangles":1871375,"calls":397,"textures":14,"pages":{"kept":1024,"drawn":3511}}
+{"name":"Venysk","worldMs":3849,"runMs":419,"outcome":{"kind":"alive","day":14600,"event":2848},"structures":303}
+r172-hill-toward-off {"ms":53,"eye":[5446,34392,27975],"star":0.09,"gray":[0,0.94,0,5365.35,0.42,1],"error":0,"triangles":5386062,"calls":694,"textures":14,"pages":{"kept":677,"drawn":930}}
+{"name":"Venysk","worldMs":3713,"runMs":438,"outcome":{"kind":"alive","day":14600,"event":2848},"structures":303}
+r172-hill-toward-on {"ms":53,"eye":[5446,34392,27975],"star":0.09,"gray":[0,0.94,0,4766.17,0.55,1],"error":0,"triangles":5386062,"calls":694,"textures":14,"pages":{"kept":677,"drawn":930}}
+{"name":"Venysk","worldMs":3694,"runMs":419,"outcome":{"kind":"alive","day":14600,"event":2848},"structures":303}
+r172-hill-toward-arrives {"ms":53,"eye":[5446,34392,27975],"star":0.09,"gray":[0,0.94,0,4766.17,0.55,1],"error":0,"triangles":5386062,"calls":694,"textures":14,"pages":{"kept":677,"drawn":930}}
+{"name":"Iltelara","worldMs":4129,"runMs":133,"outcome":{"kind":"died-out","day":12360,"event":651},"structures":44}
+r308-hill-toward-off {"ms":53,"eye":[5185,34835,-28337],"star":0.09,"gray":[0,0.94,0,3134.83,0.93,1],"error":0,"triangles":5212006,"calls":814,"textures":14,"pages":{"kept":609,"drawn":757}}
+{"name":"Iltelara","worldMs":4016,"runMs":131,"outcome":{"kind":"died-out","day":12360,"event":651},"structures":44}
+r308-hill-toward-on {"ms":50,"eye":[5185,34835,-28337],"star":0.09,"gray":[0,0.94,0,2861.96,0.97,1],"error":0,"triangles":5212006,"calls":814,"textures":14,"pages":{"kept":609,"drawn":757}}
+{"name":"Iltelara","worldMs":4011,"runMs":128,"outcome":{"kind":"died-out","day":12360,"event":651},"structures":44}
+r308-hill-toward-arrives {"ms":50,"eye":[5185,34835,-28337],"star":0.09,"gray":[0,0.94,0,2861.96,0.97,1],"error":0,"triangles":5212006,"calls":814,"textures":14,"pages":{"kept":609,"drawn":757}}
+{"name":"Orver","worldMs":3909,"runMs":205,"outcome":{"kind":"alive","day":14600,"event":1264},"structures":83}
+r123-wind-low-sun-off {"ms":40,"eye":[32784,40295,6075],"star":0.09,"gray":[0,0.96,0,10249.35,0,1],"error":0,"triangles":4522098,"calls":551,"textures":14,"pages":{"kept":725,"drawn":820}}
+{"name":"Orver","worldMs":3681,"runMs":204,"outcome":{"kind":"alive","day":14600,"event":1264},"structures":83}
+r123-wind-low-sun-on {"ms":43,"eye":[32784,40295,6075],"star":0.09,"gray":[0,0.96,0,9976.3,0,1],"error":0,"triangles":4522098,"calls":551,"textures":14,"pages":{"kept":725,"drawn":820}}
+{"name":"Orver","worldMs":3673,"runMs":204,"outcome":{"kind":"alive","day":14600,"event":1264},"structures":83}
+r123-wind-low-sun-arrives {"ms":50,"eye":[32784,40295,6075],"star":0.09,"gray":[0,0.96,0,9976.3,0,1],"error":0,"triangles":4522098,"calls":551,"textures":14,"pages":{"kept":725,"drawn":820}}
+{"name":"Morigota","worldMs":3360,"runMs":227,"outcome":{"kind":"alive","day":14600,"event":1742},"structures":101}
+r100-hill-toward-off {"ms":48,"eye":[4362,32795,-26709],"star":0.11,"gray":[0,0.9,0,4710.06,0.56,1],"error":0,"triangles":5215616,"calls":777,"textures":14,"pages":{"kept":638,"drawn":861}}
+{"name":"Morigota","worldMs":3327,"runMs":230,"outcome":{"kind":"alive","day":14600,"event":1742},"structures":101}
+r100-hill-toward-on {"ms":57,"eye":[4362,32795,-26709],"star":0.11,"gray":[0,0.9,0,4549.61,0.6,1],"error":0,"triangles":5215616,"calls":777,"textures":14,"pages":{"kept":638,"drawn":861}}
+{"name":"Morigota","worldMs":3405,"runMs":230,"outcome":{"kind":"alive","day":14600,"event":1742},"structures":101}
+r100-hill-toward-arrives {"ms":52,"eye":[4362,32795,-26709],"star":0.11,"gray":[0,0.9,0,4549.61,0.6,1],"error":0,"triangles":5215616,"calls":777,"textures":14,"pages":{"kept":638,"drawn":861}}
+{"name":"Danonyn","worldMs":4859,"runMs":101,"outcome":{"kind":"died-out","day":5250,"event":331},"structures":51}
+r3-hill-toward-off {"ms":52,"eye":[2680,21536,-17581],"star":0.1,"gray":[0,0.91,0,8364.91,0.05,1],"error":0,"triangles":4940968,"calls":758,"textures":14,"pages":{"kept":694,"drawn":840}}
+{"name":"Danonyn","worldMs":4800,"runMs":93,"outcome":{"kind":"died-out","day":5250,"event":331},"structures":51}
+r3-hill-toward-on {"ms":54,"eye":[2680,21536,-17581],"star":0.1,"gray":[0,0.91,0,8364.91,0.05,1],"error":0,"triangles":4940968,"calls":758,"textures":14,"pages":{"kept":694,"drawn":840}}
+{"name":"Danonyn","worldMs":4874,"runMs":100,"outcome":{"kind":"died-out","day":5250,"event":331},"structures":51}
+r3-hill-toward-arrives {"ms":50,"eye":[2680,21536,-17581],"star":0.1,"gray":[0,0.91,0,8364.91,0.05,1],"error":0,"triangles":4940968,"calls":758,"textures":14,"pages":{"kept":694,"drawn":840}}
+{"name":"Orte","worldMs":4117,"runMs":103,"outcome":{"kind":"died-out","day":5130,"event":385},"structures":61}
+r213-hill-toward-off {"ms":44,"eye":[6614,40818,33174],"star":0.09,"gray":[0,0.94,0,100.37,1,3.09],"error":0,"triangles":4933980,"calls":757,"textures":14,"pages":{"kept":657,"drawn":827}}
+{"name":"Orte","worldMs":3845,"runMs":99,"outcome":{"kind":"died-out","day":5130,"event":385},"structures":61}
+r213-hill-toward-on {"ms":46,"eye":[6614,40818,33174],"star":0.09,"gray":[0,0.94,0,100.34,1,3.09],"error":0,"triangles":4933980,"calls":757,"textures":14,"pages":{"kept":657,"drawn":827}}
+{"name":"Orte","worldMs":3884,"runMs":104,"outcome":{"kind":"died-out","day":5130,"event":385},"structures":61}
+r213-hill-toward-arrives {"ms":69,"eye":[6614,40818,33174],"star":0.09,"gray":[0,0.94,0,100.34,1,3.09],"error":0,"triangles":4933980,"calls":757,"textures":14,"pages":{"kept":657,"drawn":827}}
+{"name":"TRAPPIST-1e","worldMs":6415,"runMs":123,"outcome":{"kind":"alive","day":14600,"event":426},"structures":32}
+trappist-1e-rest-off {"ms":67,"eye":[12,11,226],"star":0.16,"gray":[0.01,0.01,0,3649.31,0.82,1.03],"error":0,"triangles":3898674,"calls":683,"textures":14,"pages":{"kept":490,"drawn":611}}
+{"name":"TRAPPIST-1e","worldMs":6367,"runMs":121,"outcome":{"kind":"alive","day":14600,"event":426},"structures":32}
+trappist-1e-rest-on {"ms":66,"eye":[12,11,226],"star":0.16,"gray":[0.01,0.01,0,3649.31,0.82,1.03],"error":0,"triangles":3898674,"calls":683,"textures":14,"pages":{"kept":490,"drawn":611}}
+{"name":"TRAPPIST-1e","worldMs":6233,"runMs":120,"outcome":{"kind":"alive","day":14600,"event":426},"structures":32}
+trappist-1e-rest-arrives {"ms":63,"eye":[12,11,226],"star":0.16,"gray":[0.01,0.01,0,3649.31,0.82,1.03],"error":0,"triangles":3898674,"calls":683,"textures":14,"pages":{"kept":490,"drawn":611}}
