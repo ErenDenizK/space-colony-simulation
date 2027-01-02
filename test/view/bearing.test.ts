@@ -5,6 +5,7 @@ import { type Frames, solvePose } from '../../objects/src/objects/person/rig.ts'
 import type { Person } from '../../src/core/colony/types.ts';
 import {
   bearingOf,
+  circlesAmong,
   handsOf,
   pairsAmong,
   withBearing,
@@ -136,6 +137,48 @@ describe('who holds hands', () => {
     const parted = [{ id: 1, from: 0, until: 50 }] as unknown as Person['partners'];
     const close = [somebody(0, 0, { errand: together }), somebody(1, 0.8, { errand: together })];
     expect(pairsAmong(close, [person({ partners: parted }), person()], 100)).toHaveLength(0);
+  });
+});
+
+describe('who belongs to a circle', () => {
+  const inRow = [0, 1, 2].map((id) => somebody(id, 2.5 * id, { errand: errand('together') }));
+
+  it('is the same for all in it, and always has one speaker', () => {
+    for (let seconds = 0; seconds < 120; seconds += 1.1) {
+      const circles = circlesAmong(inRow, seconds);
+      expect(new Set([...circles.values()]).size).toBe(1);
+      const about = { ageYears: 30, lot: 0.5, seconds };
+      const says = inRow.map((_, row) => bearingOf(inRow, row, about).manner);
+      expect(says.filter((manner) => manner === 'talks')).toHaveLength(1);
+    }
+  });
+
+  it('lets nobody turn their head to somebody behind them, or whip it around', () => {
+    const before = inRow.slice(0, 2);
+    let last = 0;
+    for (let heading = 0; heading < 2 * Math.PI; heading += 0.01) {
+      const two = [{ ...before[0]!, heading }, before[1]!];
+      const [aside] = bearingOf(two, 0, { ageYears: 30, lot: 0.5, seconds: 2 }).looks;
+      if (heading > 0) expect(Math.abs(aside - last)).toBeLessThan(0.03);
+      last = aside;
+    }
+  });
+});
+
+describe('hands that let go', () => {
+  it('do so on both sides at once, and do not take and let go by turns', () => {
+    const at = (x: number, heading: number): Outsider[] => [
+      somebody(0, 0, { heading }),
+      somebody(1, x),
+    ];
+    const held = new Set<string>();
+    const hold = (heading: number): number => handsOf(at(0.8, heading), [[0, 1]], held).size;
+    expect(hold(0)).toBe(2);
+    // Turned so far that the other one is 25 cm aside: whoever holds on still does.
+    const turned = Math.acos(0.25 / 0.8);
+    expect(hold(turned)).toBe(2);
+    expect(hold(Math.PI / 2)).toBe(0);
+    expect(hold(turned)).toBe(0);
   });
 });
 

@@ -86,7 +86,8 @@ import { Traffic, type Gone, type Outsider } from './traffic.ts';
 import { bedOf, bundlesOf, MovingOut } from './moving-out.ts';
 import { ABOARD, type Errand, type Outings } from './errands.ts';
 import { isAtSite, Works, type SiteNow } from './works.ts';
-import { Walkers, type Rehearsal } from './walkers.ts';
+import { Walkers, WALKERS_REACH, type Rehearsal } from './walkers.ts';
+import type { HeightProbe } from './places.ts';
 import { isExact } from './contact.ts';
 import { Rooms, type Inside } from './rooms.ts';
 import {
@@ -266,6 +267,9 @@ interface Way {
   readonly seconds: number;
 }
 
+/** The ground rises as it did within so many meters of where it was asked for. */
+const SLOPE_KEPT = 0.2;
+
 export class ShownColony {
   private readonly place: Place;
   readonly town: Town;
@@ -328,6 +332,11 @@ export class ShownColony {
   private readonly traffic: Traffic;
   /** The bodies of whoever is near the eye. */
   private readonly walkers: Walkers;
+  /** How the ground rises below those who are outside, by row, and where that was. */
+  private readonly slopes = new Map<
+    number,
+    { x: number; z: number; slope: readonly [number, number] }
+  >();
   /** Those who build a house act by act, and those who move from the ship into one. */
   private readonly works: Works;
   private readonly movingOut = new MovingOut();
@@ -2243,7 +2252,7 @@ export class ShownColony {
       for (const thing of bench)
         moving.push({ ...thing, dark: thing.kind === 'bench' && !isBenchLit, neglect });
     }
-    this.town.setTraffic(moving, shadows, isNewLook() ? this.feetOf(moving) : null);
+    this.town.setTraffic(moving, shadows, isNewLook() ? this.feetOf(moving, onHeap) : null);
   }
 
   /** The shade of a suit, with the colors of whoever wears it in a new look of `figures.ts`. */
@@ -2259,17 +2268,27 @@ export class ShownColony {
     return figureOf({ key: id, skin: skinOf(people, id), female, ageYears }, 'talking').dyes;
   }
 
-  /** Where those who are outside take light from the ground. */
-  private feetOf(moving: readonly Placement[]): Feet {
-    const people = moving.flatMap((one) => {
-      if (one.kind !== 'walker') return [];
-      const { x, z, heading, scale } = one;
+  /** Where those who are outside take light from the ground. `floor` is what they walk on. */
+  private feetOf(moving: readonly Placement[], floor: HeightProbe): Feet {
+    const { eye, slopes } = this;
+    const people = moving.flatMap((one, row) => {
+      const { kind, x, z, heading, scale, motion } = one;
+      if (kind !== 'walker') return [];
+      if (eye && Math.hypot(x - eye.x, one.y - eye.y, z - eye.z) > WALKERS_REACH) return [];
+      // Who plays the common walk stands on the pad itself. See `openAt`.
+      const y = motion && 'live' in motion ? one.y : this.openAt(one);
+      // The ground is asked for anew only after a step, because that takes its time.
+      const known = slopes.get(row);
+      if (known && Math.hypot(known.x - x, known.z - z) < SLOPE_KEPT)
+        return [{ x, y, z, heading, scale, slope: known.slope }];
+      const here = floor(x, z);
       // Somebody on a step or on the stair of a ship is above the ground that all others stand on.
-      const isRaised = Math.abs(one.y - this.openAt({ x, y: this.floor(x, z), z })) > 0.1;
-      const rise = (dx: number, dz: number): number =>
-        isRaised ? 0 : (this.floor(x + dx, z + dz) - this.floor(x - dx, z - dz)) / 0.6;
-      const slope = [rise(0.3, 0), rise(0, 0.3)] as const;
-      return [{ x, y: one.y, z, heading, scale, slope }];
+      const isRaised = Math.abs(y - this.openAt({ x, y: here, z })) > 0.1;
+      const slope = isRaised
+        ? ([0, 0] as const)
+        : ([(floor(x + 0.4, z) - here) / 0.4, (floor(x, z + 0.4) - here) / 0.4] as const);
+      slopes.set(row, { x, z, slope });
+      return [{ x, y, z, heading, scale, slope }];
     });
     // On a pad, the map of what has settled lifts all of this once more. See `openAt`.
     const soles = this.walkers.soles.map((sole) => ({

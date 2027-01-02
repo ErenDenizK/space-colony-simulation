@@ -27,11 +27,14 @@ import { clamp, smoothstep } from '../core/math.ts';
 import type { PlanetFacts } from '../core/planet/physics.ts';
 import {
   bearingOf,
+  circlesAmong,
   HANDS_MEET,
   handsOf,
+  newHabit,
   pairsAmong,
   withBearing,
   type Bearing,
+  type Habit,
 } from './bearing.ts';
 import { buildOf, figureAt, isNewLook } from './figures.ts';
 import type { Sole } from './foot-shade.ts';
@@ -57,6 +60,8 @@ const suitOf = (ageYears: number): number =>
   SUIT_KILOGRAMS * clamp(0.2 + 0.8 * ((ageYears - 5) / 13), 0.2, 1);
 /** From the ankle to the middle of the sole: down, and toward the toes, in meters. */
 const [SOLE_BELOW, SOLE_AHEAD] = [0.085, 0.045];
+/** Whoever is this far from the open ground stands on something else, in meters. */
+const ON_FLOOR = 0.06;
 /** How deep the soles of the figure stand in soil, in meters. */
 const SINK = 0.014;
 /** Years after which a stride is looked at again. */
@@ -75,6 +80,7 @@ interface Body {
   stride: Stride;
   since: number;
   hold: Hold;
+  habit: Habit;
 }
 
 /** Somebody whom a tool wants to see walk by. They arrive at their place at a chosen moment. */
@@ -107,6 +113,8 @@ export class Walkers {
   private readonly matrices = new Float32Array(BONES.length * BONE_VALUES);
   /** Where everybody has put their feet in this picture, in a new look of `figures.ts`. */
   readonly soles: Sole[] = [];
+  /** Who held hands in the last picture. */
+  private readonly joined = new Set<string>();
   /** How many people may still learn to walk in this picture. */
   private lessons = 0;
   private day = 0;
@@ -235,8 +243,9 @@ export class Walkers {
     this.letGo(new Set(chosen.map(({ one }) => one.figure)));
     this.lessons = atOnce ? Infinity : 1;
     const joined = isNewLook()
-      ? handsOf(outside, pairsAmong(outside, this.state.people, this.day))
+      ? handsOf(outside, pairsAmong(outside, this.state.people, this.day), this.joined)
       : null;
+    const circles = joined && circlesAmong(outside, seconds);
     for (const { one, row, away } of chosen) {
       // The meshes of a child may come a little later.
       if (!jointsOf(one.variant)) continue;
@@ -266,11 +275,16 @@ export class Walkers {
       const standing = { x, y, z, heading, scale: size };
       const bearing =
         joined &&
-        bearingOf(outside, row, { ageYears: self.ageYears, lot: lot(one.person, 91), seconds });
+        bearingOf(
+          outside,
+          row,
+          { ageYears: self.ageYears, lot: lot(one.person, 91), seconds },
+          circles!,
+        );
       const held = withHands(
         body.hold,
         hands.get(one.person) ?? joined?.get(row) ?? null,
-        bearing ? withBearing(pose, bearing) : pose,
+        bearing ? withBearing(pose, bearing, body.habit) : pose,
         standing,
         seconds,
       );
@@ -385,6 +399,7 @@ export class Walkers {
     const body = {
       ...{ walker: new Walker(stride, share), place, stride, since: seconds },
       hold: freeHands(Number.isFinite(seconds) ? seconds : 0),
+      habit: newHabit(),
     };
     this.bodies.set(figure, body);
     return body;
@@ -439,13 +454,15 @@ export class Walkers {
     height: HeightProbe,
   ): void {
     const [sin, cos] = [Math.sin(heading), Math.cos(heading)];
+    const isOnFloor = Math.abs(height(x, z) - y) > ON_FLOOR;
     for (const bone of ['footL', 'footR'] as const) {
       // The middle of the sole, as seen from the ankle.
       const at = new Vector3(0, -SOLE_BELOW, SOLE_AHEAD).applyMatrix4(frames[bone]);
       const toe = new Vector3(0, 0, 1).transformDirection(frames[bone]);
       const soleX = x + (cos * at.x + sin * at.z) * size;
       const soleZ = z + (cos * at.z - sin * at.x) * size;
-      const ground = height(soleX, soleZ);
+      // On a step or a ramp, what they stand on is higher than the open ground. As in `steps.ts`.
+      const ground = isOnFloor ? y : height(soleX, soleZ);
       this.soles.push({
         ...{ x: soleX, ground, z: soleZ, heading: heading + Math.atan2(toe.x, toe.z) },
         ...{ lift: Math.max(0, y + at.y * size - ground), size, body: { x, z } },
