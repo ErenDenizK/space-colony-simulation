@@ -32,7 +32,7 @@ import {
 import type { Movement } from './objects/motions.ts';
 import type { Playing } from './play.ts';
 import type { Placement, SettlementPlan } from './settlement.ts';
-import { restOf, type HeightProbe, type Place, type Places } from './places.ts';
+import type { HeightProbe, Place, Places } from './places.ts';
 import { Rovers } from './rovers.ts';
 import {
   BEND,
@@ -398,7 +398,7 @@ export class Traffic {
   ): void {
     let to = goal;
     const lead = (): void => {
-      const corners = here?.cornersTo(to) ?? this.places.between(from.path, to.path, this.stands);
+      const corners = here?.cornersTo(to) ?? this.places.wayTo(from, to, this.stands);
       walk.line = this.lineBetween(corners, here ? null : from, to);
     };
     walk.from = from;
@@ -1200,12 +1200,7 @@ export class Traffic {
     const cornersFrom = (atX: number, atZ: number, goal = to): number[] =>
       closesUp
         ? [atX, atZ, goal.path[0]!, goal.path[1]!]
-        : this.places.between(
-            // Whoever builds stands among things that the path of their place knows nothing of.
-            (from.isExact && from.pathFrom?.(atX, atZ)) || restOf(from.path, atX, atZ),
-            goal.path,
-            this.stands,
-          );
+        : this.places.wayTo(from, goal, this.stands, [atX, atZ]);
     if (pace * walk.pace < MOVES) {
       const here = { cornersTo: (goal: Place) => cornersFrom(x, z, goal), moving: false };
       this.setOut(walk, from, to, seconds, { here, stood });
@@ -1219,7 +1214,8 @@ export class Traffic {
     const corners = cornersFrom(x + dx, z + dz);
     const [cx = x, cz = z] = corners.slice(2);
     const isBack = (cx - x - dx) * dx + (cz - z - dz) * dz < 0;
-    if (isBack && walk.figures.length > 1) walk.turn = { from, to };
+    // A bend needs room, and there is none where things stand close around a place.
+    if (isBack && (walk.figures.length > 1 || from.lane)) walk.turn = { from, to };
     else
       this.setOut(walk, from, to, seconds, {
         here: {

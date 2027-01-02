@@ -173,7 +173,7 @@ const PART_LASTS = 1.8;
 /** Whoever is as close as this to the middle of a plot puts up its stakes and racks, in meters. */
 const AT_STAKES = 24;
 /** In so many seconds they stand, or people have pulled them out. */
-const SETS_UP = 5;
+const SETS_UP = 10;
 /** Homes and works: what makes a town, for whoever wants to see it. */
 const LIVED_IN: ReadonlySet<string> = new Set([
   'house',

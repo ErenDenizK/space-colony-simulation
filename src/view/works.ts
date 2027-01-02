@@ -922,17 +922,22 @@ export class Works {
       way = [[here[0] - 0.02 * Math.sin(heading), here[1] - 0.02 * Math.cos(heading)], spot];
     const leaving = routeAround(blocks, spot, pairs(home)[0]!);
     const path = [...leaving, ...pairs(home).slice(1)].flat();
-    /** The way home for whoever is called away before they are there. */
-    const pathFrom = (x: number, z: number): number[] =>
-      [
-        ...routeAround(this.blocks(site, [[x, z]]), [x, z], pairs(home)[0]!),
-        ...pairs(home).slice(1),
-      ].flat();
+    /** They may be called away before they are there, and things may stand elsewhere then. */
+    const lane = (x: number, z: number): number[] =>
+      routeAround(this.blocks(site, [[x, z]]), [x, z], pairs(home)[0]!).flat();
     const seconds = task ? task.seconds + LOOKS : stay;
     const key = `work ${site.plot} ${(this.made += 1)}`;
     return {
       place: {
-        ...{ key, path, pathFrom, passage: null, heading, staySeconds: seconds, isExact: true },
+        ...{
+          key,
+          path,
+          lane: { from: lane, road: home },
+          passage: null,
+          heading,
+          staySeconds: seconds,
+          isExact: true,
+        },
         ...{ narrow, leaves: longOf(leaving) },
         ...(pulls && { pace: PACE[pulls === 'panel' ? 'panel' : 'load'] }),
       },

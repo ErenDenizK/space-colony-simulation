@@ -30,6 +30,11 @@ export interface Place {
   readonly path: ArrayLike<number>;
   /** The same path from another spot here. Without it, the rest stays as it is. */
   readonly pathFrom?: (x: number, z: number) => ArrayLike<number>;
+  /**
+   * Where things stand close around a place: the steps from a spot there to the path that all others
+   * take, around everything, and that path. Nobody cuts the corners of these steps.
+   */
+  readonly lane?: { from: (x: number, z: number) => readonly number[]; road: ArrayLike<number> };
   /** The door that they go through, or null where they stay outside. */
   readonly passage: Passage | null;
   /** Direction in which they look while they stand here, as an angle around y. */
@@ -341,6 +346,24 @@ export class Places {
       this.known.set(key, place);
     }
     return place;
+  }
+
+  /** The way from one place to another, or from a spot near the first one. */
+  wayTo(
+    from: Place,
+    to: Place,
+    isThere: (row: number) => boolean,
+    spot?: readonly [x: number, z: number],
+  ): number[] {
+    const [x = from.path[0]!, z = from.path[1]!] = spot ?? [];
+    const out = from.lane?.from(x, z) ?? [];
+    const into = to.lane?.from(to.path[0]!, to.path[1]!) ?? [];
+    const start = from.lane?.road ?? (spot ? restOf(from.path, x, z) : from.path);
+    const end = to.lane?.road ?? to.path;
+    const between =
+      from.lane && start === end ? [start[0]!, start[1]!] : this.between(start, end, isThere);
+    const back = spotsOf(Float64Array.from(into)).toReversed().slice(1);
+    return [...out.slice(0, -2), ...between, ...back.flat()];
   }
 
   /**
