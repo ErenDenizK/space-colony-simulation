@@ -523,10 +523,18 @@ function keepApart(pads: Pad[]): void {
     ...{ pad, was: { ...pad }, corners: cornersOf(pad) },
     ...{ reach: Math.hypot(pad.halfWidth, pad.halfDepth), free: PAD_BANK * WANDERS },
   }));
+  // From west to east, so that each has to be compared with those around it only.
+  lots.sort((a, b) => a.was.x - b.was.x);
+  const widest = Math.max(0, ...lots.map(({ reach }) => reach));
+  let first = 0;
   for (const lot of lots) {
     const { pad, was, corners, reach } = lot;
+    const near = PAD_BANK * WANDERS + reach + widest;
+    while (lots[first]!.was.x < was.x - PAD_BANK * WANDERS - 2 * widest) first += 1;
     if (pad.slope[0] === 0 && pad.slope[1] === 0) continue;
-    for (const other of lots) {
+    for (let i = first; i < lots.length; i += 1) {
+      const other = lots[i]!;
+      if (other.was.x > was.x + near) break;
       if (other === lot) continue;
       const apart = Math.hypot(pad.x - other.was.x, pad.z - other.was.z);
       if (apart > lot.free + reach + other.reach) continue;

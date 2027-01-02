@@ -234,6 +234,26 @@ describe('a settlement afloat', () => {
   });
 });
 
+describe('clouds over Mars', () => {
+  it('only ever cool it as they thicken, and let it settle', () => {
+    const { parameters } = findPreset('mars');
+    let before = Infinity;
+    for (let cloudOpticalDepth = 0; cloudOpticalDepth <= 40; cloudOpticalDepth += 0.2) {
+      const { surfaceKelvin } = derivePlanet({ ...parameters, cloudOpticalDepth });
+      expect(surfaceKelvin, String(cloudOpticalDepth)).toBeLessThan(before + 0.05);
+      before = surfaceKelvin;
+    }
+  });
+
+  it('are gone where there is no air, and dust with them', () => {
+    const facts = derivePlanet({
+      ...findPreset('mars').parameters,
+      ...{ pressureBar: 0, cloudOpticalDepth: 40, hazeOpticalDepth: 4 },
+    });
+    expect([facts.cloudOpticalDepth, facts.hazeOpticalDepth]).toEqual([0, 0]);
+  });
+});
+
 describe('the air far above the ground', () => {
   const at = (kilometers: number) =>
     derivePlanet({ ...findPreset('mars').parameters, siteAltitudeKilometers: kilometers }).site;

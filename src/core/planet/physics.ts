@@ -371,13 +371,13 @@ export function cosmicDose(columnGrams: number, cutoff: number, hasStar: boolean
 }
 
 /**
- * Share of its dust that the air can carry. On Pluto, a hundred-thousandth of Earth's air still holds
- * thin haze. Without any, each grain falls at once, as on the Moon (limits estimated).
+ * Share of its dust and its clouds that the air can carry. On Pluto, a hundred-thousandth of Earth's
+ * air still holds thin haze. Without any, each grain falls at once, as on the Moon (limits estimated).
+ *
+ * The range ends below the air that is left on the coldest Mars. Clouds cool a planet until its air
+ * freezes, and if they thinned out with the first of it, it would never settle.
  */
-const carriesDust = (bar: number): number => smoothstep(1e-6, 1e-4, bar);
-
-/** The same for clouds. Mars has thin ones at 6 millibars, and less air holds too little that could freeze. */
-const carriesClouds = (bar: number): number => smoothstep(5e-5, 5e-3, bar);
+const carries = (bar: number): number => smoothstep(1e-6, 1e-4, bar);
 
 /**
  * People need between about 0.16 and 0.4 bar of oxygen, fall ill from one hundredth of a bar of
@@ -473,7 +473,7 @@ export function derivePlanet(stated: PlanetParameters): PlanetFacts {
       surfaceKelvin,
     });
     const { veil, swallowedHigh } = shadeOf(smog);
-    const clouds = parameters.cloudOpticalDepth * carriesClouds(surfacePressureBar);
+    const clouds = parameters.cloudOpticalDepth * carries(surfacePressureBar);
     const below = ground + (0.76 - ground) * (1 - exp(-clouds * 0.11));
     albedo = clamp((below + (SMOG_ALBEDO - below) * veil) * calibration.albedo, 0.02, 0.9);
     const absorbed = (starlight * (1 - albedo)) / 4;
@@ -495,8 +495,8 @@ export function derivePlanet(stated: PlanetParameters): PlanetFacts {
   }
 
   const air = surfacePressureBar > 0 ? normalizeAir(pressures) : mix;
-  const hazeOpticalDepth = parameters.hazeOpticalDepth * carriesDust(surfacePressureBar);
-  const cloudOpticalDepth = parameters.cloudOpticalDepth * carriesClouds(surfacePressureBar);
+  const hazeOpticalDepth = parameters.hazeOpticalDepth * carries(surfacePressureBar);
+  const cloudOpticalDepth = parameters.cloudOpticalDepth * carries(surfacePressureBar);
   const molarMass = meanMolarMass(air);
   const scaleHeightKilometers =
     (GAS_CONSTANT * surfaceKelvin) / ((molarMass / 1000) * gravity) / 1000;
