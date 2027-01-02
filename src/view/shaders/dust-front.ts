@@ -138,7 +138,7 @@ vec4 riverDust(vec3 at, float pixel) {
   float low = size * (0.3 + 0.16 * bends) * head;
   // Above the streams hangs what is finer than sand: a long, low bank that one sees from far away.
   float swells = textureLod(uNoise, vec3(q.x / 420.0, at.y / (300.0 * size), at.z / (60.0 * size)), 0.0).r;
-  float aloft = 0.5 * smoothstep(-9.0, 10.0, at.x / size + 14.0 * (streams - 0.5)) * (1.0 - smoothstep(-10.0, 9.0, (at.x - uFrontSize.y) / size + 14.0 * (fine - 0.5)));
+  float aloft = 0.14 * smoothstep(-9.0, 10.0, at.x / size + 14.0 * (streams - 0.5)) * (1.0 - smoothstep(-10.0, 9.0, (at.x - uFrontSize.y) / size + 14.0 * (fine - 0.5)));
   aloft *= (1.0 - smoothstep(0.75, 1.0, abs(at.y) / uFrontSize.z)) * uFront.w * (0.5 + swells);
   return vec4(thick * 2.6, low, aloft, size * (0.9 + 2.4 * swells * swells));
 }
@@ -158,6 +158,12 @@ vec3 sparkAt(vec3 at, float dust) {
   return uFrontSparkColor * uFrontSpark.w * exp(-1.25 * away) / (0.12 + away * away);
 }
 
+/** Height above the land, where a map of it is known. Sand runs over every rise and through every hollow. */
+float overLand(vec3 site, float otherwise) {
+  float bowed = -0.5 * dot(site.xz, site.xz) / uRadius;
+  return uLayHalf > 0.0 && max(abs(site.x), abs(site.z)) < uLayHalf ? site.y - layAt(site.xz, bowed) : otherwise;
+}
+
 Cloud marchFront(vec3 from, vec3 ray, float t0, float t1, float cosine) {
   Cloud body;
   body.at = t0; body.light = vec3(0.0); body.kept = 1.0;
@@ -165,7 +171,7 @@ Cloud marchFront(vec3 from, vec3 ray, float t0, float t1, float cosine) {
   bool runs = uFrontShape.z > 0.5;
   // The shell in which it stands. The town stands at its foot.
   float ground = -uCenter.y - uRadius;
-  float most = runs ? 17.0 * size : size * uFront.w + 0.5 * uFrontShape.y;
+  float most = runs ? 12.0 * size + 160.0 : size * uFront.w + 0.5 * uFrontShape.y;
   vec2 outer = sphere(from, ray, uRadius + ground + most + 1200.0 * uFar);
   if (outer.x > outer.y || outer.y <= t0) return body;
   float a = max(outer.x, t0);
@@ -202,15 +208,18 @@ Cloud marchFront(vec3 from, vec3 ray, float t0, float t1, float cosine) {
     if (t >= b || body.kept < 0.05) break;
     vec3 p = from + ray * t;
     vec3 at = inFront(p + uCenter) - vec3(0.0, 0.0, lift);
+    if (runs) at.z = overLand(p + uCenter, at.z);
     float pixel = uAirFoot * t;
     vec2 dust;
     float runsOn = 0.0;
     if (runs) {
       // Sand lies lower than a step is long. So each step asks for it in its middle, and gets the mean over its
       // heights. A single look would draw each step as a ring around the eye.
-      runsOn = max(finest, 0.13 * t * (1.0 - down)) + max(at.z - 15.0 * size, 0.0) * 0.5;
+      runsOn = max(finest, 0.13 * t * (1.0 - down)) + max(at.z - 10.0 * size, 0.0) * 0.5;
       runsOn = min(min(runsOn, 0.35 * (t + 6.0)), b - t + 0.01);
-      vec3 next = inFront(from + ray * (t + runsOn) + uCenter) - vec3(0.0, 0.0, lift);
+      vec3 ahead = from + ray * (t + runsOn) + uCenter;
+      vec3 next = inFront(ahead) - vec3(0.0, 0.0, lift);
+      next.z = overLand(ahead, next.z);
       vec4 sand = riverDust(0.5 * (at + next), pixel);
       float below = sand.x * meanLies(at.z, next.z, sand.y);
       float above = sand.z * meanLies(at.z, next.z, sand.w);
