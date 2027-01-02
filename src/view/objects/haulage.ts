@@ -263,6 +263,64 @@ export function rammer(): ObjectModel {
   return modelOf({ mesh: shape.build(), width: 2 * RAMMER_LONG, depth: 0.15, height: 0.15, windows: [] });
 }
 
+/**
+ * A crate that one person carries out of the hold, with a grip on each side. Once it is empty, it
+ * folds flat in a few steps. It stands on the origin, and its long side lies along x. In meters.
+ */
+export const CRATE = { width: 0.5, depth: 0.3, height: 0.32, flat: 0.06 } as const;
+/** Steps from a whole crate to one that is folded flat. */
+export const CRATE_FOLDS = 10;
+const CRATES: readonly (readonly [paint: Rgb, rim: Rgb])[] = [
+  [[0.5, 0.47, 0.4], SIGNAL],
+  [[0.16, 0.22, 0.19], PALE],
+  [[0.5, 0.47, 0.4], IRON],
+];
+export const CRATE_LOOKS = CRATES.length;
+export const crateVariant = (look: number, folded: number): number =>
+  (look % CRATE_LOOKS) * CRATE_FOLDS + Math.round(folded * (CRATE_FOLDS - 1));
+export const crateHeight = (folded: number): number =>
+  CRATE.height + (CRATE.flat - CRATE.height) * folded;
+
+export function smallCrate(variant: number): ObjectModel {
+  const shape = new Shape();
+  const [paint, rim] = CRATES[Math.floor(variant / CRATE_FOLDS)]!;
+  const { width, depth } = CRATE;
+  const height = crateHeight((variant % CRATE_FOLDS) / (CRATE_FOLDS - 1));
+  shape.use({ color: paint, gloss: 0.2 }).box([0, 0, 0], [width - 0.03, height, depth - 0.03], 0.012);
+  shape.use({ color: rim, gloss: 0.15 });
+  shape.box([0, height - 0.045, 0], [width, 0.035, depth], 0.008);
+  const tall = height - 0.11;
+  if (tall > 0.03)
+    for (const side of [-1, 1]) {
+      shape.use({ color: paint, gloss: 0.12 });
+      for (const ahead of [-1, 1])
+        shape.box([side * 0.17, 0.03, ahead * (depth / 2 - 0.012)], [0.05, tall, 0.018], 0.004);
+      // The hands go in here.
+      shape.use({ color: IRON, gloss: 0.05 });
+      shape.box([side * (width / 2 - 0.014), 0.55 * tall, 0], [0.006, 0.3 * tall, 0.13], 0);
+    }
+  return modelOf({ mesh: shape.build(), width, depth, height, windows: [] });
+}
+
+/** What these crates are put down on beside a way, a low stand on three trestles. */
+export const PALLET = { width: 1.16, depth: 0.42, height: 0.3 } as const;
+export function pallet(): ObjectModel {
+  const shape = new Shape();
+  const { width, depth, height } = PALLET;
+  const random = new RandomStream('pallet');
+  for (const right of [-1, 0, 1])
+    shape
+      .use({ color: WOOD, gloss: 0.06 })
+      .box([right * (width / 2 - 0.06), -0.06, 0], [0.1, height + 0.035, depth], 0.004);
+  for (let i = 0; i < 4; i += 1) {
+    const light = random.between(0.85, 1.3);
+    shape
+      .use({ color: [WOOD[0] * light, WOOD[1] * light, WOOD[2] * light], gloss: 0.08 })
+      .box([0, height - 0.025, (i - 1.5) * 0.105], [width, 0.025, 0.09], 0.004);
+  }
+  return modelOf({ mesh: shape.build(), width, depth, height, windows: [] });
+}
+
 /** What people carry before their chest who move into a house, from its middle, in meters. */
 export const BUNDLE = { width: 0.46, height: 0.32, depth: 0.3 } as const;
 const BUNDLES: readonly Rgb[] = [
