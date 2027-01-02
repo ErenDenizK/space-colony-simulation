@@ -437,6 +437,8 @@ const DUST_COLORS = 0.3;
 const LAND_SEEN = 1.1;
 /** How far it gives the land back what it takes by closing, where the glow is to arrive there (chosen by eye). */
 const LAND_KEPT = 0.45;
+/** How far the eye closes then, against how far it would. Haze before the land gets darker with it, and nothing gives that back. */
+const CLOSES_LESS = 0.7;
 /** Haze without grains. */
 const NOT_BENT: Bent = { forward: [0, 0, 0], share: 0 };
 /** Share of the light of a usual cloud that the far deeper one of a storm lets through (estimate). */
@@ -3518,7 +3520,8 @@ export class Stage {
     const sees = (1 - Math.max(closes, stands)) * (1 - height) * glows;
     const dusty = star ? dustyEveningIn(look, airs, sine) * sees : 0;
     const light = star?.color.map((c) => c * star.irradiance * share) as unknown as Rgb;
-    const closed = dusty > 0 ? closedForGlow(look, airs, sine, light, usual) ** dusty : 1;
+    const narrows = dusty * (look.glowArrives ? CLOSES_LESS : 1);
+    const closed = dusty > 0 ? closedForGlow(look, airs, sine, light, usual) ** narrows : 1;
     const near = usual * closed;
     this.blazes = DISC_BLAZES ** dusty / closed;
     // From orbit the lit side is in view, so the eye settles for it. Above the night there is none,

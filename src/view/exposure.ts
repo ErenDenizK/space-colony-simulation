@@ -179,7 +179,7 @@ export function closedForGlow(
 }
 
 /** Light that a face turned to the glow gets from it, against what it gets from star and sky together (chosen by eye). */
-const ARRIVES = 0.7;
+const ARRIVES = 0.55;
 /** Blue against red in the glow, between which it counts as blue. */
 const IS_BLUE = { from: 1, to: 1.6 };
 
