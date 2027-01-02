@@ -256,6 +256,7 @@ export class Outside {
     const isThere = view.isCloser && !view.camera.isFree;
     const shown = isThere ? smoothstep(...COMES, -view.position) : 0;
     show(layer, shown > 0);
+    document.documentElement.classList.toggle('in-system', shown > 0);
     const opens = shown > 0 && this.mayMove;
     this.over.isExplained = opens;
     if (opens !== pane.isOpen) this.openPane(opens);

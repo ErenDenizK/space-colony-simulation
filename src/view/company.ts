@@ -65,9 +65,11 @@ const GALAXY_CORE = new Vector3(-0.628, 0.05, -0.777);
 /** Places in the belt of water at which its name can stand. */
 const BELT_PLACES = 24;
 /** Angle between it and a town that can just be seen on the edge of a dark world. */
-const LAMP_AT = (110 * Math.PI) / 180;
+const LAMP_AT = (120 * Math.PI) / 180;
 /** Smaller pictures of a world that never turns against what it circles, on one way around it. */
 const TWINS = 8;
+/** How much of them shows: of the one where the world has just been, and of that where it was long ago. */
+const TWIN_SHOWS = { just: 0.8, long: 0.16 };
 
 /** Where people come from has seas and clouds, or nobody would have left from there. */
 const HOME_COLOR: Rgb = [0.3, 0.38, 0.5];
@@ -633,7 +635,8 @@ export class Surroundings {
               at: middle.clone().negate().applyAxisAngle(axis, angle).add(middle),
               radius: giant ? 0.5 : 0.46,
               town: town.clone().applyAxisAngle(axis, angle),
-              share: shown,
+              // They fade like the trail behind it, so that one reads one world at other times, and not eight.
+              share: shown * lerp(TWIN_SHOWS.long, TWIN_SHOWS.just, (angle / TAU) ** 1.6),
             };
           })
         : [];

@@ -128,7 +128,7 @@ void main() {
       float ends = smoothstep(2.9, 1.0, far) * smoothstep(1.0, 1.6, r / uLight.w);
       // Before the face of a ball, so little of it lies in the way that nobody sees it.
       ends *= step(1e8, nearest);
-      float dust = 0.030 * falls * ends * (0.35 + 1.3 * threads) * min(1.0 / slant, 5.0) * 0.45;
+      float dust = 0.030 * falls * ends * (0.62 + 0.76 * threads) * min(1.0 / slant, 5.0) * 0.45;
       // It gives back more light where the star stands behind it.
       dust *= 0.75 + 1.1 * pow(max(dot(ray, toStar), 0.0), 6.0);
       // Warm close to the star and cold far from it, around the light that Earth gets.
@@ -262,7 +262,8 @@ void main() {
   }
   if (uTown.w > 0.0) {
     vec3 town = uTown.xyz;
-    if (uPole.w > 0.0) {
+    // A moon turns as well, but its day comes from the way around its giant, which is drawn already.
+    if (uPole.w > 0.0 && uMoonWay.w <= 0.0) {
       float height = dot(town, pole);
       float across_ = sqrt(max(1.0 - height * height, 0.0)) * 1.03;
       float steep = dot(ray, pole);
@@ -280,8 +281,8 @@ void main() {
       float trail = mix(0.34, 1.0, exp(-passed * 0.8));
       vec3 tint = mix(vec3(0.22, 0.42, 1.0), vec3(1.0, 0.80, 0.42), isDay);
       float ring = line(off, foot, 2.0) + 0.14 * exp(-abs(off) / (foot * 5.0)) * step(foot, 0.15);
-      // A short stroke for every hour of ours, as long as an eye can tell them apart.
-      float hours = uPole.w;
+      // A short stroke for every hour of ours, and on a long day for every day of ours.
+      float hours = uPole.w < 130.0 ? uPole.w : uPole.w / 24.0;
       float stroke = 0.0;
       if (hours < 130.0) {
         float near = abs(fract(passed / (2.0 * PI) * hours + 0.5) - 0.5) / hours * 2.0 * PI * across_;
@@ -302,7 +303,8 @@ void main() {
     float around = front * 0.72 * (1.0 - smoothstep(6.0, 15.0, off));
     light *= 1.0 - around;
     covered = max(covered, around);
-    light += front * vec3(1.0, 0.9, 0.74) * 0.8 * (1.0 - smoothstep(0.5, 1.3, abs(off - 8.5)));
+    // On the far side, its ring shines through faintly, so that nobody looks for it in vain.
+    light += mix(0.3, 1.0, front) * vec3(1.0, 0.9, 0.74) * 0.8 * (1.0 - smoothstep(0.5, 1.3, abs(off - 8.5)));
     light += front * (vec3(1.0, 0.86, 0.6) * 1.6 * (1.0 - smoothstep(2.6, 3.8, off)) + vec3(1.0, 0.55, 0.2) * 0.55 * beats * exp(-off * off / 90.0));
   }
 

@@ -1,5 +1,10 @@
 /* The whole system */
 
+/* What the place is like has been read over the planet. Here, its words would lie on the star. */
+.in-system .welcome.on {
+  opacity: 0;
+}
+
 .outside {
   position: fixed;
   inset: 0;

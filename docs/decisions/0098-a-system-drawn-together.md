@@ -18,9 +18,9 @@ From outside, a system was a bright point, a dim point, and two thin lines on bl
 
 | Cause | What one sees |
 |---|---|
-| A world that turns | The way of the town around the axis, gold by day and blue by night, with a stroke for every hour of ours |
+| A world that turns | The way of the town around the axis, gold by day and blue by night, with a stroke for every hour of ours, or for every day of ours where the day is long |
 | A world that never turns | The same world at eight places of its orbit. The town on it always has the star at the same side |
-| A moon | The same eight around the giant, and the part of the way that lies in its shadow |
+| A moon | The same around the giant, fading with the time that has passed, and the part of the way that lies in its shadow |
 | Night | The shadow of every ball in the dust between the planets |
 | Cold | Light in that dust, which falls with the square of the distance, and a belt where a sea would stay open |
 | No star | None of this. Only the disc of the galaxy lights the world |
