@@ -373,8 +373,9 @@ export class Edges extends PlayFace {
       return;
     }
     if (key === ' ') {
-      // On a key that the keyboard has chosen, Space presses it, as everywhere.
-      const isOnKey = target instanceof HTMLElement && target.matches('.key:focus-visible, input');
+      // On a key or a name that the keyboard has chosen, Space presses it, as everywhere.
+      const isOnKey =
+        target instanceof HTMLElement && target.matches('button:focus-visible, input');
       if (isOnKey) return;
       event.preventDefault();
       if (!event.repeat) this.visit.togglePlay();
