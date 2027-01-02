@@ -17,7 +17,6 @@ const DARK = 0.05;
 /** Somebody who stands in a lit or dark room. */
 export interface Inside {
   key: string;
-  person: number;
   /** Number of the house. Its row may change when the town grows. */
   house: number;
   placement: Placement;

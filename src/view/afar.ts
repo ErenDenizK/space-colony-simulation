@@ -58,9 +58,6 @@ export function afarPart(
  * passed over, and one that can do more stands in for it. `grounds` work out the skin of the land themselves,
  * and `paged` read it from pages. In both, the first one leaves craters out if none is near. `twinsOf` finds
  * the two of each that also know the land from far above.
- *
- * From orbit, one that also knows the skin draws the same as one that does not. That holds only for the ground
- * itself: a page is another program, and what it makes of the same land differs by up to 63 of 255.
  */
 export function drawersOf<T>(
   part: AfarPart,
@@ -72,9 +69,8 @@ export function drawersOf<T>(
   const some = both.map((list) => list.flatMap((one) => twinsOf(one)?.some ?? []));
   if (part === 'none') return both.flatMap((list, i) => [...list, ...some[i]!]);
   // From orbit, nobody reads the skin.
-  if (part === 'some') return [...some.flat(), ...grounds];
-  const all = grounds.flatMap((one) => twinsOf(one)?.all ?? []);
-  return [...all, ...some[1]!, ...some[0]!, ...grounds];
+  const all = part === 'all' ? grounds.flatMap((one) => twinsOf(one)?.all ?? []) : [];
+  return [...all, ...some.flat(), ...grounds];
 }
 
 /**
@@ -100,13 +96,6 @@ export const SOFT = { still: 0.13, windy: 0.3 };
 export const THIN = 0.14;
 /** By how much that share differs from place to place, so that no kind of ground is of one tone. */
 export const BLOWN = 0.14;
-/**
- * By how much the share of dust differs between two regions of a world, in parts of the land. Winds sweep some of
- * them bare and drop what they carried in others. That makes the dark and the bright regions of Mars, which one sees
- * from far off and which do not follow the heights. They are as wide as so many meters. What is left bare is coarse
- * and dark, and fresh dust is pale. The two numbers give back together what they take, so the land keeps its mean.
- */
-export const REGIONS = { differ: 0.95, wide: 47_000, bays: 15_000, darker: 0.63, paler: 1.37 };
 /** How much of the second kind of ground shows where it lies. Some dust blows even into a hollow. */
 export const FULL = 0.85;
 /** Cosines of the slopes between which dust slides off the rock: 8 and 24 degrees. */

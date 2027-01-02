@@ -93,11 +93,11 @@ class Early implements Arrival {
     }, LONG_SECONDS * 1000);
   }
 
-  count(step: string, { done, all }: { done: number; all: number | null }, note: string): void {
+  count(step: string, { done, all }: { done: number; all: number }, note: string): void {
     this.say(step);
     if (this.hasFailed) return;
     this.note = note;
-    this.line.style.setProperty('--done', `${all === null ? 0 : done / all}`);
+    this.line.style.setProperty('--done', `${done / all}`);
     this.line.classList.add('counts');
     this.write();
   }

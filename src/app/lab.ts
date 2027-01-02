@@ -25,7 +25,6 @@ import { rainFactsOf } from '../view/rains.ts';
 import type { Survey } from '../view/survey/survey.ts';
 import type { Tripod } from '../view/tripod.ts';
 import { ColonyView, type Wanted } from '../view/view.ts';
-import type { DustKind } from '../view/dust-front.ts';
 import { buildStormAir } from '../view/weather.ts';
 import { buildWorld } from '../view/world.ts';
 import { Vector3, type WebGLRenderer } from 'three';
@@ -75,8 +74,6 @@ interface LabRequest {
 }
 
 export interface LabShot {
-  /** Draws the same picture so many times more and tells how long one of them takes, as the median. */
-  loops?: number;
   /**
    * The first picture of this planet, as the page opens with it, but of this part of the view: how far it
    * reaches from the middle of the lens, as tangents. Needs `empty` in the call of `load`.
@@ -101,17 +98,10 @@ export interface LabShot {
   sine?: number;
   /** Optical depth of a storm, whatever the weather of that day was. */
   storm?: number;
-  /**
-   * The front of a storm of dust, in one of its three directions, so many hours after its nose reached the
-   * town, or before it with a number below 0.
-   */
-  front?: { kind: DustKind; hours: number; strength?: number };
   /** From here on, pictures have this share of the size, where the call of the planet had one too. */
   scale?: number;
   /** False takes away the lamps of dull days and the dark lid of a closed deck, to compare. */
   grayDay?: boolean;
-  /** Clouds are bodies for an eye below them. Without it, the picture as before. A trial. */
-  cloudBodies?: boolean;
   /** Without it, the finest map of shadows lies where it did before it reached toward the eye. */
   nearShadows?: boolean;
   /** Rain that falls, or that has fallen. A trial. */
@@ -492,13 +482,8 @@ export const lab = {
     const gone = (shot.blown ?? 0) * 3600 * wind.windMetersPerSecond;
     const hand_ = view as unknown as { drift: Vector3 };
     hand_.drift.set(-Math.sin(wind.wind) * gone, 0, -Math.cos(wind.wind) * gone);
-    view.stage.hasCloudBodies = shot.cloudBodies ?? false;
     view.stage.hasNearShadows = shot.nearShadows ?? true;
     if (shot.storm !== undefined) view.stage.setStorm(view.stage.town, shot.storm);
-    const law = shot.front && view.stage.frontLaw(shot.front.kind);
-    if (shot.front && !law) throw new Error('No storm carries dust here.');
-    const { hours = 0, strength = 1 } = shot.front ?? {};
-    view.stage.setDustFront(view.stage.town, law ? { law, hours, strength } : null);
     const { liquid } = wind.footing;
     // Long enough for the picture to have gone over from the weather of the one before.
     if (shot.day !== undefined && !shot.rain) view.letRain(10);
@@ -573,15 +558,6 @@ export const lab = {
     view.render(aspect, pose);
     const gl = view.stage.renderer.getContext();
     gl.finish();
-    const took: number[] = [];
-    const dot = new Uint8Array(4);
-    for (let i = 0; i < (shot.loops ?? 0); i += 1) {
-      const from = performance.now();
-      view.render(aspect, pose);
-      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, dot);
-      took.push(performance.now() - from);
-    }
-    took.sort((a, b) => a - b);
     const own = view.pose(aspect);
     const textures = view.stage.mostTextures();
     if (textures > 16) console.error(`A program reads ${textures} textures. Many cards allow 16.`);
@@ -589,7 +565,6 @@ export const lab = {
     if (broken > 0) console.error(`${broken} pixels are darker than black or not a number.`);
     return {
       ms: Math.round(performance.now() - t0),
-      each: took.length > 0 ? Number(took[took.length >> 1]!.toFixed(1)) : undefined,
       eye: own ? own.position.toArray().map(Math.round) : null,
       ...(shot.first && own && { lens: { fieldOfView: own.fieldOfView, shift: own.shift } }),
       ...(own?.hand && { hand: `${view.camera.at.scale}, ${own.hand.size.toFixed(1)} m` }),
@@ -600,7 +575,6 @@ export const lab = {
         clock: Math.round(clock * 1000) / 1000,
         rain: Math.round(view.stage.rainOver(view.stage.town) * 10) / 10,
       }),
-      ...(law && { front: { way: law.way, height: law.height, sight: law.sight } }),
       error: gl.getError(),
       triangles: view.stage.renderer.info.render.triangles,
       calls: view.stage.renderer.info.render.calls,
