@@ -119,11 +119,28 @@ export class Memory {
   }
 
   /** Somebody grown asked for a house, and sleeps where they slept as a child. */
-  protected sleepsAtHomeStill({ opponent, why }: Dispute): boolean {
+  protected sleepsAtHomeStill({ opponent, why, day }: Dispute): boolean {
     return (
       / and has slept in the house of /.test(why) &&
+      (this.person(opponent).homes.at(-1)?.day ?? 0) <= day &&
       this.parentAtHome(this.person(opponent)) !== null
     );
+  }
+
+  /** What somebody was to another on a day, in one word, or "" where they were no family then. */
+  protected kinOn(person: number, other: number, day: number): string {
+    const word = wordFor(this.person(person), this.person(other));
+    if (word === 'friend') return '';
+    if (word !== 'partner') return word;
+    const isCouple = this.person(person).partners.some(
+      ({ id, from, until }) => id === other && from <= day && (until === null || until > day),
+    );
+    return isCouple ? word : '';
+  }
+
+  /** Whether a reader may have met somebody, because they once were one of the three. */
+  protected isFamiliar(id: number): boolean {
+    return this.places.some(({ person }) => person === id);
   }
 
   /** Whether both are there, and do not speak to each other. Whoever has gone is not silent. */

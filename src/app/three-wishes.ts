@@ -3,12 +3,12 @@
  * it in full the first time, by its answer once there is one, and in one breath while it waits.
  */
 
-import { ageYears, currentHome } from '../core/colony/colony.ts';
+import { ageYears, currentHome, standing } from '../core/colony/colony.ts';
 import { HOUSE_CAPACITY, STRUCTURE_TYPES } from '../core/colony/content.ts';
 import { inWords } from '../core/colony/polar-night.ts';
 import { tiesOf, wordFor } from '../core/colony/ties.ts';
 import type { Dispute, Turn, TurnKind } from '../core/colony/turns.ts';
-import type { ColonyState, Person } from '../core/colony/types.ts';
+import { DAYS_PER_YEAR, type ColonyState, type Person } from '../core/colony/types.ts';
 import {
   ago,
   askedFor,
@@ -17,6 +17,7 @@ import {
   countInWords,
   fearsOf,
   groundsOf,
+  hadThen,
   her,
   homeOf,
   howTheyDied,
@@ -83,6 +84,7 @@ export class Wishes extends Memory {
   constructor(state: ColonyState, from: number | null) {
     super(state, from);
     this.voice = new Voice(state, new Set([...this.three, ...this.faded]));
+    this.voice.familiar = new Set(this.places.map(({ person }) => person));
     this.voice.whoIs = (id) => this.whoIs(id);
   }
 
@@ -179,6 +181,11 @@ export class Wishes extends Memory {
           if (turn.relation === 'friend' || dead === gone.id || wish?.why.includes(gone.name))
             break;
           voice.tell(`loss ${id} ${gone.id}`);
+          const lost = this.turns.filter(
+            (one) => one.kind === 'loses' && one.person === id && one.relation === 'child',
+          ).length;
+          if (turn.relation === 'child' && lost > 1)
+            return `who has lost ${inWords(lost)} children`;
           return `who lost ${kinWord(this.person(id), gone)} ${this.ago(turn.day)}`;
         }
         default:
@@ -268,12 +275,13 @@ export class Wishes extends Memory {
         ? reason.people.find((id) => dispute.why.includes(this.person(id).name))
         : undefined;
     if (dead !== undefined && !this.voice.tell(`loss ${opponent} ${dead}`)) return '';
+    if (reason?.kind === 'illness') this.voice.tell(`ill ${reason.id}`);
     const because = becauseOf(this.state, dispute, this.person(opponent));
     if (!because) return '';
     // One of the three stays recognizable also where they are only a reason.
-    const meant = this.three.find(
-      (id) => id !== opponent && dispute.why.includes(this.person(id).name),
-    );
+    const meant = this.places.find(
+      ({ person: id }) => id !== opponent && dispute.why.includes(this.person(id).name),
+    )?.person;
     if (meant === undefined) return ` ${because}`;
     const word = `${her(this.person(opponent))} ${wordFor(this.person(opponent), this.person(meant))}`;
     if (!because.includes(word)) return ` ${because}`;
@@ -285,6 +293,11 @@ export class Wishes extends Memory {
   /** The whole story of a wish, the first time that somebody reads it. */
   protected tellDispute(dispute: Dispute, answer: Turn | null): void {
     const { voice } = this;
+    // What was long ago says so, because the sentences around it are about now.
+    const isOld = this.today - dispute.day > 2 * DAYS_PER_YEAR;
+    const then = isOld ? `${this.ago(dispute.day)}, ` : '';
+    const sayThen = (begin: string, rest: string): void =>
+      this.say(`${then}${then && /^(?:She|He)$/.test(begin) ? begin.toLowerCase() : begin}${rest}`);
     const broken = repairedBy(dispute);
     const isHouse = isForHouseFirst(dispute);
     const isOverDead = voice.has(`over ${dispute.opponent} ${dispute.reason}`);
@@ -293,8 +306,9 @@ export class Wishes extends Memory {
       const opponent = this.person(dispute.opponent);
       const its = sleeper ? `the house in which ${sleeper} slept` : `${her(opponent)} house`;
       voice.pause();
-      this.say(
-        `When ${its} broke down, ${voice.known(opponent.id)} asked for it to be repaired first.`,
+      sayThen(
+        then ? 'when' : 'When',
+        ` ${its} broke down, ${voice.known(opponent.id)} asked for it to be repaired first.`,
       );
     } else if (broken) {
       const wish = !wantsAnother(dispute)
@@ -305,18 +319,21 @@ export class Wishes extends Memory {
       const only = broken.replace(/^the only /, '');
       if (only !== broken) {
         voice.pause();
-        this.say(
-          `The town had only one ${only}, and ${voice.known(dispute.opponent)} had to repair it.`,
-          `Then ${she(this.person(dispute.opponent))} asked for ${wish}.`,
+        sayThen(
+          then ? 'the town' : 'The town',
+          ` had only one ${only}, and ${voice.known(dispute.opponent)} had to repair it.`,
         );
+        this.say(`Then ${she(this.person(dispute.opponent))} asked for ${wish}.`);
       } else
-        this.say(
-          `${voice.begin(dispute.opponent)} had to repair ${broken}, and then asked for ${wish}.`,
+        sayThen(
+          voice.begin(dispute.opponent),
+          ` had to repair ${broken}, and then asked for ${wish}.`,
         );
     } else {
       const begin = voice.begin(dispute.opponent);
       const reason = this.reasonFor(dispute);
-      this.say(`${begin}${isOverDead ? ' then' : ''} ${askedFor(dispute)}${reason}.`);
+      if (isOverDead) this.say(`${begin} then ${askedFor(dispute)}${reason}.`);
+      else sayThen(begin, ` ${askedFor(dispute)}${reason}.`);
     }
     this.tellRefusal(dispute);
     if (answer?.kind === 'was-right') this.tellBlow(dispute, answer);
@@ -345,12 +362,13 @@ export class Wishes extends Memory {
 
   protected tellRefusal(dispute: Dispute): void {
     const [leader, opponent] = [this.person(dispute.leader), this.person(dispute.opponent)];
-    const word = wordFor(leader, opponent);
-    const isKin = word !== '' && word !== 'friend';
+    const word = this.kinOn(leader.id, opponent.id, dispute.day);
+    const isKin = word !== '';
     const own = isKin ? `, although it was ${her(leader)} own ${word} who asked` : '';
     this.voice.tell(`refused by ${leader.id}`);
     const who = this.refuser(dispute);
-    const why = own ? '' : groundsOf(this.state, dispute);
+    const hasRoom = this.voice.words < ENOUGH_WORDS - 15;
+    const why = own || !hasRoom ? '' : groundsOf(this.state, dispute);
     this.say(`But ${who} ${refusalOf(dispute)}${own || why}.`);
     this.tellSameLoss(dispute);
   }
@@ -397,17 +415,19 @@ export class Wishes extends Memory {
     const [dead, another] = event?.kind === 'death' ? event.people : [];
     const how =
       dead === undefined || another !== undefined ? '' : ` ${howTheyDied(this.person(dead))}`;
+    const isTold = event?.people.some((id) => voice.has(`gone ${id}`)) ?? false;
+    const start = isTold
+      ? 'After that death'
+      : `${when}${/ died$/.test(when) ? how : ''}, ${this.ago(answer.day)}`;
     if (this.isNew(dispute.day)) {
-      this.say(
-        `${when}${/ died$/.test(when) ? how : ''}, ${this.ago(answer.day)}, people remembered that ${voice.name(opponent)} had asked.`,
-      );
+      this.say(`${start}, people remembered that ${voice.name(opponent)} had asked.`);
     } else {
       voice.pause();
       const name = voice.known(opponent);
       const reason = this.reasonFor(dispute);
       voice.tell(`refused by ${leader}`);
       this.say(
-        `${when}${/ died$/.test(when) ? how : ''}, ${this.ago(answer.day)}, people remembered that ${name} had ${askedFor(dispute)}${reason}, and that ${this.refuser(dispute)} had refused.`,
+        `${start}, people remembered that ${name} had ${askedFor(dispute)}${reason}, and that ${this.refuser(dispute)} had refused.`,
       );
     }
     this.tellToday(dispute);
@@ -423,8 +443,8 @@ export class Wishes extends Memory {
     const person = this.person(dispute.opponent);
     const after = lengthOf(answer.day - dispute.day);
     const bed = this.bedOf(answer.event!);
-    const begin = voice.begin(person.id);
     if (bed) {
+      const begin = voice.begin(person.id);
       const who = bed.who.replace(/^(?:her|his) (\w+) \S+$/, `${her(person)} $1`);
       this.say(
         `${begin} ${askedFor(dispute)}${this.reasonFor(dispute)}, and ${this.refuser(dispute)} refused. ${capital(after)} later, ${who} moved into ${bed.house}.`,
@@ -432,30 +452,52 @@ export class Wishes extends Memory {
       return;
     }
     if (isForHouseFirst(dispute)) {
+      const begin = voice.begin(person.id);
       this.say(
         `${begin} once asked for a house to be repaired before all else, and ${this.refuser(dispute)} refused. It is whole again.`,
       );
       return;
     }
+    const isLong = this.today - answer.day > 120;
+    const when = isLong ? this.ago(answer.day) : null;
+    if (dispute.asked === 'one more') {
+      // A second plant is that of the town, and not of whoever asked for it.
+      const wish = this.whatCame(dispute);
+      voice.pause();
+      this.say(when ? `${when}, the town got ${wish}.` : `The town has ${wish} now.`);
+      const name = voice.known(person.id);
+      const reason = this.reasonFor(dispute);
+      this.say(`${name} had asked for one${reason}, and ${this.refuser(dispute)} had refused.`);
+      return;
+    }
+    const begin = voice.begin(person.id);
     const wish = wishOf(dispute).replace(/^an? /, `${her(person)} `);
     const reason = this.reasonFor(dispute);
-    const isLong = this.today - answer.day > 120;
     this.say(
-      isLong ? `${begin} got ${wish} ${this.ago(answer.day)}.` : `${begin} has ${wish} now.`,
+      when ? `${begin} got ${wish} ${when}.` : `${begin} has ${wish} now.`,
       `${capital(she(person))} had asked for it${reason}, and ${this.refuser(dispute)} had refused.`,
     );
+  }
+
+  /** "a second clinic", or "another clinic" where the town has another number of them today. */
+  protected whatCame(dispute: Dispute): string {
+    const { kind } = dispute;
+    const had = hadThen(dispute);
+    if (!kind || had === null || standing(this.state, kind).length === had + 1)
+      return wishOf(dispute);
+    return `another ${STRUCTURE_TYPES[kind].label.toLowerCase()}`;
   }
 
   /** What somebody asked for stands there now, although nobody says that it was for them. */
   protected tellBuilt(dispute: Dispute): void {
     const { voice } = this;
     voice.pause();
-    const wish = wishOf(dispute);
+    const wish = this.whatCame(dispute);
     const name = voice.known(dispute.opponent);
     const reason = this.reasonFor(dispute);
     this.say(
       this.one(dispute.event, `The town has ${wish} now.`, `The town has built ${wish}.`),
-      `${name} asked for it ${this.ago(dispute.day)}${reason && ','}${reason}, and ${this.refuser(dispute)} refused.`,
+      `${name} asked for one ${this.ago(dispute.day)}${reason && ','}${reason}, and ${this.refuser(dispute)} refused.`,
     );
   }
 
@@ -466,7 +508,10 @@ export class Wishes extends Memory {
     const isOverDead = voice.has(`over ${opponent} ${dispute.reason}`);
     const lack = answer?.kind === 'gets' || this.hasLack ? null : stillMissing(this.state, dispute);
     voice.tell(`refused by ${dispute.leader}`);
-    if (isOverDead) {
+    if (isOverDead && answer?.kind === 'gets') {
+      const after = lengthOf(answer.day - dispute.day);
+      this.say(`${voice.begin(opponent)} then ${askedFor(dispute)}, and it came ${after} later.`);
+    } else if (isOverDead) {
       const begin = voice.begin(opponent);
       this.say(
         `${begin} then ${askedFor(dispute)}, and ${this.refuser(dispute)} refused.`,
@@ -524,7 +569,11 @@ export class Wishes extends Memory {
     const then = dispute.kind
       ? 'nobody built one then either'
       : 'there was no such rule then either';
-    if (rise && fall)
+    // Whoever leads today, or refused the same to others, is another story.
+    const isPast =
+      opponent !== this.leader &&
+      this.disputes().every((one) => one.leader !== opponent || one.asked !== dispute.asked);
+    if (rise && fall && isPast)
       this.say(
         `Later ${voice.middle(opponent)} led the council for ${lengthOf(fall.day - rise.day)}, and ${then}.`,
       );
@@ -543,8 +592,9 @@ export class Wishes extends Memory {
         const home = state.structures[currentHome(person) ?? -1];
         const since = person.homes.at(-1)!.day;
         const isOwn = /^(?:She|He) (?:still sleeps in the ship|is \d+, and has slept)/.test(why);
-        if (!isOwn || home?.kind !== 'house' || since <= day || this.livesWithParents(person))
-          continue;
+        const moves = person.homes.filter((one) => one.day > day).length;
+        const isPlain = isOwn && home?.kind === 'house' && since > day && moves === 1;
+        if (!isPlain || this.livesWithParents(person)) continue;
         const others =
           state.people.filter((one) => !one.end && currentHome(one) === home.id).length - 1;
         voice.tell(`wish ${event}`);
@@ -557,10 +607,12 @@ export class Wishes extends Memory {
         );
         return true;
       }
-      const built = state.structures.find(
-        (one) => one.kind === kind && one.builtDay > day && one.status !== 'ruined',
-      );
-      if (!built) continue;
+      // Only the building of which the log says that it is the one.
+      const answer = this.answerTo(dispute);
+      const cause = answer?.kind === 'gets' ? state.log[answer.event!]!.causes[0] : undefined;
+      const done = cause && 'event' in cause ? state.log[cause.event] : undefined;
+      const built = state.structures[done?.kind === 'built' ? (done.structures[0] ?? -1) : -1];
+      if (!kind || built?.kind !== kind || built.status === 'ruined') continue;
       voice.tell(`wish ${event}`);
       voice.pause();
       const wish = wishOf(dispute).replace(/^(?:an?|one more) /, '');
@@ -581,8 +633,8 @@ export class Wishes extends Memory {
     if (!voice.tell(`wish ${dispute.event}`)) return;
     if (repairedBy(dispute)) voice.tell(`mends ${dispute.reason}`);
     const [leader, opponent] = [this.person(dispute.leader), this.person(dispute.opponent)];
-    const word = wordFor(leader, opponent);
-    const isKin = word !== '' && word !== 'friend';
+    const word = this.kinOn(leader.id, opponent.id, dispute.day);
+    const isKin = word !== '';
     const isAgain = !voice.tell(`refused by ${leader.id}`);
     const then = this.ago(dispute.day);
     if (isForHouseFirst(dispute)) {

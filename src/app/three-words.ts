@@ -96,7 +96,7 @@ class Storyteller extends Lives {
     const isRecent = this.from === null || this.isNews(turn);
     switch (turn.kind) {
       case 'silent':
-        return isRecent || this.areSilent(turn.person, turn.whom);
+        return (isRecent && this.areBothHere(turn)) || this.areSilent(turn.person, turn.whom);
       case 'alone':
         return turn.until === null || isRecent;
       case 'asks':
@@ -106,7 +106,9 @@ class Storyteller extends Lives {
         return this.isOpenWish(turn.dispute);
       case 'refuses':
         // A list of all that somebody refused would tell of nobody.
-        return isRecent && this.isCloseWish(turn.dispute);
+        return (
+          isRecent && this.isCloseWish(turn.dispute) && this.answerTo(turn.dispute)?.kind !== 'gets'
+        );
       case 'sees-off':
         return isRecent && turn.relation !== 'friend';
       case 'couple':
@@ -177,7 +179,9 @@ class Storyteller extends Lives {
       const { turn } = this.bestOf(person);
       const isStory = turn !== null && !['couple', 'parent', 'builds', 'mends'].includes(turn.kind);
       if (this.from === null && isNew && hasRoom && !isStory) this.tellArrival(person);
-      if (turn && (isNew || hasRoom)) this.tellTurn(turn);
+      const isFull = voice.words > ENOUGH_WORDS - 10;
+      if (turn?.kind === 'asks' && isNew && isFull) this.tellOtherWish(turn.dispute);
+      else if (turn && (isNew || hasRoom)) this.tellTurn(turn);
       else if (!voice.named.has(person) || (hasRoom && this.from !== null)) this.tellQuiet(person);
       for (const before of this.three)
         if (before !== person && voice.named.has(before) && voice.named.has(person))
@@ -188,8 +192,8 @@ class Storyteller extends Lives {
     const quiet = this.quiet.filter((id) => !voice.named.has(id) && id !== toCome);
     voice.pause();
     if (quiet.length > 0) {
-      const names = quiet.map((id) => voice.known(id));
-      this.say(`${listOf(names)} ${names.length === 1 ? 'is' : 'are'} still there.`);
+      const names = quiet.map((id) => voice.explain(id).name(id));
+      this.say(`Of ${listOf(names)} there is nothing new.`);
     }
     // Whoever had no story when somebody was here is not missed by them.
     const faded = this.faded.filter(

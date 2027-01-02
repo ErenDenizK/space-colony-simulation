@@ -3,7 +3,7 @@
  * child, a bed given away, and the small things that hold two people together or keep them apart.
  */
 
-import { ageYears, currentHome, listOf } from '../core/colony/colony.ts';
+import { currentHome, listOf } from '../core/colony/colony.ts';
 import { STRUCTURE_TYPES } from '../core/colony/content.ts';
 import { inWords } from '../core/colony/polar-night.ts';
 import { quarrelOf, tiesOf, wordFor } from '../core/colony/ties.ts';
@@ -61,9 +61,11 @@ export class Lives extends Wishes {
       (one): one is Loss =>
         one.kind === 'loses' &&
         one.person === person &&
-        one.day === day &&
+        Math.abs(one.day - day) < 60 &&
+        !voice.has(`loss ${person} ${one.whom}`) &&
         (one.relation !== 'friend' || one === turn),
     );
+    if (losses.length === 0) return;
     const one = this.person(person);
     const gone = this.person(turn.whom);
     const refused = this.refusedBefore(turn);
@@ -99,7 +101,7 @@ export class Lives extends Wishes {
       if (isMet && losses.length === 1) words[0] += ` ${voice.name(turn.whom)}`;
       const count = new Map(words.map((word) => [word, words.filter((w) => w === word).length]));
       const kin = [...count].map(([word, many]) =>
-        many === 1 ? word : `${word.replace(/^(her|his) /, `$1 ${inWords(many)} `)}s`,
+        many === 1 ? word : `${word.replace(/^(?:her|his) /, `${inWords(many)} `)}s`,
       );
       this.say(
         refused
@@ -111,7 +113,7 @@ export class Lives extends Wishes {
       (each): each is Silence =>
         each.kind === 'silent' && each.person === person && each.isOwn && each.over === turn.whom,
     );
-    if (silence) this.tellSilence(silence);
+    if (silence && this.areBothHere(silence)) this.tellSilence(silence);
     this.tellWishOver(turn.whom, person);
   }
 
@@ -123,6 +125,10 @@ export class Lives extends Wishes {
     this.tellWish(wish);
   }
 
+  protected areBothHere({ person, whom: other }: Silence): boolean {
+    return this.person(person).end === null && this.person(other).end === null;
+  }
+
   /** Two who do not speak to each other, and why. */
   protected tellSilence(turn: Silence): void {
     const { state, voice } = this;
@@ -132,7 +138,9 @@ export class Lives extends Wishes {
     const { text } = state.log[turn.event!]!;
     const hasHeard = !voice.tell(`loss ${own} ${dead.id}`);
     const isOver = !this.areSilent(own, other);
-    const kin = kinWord(griever, dead);
+    // Named only after the one who lost them, or the sentence would begin with the dead.
+    const kin = (): string =>
+      `${kinWord(griever, dead)}${this.isFamiliar(dead.id) ? ` ${voice.name(dead.id)}` : ''}`;
     const how = text.includes(' had cared for ')
       ? 'had cared for'
       : text.includes(' was beside ')
@@ -143,29 +151,33 @@ export class Lives extends Wishes {
       const begin = voice.begin(own);
       const name = voice.explain(other).name(other);
       const why = areWalls
-        ? `had looked after the walls when a house lost its air and ${kin} died`
-        : `${how} ${kin} ${how === 'was beside' ? 'when' : 'before'} ${she(dead)} died`;
+        ? `had looked after the walls when a house lost its air and ${kin()} died`
+        : `${how} ${kin()} ${how === 'was beside' ? 'when' : 'before'} ${she(dead)} died`;
       this.say(
         `${begin} still does not speak to ${name}, who ${why}. That was ${this.ago(turn.day)}.`,
       );
       return;
     }
-    const isMet = this.places.some((place) => place.person === dead.id);
     if (!hasHeard)
-      this.say(
-        `${voice.begin(own)} lost ${kin}${isMet ? ` ${voice.name(dead.id)}` : ''} ${this.ago(turn.day)}, ${lostHow(dead)}.`,
-      );
+      this.say(`${voice.begin(own)} lost ${kin()} ${this.ago(turn.day)}, ${lostHow(dead)}.`);
+    // "Her partner" would be that of whoever the sentence begins with.
+    const word = kinWord(griever, dead);
+    const theirs = (): string =>
+      word === 'a friend'
+        ? `a friend of ${voice.name(own)}`
+        : `${voice.name(own)}’s ${word.replace(/^(?:her|his) /, '')}`;
     const why =
       how === 'was beside'
-        ? `was beside ${hasHeard ? kin : whom(dead)} that day`
+        ? `was beside ${hasHeard ? theirs() : whom(dead)} that day`
         : how
-          ? `had cared for ${hasHeard ? kin : whom(dead)}`
+          ? `had cared for ${hasHeard ? theirs() : whom(dead)}`
           : areWalls
             ? 'had looked after the walls'
             : 'led the council then';
     const begin = voice.explain(other).begin(other);
     const name = voice.name(own);
-    const object = griever.female === blamed.female ? voice.name(other) : whom(blamed);
+    const isClear = griever.female !== blamed.female && dead.female !== blamed.female;
+    const object = isClear ? whom(blamed) : voice.name(other);
     this.say(
       isOver
         ? `${begin} ${why}, and ${name} stopped speaking to ${object}.`
@@ -228,8 +240,8 @@ export class Lives extends Wishes {
     );
     const then = capital(this.ago(turn.day));
     voice.explain(loser, winner);
-    const word = wordFor(this.person(loser), this.person(winner));
-    const own = word && word !== 'friend' ? `${her(this.person(loser))} own ${word} ` : '';
+    const word = this.kinOn(loser, winner, turn.day);
+    const own = word ? `${her(this.person(loser))} own ${word} ` : '';
     if (before && voice.tell(`wish ${before.event}`)) {
       voice.tell(`refused by ${loser}`);
       const begin = voice.begin(winner);
@@ -245,14 +257,17 @@ export class Lives extends Wishes {
           ? `${then}, most of the grown-ups wanted ${voice.object(winner)} to lead instead.`
           : `${then}, the town elected ${voice.object(winner)} instead.`,
       );
-      const lack = stillMissing(this.state, before);
+      const lack = this.isOpenWish(before) ? stillMissing(this.state, before) : null;
       if (winner === this.leader && lack) {
         this.say(`Now ${voice.middle(winner)} leads, and ${lack}.`);
         this.hasLack = true;
       } else if (winner === this.leader && standingOf(this.state, before) === 'there')
         this.say(
-          before.kind && before.kind !== 'house' ? `The town has ${wishOf(before)} now.` : null,
+          before.kind && before.kind !== 'house'
+            ? `The town has ${this.whatCame(before)} now.`
+            : null,
         );
+      this.tellEndOf(winner);
       return;
     }
     const begin = voice.begin(loser);
@@ -262,6 +277,14 @@ export class Lives extends Wishes {
         ? `${then}, most of the grown-ups wanted ${own}${voice.name(winner)} instead.`
         : `${then}, the town elected ${own}${voice.name(winner)}.`,
     );
+    this.tellEndOf(winner);
+  }
+
+  /** Whoever was elected and does not live there any more. */
+  protected tellEndOf(id: number): void {
+    const { end } = this.person(id);
+    if (end)
+      this.say(`${this.voice.name(id)} has ${end.kind === 'died' ? 'died' : 'gone home'} since.`);
   }
 
   protected tellTurn(turn: Turn): void {
@@ -442,11 +465,12 @@ export class Lives extends Wishes {
     const begin = mate === null ? voice.begin(person.id) : voice.name(person.id);
     const both = mate === null ? begin : `${begin} and ${voice.explain(mate).name(mate)}`;
     const has = mate === null ? 'has' : 'have';
+    const name = voice.isAmbiguous(first(child), child.id) ? child.name : first(child);
     const lost = person.children.some((id) => this.person(id).end?.kind === 'died');
     this.say(
       here.length === 1 && !lost
-        ? `${both} ${has} a ${word} now, ${first(child)}, who is ${old} old.`
-        : `${both} ${has} another child, ${first(child)}, who is ${old} old.`,
+        ? `${both} ${has} a ${word} now, ${name}, who is ${old} old.`
+        : `${both} ${has} another child, ${name}, who is ${old} old.`,
     );
     if (mate !== null) voice.pause();
   }
@@ -535,6 +559,8 @@ export class Lives extends Wishes {
     const isAlone = !bond && children.length === 0 && parents.length === 0;
     // One who came alone is a story, and three are a list.
     if (isAlone && !voice.tell('landed alone')) return;
+    // The sentence itself says who came with them, and who was asked to lead.
+    if (!isAlone || id === this.leader) voice.explain(id);
     const begin = voice.begin(id);
     const named = (word: string, one: number): string => {
       if (!this.isOne(one)) return word;
@@ -559,7 +585,7 @@ export class Lives extends Wishes {
     const mate = person.partner;
     const end =
       isAlone && mate !== null && this.isOne(mate)
-        ? `, and found ${voice.explain(mate).name(mate)} here`
+        ? ` ${capital(she(person))} has found somebody since: ${voice.explain(mate).name(mate)}.`
         : '';
     if (end) voice.tell(`couple ${pair(id, mate!)}`);
     // Whoever they look to was asked to lead in the same weeks.
@@ -572,15 +598,15 @@ export class Lives extends Wishes {
       const lead = this.turns.find(({ kind, person: one }) => kind === 'leads' && one === id)!;
       voice.tell(`lead ${lead.event}`);
     }
-    if (asked && isAlone && !end && id % 2 === 1) {
+    if (asked && isAlone && id % 2 === 1) {
       voice.pause();
       this.say(
-        `Nobody came with ${begin}. Yet soon after the landing, the others asked ${whom(person)} to lead the council.`,
+        `Nobody came with ${begin}. Yet soon after the landing, the others asked ${whom(person)} to lead the council.${end}`,
       );
       return;
     }
     this.say(
-      `${begin} landed ${isAlone ? 'alone' : `with ${listOf(family)}`}${end}${asked ? `${end ? '. Soon' : ', and soon'} the others asked ${whom(person)} to lead the council` : ''}.`,
+      `${begin} landed ${isAlone ? 'alone' : `with ${listOf(family)}`}${asked ? `, and soon the others asked ${whom(person)} to lead the council` : ''}.${end}`,
     );
   }
 
@@ -623,27 +649,6 @@ export class Lives extends Wishes {
     }
     if (this.tellWhereItStands(id)) return;
     if (!voice.named.has(id) && this.tellThrough(id)) return;
-    const youngest = person.children
-      .map((one) => this.person(one))
-      .filter((one) => !one.end && ageYears(state, one) < 16)
-      .at(-1);
-    const age = youngest ? Math.floor(ageYears(state, youngest)) : 0;
-    const then =
-      youngest && this.from !== null ? (this.from - youngest.bornDay) / DAYS_PER_YEAR : 0;
-    if (youngest && age >= 1 && age > then && voice.tell(`age ${youngest.id}`)) {
-      const word = youngest.female ? 'daughter' : 'son';
-      voice.pause();
-      const mate = this.otherParent(person, youngest);
-      if (mate !== null) {
-        const both = `${voice.explain(id).name(id)} and ${voice.explain(mate).name(mate)}`;
-        this.say(`${first(youngest)}, the ${word} of ${both}, is ${inWords(age)} now.`);
-        return;
-      }
-      this.say(
-        `${voice.explain(id).name(id)}’s ${word} ${first(youngest)} is ${inWords(age)} now.`,
-      );
-      return;
-    }
     if (this.tellCrowd(id, false)) return;
     // Nothing has happened to them that the record knows of.
     if (!voice.named.has(id)) this.quiet.push(id);

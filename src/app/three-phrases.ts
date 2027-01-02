@@ -42,7 +42,7 @@ export const later = (days: number): string => `${lengthOf(days)} later`;
 const ORDINALS = ['', 'first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth'];
 
 /** How many of a kind the town had when somebody asked for one more, or null if nobody says so. */
-function hadThen({ asked, instead }: Dispute): number | null {
+export function hadThen({ asked, instead }: Dispute): number | null {
   if (asked !== 'one more') return null;
   const found = /^the (one|\d+) /.exec(instead);
   return found ? (found[1] === 'one' ? 1 : Number(found[1])) : null;
@@ -212,8 +212,9 @@ export function stillMissing(state: ColonyState, dispute: Dispute): string | nul
   if (!kind) return 'there is still no such rule';
   const label = STRUCTURE_TYPES[kind].label.toLowerCase();
   const had = hadThen(dispute);
-  if (status === 'begun') return 'people are building one now';
-  if (status === 'planned') return 'one is planned now, but nobody has begun it';
+  const thing = had === null ? withArticle(label) : `another ${label}`;
+  if (status === 'begun') return `people are building ${thing}`;
+  if (status === 'planned') return `${thing} is planned, but nobody has begun it`;
   const now = standing(state, kind).length;
   if (had === null) return now === 0 ? `there is still no ${label}` : null;
   if (now === 0) return 'today the town has none at all';
@@ -328,6 +329,7 @@ export function becauseOf(state: ColonyState, dispute: Dispute, opponent: Person
   );
   if (grown)
     return `because ${she(opponent)} was ${grown[1]} and still slept in the house of ${kinAlone(grown[2]!)}`;
+  if (/ sleeps there, /.test(why)) return null;
   const fed = /^((?:Her|His) [^,]+) is (\d+)$/.exec(why);
   if (fed)
     return `when the food was rationed and ${kinAlone(fed[1]!)} was ${inWords(Number(fed[2]))}`;

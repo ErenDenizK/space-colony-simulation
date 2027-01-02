@@ -16,6 +16,8 @@ const [OPEN, MIDDLE, CLOSE] = ['\u0001', '\u0002', '\u0003'];
 export class Voice {
   /** Everybody who has been named, in this order. */
   readonly named = new Set<number>();
+  /** Everybody whom a reader may know, also those who have died or left since. */
+  familiar: ReadonlySet<number> = new Set();
   /** In a few words, who somebody is, or null. Asked for once, with the first name. */
   whoIs: (id: number) => string | null = () => null;
   private readonly state: ColonyState;
@@ -115,10 +117,17 @@ export class Voice {
     return isClear ? first(person) : person.name;
   }
 
+  /** Whether somebody else of this first name has been named, or is one whom a reader may know. */
+  isAmbiguous(name: string, id: number): boolean {
+    return [...this.named, ...this.familiar].some(
+      (other) => other !== id && first(this.person(other)) === name,
+    );
+  }
+
   /** What somebody is to one who has been named: "Naomi’s mother", or null. */
   kinOfNamed(id: number): string | null {
     for (const other of this.named) {
-      if (other === id || !this.leadsTo.has(other)) continue;
+      if (other === id || !this.familiar.has(other)) continue;
       const word = wordFor(this.person(other), this.person(id));
       if (word && word !== 'friend') return `${this.short(other)}’s ${word}`;
     }
