@@ -61,7 +61,7 @@ function endThere() {
     goToLamp: ({ house }) => went.push(house),
     goToStop: ({ event }) => went.push(event),
   })!;
-  return { way, story, asked, went, taken, finish: () => tell('done') };
+  return { way, story, lines, visit, asked, went, taken, finish: () => tell('done') };
 }
 
 it('names the last one at once, and the turn only once the search is over', () => {
@@ -78,6 +78,21 @@ it('names the last one at once, and the turn only once the search is over', () =
   expect(story.verdict).not.toBeNull();
   story.doubts!.findOut();
   expect(asked).toHaveLength(1);
+});
+
+it('listens to whoever looks for the turn after the story has begun anew', () => {
+  const { way, story, lines, visit } = endThere();
+  const run = visit.run!;
+  expect(way.isOf(run, story)).toBe(true);
+  // Another life of the town was shown meanwhile, and then this one again.
+  const other = structuredClone(state);
+  story.show(other, report, chooseBeats(other));
+  story.show(state, report, chooseBeats(state));
+  expect(way.isOf(run, story)).toBe(false);
+  const next = WayBack.of(visit, story, lines, { goToLamp: nothing, goToStop: nothing })!;
+  story.doubts!.findOut();
+  story.doubts!.onFailure();
+  expect(next.node.textContent).toContain('Something went wrong here');
 });
 
 it('leads to each stop, and lays the second line below the one that was touched', () => {

@@ -168,7 +168,13 @@ describe('the story of a colony that has ended', () => {
     expect(story.node.textContent).not.toContain('[');
     const moment = chooseBeats(ended).find(({ event }) => event === vote.id)!;
     expect(press(story.node, moment.text)).toBe(true);
-    expect(story.node.textContent).toContain(`[${vote.text}]`);
+    const count = (): number => story.node.textContent!.split(`[${vote.text}]`).length - 1;
+    expect(count()).toBe(1);
+    // A second touch takes it away, and never lays another one below it.
+    press(story.node, moment.text);
+    expect(count()).toBe(0);
+    press(story.node, moment.text);
+    expect(count()).toBe(1);
   });
 
   it('asks nothing where nobody can try it', () => {

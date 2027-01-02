@@ -13,6 +13,9 @@ import type { Undoing } from '../core/colony/undo.ts';
 import { peopleAt, type Count, type Line } from './line-of-people.ts';
 import type { WithoutOrder, WithoutReply } from './without-worker.ts';
 
+/** Why no line comes: something broke, or somebody has asked about something else. */
+export type NoLine = 'broken' | 'left';
+
 export interface GrowingLine extends Line {
   readonly isDone: boolean;
 }
@@ -55,7 +58,7 @@ export function sayWithout(
     return `${label}, ${name} does not end in year ${yearOf(was.end.day)}. ${countOf(people, 'person lives', 'people live')} there ${then}.`;
   const real = peopleAt(was, until);
   return isAsMany(people, real)
-    ? `${label}, as many people live there ${then}.`
+    ? `${label}, ${people === real ? '' : 'about '}as many people live there ${then}.`
     : `${label}, ${countOf(people, 'person lives', 'people live')} there and not ${real}, ${then}.`;
 }
 
@@ -73,10 +76,10 @@ export class SecondLives {
   }
 
   /**
-   * Tells the second line again and again while it grows, or null if something broke. Whoever
-   * asks for the next one no longer hears of the last.
+   * Tells the second line again and again while it grows, or why none comes. Whoever asks for the
+   * next one hears that they have left the last.
    */
-  ask({ event }: Undoing, until: number, tell: (line: GrowingLine | null) => void): void {
+  ask({ event }: Undoing, until: number, tell: (line: GrowingLine | NoLine) => void): void {
     this.stop();
     const key = `${event} ${until}`;
     const known = this.known.get(key);
@@ -93,13 +96,16 @@ export class SecondLives {
     };
     // Whoever is deep in a life hears nothing, so the worker goes, and the next question calls one.
     this.stopLast = () => {
-      if (!isOver) this.dismiss();
+      if (isOver) return;
+      isOver = true;
+      this.dismiss();
+      tell('left');
     };
     worker.onmessage = ({ data }: MessageEvent<WithoutReply>) => {
       if (data.kind === 'error') {
         console.error(data.message);
         finish();
-        tell(null);
+        tell('broken');
         return;
       }
       counts.push(...data.counts);
@@ -113,7 +119,7 @@ export class SecondLives {
     worker.onerror = ({ message }) => {
       console.error(message || 'The worker did not start.');
       this.dismiss();
-      tell(null);
+      tell('broken');
     };
     worker.postMessage({ kind: 'without', event, until } satisfies WithoutOrder);
   }

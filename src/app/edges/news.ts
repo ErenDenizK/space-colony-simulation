@@ -62,6 +62,8 @@ export class News {
   /** What happened while the visitor was away, the greeting that it is made of, and how much of it. */
   /** Who was last, and the way back from there, for the colony that is shown. */
   private wayBack: WayBack | null = null;
+  /** Counts them, so that the note is written anew for each. */
+  private waysBack = 0;
   private readonly secondLine: SecondLine;
   /** Until which day the shown colony has been seen. */
   private seen: { readonly of: Lived | null; day: number } = { of: null, day: 0 };
@@ -213,7 +215,7 @@ export class News {
     this.isEnd = isEnd;
     const shows =
       failure ||
-      (wayBack && 'the way back') ||
+      (wayBack && `the way back ${this.waysBack}`) ||
       `${beat?.day} ${beat?.text} ${beat?.future ?? ''} ${isEnd} ${this.story.verdict}`;
     if (shows !== this.shown) {
       this.shown = shows;
@@ -239,16 +241,22 @@ export class News {
     const { visit, story, secondLine, ways, seen } = this;
     const { run, day } = visit;
     if (seen.of === run) seen.day = Math.max(seen.day, day);
-    else this.seen = { of: run, day };
+    else {
+      // Nobody goes on living for a colony that is no longer shown.
+      secondLine.forget();
+      this.seen = { of: run, day };
+    }
     const isAlone = !visit.other && !visit.followed && !visit.shared;
     if (!isAlone || (visit.playing && !visit.isOver)) {
       if (this.wayBack) this.wayBack.isWalked = false;
       return null;
     }
-    if (visit.isOver && !this.wayBack?.isOf(run))
+    if (visit.isOver && !this.wayBack?.isOf(run, story)) {
       this.wayBack = WayBack.of(visit, story, secondLine, ways);
+      this.waysBack += 1;
+    }
     const { wayBack } = this;
-    return wayBack?.isOf(run) && (visit.isOver || wayBack.isWalked) ? wayBack : null;
+    return wayBack?.isOf(run, story) && (visit.isOver || wayBack.isWalked) ? wayBack : null;
   }
 
   private draw(): void {
@@ -329,7 +337,11 @@ export class News {
       act: () => {
         visit.stopYears();
         const lines = secondLine.of(happened);
-        if (lines) ask.replaceWith(lines);
+        if (!lines) return;
+        const isByKeyboard = document.activeElement === ask;
+        ask.replaceWith(lines);
+        lines.tabIndex = -1;
+        if (isByKeyboard) lines.focus({ preventScroll: true });
       },
     });
     return make('div', { class: 'told-moment' }, told, ask);

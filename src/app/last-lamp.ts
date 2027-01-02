@@ -93,6 +93,12 @@ const houseOf = (state: ColonyState, person: Person): string | null => {
   return house === null ? null : structureName(state.structures[house]!);
 };
 
+/** Whether the house of somebody still stood and worked on the last day. Otherwise no lamp was there. */
+const hasLamp = (state: ColonyState, person: Person): boolean => {
+  const house = currentHome(person);
+  return house !== null && state.structures[house]!.status === 'working';
+};
+
 /** Who was there on the last day, or null where nobody has ended anything. */
 export function lastLampOf(state: ColonyState): LastLamp | null {
   const { outcome, people } = state;
@@ -110,7 +116,11 @@ export function lastLampOf(state: ColonyState): LastLamp | null {
 function tellOne(state: ColonyState, who: Person, day: number): Pick<LastLamp, 'title' | 'lines'> {
   const house = houseOf(state, who);
   const first = firstName(who);
-  const where = house ? `The last lamp was in ${house}.` : `${first} had no house any more.`;
+  const where = !house
+    ? `${first} had no house any more.`
+    : hasLamp(state, who)
+      ? `The last lamp was in ${house}.`
+      : `${first}’s last house was ${house}, which ${state.structures[currentHome(who)!]!.status === 'ruined' ? 'was in ruins by then' : 'no longer worked'}.`;
   return {
     title: `${who.name} was the last.`,
     lines: [
@@ -141,6 +151,7 @@ function tellSeveral(
 ): Pick<LastLamp, 'title' | 'lines'> {
   const [who] = last as [Person];
   const isLeaving = last.every(({ end }) => end!.kind === 'left');
+  const isDying = last.every(({ end }) => end!.kind === 'died');
   if (last.length > NAMED) {
     const house = houseOf(state, who);
     const home = house ? `, and lived in ${house}` : '';
@@ -151,25 +162,29 @@ function tellSeveral(
       lines: [
         isLeaving
           ? `The last ${last.length} went home on the same ship. ${who.name} was the oldest of them, ${at(who)}${home}.`
-          : `The last ${last.length} died within ten days. ${who.name} was the oldest of them, ${at(who)}${home}.`,
+          : `The last ${last.length} ${isDying ? 'died' : 'were gone'} within ten days. ${who.name} was the oldest of them, ${at(who)}${home}.`,
       ],
     };
   }
   const houses = last.map((person) => houseOf(state, person));
   const isShared = houses.every((house) => house === houses[0]);
+  const isLit = last.every((person) => currentHome(person) === null || hasLamp(state, person));
   const where = isShared
     ? houses[0]
-      ? `The last lamp was theirs, in ${houses[0]}.`
+      ? isLit
+        ? `The last lamp was theirs, in ${houses[0]}.`
+        : `They lived in ${houses[0]}.`
       : 'They had no house any more.'
-    : `The last lamps: ${listOf(
+    : `${isLit ? 'The last lamps' : 'They lived apart'}: ${listOf(
         last.map(
-          (person, i) => `${firstName(person)}’s in ${houses[i] ?? 'no house of their own'}`,
+          (person, i) =>
+            `${firstName(person)}${isLit ? '’s' : ''} in ${houses[i] ?? 'no house of their own'}`,
         ),
       )}.`;
   return {
     title: `${listOf(last.map(({ name }) => name))} were the last.`,
     lines: [
-      `${isLeaving ? 'They left on the same ship.' : 'They died within the same ten days.'} ${listOf(last.map((person) => `${firstName(person)} ${fateOf(person)}`))}.`,
+      `${isLeaving ? 'They left on the same ship.' : `They ${isDying ? 'died' : 'were gone'} within the same ten days.`} ${listOf(last.map((person) => `${firstName(person)} ${fateOf(person)}`))}.`,
       where,
     ],
   };

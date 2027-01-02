@@ -9,7 +9,7 @@ import { make, svg } from '../dom.ts';
 import { lineOf, peopleAt, type Line } from '../line-of-people.ts';
 import { lastDayOf } from '../timeline.ts';
 import type { Lived, Visit } from '../visit.ts';
-import { sayWithout, SecondLives, type GrowingLine } from '../without.ts';
+import { sayWithout, SecondLives, type GrowingLine, type NoLine } from '../without.ts';
 
 const WIDTH = 240;
 const HEIGHT = 58;
@@ -55,6 +55,11 @@ export class SecondLine {
     const end = run.state.outcome;
     const isOver = end !== null && this.seen() >= end.day - 1;
     const until = isOver ? lastDayOf(run.state) : this.seen();
+    // How many of them will die may not be known yet.
+    const isKnown = (undoing.intervention.people ?? []).every(
+      (id) => (run.state.people[id]?.end?.day ?? 0) <= until,
+    );
+    const label = isKnown ? undoing.label : 'Without these deaths';
     const was = lineOf(run.state, until);
     const { name } = run.report;
     const picture = svg('svg', {
@@ -69,7 +74,7 @@ export class SecondLine {
       'p',
       { class: 'names-of-lines' },
       make('span', { class: 'as-it-was', text: 'As it was' }),
-      make('span', { class: 'without-it', text: undoing.label }),
+      make('span', { class: 'without-it', text: label }),
     );
     const node = make(
       'div',
@@ -113,14 +118,17 @@ export class SecondLine {
         make('span', { text: `Year ${yearOf(last)}` }),
       );
     };
-    const tell = (line: GrowingLine | null): void => {
-      if (!line) {
-        words.textContent = 'Something went wrong here, so nobody knows how it would have been.';
+    const tell = (line: GrowingLine | NoLine): void => {
+      if (typeof line === 'string') {
+        words.textContent =
+          line === 'left'
+            ? 'You asked something else before this was known.'
+            : 'Something went wrong here, so nobody knows how it would have been.';
         return;
       }
       draw(line, line.isDone);
       const text = line.isDone
-        ? sayWithout(name, undoing.label, was, line, until, !isOver)
+        ? sayWithout(name, label, was, line, until, !isOver)
         : 'The town lives these years once more.';
       if (words.textContent !== text) {
         words.textContent = text;

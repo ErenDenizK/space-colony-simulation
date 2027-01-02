@@ -79,6 +79,14 @@ describe('who was last', () => {
     expect(Math.min(...last.map(({ bornDay }) => bornDay))).toBe(many.who.bornDay);
   });
 
+  it('sees no lamp in a house that was given up', () => {
+    const state = structuredClone(venus.state);
+    const house = state.structures[currentHome(lastLampOf(state)!.who)!]!;
+    house.status = 'ruined';
+    expect(lastLampOf(state)!.lines[0]).toContain('which was in ruins by then.');
+    expect(lastLampOf(state)!.lines[0]).not.toContain('lamp');
+  });
+
   it('says nothing about a town that lives', () => {
     const { state } = runColony(createExperiment(findPreset('mars'), 1, {}, 2));
     expect(lastLampOf(state)).toBeNull();

@@ -128,6 +128,8 @@ export class Story {
   private state: ColonyState | null = null;
   private beats: readonly Beat[] = [];
   private readonly moments = new Map<Beat, HTMLElement>();
+  /** What lies below a moment that somebody has touched. */
+  private beside: { readonly beat: Beat; readonly node: HTMLElement } | null = null;
   private told = 0;
   /** Whether every line is shown, and not only the moments that carry the story. */
   private deep = false;
@@ -472,9 +474,7 @@ export class Story {
             on: {
               click: () => {
                 this.jump(beat.day);
-                // On the way to an earlier day, the line may have been written anew.
-                const beside = event && this.besides(event);
-                if (beside) this.moments.get(beat)?.append(beside);
+                if (event) this.layBeside(beat, event);
               },
             },
           }),
@@ -493,6 +493,18 @@ export class Story {
     );
     this.moments.set(beat, node);
     return node;
+  }
+
+  /** Shows what a face has to say of a touched moment below it. A second touch takes it away. */
+  private layBeside(beat: Beat, event: ColonyEvent): void {
+    const isOpen = this.beside?.beat === beat && this.beside.node.isConnected;
+    this.beside?.node.remove();
+    this.beside = null;
+    const node = isOpen ? null : this.besides(event);
+    if (!node) return;
+    this.beside = { beat, node };
+    // On the way to an earlier day, the line may have been written anew.
+    this.moments.get(beat)?.append(node);
   }
 
   /** Brings the full list of lines up to a day. */

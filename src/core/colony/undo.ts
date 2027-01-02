@@ -133,7 +133,7 @@ export function undoingOf(state: ColonyState, event: ColonyEvent): Undoing | nul
     case 'support-changed':
       return event.weight === 3
         ? undo('With the ships still coming', 'Did the end of the ships decide it?')
-        : undo('With the ships that did not come', 'Did the missing ships decide it?');
+        : undo('With the missing ships coming', 'Did the missing ships decide it?');
     case 'departure': {
       // Whoever leaves for good has voted on it.
       const voted = behind('decision');
@@ -192,7 +192,7 @@ export function undoingOf(state: ColonyState, event: ColonyEvent): Undoing | nul
       const { kind: machine } = state.structures[first]!;
       return structures.length < WAVE
         ? undo(
-            `With ${structureName(state.structures[first]!).toLowerCase()} in order`,
+            `With ${structureName(state.structures[first]!)} in order`,
             'Did this breakdown decide it?',
             { structures: [first] },
           )

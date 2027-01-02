@@ -179,6 +179,10 @@ export class Why {
   private isSolved = false;
   /** Hears what the open search knows, whenever it knows more. */
   onFindings: (findings: Findings, phase: Phase, isDone: boolean) => void = () => {};
+  /** Hears that the open search broke off, and that nobody will know. */
+  onFailure: () => void = () => {};
+  /** What the open search has told last, for whoever begins to listen later. */
+  latest: Parameters<Why['onFindings']> | null = null;
   /** Another place on the page that shows what the search finds, beside the story. */
   place: HTMLElement | null = null;
   /** What most likely decided it among the steps of the trail, if any of them promises it. */
@@ -298,6 +302,7 @@ export class Why {
         this.hasFailed = true;
         question.close(false);
         question.say(['Something went wrong here, so nobody knows more than before.']);
+        if (question === this.wholeQuestion) this.onFailure();
       } else tell(search, progress);
       if (progress !== 'growing') this.growing = null;
     });
@@ -318,6 +323,7 @@ export class Why {
       if (headline) this.headline.textContent = headline;
       question.say(isDone ? lines : [...lines, sayPhase(search.phase, findings)]);
       const { phase } = search;
+      this.latest = [findings, phase, isDone];
       this.onFindings(findings, phase, isDone);
       // Of several things, the one that cost the most is drawn, and until then the one in doubt.
       const turn =

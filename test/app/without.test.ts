@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { lineOf, peopleAt, type Count, type Line } from '../../src/app/line-of-people.ts';
-import { sayWithout, SecondLives, type GrowingLine } from '../../src/app/without.ts';
+import { sayWithout, SecondLives, type GrowingLine, type NoLine } from '../../src/app/without.ts';
 import type { WithoutOrder, WithoutReply } from '../../src/app/without-worker.ts';
 import { runColony } from '../../src/core/colony/engine.ts';
 import { DAYS_PER_YEAR } from '../../src/core/colony/types.ts';
@@ -39,9 +39,11 @@ function startHere(): Worker {
 
 describe('a town without one of its events', () => {
   const until = 20 * DAYS_PER_YEAR;
-  const told: (GrowingLine | null)[] = [];
+  const told: GrowingLine[] = [];
   beforeAll(() => {
-    new SecondLives(experiment, startHere).ask(storm, until, (line) => told.push(line));
+    new SecondLives(experiment, startHere).ask(storm, until, (line) =>
+      told.push(line as GrowingLine),
+    );
   });
 
   it('is the same town up to that day, and lives another life after it', () => {
@@ -66,9 +68,20 @@ describe('a town without one of its events', () => {
     expect(lineOf(state, seen).end).toBeNull();
     expect(lineOf(state, seen).counts.every(([day]) => day <= seen)).toBe(true);
     let last: GrowingLine | null = null;
-    new SecondLives(experiment, startHere).ask(storm, seen, (line) => (last = line));
+    new SecondLives(experiment, startHere).ask(storm, seen, (line) => (last = line as GrowingLine));
     expect(last!.counts.every(([day]) => day <= seen)).toBe(true);
   });
+});
+
+it('tells whoever asks for the next one that they have left the last', () => {
+  const silent = { postMessage: vi.fn(), terminate: vi.fn() };
+  const lives = new SecondLives(experiment, () => silent as unknown as Worker);
+  const heard: (GrowingLine | NoLine)[] = [];
+  lives.ask(storm, 1000, (line) => heard.push(line));
+  expect(heard).toEqual([]);
+  lives.ask(storm, 2000, () => {});
+  expect(heard).toEqual(['left']);
+  expect(silent.terminate).toHaveBeenCalledOnce();
 });
 
 describe('the sentence about two lines', () => {

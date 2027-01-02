@@ -18,6 +18,7 @@ import {
   type Turn,
 } from '../last-lamp.ts';
 import type { Story } from '../story.ts';
+import type { Why } from '../why.ts';
 import type { Lived, Visit } from '../visit.ts';
 import type { SecondLine } from './second-line.ts';
 
@@ -38,6 +39,8 @@ export class WayBack {
   /** Whether somebody has touched a stop, and walks back along the way. */
   isWalked = false;
   private readonly run: Lived;
+  /** Who finds out why it ended, and whom this listens to. */
+  private readonly doubts: Why | null;
   private readonly secondLine: SecondLine;
   private readonly goToLamp: (lamp: LastLamp) => void;
   private readonly goToStop: (stop: Stop) => void;
@@ -72,6 +75,7 @@ export class WayBack {
       this.looking,
     );
     const { doubts } = story;
+    this.doubts = doubts;
     this.write(null, false);
     if (!doubts) return;
     doubts.place = this.node;
@@ -79,7 +83,12 @@ export class WayBack {
       this.looking.textContent = isDone ? '' : `${LOOKING} ${sayPhase(phase, findings)}`;
       if (isDone) this.write(findings, true);
     };
+    doubts.onFailure = () => {
+      this.looking.textContent =
+        'Something went wrong here, so nobody knows where it could still have turned.';
+    };
     this.looking.textContent = LOOKING;
+    if (doubts.latest) doubts.onFindings(...doubts.latest);
   }
 
   /** The way back of the colony that is shown, or null where it has not ended or nobody was last. */
@@ -94,8 +103,9 @@ export class WayBack {
     return run && lamp ? new WayBack(run, lamp, story, secondLine, ways) : null;
   }
 
-  isOf(run: Lived | null): boolean {
-    return this.run === run;
+  /** Whether this is about the shown colony, and listens to whoever looks for its turn now. */
+  isOf(run: Lived | null, { doubts }: Story): boolean {
+    return this.run === run && this.doubts === doubts;
   }
 
   private walk(go: () => void): void {
@@ -109,14 +119,23 @@ export class WayBack {
     const items = stops.map((stop) => this.stop(stop));
     if (skipped > 0)
       items.splice(2, 0, make('li', { class: 'skipped', text: `${skipped} more in the story` }));
+    // Whoever walks with the keyboard stays at their stop when the way is written anew.
+    const held = document.activeElement?.closest<HTMLElement>('.stop');
+    const event = held && this.way.contains(held) ? held.dataset['event'] : undefined;
     this.way.replaceChildren(
       ...items,
       ...(turn ? [turn, ...earlier].map((one) => this.stop(one, one)) : []),
     );
+    if (event !== undefined)
+      this.way
+        .querySelector<HTMLElement>(`.stop[data-event='${event}']`)
+        ?.focus({ preventScroll: true });
   }
 
   private stop(stop: Stop, turn?: Turn): HTMLElement {
     const { day, text, event } = stop;
+    const canBeTaken =
+      event !== null && this.secondLine.undoingOf(this.run.state.log[event]) !== null;
     const node = make(
       'li',
       { class: turn ? 'turn' : '' },
@@ -125,7 +144,11 @@ export class WayBack {
         'button',
         {
           class: 'stop',
-          attributes: { type: 'button' },
+          attributes: {
+            type: 'button',
+            'data-event': String(event),
+            'data-tip': canBeTaken ? 'Go there, and see the town without it' : 'Go there',
+          },
           on: { click: () => this.touch(node, stop) },
         },
         make('span', { class: 'when', text: `Year ${yearOf(day)}` }),
