@@ -4,7 +4,7 @@
  * is a key that leads there. It stands in the glass of the news and never beside them.
  */
 
-import type { Account } from '../account.ts';
+import { besidePeople, type Account } from '../account.ts';
 import { make } from '../dom.ts';
 import type { ThreeNews } from '../three-words.ts';
 import type { Line, Moment } from '../visit-words.ts';
@@ -44,7 +44,8 @@ export function whileAway(
   { goTo, recall, close }: Ways,
   three: ThreeNews | null = null,
 ): HTMLElement {
-  const { opening, outcome, chain, also, note } = account;
+  const isBeside = three !== null && three.paragraphs.length > 0;
+  const { opening, outcome, chain, also, note } = isBeside ? besidePeople(account) : account;
   let year: number | null = null;
   const line = ({ text, moment }: Line, className = ''): HTMLElement => {
     if (!moment) return make('li', { class: className }, make('span', { text }));

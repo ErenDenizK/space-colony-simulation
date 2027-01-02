@@ -13,6 +13,8 @@ import { isForHouseFirst, isMissing, repairedBy, standingOf } from './three-phra
 
 /** Days before a vote from which on the town talks of it. */
 const VOTE_IS_NEAR = 400;
+/** The same, where somebody was refused who will have a voice in it. */
+const VOTE_IS_IN_SIGHT = 800;
 
 export type Loss = Turn & { readonly kind: 'loses' };
 export type Silence = Turn & { readonly kind: 'silent' | 'speaks-again' };
@@ -158,8 +160,24 @@ export class Memory {
   protected get daysToVote(): number | null {
     const { nextVoteDay, leader } = this.state.society.council;
     const days = nextVoteDay - this.today;
-    const isNear = days <= VOTE_IS_NEAR && days >= 10;
+    const isNear = days <= VOTE_IS_IN_SIGHT && days >= 10;
     return leader !== null && this.isOne(leader) && isNear ? days : null;
+  }
+
+  /** What the town lacks today that somebody would fear for, in the words of the log, or null. */
+  protected get dangerToday(): string | null {
+    const { log, shortages } = this.state;
+    for (const kind of ['oxygen', 'water', 'food', 'warmth', 'lift', 'rafts', 'power'] as const) {
+      const shortage = shortages[kind];
+      const text = shortage && log[shortage.opened]?.text;
+      if (text) return /^.+?\.(?= |$)/.exec(text)?.[0] ?? null;
+    }
+    return null;
+  }
+
+  /** Whether the vote is near enough that the town talks of it, whoever was refused. */
+  protected get isVoteNear(): boolean {
+    return (this.daysToVote ?? Infinity) <= VOTE_IS_NEAR;
   }
 
   /** What the one who leads has refused one of the other two, and what is still not there. */

@@ -201,7 +201,10 @@ class Storyteller extends Lives {
     );
     const [met] = faded;
     if (met !== undefined && voice.words < ENOUGH_WORDS) this.tellWhereItStands(met);
-    if (voice.words < ENOUGH_WORDS + 15 || toCome !== undefined) this.tellVote();
+    const isVote = toCome !== undefined || (this.isVoteNear && voice.words < ENOUGH_WORDS + 15);
+    if (isVote) this.tellVote();
+    else if (!this.hasLack)
+      this.say(this.dangerToday?.replace(/^There (is|are) /, 'Today there $1 ') ?? null);
     return { people: this.three, day: this.today, paragraphs: voice.parts() };
   }
 }

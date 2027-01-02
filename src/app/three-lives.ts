@@ -572,6 +572,13 @@ export class Lives extends Wishes {
       const lead = this.turns.find(({ kind, person: one }) => kind === 'leads' && one === id)!;
       voice.tell(`lead ${lead.event}`);
     }
+    if (asked && isAlone && !end && id % 2 === 1) {
+      voice.pause();
+      this.say(
+        `Nobody came with ${begin}. Yet soon after the landing, the others asked ${whom(person)} to lead the council.`,
+      );
+      return;
+    }
     this.say(
       `${begin} landed ${isAlone ? 'alone' : `with ${listOf(family)}`}${end}${asked ? `${end ? '. Soon' : ', and soon'} the others asked ${whom(person)} to lead the council` : ''}.`,
     );

@@ -16,6 +16,7 @@ import {
   capital,
   countInWords,
   fearsOf,
+  groundsOf,
   her,
   homeOf,
   howTheyDied,
@@ -67,7 +68,7 @@ export const WEIGHT: Record<TurnKind, number> = {
 export const pair = (a: number, b: number): string => `${Math.min(a, b)} ${Math.max(a, b)}`;
 
 /** So many words can be read in the time that somebody has who has only just come back. */
-export const ENOUGH_WORDS = 75;
+export const ENOUGH_WORDS = 70;
 
 /** Tells of wishes, and knows who has been named and what has been told. */
 export class Wishes extends Memory {
@@ -115,7 +116,13 @@ export class Wishes extends Memory {
     const kin = this.newBondOf(id) ?? this.voice.kinOfNamed(id);
     if (kin) return kin;
     if (!this.isOne(id)) return null;
-    return this.from === null ? this.friendOf(id) : this.reminder(id);
+    // Whoever is new is somebody's friend, and whoever was met before has a past.
+    return this.isMet(id) ? this.reminder(id) : this.friendOf(id);
+  }
+
+  private isMet(id: number): boolean {
+    const { from } = this;
+    return from !== null && this.places.some(({ person, since }) => person === id && since <= from);
   }
 
   /** What somebody of whom one hears for the first time was to the one before them, or null. */
@@ -343,7 +350,8 @@ export class Wishes extends Memory {
     const own = isKin ? `, although it was ${her(leader)} own ${word} who asked` : '';
     this.voice.tell(`refused by ${leader.id}`);
     const who = this.refuser(dispute);
-    this.say(`But ${who} ${refusalOf(dispute)}${own}.`);
+    const why = own ? '' : groundsOf(this.state, dispute);
+    this.say(`But ${who} ${refusalOf(dispute)}${own || why}.`);
     this.tellSameLoss(dispute);
   }
 
@@ -634,7 +642,7 @@ export class Wishes extends Memory {
     const isShip = dispute.why.includes(' in the ship');
     const place = isShip ? 'the ship' : 'the house in which the family has lived since the landing';
     this.say(
-      `${begin} asked for a house ${this.ago(dispute.day)}, and ${this.refuser(dispute)} ${refusalOf(dispute)}.`,
+      `${begin} asked for a house ${this.ago(dispute.day)}, and ${this.refuser(dispute)} ${refusalOf(dispute)}${groundsOf(this.state, dispute)}.`,
       `Now ${voice.name(person.id)} has left ${place}${this.withWhom(person)}.`,
     );
     this.tellCrowd(person.id, false);
@@ -681,6 +689,14 @@ export class Wishes extends Memory {
     }
     // One full house is enough to tell of.
     if (!voice.tell('crowd')) return false;
+    const others = countInWords(count - 1);
+    const beds = inWords(HOUSE_CAPACITY);
+    if ((home.id + id) % 2 === 1) {
+      this.say(
+        `${voice.explain(id).name(id)} shares ${name} with ${others} others. It was built for ${beds}.`,
+      );
+      return true;
+    }
     this.say(
       `${name} was built for ${inWords(HOUSE_CAPACITY)}, and ${countInWords(count)} people sleep there now, ${voice.explain(id).name(id)} among them.`,
     );

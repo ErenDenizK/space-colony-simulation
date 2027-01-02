@@ -98,6 +98,76 @@ export function refusalOf(dispute: Dispute): string {
   return `put ${instead} first`;
 }
 
+/**
+ * What the council gave as its reason, as the log holds it, for the end of "put a greenhouse first".
+ * This is where one hears that it is another world: how long its night is, and what the air takes.
+ */
+const GROUNDS: readonly (readonly [RegExp, string])[] = [
+  [
+    /^The night lasts (.+) hours, and the panels sleep/,
+    'because a night lasts $1 hours there, and the solar panels sleep through it',
+  ],
+  [
+    /^Nothing grows here yet.* The food in store lasts (.+)\.$/,
+    'because nothing grew there yet, and the food in store lasted $1',
+  ],
+  [
+    /the greenhouses? can feed (\d+) people, and the council plans for (\d+)\./i,
+    'because the beds could feed $1 people, and the council planned for $2',
+  ],
+  [
+    /^There are good beds for (\d+) people\. (\d+) live here/,
+    'because there were good beds for $1 people, and $2 lived there',
+  ],
+  [
+    /^There is room for (\d+) people, and (\d+) are expected/,
+    'because there was room for $1 people, and $2 were expected',
+  ],
+  [
+    /^(\d+) people sleep aboard the ship\. The air filters there last another ([^,]+),/,
+    'because $1 people slept in the ship, and its air filters lasted another $2',
+  ],
+  [
+    /^The colony will need .+ kW and can count on/,
+    'because the town had less power than it would need',
+  ],
+  [
+    /^Every lamp and pump depends on electronics that nobody here can make/,
+    'because every lamp and pump depends on electronics, and nobody there could make any',
+  ],
+  [
+    /^People stand idle, because the foundry casts/,
+    'because wall panels came more slowly than people could build',
+  ],
+  [
+    /^There are no wall panels left for another house/,
+    'because there were no wall panels left for another house',
+  ],
+  [
+    /^Everything the colony builds has to be carried by the air/,
+    'because the air has to carry everything that the town builds',
+  ],
+  [
+    /^The colony breathes and leaks (.+) of oxygen a day/,
+    'because the town breathed and leaked $1 of oxygen a day',
+  ],
+  [/^The sick need a place/, 'because the sick needed a place'],
+  [/^Children are growing up here/, 'because children were growing up there'],
+];
+
+/** ", because a night lasts 14 hours there, ...", or nothing where the log gives no such reason. */
+export function groundsOf(state: ColonyState, { event, instead }: Dispute): string {
+  if (!/^an? /.test(instead)) return '';
+  for (const cause of state.log[event]!.causes.slice(1)) {
+    if (!('fact' in cause)) continue;
+    for (const [words, past] of GROUNDS) {
+      const found = words.exec(cause.fact);
+      if (found) return `, ${past.replace(/\$(\d)/g, (_, i: string) => found[Number(i)]!)}`;
+    }
+  }
+  return '';
+}
+
 /** What came of a wish, as far as one can see it in the town today. */
 export type Standing =
   /** It is there, or the rule holds. */
@@ -146,7 +216,7 @@ export function stillMissing(state: ColonyState, dispute: Dispute): string | nul
   if (status === 'planned') return 'one is planned now, but nobody has begun it';
   const now = standing(state, kind).length;
   if (had === null) return now === 0 ? `there is still no ${label}` : null;
-  if (now === 0) return 'there is none at all now';
+  if (now === 0) return 'today the town has none at all';
   // Nobody counts the houses of a town.
   if (had > 5) return null;
   const are = now === 1 ? 'is' : 'are';
