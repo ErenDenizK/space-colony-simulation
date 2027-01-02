@@ -491,6 +491,8 @@ function solveLife(figure: LifeFigure, pose: LifePose, rest?: Skeleton): Skeleto
 export const PAGE_LEAN = 0.3;
 /** Joints of the loose parts, in the space of their thing. */
 const PARTS: Partial<Record<string, { at: V3; turn: Turn }>> = {
+  /** The water, which leaves the rose. */
+  can: { at: [0, -0.045, 0.27], turn: STILL },
   seedling: { at: [0, 0.035, 0], turn: STILL },
   rabbit: { at: [0, 0.088, 0], turn: STILL },
   /** The tea. */

@@ -2,6 +2,8 @@
 
 import {
   add,
+  after,
+  back,
   clamp,
   type Frame,
   mix,
@@ -87,11 +89,13 @@ export const watering: Act = {
     const loose = swing(since, 0.95 * temper.fall, 0.2) * 0.1 * (1 - pour);
     const level = -0.36 * (1 - pour) + 0.2 * pour + loose;
     const close = 0.05 * Math.min(1, temper.load) * (1 - pour);
+    // Above the leaves, so that the water falls on them. A tired arm gets less high.
+    const high = 0.15 * figure.sizes.limb * pour * (1 - 0.6 * Math.min(1, temper.load));
     // Hanging from the shoulder, also when the back is bent.
     const k = figure.sizes.upperArm / 0.262;
     const down = add(shoulderOf(figure, trunk.chest, 'R', pose), scale([-0.035, -0.375, 0.16], k));
     const place = mix3(
-      add(outOf(sway, grip), [at[0], at[1] + 0.02 * lifted, at[2] - 0.02 * lifted - close]),
+      add(outOf(sway, grip), [at[0], at[1] + 0.02 * lifted + high, at[2] - 0.02 * lifted - close]),
       down,
       rests * 0.85,
     );
@@ -102,6 +106,12 @@ export const watering: Act = {
       about(grip, turnOf(level + 0.1 * rests, -at[0] * 0.8, 0), add(sub(place, grip), shake)),
     );
     pose.carrier = 'R';
+    // Water falls straight down, however the can is held. It starts small at the rose.
+    const can = after(turnOf(level + 0.1 * rests, -at[0] * 0.8, 0), thing!.turn);
+    const falls = after(turnOf(0, -at[0] * 0.8, 0), thing!.turn);
+    pose.partTurn = after(back(can), falls);
+    const flicker = 1 + 0.03 * Math.sin(temper.slow * moment.time * 23);
+    pose.partSize = Math.max(0.001, ease((pour - 0.35) / 0.5) * flicker);
     const hand = pose.hands.L;
     const pull = 0.02 * pour;
     const home = within(sway, hand);
@@ -281,8 +291,8 @@ export const kneading: Act = {
     const { push, turn, wipe, lean } = kneadingAt(moment);
     const { load } = moment.temper;
     const lift = turn * (1 - turn) * 4;
-    draft.chestTurn[0] += 0.09 * push + 0.12 * lean + 0.05 * wipe;
-    draft.pelvis[2] += 0.022 * push - 0.012;
+    draft.chestTurn[0] += 0.15 * push + 0.12 * lean + 0.05 * wipe;
+    draft.pelvis[2] += 0.035 * push - 0.018;
     draft.pelvis[1] -= 0.006 * push;
     draft.chestTurn[1] += 0.05 * lift;
     draft.headTurn[0] += 0.03 * push + 0.2 * lean - 0.24 * wipe;
@@ -297,7 +307,8 @@ export const kneading: Act = {
     const { push, turn, half, wipe, stroke } = kneadingAt(moment);
     turnPoles(moment, trunk, pose);
     const lift = Math.sin(Math.PI * turn);
-    const dig: V3 = [0, -0.016 * push + 0.05 * lift, 0.034 * push - 0.012];
+    // As far as one sees it from the street: back to the body, and away over the heels of the hands.
+    const dig: V3 = [0, -0.018 * push + 0.07 * lift, 0.085 * push - 0.03];
     for (const [side, sign] of [
       ['L', 1],
       ['R', -1],
@@ -338,7 +349,7 @@ export const kneading: Act = {
     pose.thing = about(add(thing!.at, [0, 0.04, 0]), turnOf(0, Math.PI * (half + turn), 0), [
       0,
       0.012 * lift - 0.011 * push,
-      0.012 * push,
+      0.03 * push,
     ]);
     // Half of the push goes down into the board, and dough that was lifted draws together.
     pose.thingSize = 1 - 0.05 * lift;

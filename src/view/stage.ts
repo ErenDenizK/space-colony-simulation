@@ -4304,16 +4304,18 @@ export class Stage {
       (shoreIce === 'some' && this.canFreezeAround(this.world!, x, z, wide * Math.SQRT2));
     const coast = freezes ? nearShore : nearMildShore;
     const coasts = [coast, this.icyOnes.get(coast) ?? []].flat();
-    const isDrawable = [
-      [isPaged ? nearLand : sea ? nearDryLand : nearTerrain],
-      ...(sea ? [[...coasts, this.afar.get(coasts.at(-1)!)!.some], [nearSea]] : []),
-    ].every((any) => any.some((one) => this.canTake(one)));
+    // Asking also orders a program, so nobody asks where it will not be drawn.
+    const isDrawable = (): boolean =>
+      [
+        [isPaged ? nearLand : sea ? nearDryLand : nearTerrain],
+        ...(sea ? [[...coasts, this.afar.get(coasts.at(-1)!)!.some], [nearSea]] : []),
+      ].every((any) => any.some((one) => this.canTake(one)));
     if (
       !isNear ||
-      !isDrawable ||
       relief <= 0 ||
       this.world!.look.cloudWorld ||
-      !nearGround.reaches(x, z, wide)
+      !nearGround.reaches(x, z, wide) ||
+      !isDrawable()
     ) {
       nearGround.hide();
       area.w = 0;
