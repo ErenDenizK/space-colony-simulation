@@ -179,13 +179,11 @@ function landOn(
   const heights = new Float32Array(CELLS * CELLS);
   const above = new Float32Array(CELLS * CELLS);
   const rocks = new Float32Array(CELLS * CELLS);
-  // A crater may reach below the sea. Where there is none, nobody has to know.
-  const battered = terrain.look.sea.kind !== 'none';
   for (let row = 0; row < CELLS; row += 1)
     for (let i = 0; i < CELLS; i += 1) {
       const [x, z] = [(i + 0.5) * wide - half, (row + 0.5) * wide - half];
       const d = directionOnMap(frame, terrain.look.radius, x, z);
-      const s = terrain.sample(d, wide, false, battered);
+      const s = terrain.sample(d, wide);
       heights[row * CELLS + i] = s.height - s.crater;
       above[row * CELLS + i] = Math.min(s.aboveSea, 1000);
       rocks[row * CELLS + i] = s.rock;
@@ -438,6 +436,19 @@ export const FINER = { from: 0.97, to: 0.78 };
 export function ashore(lift: number, above: number): number {
   if (above <= 0) return 0;
   return Math.max(lift * smoothstep(0, INLAND.from, above), -0.85 * above);
+}
+
+/** The same as a change of the ground that `Terrain` can take. */
+export function changeOf(
+  worn: WornLand,
+  frame: SiteFrame,
+  { radius, sea }: Pick<Look, 'radius' | 'sea'>,
+): (d: Vector, spacing: number, above: number) => number {
+  // The map knows a place only as well as its cells, and nothing but a tide may move the edge of the sea.
+  return (d, spacing, above) => {
+    const lift = wornLift(worn, frame, radius, d, spacing);
+    return sea.kind === 'none' ? lift : ashore(lift, above);
+  };
 }
 
 /** Meters by which the land at a place has been worn down or filled up, as wide as a mesh there can show. */

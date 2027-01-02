@@ -9,7 +9,7 @@ import { createLook } from '../../src/view/look.ts';
 import { chooseSite } from '../../src/view/site.ts';
 import { giantBearing } from '../../src/view/sky.ts';
 import { frameAt, Terrain, type SiteFrame } from '../../src/view/terrain.ts';
-import { directionOnMap, wearLand, wearOf, wornLift } from '../../src/view/worn-land.ts';
+import { changeOf, directionOnMap, wearLand, wearOf, wornLift } from '../../src/view/worn-land.ts';
 
 const WEAR = { water: 3, slides: 0.5, creep: 0.3, fills: 0.5, rises: 0.1, steps: 8 };
 
@@ -117,9 +117,9 @@ describe('the worn land around a town', () => {
     for (let angle = 0; angle < 6.2; angle += 0.1)
       for (const away of [2500, 5000, 9000, 20000]) {
         const d = directionOnMap(frame, radius, Math.sin(angle) * away, Math.cos(angle) * away);
-        terrain.worn = null;
+        terrain.change = null;
         const before = terrain.sample(d, 0.011 * away);
-        terrain.worn = { map: worn, frame };
+        terrain.change = changeOf(worn, frame, terrain.look);
         const after = terrain.sample(d, 0.011 * away);
         // No land sinks into the sea, and nothing rises from it.
         if (terrain.look.sea.kind !== 'none') expect(after.aboveSea > 0).toBe(before.aboveSea > 0);
@@ -129,7 +129,7 @@ describe('the worn land around a town', () => {
     expect(worn.values.every((value) => Number.isFinite(DataUtils.fromHalfFloat(value)))).toBe(
       true,
     );
-    terrain.worn = null;
+    terrain.change = null;
     expect(wearLand(terrain, frame)!.values).toEqual(worn.values);
   });
 
