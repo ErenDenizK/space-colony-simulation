@@ -158,7 +158,14 @@ class Storyteller {
       const word = wordFor(this.person(other), person);
       if (word && word !== 'friend') return `${first(this.person(other))}’s ${word}`;
     }
-    return this.isOne(id) && this.from !== null ? this.reminder(id) : null;
+    if (this.isOne(id) && this.from !== null) return this.reminder(id);
+    const friend = [...this.named].find(
+      (other) =>
+        other !== id &&
+        this.isOne(other) &&
+        tiesOf(this.state, other).some((tie) => tie.person === id && tie.relation === 'friend'),
+    );
+    return friend === undefined ? null : `a friend of ${first(this.person(friend))}`;
   }
 
   /** What somebody who was here before may remember of a person, where it is not told anyway. */
@@ -264,9 +271,8 @@ class Storyteller {
         (turn.kind === 'gets' || turn.kind === 'was-right') && turn.dispute.event === dispute.event,
     );
     const isNews = this.isNew(dispute.day);
-    const built = this.builtSince(dispute);
-    if (built !== null) {
-      this.tellBuilt(dispute, built);
+    if (this.builtSince(dispute) !== null) {
+      this.tellBuilt(dispute);
       return;
     }
     if (!isNews && outcome && this.isNew(outcome.day)) this.tellAnswer(dispute, outcome);
@@ -299,7 +305,8 @@ class Storyteller {
     const { state } = this;
     const begin = this.begin(dispute.opponent);
     const reason = this.reasonFor(dispute);
-    this.say(`${begin} ${askedFor(dispute)}${reason}.`);
+    const then = this.has(`over ${dispute.opponent} ${dispute.reason}`) ? ' then' : '';
+    this.say(`${begin}${then} ${askedFor(dispute)}${reason}.`);
     const [leader, opponent] = [this.person(dispute.leader), this.person(dispute.opponent)];
     const word = wordFor(leader, opponent);
     const own =
@@ -362,7 +369,7 @@ class Storyteller {
   }
 
   /** What somebody asked for stands there now, although nobody built it for them. */
-  private tellBuilt(dispute: Dispute, built: number): void {
+  private tellBuilt(dispute: Dispute): void {
     const wish = wishOf(dispute);
     const has = this.one(
       dispute.event,
@@ -372,9 +379,10 @@ class Storyteller {
     this.subject = null;
     const name = this.known(dispute.opponent);
     const reason = this.reasonFor(dispute);
+    const then = this.ago(dispute.day);
     this.say(
       has,
-      `${name} had asked for it ${ago(built - dispute.day).replace(/ ago$/, ' before')}${reason}, and ${this.refuser(dispute)} had refused.`,
+      `${name} asked for it ${then}${reason && ','}${reason}, and ${this.refuser(dispute)} refused.`,
     );
     this.subject = dispute.opponent;
   }
@@ -382,9 +390,12 @@ class Storyteller {
   /** The same wish at a later visit, in one breath. */
   private recallWish(dispute: Dispute, outcome: Turn | undefined): void {
     const begin = this.begin(dispute.opponent);
+    const isOfLoss = this.has(`over ${dispute.opponent} ${dispute.reason}`);
     const reason = this.reasonFor(dispute);
+    const when = isOfLoss ? ' then' : ` ${this.ago(dispute.day)}`;
+    const asked = askedFor(dispute);
     this.say(
-      `${begin} ${askedFor(dispute)}${reason}, ${this.ago(dispute.day)}, and ${this.refuser(dispute)} refused.`,
+      `${begin}${isOfLoss ? when : ''} ${asked}${isOfLoss ? '' : when}${reason && ','}${reason}, and ${this.refuser(dispute)} refused.`,
     );
     if (outcome?.kind !== 'gets') this.tellToday(dispute);
   }
@@ -393,7 +404,8 @@ class Storyteller {
   private blowOf(event: number): string {
     const { text } = this.state.log[event]!;
     const blow = text.slice(0, text.indexOf(', people remembered'));
-    return blow === 'When it got worse' ? 'When things got worse' : blow;
+    if (blow === 'When it got worse') return 'When things got worse';
+    return blow.replace(/^When (\d+)/, (_, count: string) => `When ${inWords(Number(count))}`);
   }
 
   /** Who has found a bed, and where, or null where the log tells of something else. */
@@ -432,6 +444,22 @@ class Storyteller {
     const gone = this.person(dead);
     const place = placeOfDeath(this.state, gone);
     const how = place ? `in an accident at ${place}` : howTheyDied(gone);
+    const mate = this.three.find(
+      ({ person: id }) =>
+        id === one.partner &&
+        losses.length === 1 &&
+        gone.parents?.includes(id) &&
+        gone.parents.includes(person),
+    )?.person;
+    if (mate !== undefined) {
+      this.tell(`loss ${mate} ${dead}`);
+      const both = `${this.begin(person)} and ${her(one)} partner ${this.name(mate)}`;
+      this.explained.add(mate);
+      const child = gone.female ? 'daughter' : 'son';
+      this.say(`${both} lost their ${child} ${first(gone)} ${this.ago(day)}, ${how}.`);
+      this.subject = null;
+      return;
+    }
     const begin = this.begin(person);
     const kin = listOf(losses.map((loss) => this.kin(one, this.person(loss.whom))));
     this.say(`${begin} lost ${kin} ${this.ago(day)}, ${how}.`);
@@ -440,7 +468,7 @@ class Storyteller {
   /** "his father", or "his first partner" for whoever has found another one. */
   private kin(person: Person, other: Person): string {
     const word = kinWord(person, other);
-    if (word.endsWith(' friend')) return `a friend, ${first(other)}`;
+    if (word.endsWith(' friend')) return `a friend, ${first(other)},`;
     const isBefore =
       word.endsWith('partner') && person.partner !== null && person.partner !== other.id;
     return isBefore ? word.replace('partner', 'first partner') : word;
@@ -469,7 +497,7 @@ class Storyteller {
       : text.includes(' was beside ')
         ? 'was beside'
         : null;
-    if (hasHeard) {
+    if (hasHeard && (this.isNew(turn.day) || isOver || !how)) {
       const why = how
         ? `${how} ${this.kin(griever, dead)}${how === 'was beside' ? ' that day' : ''}`
         : text.includes(' those walls')
@@ -478,7 +506,15 @@ class Storyteller {
       this.say(`${this.begin(other)} ${why}, and ${ending()}.`);
       return;
     }
-    const isNamed = this.named.has(own);
+    if (!this.isNew(turn.day) && how && !isOver) {
+      const whose = this.kin(griever, dead);
+      const before = how === 'was beside' ? 'when' : 'before';
+      const begin = this.begin(own);
+      this.say(
+        `${begin} still does not speak to ${this.name(other)}, who ${how} ${whose} ${before} ${she(dead)} died.`,
+      );
+      return;
+    }
     const begin = this.begin(own);
     const kin = this.kin(griever, dead).replace(/^(?:her|his) /, '');
     const lost = `${begin} lost ${her(griever)} ${kin} ${this.ago(turn.day)}, ${howTheyDied(dead)}`;
@@ -490,10 +526,7 @@ class Storyteller {
           : text.includes(' those walls')
             ? 'had looked after the walls'
             : 'led the council then';
-    this.say(
-      isNamed && !this.isNew(turn.day) ? `${lost}.` : `${lost}.`,
-      `${this.begin(other)} ${why}, and ${ending()}.`,
-    );
+    this.say(`${lost}.`, `${this.begin(other)} ${why}, and ${ending()}.`);
   }
 
   /** How somebody came to lead, or had to let go of it. */
@@ -516,9 +549,10 @@ class Storyteller {
       const begin = this.begin(turn.person);
       const how = rise === 'taken' ? 'more than half of the grown-ups wanted' : 'the town elected';
       const who = this.name(winner);
-      const irony = refused
-        ? `, whom ${she(this.person(turn.person))} had once refused ${wishOf(refused)}`
-        : '';
+      const irony =
+        refused && !this.has(`wish ${refused.event}`)
+          ? `, whom ${she(this.person(turn.person))} had once refused ${wishOf(refused)}`
+          : '';
       if (refused) this.tell(`wish ${refused.event}`);
       this.say(
         `${begin} no longer leads the council. ${capital(then)}, ${how} ${who}${rise === 'taken' ? ' instead' : ''}${irony}.`,
@@ -535,7 +569,7 @@ class Storyteller {
         this.say(`${begin} took over the council ${then}, without a vote.`);
       else {
         this.say(
-          `${begin} has led the council ${this.today - turn.day < 45 ? `for ${lengthOf(this.today - turn.day)}` : `for ${lengthOf(this.today - turn.day)} now`}${promise ? `, and ${promise}` : ''}.`,
+          `${begin} has led the council ${this.today - turn.day < 45 ? `for ${lengthOf(this.today - turn.day)}` : `for ${lengthOf(this.today - turn.day)} now`}${promise ? `. Before the vote, ${she(this.person(winner))} ${promise}` : ''}.`,
         );
         if (refused && this.isOne(refused.leader) && this.tell(`wish ${refused.event}`))
           this.say(
@@ -548,7 +582,9 @@ class Storyteller {
   /** What somebody asked for because of a death that has just been told. */
   private tellWishOver(dead: number, person: number): void {
     const wish = this.wishOver(dead, person);
-    if (wish) this.tellWish(wish);
+    if (!wish) return;
+    this.tell(`over ${person} ${wish.reason}`);
+    this.tellWish(wish);
   }
 
   private wishOver(dead: number, person: number): Dispute | undefined {
@@ -589,7 +625,11 @@ class Storyteller {
         const also = [...this.told].some(
           (key) => key.startsWith('wish ') && key !== `wish ${dispute.event}`,
         );
-        const who = this.known(dispute.opponent);
+        const word = wordFor(person, opponent);
+        const isKin = word !== '' && word !== 'friend';
+        const who = isKin
+          ? `${her(person)} own ${word} ${this.name(dispute.opponent)}`
+          : this.known(dispute.opponent);
         this.explained.add(opponent.id);
         this.say(
           `${begin} ${also ? 'also ' : ''}refused ${who} ${wishOf(dispute)} ${this.ago(dispute.day)}.`,
@@ -858,9 +898,13 @@ class Storyteller {
     const house = homeOf(state, person);
     const begin = this.begin(id);
     if (house === null && state.ship?.aboard) {
-      const mate = person.partner === null ? null : this.person(person.partner);
+      const mate =
+        person.partner === null || this.named.has(person.partner)
+          ? null
+          : this.person(person.partner);
       const children = person.children.filter(
-        (one) => currentHome(this.person(one)) === null && !this.person(one).end,
+        (one) =>
+          currentHome(this.person(one)) === null && !this.person(one).end && !this.named.has(one),
       );
       const family = [
         mate && `${her(person)} partner ${first(mate)}`,
@@ -882,7 +926,9 @@ class Storyteller {
       (one) => one.end === null && one !== person && currentHome(one) === currentHome(person),
     );
     const mate = there.find((one) => one.id === person.partner);
-    const children = there.filter((one) => person.children.includes(one.id));
+    const children = there.filter(
+      (one) => person.children.includes(one.id) && !this.named.has(one.id),
+    );
     const rest = there.length;
     if (rest + 1 > HOUSE_CAPACITY)
       this.say(
@@ -942,6 +988,22 @@ class Storyteller {
       if (value > worth && !this.isTold(one)) [turn, worth] = [one, value];
     }
     return { turn, worth };
+  }
+
+  /** Whether the best that there is to tell of somebody is still waiting for its end. */
+  private isOpen(id: number): boolean {
+    const { turn } = this.bestOf(id);
+    if (turn?.kind === 'ill' || turn?.kind === 'silent') return true;
+    const dispute = turn?.kind === 'asks' || turn?.kind === 'was-right' ? turn.dispute : null;
+    return dispute !== null && stillMissing(this.state, dispute) !== null;
+  }
+
+  /** The vote is near, and everybody there knows the day. */
+  private tellVote(): void {
+    const { nextVoteDay, leader } = this.state.society.council;
+    const days = nextVoteDay - this.today;
+    if (leader === null || !this.isOne(leader) || days > 300 || days < 10) return;
+    this.say(`In ${lengthOf(days)}, the town votes on who leads.`);
   }
 
   /** At a later visit, something old is only told once more while it is still open. */
@@ -1055,6 +1117,8 @@ class Storyteller {
     const rest = ranked.slice(1).map(({ person }) => person);
     // Whoever has just been named goes on with the story.
     rest.sort((a, b) => Number(this.named.has(b)) - Number(this.named.has(a)));
+    // What is still open comes last, because it goes on.
+    rest.sort((a, b) => Number(this.isOpen(a)) - Number(this.isOpen(b)));
     this.paragraphs.push([]);
     for (const person of rest) {
       for (const before of [lead.person, ...rest])
@@ -1067,6 +1131,7 @@ class Storyteller {
       else if (isNew || hasRoom) this.tellQuiet(person);
       if (this.from === null && this.words < ENOUGH_WORDS - 35) this.tellQuiet(person);
     }
+    if (this.words < ENOUGH_WORDS - 10) this.tellVote();
     return {
       people: order.map(({ person }) => person),
       paragraphs: this.paragraphs.filter((one) => one.length > 0).map((one) => cut(one.join(' '))),
