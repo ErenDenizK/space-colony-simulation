@@ -38,7 +38,12 @@ function neighborRows(facts: PlanetFacts): [string, string][] {
   const rows: [string, string][] = [];
   if (giant) {
     const width = Math.round(giant.widthDegrees / MOON_DEGREES);
-    rows.push(['Giant in the sky', `${width} times as wide as our Moon`]);
+    rows.push([
+      'Giant in the sky',
+      giant.heightDegrees > -giant.widthDegrees / 2
+        ? `${width} times as wide as our Moon`
+        : 'Never rises here',
+    ]);
     if (giant.eclipseHours > 0 && giant.heightDegrees > 0)
       rows.push(['Longest eclipse', counted(giant.eclipseHours, 'hour')]);
   }
