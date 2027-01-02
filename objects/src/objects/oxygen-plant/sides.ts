@@ -1,15 +1,16 @@
 import { Vector3 } from 'three';
-import { bent } from '../../../../buildings/power-kit/lagging';
+import { bent, laggedPipe } from '../../../../buildings/power-kit/lagging';
 import { thinTube } from '../../../../buildings/power-kit/plain';
 import type { Footing } from '../../contract';
-import { plainFoot } from '../../kit/hall/plain';
 import { blend, PALETTE, shade } from '../../kit/palette';
 import { lerp, type PartBin, rod } from '../../kit/shapes';
 import { circleLoop, contactShade } from '../../kit/soft-parts';
 import { dune, pressed, stepAt, turnedAlong } from '../../kit/yard';
 import { cap, slab } from '../house/plain';
 import { BALLS, CELLS, DOOR } from './form';
-import { CAGE } from './pipes';
+import { collarOf } from './balls';
+import { HEADER, placeInCage } from './pipes';
+import { block, depthOf, pile } from './sunk';
 
 const at3 = (x: number, y: number, z: number): Vector3 => new Vector3(x, y, z);
 const [X, Y] = [at3(1, 0, 0), at3(0, 1, 0)];
@@ -82,10 +83,13 @@ function addHatch(parts: PartBin): void {
 /** Half a ton comes out of that hatch, on two timbers that lead away from it. */
 function addSlide(parts: PartBin, footing: Footing): void {
   const low = footing === 'deck' ? 0.05 : 0;
+  const deep = depthOf(footing);
   for (const x of [-6.15, -6.85, -7.5])
     parts.add(
       'hard',
-      slab([0.2, 0.14, 1.42 - 0.08 * Math.sin(x * 9)], [x, low, 2.22], { hidden: ['bottom'] }),
+      slab([0.2, 0.14 + deep, 1.42 - 0.08 * Math.sin(x * 9)], [x, low - deep / 2, 2.22], {
+        hidden: ['bottom'],
+      }),
       PALETTE.woodDark,
     );
   for (const [i, z] of [1.74, 2.7].entries())
@@ -99,8 +103,39 @@ function addSlide(parts: PartBin, footing: Footing): void {
     );
 }
 
-/** Bottles are filled from here: a tall vessel in which the pressure rests, and one hose. */
-function addFilling(parts: PartBin, footing: Footing): void {
+/** A ring with bolts where a pipe ends in something. */
+function flange(parts: PartBin, at: Vector3, out: Vector3, radius: number): void {
+  const end = at.clone().addScaledVector(out, 0.07);
+  parts.add('hard', rod(at.clone().addScaledVector(out, -0.07), end, radius, 8), PALETTE.fitting);
+}
+
+/** A valve on a pipe: its stem, and the wheel that a glove turns. */
+function valve(parts: PartBin, at: Vector3, out: Vector3, radius = 0.14): void {
+  const wheel = at.clone().addScaledVector(out, 0.24);
+  parts.add('fittings', rod(at, wheel, 0.024, 6), PALETTE.steel);
+  parts.add(
+    'hard',
+    turnedAlong(
+      wheel,
+      out,
+      [
+        [radius - 0.035, -0.018],
+        [radius, -0.018],
+        [radius, 0.018],
+        [radius - 0.035, 0.018],
+        [radius - 0.035, -0.018],
+      ],
+      10,
+    ),
+    PALETTE.accent,
+  );
+}
+
+/**
+ * Bottles are filled from here: a tall vessel in which the pressure rests. One pipe brings the gas
+ * over the roof, one goes to the bottles, and one to the nearest ball, so that each can be followed.
+ */
+function addFilling(parts: PartBin, footing: Footing, fill: number): void {
   const wall = DOOR.x + DOOR.width / 2;
   const foot = at3(wall + 0.66, 0, 1.92);
   const sides = 18;
@@ -130,11 +165,11 @@ function addFilling(parts: PartBin, footing: Footing): void {
       return step === 3 ? PALETTE.shell : step > 6 ? PALETTE.fitting : cream;
     },
   );
+  block(parts, footing, [foot.x, foot.z], [1.12, 1.12], 0.1);
   for (let i = 0; i < 3; i += 1) {
     const angle = (i / 3) * Math.PI * 2 + 0.5;
     const top = foot.clone().add(at3(Math.sin(angle) * 0.4, 0.62, Math.cos(angle) * 0.4));
-    plainFoot(parts, footing, top.clone().setY(0), 0.4, 0.26);
-    parts.add('hard', rod(top.clone().setY(0.3), top, 0.05, 7), PALETTE.shellDark);
+    parts.add('hard', rod(top.clone().setY(0.08), top, 0.055, 7), PALETTE.shellDark);
   }
   for (const y of [1.1, 2.3]) {
     parts.add(
@@ -156,44 +191,72 @@ function addFilling(parts: PartBin, footing: Footing): void {
       PALETTE.webbing,
     );
   }
-  contactShade(parts, circleLoop(foot.clone(), 0.42, 12), {
+  contactShade(parts, circleLoop(foot.clone(), 0.6, 12), {
     reachMeters: 0.4,
     strength: 0.6,
     detail: 0.5,
     steps: 2,
   });
-  addHose(parts, foot);
-}
 
-/** One long bow over the ground to the corner of the cage, where its valve hangs ready. */
-function addHose(parts: PartBin, foot: Vector3): void {
-  const from = foot.clone().add(at3(0.12, 1.5, 0.44));
-  const to = at3(CAGE.x - 0.86, 1.3, CAGE.z - 0.56);
-  parts.add('hard', rod(from, from.clone().add(at3(0, 0, 0.14)), 0.055, 8), PALETTE.fitting);
-  parts.add(
-    'hard',
-    thinTube(
-      bent(
-        [
-          from.clone().add(at3(0, 0, 0.1)),
-          from.clone().add(at3(0.02, -0.25, 0.3)),
-          at3(from.x + 0.1, 0.28, lerp(from.z, to.z, 0.42)),
-          at3(to.x - 0.2, 0.3, lerp(from.z, to.z, 0.8)),
-          to.clone().add(at3(-0.04, -0.25, -0.06)),
-          to,
-        ],
-        18,
-      ),
-      0.036,
-      7,
-    ),
-    PALETTE.rubber,
+  const pipe = (stops: readonly Vector3[], count: number, radius = 0.07): void => {
+    parts.add('hard', thinTube(bent(stops, count), radius, 8), PALETTE.shell);
+  };
+  // In from the roof of the lock.
+  const roof = at3(wall - 0.55, DOOR.top + 0.06, foot.z);
+  const crown = foot.clone().setY(3.4);
+  pipe(
+    [
+      roof,
+      roof.clone().setY(3.5),
+      roof.clone().add(at3(0.2, 0.75, 0)),
+      crown.clone().add(at3(-0.2, 0.36, 0)),
+      crown.clone().add(at3(0, 0.16, 0)),
+      crown,
+    ],
+    14,
   );
-  parts.add(
-    'hard',
-    rod(to.clone().add(at3(0, -0.06, 0)), to.clone().add(at3(0, 0.14, 0)), 0.05, 8),
-    PALETTE.accent,
+  flange(parts, roof, Y, 0.17);
+  flange(parts, crown, Y, 0.14);
+
+  // Out to the bottles, along the bar that carries their fillers.
+  const header = placeInCage(-0.95, HEADER.y, HEADER.z);
+  const tap = foot.clone().add(at3(0.1, header.y, 0.44));
+  pipe(
+    [
+      tap,
+      tap.clone().add(at3(0, 0, 0.3)),
+      tap
+        .clone()
+        .lerp(header, 0.5)
+        .add(at3(-0.16, 0, 0.1)),
+      header.clone().add(at3(-0.25, 0, -0.03)),
+      header,
+    ],
+    12,
+    0.05,
   );
+  flange(parts, tap, at3(0, 0, 1), 0.12);
+
+  // And back to the last ball, in a soft coat, because the ball moves in the wind.
+  const collar = collarOf(fill);
+  const mouth = foot.clone().add(at3(0.46, 2.12, 0));
+  laggedPipe(
+    parts,
+    [
+      mouth,
+      mouth.clone().add(at3(0.4, -0.02, -0.06)),
+      mouth
+        .clone()
+        .lerp(collar.point, 0.55)
+        .add(at3(0.36, -0.22, 0)),
+      collar.point.clone().addScaledVector(collar.out, 0.45),
+      collar.point,
+    ],
+    { radius: 0.1, pitch: 0.55, sides: 7, color: PALETTE.ballast },
+  );
+  flange(parts, mouth, X, 0.19);
+  flange(parts, collar.point, collar.out, 0.24);
+  valve(parts, mouth.clone().add(at3(0.24, 0, 0)), Y);
 }
 
 /** Middle of the cooler, how wide it is, and between which heights it unfolds. */
@@ -257,38 +320,94 @@ function addCooler(parts: PartBin, footing: Footing): void {
   for (const side of [-1, 1]) {
     const px = x + side * (width / 2 + 0.1);
     const foot = at3(px, 0, z - deep);
-    plainFoot(parts, footing, foot, 0.4, 0.26);
+    pile(parts, footing, [foot.x, foot.z], 0.1);
     parts.add('hard', rod(foot, foot.clone().setY(to + 0.14), 0.048, 9), PALETTE.shellDark);
     parts.add(
       'hard',
       rod(at3(px, 2.35, z - deep), at3(px, 2.35, wall + 0.02), 0.03, 6),
       PALETTE.shellDark,
     );
-    // Warm water goes up on one side and comes back cooler on the other.
-    parts.add(
-      'hard',
-      thinTube(
-        bent(
-          [
-            at3(x + side * 0.42, 1.9, wall + 0.02),
-            at3(x + side * 0.42, 1.9, wall - 0.22),
-            at3(x + side * 0.42, 2.15, z - deep + 0.05),
-            fold(0).setX(x + side * 0.42),
-          ],
-          7,
-        ),
-        0.055,
-        8,
-      ),
-      side > 0 ? PALETTE.canvas : PALETTE.ballast,
-    );
   }
+  addCoil(parts, fold);
 }
 
-export function addSides(parts: PartBin, footing: Footing): void {
+/**
+ * The water in the cooler. It comes out of the roof hot, runs to and fro over the leaves on its way
+ * up, and goes back cool on the other side, so the color of the coil tells what the fan is for.
+ */
+function addCoil(parts: PartBin, fold: (k: number) => Vector3): void {
+  const { x, width, leaves } = COOLER;
+  const reach = width / 2 - 0.2;
+  const path: Vector3[] = [];
+  const runs = 2 * leaves;
+  for (let run = 0; run < runs; run += 1) {
+    const k = Math.floor(run / 2);
+    const [low, high] = [fold(k), fold(k + 1)];
+    const out = X.clone().cross(high.clone().sub(low)).normalize();
+    const at = low.lerp(high, run % 2 ? 0.74 : 0.26).addScaledVector(out, 0.095);
+    const side = run % 2 ? -1 : 1;
+    path.push(at.clone().setX(x + side * reach), at.clone().setX(x - side * reach));
+  }
+  const roof = at3(0, CELLS.lift + CELLS.height + 0.02, CELLS.z - 0.75);
+  const lead = (px: number, to: Vector3): Vector3[] => [
+    roof.clone().setX(px),
+    roof.clone().setX(px).setY(3.45),
+    at3(px, 3.62, roof.z - 0.18),
+    at3(px, 3.62, to.z + 0.2),
+    at3(px, 3.56, to.z + 0.03),
+  ];
+  const sides = 6;
+  const hot = PALETTE.clay;
+  const cool = blend(PALETTE.ink, PALETTE.shellInside, 0.35);
+  // Runs and bends are straight pieces, because one tube grows flat where it turns this sharply.
+  for (let i = 0; i + 1 < path.length; i += 1)
+    parts.add(
+      'hard',
+      rod(path[i]!, path[i + 1]!, 0.05, 5),
+      blend(hot, cool, i / (path.length - 2)),
+    );
+  // The hot lead meets the coil where the leaves clear the roof, the cool one comes down beside them.
+  const first = path[0]!;
+  const last = path[path.length - 1]!;
+  const hotSide = x + width / 2 - 0.02;
+  const coldSide = x - width / 2 + 0.02;
+  parts.add(
+    'hard',
+    thinTube([...lead(hotSide, first), first.clone().setX(hotSide), first], 0.055, sides),
+    hot,
+  );
+  parts.add(
+    'hard',
+    thinTube(
+      [
+        ...lead(coldSide, last),
+        last
+          .clone()
+          .setX(coldSide)
+          .setZ(last.z + 0.02),
+        last,
+      ],
+      0.055,
+      sides,
+    ),
+    cool,
+  );
+  for (const px of [hotSide, coldSide]) flange(parts, roof.clone().setX(px), Y, 0.16);
+}
+
+/** The lid that one steps on lies on a block, and so does the step before it. */
+function addDoorstep(parts: PartBin, footing: Footing): void {
+  const { x, front, depth, width } = DOOR;
+  block(parts, footing, [x, front - depth / 2], [width - 0.3, depth - 0.3], 0.19, { buried: true });
+  block(parts, footing, [x, front + 0.42], [width - 0.5, 0.72], 0.27, { buried: true });
+  block(parts, footing, [x, front + 1.03], [1.26, 0.31], 0.19);
+}
+
+export function addSides(parts: PartBin, footing: Footing, fill: number): void {
   addHatch(parts);
   addSlide(parts, footing);
-  addFilling(parts, footing);
+  addFilling(parts, footing, fill);
+  addDoorstep(parts, footing);
   addCooler(parts, footing);
   // Wind that squeezes past the last two balls lets go of its sand behind them.
   dune(parts, footing, {

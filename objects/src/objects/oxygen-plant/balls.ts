@@ -8,7 +8,9 @@ import { plainAnchor } from '../../kit/hall/plain';
 import { Skin, tape, type Taut } from '../../kit/hall/skin';
 import { v } from '../../../../buildings/power-kit/plain';
 import { sheet } from '../../kit/yard';
+import { openTurned } from '../house/plain';
 import { BALLS } from './form';
+import { depthOf, pile } from './sunk';
 
 const LOBES = 12;
 
@@ -28,6 +30,19 @@ function sectionOf(fill: number): CatmullRomCurve3 {
   const curve = new CatmullRomCurve3(points, false, 'centripetal');
   curve.arcLengthDivisions = 200;
   return curve;
+}
+
+/**
+ * Where the filled bottles and the last ball meet: a collar in the cloth, low in the middle of the
+ * lobe that looks toward the tall vessel. It moves with the cloth when the ball sinks.
+ */
+export function collarOf(fill: number): { point: Vector3; out: Vector3 } {
+  const turn = (0.13 * 2) / LOBES;
+  const angle = (turn - 0.5 / LOBES) * Math.PI * 2;
+  const out = v(Math.sin(angle), 0, Math.cos(angle));
+  const at = sectionOf(fill).getPointAt(0.24);
+  const point = v(BALLS.xs[2], at.y, BALLS.z).addScaledVector(out, at.x + 0.1);
+  return { point, out: out.add(v(0, -0.35, 0)).normalize() };
 }
 
 /** A ball that came folded: twelve lobes between straps, tied down over its shoulders. */
@@ -173,18 +188,44 @@ function addCradle(
   ring(held.x + 0.05, held.y - 0.05, 0.075);
   ring(low.x, low.y - 0.02, 0.09);
   ring(1.62, 0.09, 0.06);
+  // All legs stand on one drum, which goes down as far as the ground may dip.
+  if (footing !== 'deck')
+    parts.add(
+      'hard',
+      openTurned(
+        [
+          [1.6, -depthOf(footing)],
+          [1.6, 0.06],
+        ],
+        center,
+        12,
+      ),
+      PALETTE.fitting,
+    );
   const legs = 6;
   for (let i = 0; i < legs; i += 1) {
     const at = (k: number, radius: number, y: number): Vector3 => {
       const angle = ((k + 0.5) / legs) * Math.PI * 2 + index * 0.3;
       return center.clone().add(v(Math.sin(angle) * radius, y, Math.cos(angle) * radius));
     };
-    const leg = (from: Vector3, to: Vector3, radius: number, color = PALETTE.shell): void => {
-      parts.add('hard', rod(from, to, radius, 8), color);
+    const leg = (
+      from: Vector3,
+      to: Vector3,
+      radius: number,
+      color = PALETTE.shell,
+      sides = 7,
+    ): void => {
+      parts.add('hard', rod(from, to, radius, sides), color);
     };
     leg(at(i, 1.62, 0.05), at(i, held.x + 0.05, held.y - 0.05), 0.065);
-    leg(at(i, held.x + 0.04, held.y - 0.08), at(i, low.x, low.y - 0.02), 0.04, PALETTE.shellDark);
-    leg(at(i, 1.6, 0.2), at(i + 1, held.x + 0.05, held.y - 0.16), 0.02, PALETTE.fitting);
+    leg(
+      at(i, held.x + 0.04, held.y - 0.08),
+      at(i, low.x, low.y - 0.02),
+      0.04,
+      PALETTE.shellDark,
+      6,
+    );
+    leg(at(i, 1.6, 0.2), at(i + 1, held.x + 0.05, held.y - 0.16), 0.02, PALETTE.fitting, 4);
     // Bags on the lower ring, because wind takes a ball before anything else.
     if ((i + index) % 3 === 2) continue;
     const middle = at(i + 0.5, 1.66, 0);
@@ -218,6 +259,7 @@ function addTie(
   const t = (((angle / (Math.PI * 2) - turn / LOBES) % 1) + 1) % 1;
   const lift = 0.19;
   const eye = plainAnchor(parts, footing, center.clone().addScaledVector(out, 2.72));
+  pile(parts, footing, [eye.x, eye.z], 0.12);
   // It leaves the ball where it first sees its anchor.
   let leave = 0.4;
   for (let s = 0.75; s > 0.3; s -= 0.01) {

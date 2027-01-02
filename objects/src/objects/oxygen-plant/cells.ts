@@ -1,15 +1,15 @@
-import { Color, IcosahedronGeometry, Vector3 } from 'three';
+import { Color, CylinderGeometry, IcosahedronGeometry, Vector3 } from 'three';
 import type { Footing } from '../../contract';
 import { crateShell } from '../../kit/hard-parts';
 import { blend, PALETTE, shade } from '../../kit/palette';
-import { lerp, type PartBin, softBox } from '../../kit/shapes';
+import { lerp, type PartBin } from '../../kit/shapes';
 import { boxLoop, contactShade } from '../../kit/soft-parts';
 import { windowBay } from '../../kit/hall/bay';
 import { sandbag } from '../../kit/hall/ground';
 import { Nook } from '../../kit/hall/nook';
 import { roofPad } from '../../kit/hall/pad';
-import { plainFoot } from '../../kit/hall/plain';
 import { plainLip, thinTube, v } from '../../../../buildings/power-kit/plain';
+import { block } from './sunk';
 import { alongCrate, CELLS, FRONT, WINDOW } from './form';
 
 const WALL = blend(PALETTE.lining, PALETTE.shellInside, 0.5);
@@ -68,17 +68,10 @@ export function addCells(parts: PartBin, footing: Footing, random: () => number)
   addRoom(parts, random);
 
   const loop = boxLoop(v(CELLS.x, 0, CELLS.z), CELLS.length - 0.1, CELLS.width - 0.1, 0.3);
-  for (const dx of [-2.3, 0, 2.3])
-    parts.add(
-      'hard',
-      softBox(
-        [0.3, CELLS.lift + 0.14, CELLS.width - 0.25],
-        [CELLS.x + dx, CELLS.lift / 2 - 0.04, CELLS.z],
-        0.02,
-      ),
-      PALETTE.fitting,
-    );
-  for (const dx of [-2.45, 1.6]) plainFoot(parts, footing, v(CELLS.x + dx, 0, FRONT + 0.14), 0.5);
+  // The crate lies on a sill, and the sill goes down as far as the ground may dip.
+  block(parts, footing, [CELLS.x, CELLS.z], [CELLS.length - 0.24, CELLS.width - 0.24], 0.3, {
+    buried: true,
+  });
   contactShade(parts, loop, { reachMeters: 0.5, strength: 0.75, detail: 0.35, steps: 3 });
   plainLip(parts, footing, loop, { height: 0.11, reach: 0.55, seed: 4 });
   for (const [i, x] of [-5.0, -3.9, -2.4].entries())
@@ -121,24 +114,49 @@ function addRoom(parts: PartBin, random: () => number): void {
     water.lathe(
       [
         [COLUMN.radius * 0.8, COLUMN.from + 0.06],
-        [COLUMN.radius * 0.8, COLUMN.to - 0.16],
+        [COLUMN.radius * 0.8, COLUMN.to - 0.3],
       ],
       [0, 0, 0],
       PALETTE.linen,
       14,
     );
-    for (const y of [COLUMN.from + 0.03, COLUMN.to - 0.02])
-      room.lathe(
-        [
-          [COLUMN.radius + 0.02, y - 0.05],
-          [COLUMN.radius + 0.045, y - 0.03],
-          [COLUMN.radius + 0.045, y + 0.03],
-          [COLUMN.radius + 0.02, y + 0.05],
-        ],
-        [x, 0, COLUMN.z],
-        PALETTE.shell,
-        16,
+    // It stands in a deep cup and hangs on a bell, and two rods pull the two together.
+    const { from, to, radius } = COLUMN;
+    room.lathe(
+      [
+        [radius + 0.1, from - 0.04],
+        [radius + 0.1, from + 0.03],
+        [radius + 0.035, from + 0.06],
+        [radius + 0.035, from + 0.17],
+        [radius - 0.05, from + 0.18],
+      ],
+      [x, 0, COLUMN.z],
+      PALETTE.shellDark,
+      12,
+    );
+    room.lathe(
+      [
+        [radius - 0.05, to - 0.2],
+        [radius + 0.035, to - 0.19],
+        [radius + 0.035, to - 0.07],
+        [radius + 0.1, to - 0.04],
+        [radius + 0.1, to + 0.02],
+        [0.07, to + 0.15],
+      ],
+      [x, 0, COLUMN.z],
+      PALETTE.shellDark,
+      12,
+    );
+    for (const turn of [-0.95, 0.95]) {
+      const [dx, dz] = [Math.sin(turn) * (radius + 0.06), Math.cos(turn) * (radius + 0.06)];
+      room.bar(
+        [x + dx, from, COLUMN.z + dz],
+        [x + dx, to, COLUMN.z + dz],
+        0.014,
+        PALETTE.fitting,
+        4,
       );
+    }
     parts.add(
       'glass',
       thinTube([v(x, COLUMN.from, COLUMN.z), v(x, COLUMN.to, COLUMN.z)], COLUMN.radius, 14),
@@ -151,25 +169,41 @@ function addRoom(parts: PartBin, random: () => number): void {
       const size = 0.013 + 0.024 * u * (0.4 + random());
       const at = v(
         x + Math.sin(angle) * COLUMN.radius * 0.74,
-        lerp(COLUMN.from + 0.12, COLUMN.to - 0.2, u),
+        lerp(COLUMN.from + 0.2, COLUMN.to - 0.32, u),
         COLUMN.z + Math.cos(angle) * COLUMN.radius * 0.74,
       );
       const bubble = new IcosahedronGeometry(size, 0);
       bubble.translate(at.x, at.y, at.z);
       parts.add('bubbles', bubble, PALETTE.linen);
     }
-    room.bar([x - 0.05, COLUMN.to, COLUMN.z], [x - 0.05, 2.56, COLUMN.z], 0.035, PALETTE.steel, 7);
-    room.box(
-      [0.16, 0.045, 0.05],
-      [x - 0.05, COLUMN.to + 0.1, COLUMN.z + 0.05],
-      PALETTE.accent,
-      0.01,
-      [0, 0, i % 3 ? 0 : 0.9],
-    );
+    room.bar([x, COLUMN.to, COLUMN.z], [x, 2.56, COLUMN.z], 0.05, PALETTE.steel, 7);
+    room.box([0.16, 0.045, 0.05], [x, COLUMN.to + 0.19, COLUMN.z + 0.06], PALETTE.accent, 0.01, [
+      0,
+      0,
+      i % 3 ? 0 : 0.9,
+    ]);
   }
   // What rises is gathered in two pipes: one leads to the balls, the other to the vent.
   room.bar([left, 2.56, COLUMN.z], [right, 2.56, COLUMN.z], 0.055, PALETTE.steel, 9);
   room.bar([left, 2.5, COLUMN.z - 0.24], [right, 2.5, COLUMN.z - 0.24], 0.04, PALETTE.clay, 8);
+
+  // The board from which all of it is watched hangs on the left wall, and its two lines join the pipes.
+  const board = room.nook([left + 0.1, 1.5, 3.12], Math.PI / 2);
+  board.box([0.74, 0.86, 0.12], [0, 0, 0], PALETTE.shell, 0.02);
+  for (const [i, px] of [-0.19, 0.19].entries()) {
+    board.add(
+      new CylinderGeometry(0.13, 0.13, 0.05, 12).rotateX(Math.PI / 2).translate(px, 0.2, 0.08),
+      PALETTE.fitting,
+    );
+    board.add(
+      new CylinderGeometry(0.105, 0.105, 0.05, 12).rotateX(Math.PI / 2).translate(px, 0.2, 0.09),
+      PALETTE.linen,
+    );
+    board.box([0.018, 0.1, 0.01], [px, 0.22, 0.12], PALETTE.clay, 0, [0, 0, i ? 0.5 : -0.7]);
+    board.bar([px, 0.43, 0], [px, 1.05, 0], 0.03, i ? PALETTE.steel : PALETTE.clay);
+  }
+  board.box([0.56, 0.2, 0.04], [0, -0.2, 0.07], PALETTE.fitting);
+  for (const px of [-0.18, 0, 0.18]) board.box([0.05, 0.11, 0.05], [px, -0.2, 0.1], PALETTE.accent);
 
   // Somebody's stool, a log book on a cord, a cup, and a plant that likes it here.
   const corner = room.nook([right - 0.75, FLOOR, 3.45], -0.4);

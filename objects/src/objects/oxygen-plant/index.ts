@@ -48,8 +48,8 @@ export const definition: ObjectDefinition = {
     );
     addCells(parts, footing, random);
     addPipes(parts, footing);
-    addBottles(parts, Math.round(bottles));
-    addSides(parts, footing);
+    addBottles(parts, footing, Math.round(bottles));
+    addSides(parts, footing, Math.min(1, Math.max(0, fill - 2)));
     const door = entrance(parts, {
       at: [DOOR.x, DOOR.front],
       depth: DOOR.depth,

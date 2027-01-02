@@ -9,6 +9,7 @@ import { bent, laggedPipe } from '../../../../buildings/power-kit/lagging';
 import { plainPlate, thinTube, v } from '../../../../buildings/power-kit/plain';
 import { cableBox } from '../../kit/yard';
 import { BALLS, CELLS, VENT } from './form';
+import { block, pile } from './sunk';
 
 /** Water and power come in on the left, and oxygen goes out behind to the balls. */
 export function addPipes(parts: PartBin, footing: Footing): void {
@@ -88,6 +89,7 @@ function addVent(parts: PartBin, footing: Footing): void {
   const { x, z, height } = VENT;
   const foot = v(x, 0, z);
   plainPlate(parts, footing, foot, 0.3, 14);
+  pile(parts, footing, [x, z], 0.16);
   parts.add('hard', rod(foot, v(x, height * 0.55, z), 0.085, 12), PALETTE.shellDark);
   parts.add('hard', rod(v(x, height * 0.55, z), v(x, height, z), 0.055, 10), PALETTE.shellDark);
   parts.add('hard', rod(v(x, height * 0.53, z), v(x, height * 0.57, z), 0.12, 12), PALETTE.fitting);
@@ -118,14 +120,26 @@ function addVent(parts: PartBin, footing: Footing): void {
   );
 }
 
-/** Middle of the cage with the bottles, and how it is turned. */
-export const CAGE = { x: 4.6, z: 4.25, turn: -0.06 } as const;
+/** Middle of the cage with the bottles, how high its slab stands, and how it is turned. */
+export const CAGE = { x: 4.6, y: 0.14, z: 4.25, turn: -0.06 } as const;
+
+/** The bar above the bottles from which they are filled, in the space of the cage. */
+export const HEADER = { y: 1.9, z: -0.02 } as const;
+export const placeInCage = (x: number, y: number, z: number): Vector3 =>
+  v(x, y, z)
+    .applyAxisAngle(v(0, 1, 0), CAGE.turn)
+    .add(v(CAGE.x, CAGE.y, CAGE.z));
 
 /** Full bottles stand ready at the right, for suits, rovers, and the clinic. */
-export function addBottles(parts: PartBin, count: number): void {
-  const rack = new Nook(parts, 'hard', [CAGE.x, 0, CAGE.z], CAGE.turn);
+export function addBottles(parts: PartBin, footing: Footing, count: number): void {
+  const rack = new Nook(parts, 'hard', [CAGE.x, CAGE.y, CAGE.z], CAGE.turn);
   rack.box([1.75, 0.08, 1.15], [0, 0.1, 0], PALETTE.fitting, 0.02);
-  for (const x of [-0.7, 0.7]) rack.box([0.12, 0.08, 1.2], [x, 0.03, 0], PALETTE.woodDark);
+  block(parts, footing, [CAGE.x, CAGE.z], [1.98, 1.38], CAGE.y + 0.07, { turn: CAGE.turn });
+  // A steel bar on two posts, one soft filler for each bottle in front, and one wheel for all.
+  for (const x of [-0.86, 0.86]) {
+    rack.bar([x, 0.1, HEADER.z], [x, HEADER.y, HEADER.z], 0.04, PALETTE.shellDark, 7);
+  }
+  rack.bar([-0.95, HEADER.y, HEADER.z], [0.95, HEADER.y, HEADER.z], 0.055, PALETTE.shell, 8);
   for (const x of [-0.86, 0.86])
     for (const z of [-0.53, 0.53]) rack.bar([x, 0.1, z], [x, 1.35, z], 0.035, PALETTE.shellDark, 7);
   for (const y of [0.55, 1.3]) {
@@ -162,8 +176,19 @@ export function addBottles(parts: PartBin, count: number): void {
       14,
     );
     rack.bar([x - 0.07, 1.57, z], [x + 0.07, 1.57, z], 0.024, PALETTE.accent, 6);
+    if (i < 4)
+      rack.cord(
+        [
+          [x, HEADER.y, HEADER.z],
+          [x, HEADER.y - 0.06, HEADER.z + 0.16],
+          [x + 0.03, HEADER.y - 0.2, z + 0.02],
+          [x, 1.54, z],
+        ],
+        0.022,
+        PALETTE.rubber,
+      );
   }
-  contactShade(parts, boxLoop(v(CAGE.x, 0, CAGE.z), 1.7, 1.1, 0.05, CAGE.turn), {
+  contactShade(parts, boxLoop(v(CAGE.x, 0, CAGE.z), 1.96, 1.36, 0.05, CAGE.turn), {
     reachMeters: 0.35,
     strength: 0.7,
     detail: 0.25,
