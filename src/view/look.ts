@@ -10,6 +10,7 @@
 import { clamp, exp, lerp, power, smoothstep } from '../core/math.ts';
 import { deriveFooting, type Footing } from '../core/planet/footing.ts';
 import type { Planet } from '../core/planet/parameters.ts';
+import { isAllIce } from '../core/planet/water.ts';
 import { RandomStream } from '../core/random.ts';
 import {
   blackBodyColor,
@@ -437,7 +438,11 @@ export function createLook(planet: Planet, facts: PlanetFacts): Look {
 
   const footing = deriveFooting(parameters, facts);
   const hasSea =
-    !floating && parameters.waterCoverage > 0.12 && kelvin < 390 && (kelvin <= 268 || bar > 0.01);
+    !floating &&
+    !isAllIce(facts.water, parameters.waterCoverage) &&
+    parameters.waterCoverage > 0.12 &&
+    kelvin < 390 &&
+    (kelvin <= 268 || bar > 0.01);
 
   // Where it rains methane, it gathers in the basins that water ice would fill elsewhere.
   const methane = !floating && parameters.waterCoverage > 0.12 && methaneRuns(facts);
@@ -595,9 +600,10 @@ function landformsOf(planet: Planet, facts: PlanetFacts): Landforms {
   const { parameters } = planet;
   const bar = facts.surfacePressureBar;
   const heat = facts.heatFromBelow;
-  const shell =
-    smoothstep(195, 120, facts.surfaceKelvin) *
-    smoothstep(0.15, 0.6, Math.max(parameters.waterCoverage, parameters.groundIceShare));
+  const shell = isAllIce(facts.water, parameters.waterCoverage)
+    ? 1
+    : smoothstep(195, 120, facts.surfaceKelvin) *
+      smoothstep(0.15, 0.6, Math.max(parameters.waterCoverage, parameters.groundIceShare));
   const weather = smoothstep(0.0008, 0.005, bar);
   const ranges = smoothstep(0.05, 0.2, heat) * (1 - shell) * smoothstep(0.004, 0.2, bar);
   // Water lays down rock in layers. Wind alone does it too, though less.
@@ -746,7 +752,7 @@ function bedsOf(
   facts: PlanetFacts,
   { bedrock, rust, dry }: { bedrock: Rgb; rust: number; dry: number },
 ): [Rgb, number][] {
-  const { groundIceShare } = planet.parameters;
+  const { groundIceShare, waterCoverage } = planet.parameters;
   const { heatFromBelow } = facts;
   const water = waterPast(planet);
   const oxygen = smoothstep(0.01, 0.12, facts.air.o2);
@@ -759,7 +765,8 @@ function bedsOf(
     [[0.5, 0.485, 0.45], 0.45 * water * dry], // Salt of a sea that dried out.
     [[0.4, 0.135, 0.07], 1.5 * rusted], // Sand that rusted.
     [[0.21, 0.26, 0.255], 0.9 * water * (1 - rusted)], // Clay that never met oxygen.
-    [[0.38, 0.46, 0.53], 1.5 * cold * groundIceShare], // Buried ice.
+    // Buried ice, or nothing but ice.
+    [[0.38, 0.46, 0.53], isAllIce(facts.water, waterCoverage) ? 12 : 1.5 * cold * groundIceShare],
     [SULFUR, 1.2 * smoothstep(0.5, 1.8, heatFromBelow)],
   ];
 }
@@ -786,7 +793,8 @@ function groundLook(
   const loam = (1 - dry) * smoothstep(250, 275, kelvin) * 1.4;
   const tar = smoothstep(0.005, 0.05, facts.air.ch4) * 1.6;
   const sulfur = smoothstep(0.5, 1.8, heatFromBelow) * 1.5;
-  const ice = smoothstep(190, 70, kelvin) * 1.6;
+  const isSheet = isAllIce(facts.water, planet.parameters.waterCoverage);
+  const ice = isSheet ? 3 : smoothstep(190, 70, kelvin) * 1.6;
   const materials: [Rgb, number][] = [
     [RUST, rust * 2],
     [SAND, sand * 0.8],

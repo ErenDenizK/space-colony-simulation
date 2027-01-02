@@ -19,6 +19,14 @@ export function isLandless(water: string, waterCoverage: number): boolean {
   return water === 'sea' && waterCoverage >= NO_SHORE;
 }
 
+/**
+ * Whether ice covers everything, so that no land looks out of it. Then the ice is the ground: there
+ * is no shore to live on, and the town stands on the sheet itself.
+ */
+export function isAllIce(water: string, waterCoverage: number): boolean {
+  return water === 'ice' && waterCoverage >= NO_SHORE;
+}
+
 /** What lies between a town and the nearest rock, where the rock is too deep for any drill. */
 export interface FarRock {
   through: 'air' | 'ice' | 'sea';

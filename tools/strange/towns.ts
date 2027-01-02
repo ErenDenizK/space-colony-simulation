@@ -7,6 +7,8 @@ import { runColony } from '../../src/core/colony/engine.ts';
 import { createExperiment } from '../../src/core/experiment.ts';
 import { meanOf } from '../../src/view/exposure.ts';
 import { objectModel } from '../../src/view/objects/catalog.ts';
+import { bulkOf } from '../../src/view/objects/bulk.ts';
+import { allArrived, setReader } from '../../src/view/objects/library.ts';
 import type { Placement } from '../../src/view/settlement.ts';
 import { ShownColony } from '../../src/view/shown.ts';
 import type { Town } from '../../src/view/town.ts';
@@ -16,8 +18,18 @@ import { brokenIn, soundText, type Fault } from './numbers.ts';
 
 /** Nobody sees a hole smaller than this between a wall and the ground, in meters. */
 const HOLE = 0.6;
-/** Two buildings may lean on each other by this much, in meters. */
-const LEANS = 1.2;
+/** Two buildings cut into each other from this much common ground on, in square meters. */
+const SHARED = 3;
+/** Lower things, such as steps and ropes, may touch. In meters. */
+const STANDS = 0.6;
+/** What carries a town on water or in the air. */
+const CARRIES: ReadonlySet<string> = new Set([
+  'platform',
+  'raft',
+  'raft-link',
+  'raft-edge',
+  'gangway',
+]);
 const SEGMENTS = 120;
 
 const QUIET = new Proxy(
@@ -41,26 +53,26 @@ function lotOf({ kind, variant, x, z, heading, scale }: Placement): [x: number, 
   });
 }
 
-/** How far two lots reach into each other, in meters. 0 or less where they do not. */
-export function overlapOf(a: Placement, b: Placement): number {
-  const [first, second] = [a, b].map((at) => {
-    const { width, depth } = objectModel(at.kind, at.variant);
-    return { at, half: [(width / 2) * at.scale, (depth / 2) * at.scale] as const };
-  }) as [
-    { at: Placement; half: readonly [number, number] },
-    { at: Placement; half: readonly [number, number] },
+/** Square meters of ground on which walls of both things stand, as far as their heights are known. */
+export function sharedGround(a: Placement, b: Placement): number {
+  const [first, second] = [
+    bulkOf(objectModel(a.kind, a.variant)),
+    bulkOf(objectModel(b.kind, b.variant)),
   ];
-  let least = Infinity;
-  for (const { at } of [first, second])
-    for (const turn of [0, Math.PI / 2]) {
-      const axis = [Math.cos(at.heading + turn), -Math.sin(at.heading + turn)] as const;
-      const reach = ({ at: of, half }: typeof first): number =>
-        half[0] * Math.abs(axis[0] * Math.cos(of.heading) - axis[1] * Math.sin(of.heading)) +
-        half[1] * Math.abs(axis[0] * Math.sin(of.heading) + axis[1] * Math.cos(of.heading));
-      const apart = Math.abs((a.x - b.x) * axis[0] + (a.z - b.z) * axis[1]);
-      least = Math.min(least, reach(first) + reach(second) - apart);
+  const [as, ac] = [Math.sin(a.heading), Math.cos(a.heading)];
+  const [bs, bc] = [Math.sin(b.heading), Math.cos(b.heading)];
+  let shared = 0;
+  for (let row = 0; row < first.rows; row += 1)
+    for (let column = 0; column < first.columns; column += 1) {
+      if (first.heights[row * first.columns + column]! < STANDS) continue;
+      const [right, ahead] = [(first.x + column + 0.5) * a.scale, (first.z + row + 0.5) * a.scale];
+      const [dx, dz] = [a.x + ac * right + as * ahead - b.x, a.z - as * right + ac * ahead - b.z];
+      const i = Math.floor((bc * dx - bs * dz) / b.scale - second.x);
+      const k = Math.floor((bs * dx + bc * dz) / b.scale - second.z);
+      if (i < 0 || k < 0 || i >= second.columns || k >= second.rows) continue;
+      if (second.heights[k * second.columns + i]! >= STANDS) shared += a.scale * a.scale;
     }
-  return least;
+  return shared;
 }
 
 /** What is wrong with the picture's own numbers. */
@@ -81,12 +93,15 @@ function faultsOfWorld(name: string, world: WorldData): Fault[] {
   return broken.map((what) => ({ world: name, kind: 'picture number', what }));
 }
 
+/** Tells how to read the files of the objects, without which nobody knows where a thing stands. */
+export const readingWith = setReader;
+
 /** Lets people live there, and looks at the town that they leave. */
-export function faultsOfTown(
+export async function faultsOfTown(
   { name, planet, isSettled }: StrangeWorld,
   luck = 1,
   years = 30,
-): Fault[] {
+): Promise<Fault[]> {
   const world = buildWorld(planet, SEGMENTS);
   const faults = faultsOfWorld(name, world);
   const fault = (kind: string, what: string): void => void faults.push({ world: name, kind, what });
@@ -101,6 +116,11 @@ export function faultsOfTown(
     fault('colony number', what);
   const terrain = terrainOf(world);
   const colony = new ShownColony({ planet, facts: world.facts, world, terrain }, QUIET, state);
+  // People level the ground under a building on the day on which it stands.
+  colony.moveTo(state.clock.day, 0.5);
+  colony['settleGround']();
+  await allArrived();
+  colony.refine();
   const { placements, fleet } = colony.plan;
   const floats = world.look.cloudWorld || world.look.landless || fleet;
   const wetKind = world.look.sea.kind;
@@ -129,12 +149,21 @@ export function faultsOfTown(
     for (const b of buildings.slice(i + 1)) {
       if (a.structure === b.structure || Math.hypot(a.x - b.x, a.z - b.z) > 60) continue;
       if (since(a) >= until(b) || since(b) >= until(a)) continue;
-      if (a.kind === 'platform' || b.kind === 'platform') continue;
-      const deep = overlapOf(a, b);
-      if (deep > LEANS) fault('cuts', `${label(a)} and ${label(b)} by ${deep.toFixed(1)} m`);
+      if (CARRIES.has(a.kind) || CARRIES.has(b.kind)) continue;
+      const shared = sharedGround(a, b);
+      if (shared > SHARED)
+        fault('cuts', `${label(a)} and ${label(b)} over ${shared.toFixed(0)} m²`);
     }
-  const standing = state.structures.filter(({ status }) => status !== 'ruined').length;
-  if (standing > 0 && buildings.length === 0) fault('empty', `${standing} buildings have no place`);
+  // What lifts a town in the air is drawn with its decks.
+  const placed = new Set(buildings.map(({ structure }) => structure));
+  const homeless = state.structures.filter(
+    ({ id, kind }) => kind !== 'lifting-envelope' && !placed.has(id),
+  );
+  if (homeless.length > 0)
+    fault(
+      'no place',
+      `${homeless.length} of ${state.structures.length} buildings, such as a ${homeless[0]!.kind}`,
+    );
   for (const { text } of state.log as unknown as { text?: string }[])
     if (text !== undefined && !soundText(text)) fault('log', text);
   return faults;

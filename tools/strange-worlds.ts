@@ -5,22 +5,38 @@
  *   node tools/strange-worlds.ts towns [names...]        builds the land and a town of 30 years there
  *   node tools/strange-worlds.ts towns part=1/4 [names]  only the first of four parts, to run side by side
  *
+ *   node tools/shoot.ts <folder> "$(node tools/strange-worlds.ts jobs [names...])" png
+ *   node tools/strange-worlds.ts light <folder>          which of those pictures are black, blown out, or empty
+ *
  * A name is a preset, `r12` for a world by lot, `t12` for one with all dials thrown, or
  * `mars:massEarth:most` for one dial at its end. Without names, `towns` takes `ROUND`. Each fault is
  * one line, and the sum by kind comes last. A town takes some seconds.
  */
 
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { createServer } from 'vite';
 import { PRESETS } from '../src/core/planet/presets.ts';
+import { makeObjects } from './objects/make.ts';
 import { atTheEnds, byLot, thrown, worldNamed, type StrangeWorld } from './strange/draw.ts';
+import { jobOf, lightOf } from './strange/pictures.ts';
 import { faultsOfNumbers, type Fault } from './strange/numbers.ts';
 import type * as Towns from './strange/towns.ts';
 
 const BY_LOT = 200;
 const [what, ...rest] = process.argv.slice(2);
+if (what === 'light') {
+  for (const line of lightOf(rest[0]!)) console.log(line);
+  process.exit();
+}
+if (what === 'jobs') {
+  console.log(JSON.stringify(rest.map(worldNamed).map(jobOf)));
+  process.exit();
+}
 if (what !== 'numbers' && what !== 'towns')
-  throw new Error('Usage: node tools/strange-worlds.ts <numbers | towns> [part=1/4] [names...]');
+  throw new Error(
+    'Usage: node tools/strange-worlds.ts <numbers | towns | jobs | light> [names...]',
+  );
 const [part = 1, parts = 1] = (rest.find((word) => word.startsWith('part='))?.slice(5) ?? '1/1')
   .split('/')
   .map(Number);
@@ -40,12 +56,16 @@ async function townsReader(): Promise<{
 }> {
   const server = await createServer({
     root: path.resolve(import.meta.dirname, '..'),
-    server: { middlewareMode: true, hmr: false, watch: null },
+    server: { middlewareMode: true, hmr: false, ws: false, watch: null },
     appType: 'custom',
     logLevel: 'error',
   });
   await server.environments.ssr.transformRequest('virtual:objects');
-  const { faultsOfTown } = (await server.ssrLoadModule('/tools/strange/towns.ts')) as typeof Towns;
+  const { faultsOfTown, readingWith } = (await server.ssrLoadModule(
+    '/tools/strange/towns.ts',
+  )) as typeof Towns;
+  const { files } = await makeObjects();
+  readingWith(async (file) => Uint8Array.from(readFileSync(files.get(file)!)).buffer);
   return { find: faultsOfTown, close: () => server.close() };
 }
 
@@ -55,7 +75,7 @@ const sum = new Map<string, Set<string>>();
 for (const world of worlds) {
   let faults: Fault[];
   try {
-    faults = find(world);
+    faults = await find(world);
   } catch (error) {
     const { message, stack = '' } = error as Error;
     const where =
