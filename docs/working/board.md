@@ -23,10 +23,8 @@ The measure for the picture: "Her açıdan, her uzaklıktan, her mesafeden her �
 |---|---|---|---|
 | Lead | `claude/clever-gates-t2r33z` | Everything but the files below | Works through [the roadmap](../plan.md#now) from the top |
 | Mac | `claude/mac-2-<row>` | `tools/film.ts`, `docs/look/film/`, and light, clouds, air, and exposure in `src/view`. | [Work for the Mac](#work-for-the-mac) |
-| Far | `claude/night-far` | Land away from the town, up to 24 km | R50 |
-| Objects | `claude/night-objects` | `objects/src` without people, and recipes | R54 |
 
-The sessions of the night to 2 January each have a cloud machine of their own, and only the lead merges them. Their decisions have the numbers 0092 to 0109.
+The sessions of the night to 2 January have ended, and so has the work of the Mac until a new letter comes. Their decisions have the numbers 0092 to 0109. All but `claude/night-objects` is merged.
 
 The objects, interface, and eyes sessions have ended. All of their work is merged: `claude/youthful-sagan-fspb3n` up to `6e3d56d`, `claude/interface` up to `a1d2a9a`, and `claude/eyes` up to `0708f8a`. What was left on branches that nobody could merge is listed in [kept work](kept-work.md).
 
@@ -38,6 +36,8 @@ This is row R1 of [the roadmap](../plan.md#now). One weather, the shore, people 
 |---|---|---|
 | `claude/mac-small-planets`, `a2845132` | Small planets drawn round, with whole clouds, and points for stars (C29) | Conflicts in `passes.ts` and `stage.ts`. Then the eighteen pictures of C29, a blind judge, the price, and all tests |
 | `claude/mac-noon-shadows`, `439d32b8` and `489a6b6b` | Short shadows reach the ground at noon (C9). `ac82ffa4` adds a dark line where small things stand | It stands on `568bea33`, the trial of noon, and is no quick merge: taken by itself, it conflicts in seven files of `src/view` today. Take it over by hand, without the rest of the trial |
+| `claude/night-objects`, `a6ddfc1b` | Ten objects that looked careless, repaired: heat well, turbine, batteries, solar rows, stores, three homes, greenhouse, oxygen plant (R54, [sheet](https://github.com/ErenDenizK/space-colony-simulation/blob/claude/night-objects/docs/look/used-things.jpg)) | Merge the main line, draw the twenty pairs from one state, blind judges, somebody who tries to break it, one round of repairs. Drop each object that does not win |
+| `work/lamps`, `09a503bda`, kept under `claude/backup` | The blue evening around the star alone. Checked with the switch off: nothing changes | Conflicts in `stage.ts`, `lab.ts`, `look.ts`, and `world.ts`. Before it is switched on: the sky shows a soft curtain 45 to 50 degrees from the star (`heldBack` in `src/view/grains.ts`), and after sunset it swells to cream white (`dustyEvening` fades too early) |
 
 ## Work for the Mac
 
@@ -250,6 +250,9 @@ Known faults that are small enough to mend in passing:
 - The reading of power goes up to 999%, while its curve stops at 300%, and its alarm rises above 1 when power falls below about 19% (`measuring/works.ts`). Found while rules 22 were made.
 - On Mars, seeds 2 and 6, two people coming off the ship stand in one place for 7 to 11 seconds (`doorways.test.ts` looks at other towns since rules 22).
 - The eye for the stores misses up to 37% of the food in some famines (`src/view/eyes/stores.ts`).
+- `DRAW=here` with `tools/shoot.ts` fetches the 4 GB of `claude/workshop-results` in a fresh clone. `env -u CLAUDECODE` avoids it.
+- `tools/coming-back.ts` says "its world offers nothing to change" since 2 January: in a colony that lives on, the world panel shows a key that the tool does not allow. Nobody has looked for the cause.
+- The system view costs 26 to 55 ms on the MacBook against 4 to 5 before. It is the ball of the planet and not the dust (Mac 71).
 - The first draw of water says `uniform4fv: invalid size`: `uChopPlace` in `stage.ts` starts too short.
 - Nobody has looked at the cliff of r57651, at closed decks of clouds from orbit, or at Titan's clouds since the clouds were made cheaper.
 - **Safari deletes one's own colony without a word** after seven days of use of the browser in which nobody touched the page: it deletes `localStorage` and the database together. What the page does then was seen in Chromium: found a colony, delete both, and open the same address. The world of the first visit opens as if there had never been a colony. That Safari deletes them is its documented rule, and nobody has waited a week. What is missing is words, in the offer (`WHAT` in `own-tray.ts`) and on coming back (`openOwn` answers null for an address with `shared=own`).
@@ -263,7 +266,6 @@ Twelve finders searched the corners of all dials, and others tried to refute the
 | What one sees | Where | Cause, and a law that would repair it |
 |---|---|---|
 | **The sun does not know the season.** It rises every day through a polar night that the log announces, 18 degrees high on Titan for 2,866 days. At latitude 88 there is one dusk all year, and the "evening" there is noon | Every world with a tilt. Glaring on Titan, 11 of 104 worlds by lot, and 23 of 72 thrown ones | `trueDirection` in `src/view/sky.ts` is written for an equinox. `seasons.ts` knows the declination of each day and does not hand it out: y = sin(lat) sin(dec) + cos(lat) cos(dec) cos(hour). `eveningClock` searches half a day and returns noon when it finds nothing. This changes pictures that Eren loves, so show him a pair first |
-| **The line under the name never follows the dials on the new page** | Every world made with dials | `visit.worldLine` exists and is right, and the old sheet uses it. In `src/app/edges/face.ts`, `updateState` has to pass `visit.worldLine` in place of `base.summary` |
 | **Turning off "One side always faces the star" gives nights of 19 years** | TRAPPIST-1e, and every locked world by lot | The turn stays equal to the year, where the length of a day has no limit. Whoever turns the lock off should get two thirds of the year, as on Mercury (`edges/world.ts` and `controls.ts`). In `deriveDaylight`, a floor of 0.05 turns a year keeps a day below 20 years |
 | **A floating town always hangs over a closed white deck,** also without any cloud | 12% of floating worlds by lot, half of those that somebody raises | `cloud-deck.ts` never reads the depth of the clouds. A cover of 1 − exp(−0.42 × depth), and below the holes one smooth surface in the color of the sea or the ground |
 | **The sun of a red dwarf is a flat, pale pink disk** before a yellow sky | r71, and likely all wide red stars | `develop` in `passes.ts` pulls whatever is very bright 42% toward white, and the sky beside it less. Hold the disk of a wide star to a few times the sky beside it, and darken its edge |
@@ -358,7 +360,7 @@ Some pages were written for a stage that is over. Where they disagree with this 
 
 - [Batch 1](../batches/01-foundation.md), [batch 1b](../batches/01b-objects.md), and [batch 2](../batches/02-depth.md) tell the story of finished tasks. Their hours, their numbers of helpers, and "no ultracode" no longer apply. Their limits do: nothing goes to `main`, nothing is published, no money is spent, nothing personal is written down, and nobody claims what was not run.
 - The look is settled: [docs/look/choice.md](../look/choice.md) wins over [the art directions](../art-directions.md) and the three directions in [visual-direction](../visual-direction/README.md).
-- The numbers of decisions 0001 to 0039 and 0060 to 0062 are taken. The interface uses 0040 to 0049, the camera and the eyes use 0050 to 0059. 0063 to 0090 are taken as well. 0091 to 0109 are given to the work of the night to 2 January. The next free one is 0110.
+- The numbers of decisions 0001 to 0039 and 0060 to 0062 are taken. The interface uses 0040 to 0049, the camera and the eyes use 0050 to 0059. 0063 to 0090 are taken as well. 0091 to 0109 belong to the work of the night to 2 January. The next free one is 0110.
 
 ## For Eren
 
