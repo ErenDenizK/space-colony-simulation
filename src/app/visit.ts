@@ -2167,7 +2167,10 @@ export class Visit {
     } else {
       this.toldSeconds += seconds * this.speed;
       // The telling is smoothed, so right after a told day it may lie a little before it.
-      this.day = Math.max(this.day, this.telling.dayAt(this.toldSeconds));
+      const told = this.telling.dayAt(this.toldSeconds);
+      // A living colony that ended long ago is told only for some years after its end, and today is later.
+      const isToldOut = !!this.shared && this.toldSeconds >= this.telling.seconds;
+      this.day = isToldOut ? lastDay : Math.max(this.day, told);
     }
     if (now - this.lastMoment > 90 || this.day >= lastDay) {
       this.lastMoment = now;
