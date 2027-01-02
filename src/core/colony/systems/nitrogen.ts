@@ -7,6 +7,7 @@ import {
   loseAir,
   nitrogenCapacity,
   nitrogenFor,
+  nitrogenInIce,
   nitrogenNeeded,
   nitrogenSource,
   nitrogenWanted,
@@ -29,6 +30,7 @@ import {
   typeOf,
 } from '../colony.ts';
 import { FOOD_USE, STRUCTURE_TYPES, kindsWhere } from '../content.ts';
+import { pumpWork } from '../pumps.ts';
 import { updateShortage } from '../trouble.ts';
 import {
   DAYS_PER_YEAR,
@@ -115,7 +117,14 @@ function announce(context: ColonyContext): void {
 function exchange(context: ColonyContext): void {
   const { state } = context;
   const wanted = nitrogenWanted(context);
-  const won = Math.min(wanted, nitrogenCapacity(context));
+  const inIce = nitrogenInIce(context.facts);
+  const { digging, lifeSupport } = state.power;
+  const won = Math.min(
+    wanted,
+    nitrogenCapacity(context),
+    // Out of ice comes no more than what was dug, and paid for, today.
+    inIce > 0 ? pumpWork(context).dug * digging * lifeSupport * inIce : Infinity,
+  );
   state.air.wonPerDay = won;
   if (won > 0) move(state, 'nitrogen won', { nitrogen: won * STEP_DAYS });
   const { leaks, beds } = dailyNitrogenLoss(context);

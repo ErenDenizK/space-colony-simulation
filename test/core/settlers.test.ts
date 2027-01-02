@@ -266,6 +266,8 @@ describe('families in their houses', () => {
       ['starless', 308],
       ['venus', 306],
       ['mars', 310],
+      ['venus', 307],
+      ['mars', 311],
     ] as const) {
       const context = foundColony({
         ...createExperiment(findPreset(world), seed, { party: 'families' }),

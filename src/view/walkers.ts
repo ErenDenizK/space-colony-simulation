@@ -10,14 +10,35 @@ import { Matrix4, Vector3 } from 'three';
 import { FLESH } from '../../objects/src/body/bones.ts';
 import { habitsOf } from '../../objects/src/body/gait.ts';
 import { windOn } from '../../objects/src/body/gusts.ts';
-import { girthOf, GROWN, heightOf, outlineOf, STATURES } from '../../objects/src/body/stature.ts';
+import {
+  girthOf,
+  GROWN,
+  heightOf,
+  outlineOf,
+  statureAt,
+  STATURES,
+} from '../../objects/src/body/stature.ts';
 import { tiredness, type BodySelf, type BodyWorld } from '../../objects/src/body/traits.ts';
+import { lot, type Triple } from '../../objects/src/body/skeleton.ts';
 import { treadOf } from '../../objects/src/body/walk.ts';
-import { BONES, type Pose, solvePose } from '../../objects/src/objects/person/rig.ts';
+import { BONES, type Frames, type Pose, solvePose } from '../../objects/src/objects/person/rig.ts';
 import { DAYS_PER_YEAR, type ColonyState } from '../core/colony/types.ts';
 import { clamp, smoothstep } from '../core/math.ts';
 import type { PlanetFacts } from '../core/planet/physics.ts';
-import { freeHands, withHands, type Handling, type Hold } from './holding.ts';
+import {
+  bearingOf,
+  circlesAmong,
+  HANDS_MEET,
+  handsOf,
+  newHabit,
+  pairsAmong,
+  withBearing,
+  type Bearing,
+  type Habit,
+} from './bearing.ts';
+import { buildOf, figureAt, isNewLook } from './figures.ts';
+import type { Sole } from './foot-shade.ts';
+import { freeHands, withHands, type Handling, type Hold, type Side } from './holding.ts';
 import { objectModel } from './objects/catalog.ts';
 import type { ModelJoints } from './objects/model.ts';
 import { BONE_VALUES, MOTIONS, type Movement } from './objects/motions.ts';
@@ -37,6 +58,10 @@ const SUIT_KILOGRAMS = 40;
 /** Nobody hands a child more than a third of its weight. That is an estimate too. */
 const suitOf = (ageYears: number): number =>
   SUIT_KILOGRAMS * clamp(0.2 + 0.8 * ((ageYears - 5) / 13), 0.2, 1);
+/** From the ankle to the middle of the sole: down, and toward the toes, in meters. */
+const [SOLE_BELOW, SOLE_AHEAD] = [0.085, 0.045];
+/** Whoever is this far from the open ground stands on something else, in meters. */
+const ON_FLOOR = 0.06;
 /** How deep the soles of the figure stand in soil, in meters. */
 const SINK = 0.014;
 /** Years after which a stride is looked at again. */
@@ -55,6 +80,7 @@ interface Body {
   stride: Stride;
   since: number;
   hold: Hold;
+  habit: Habit;
 }
 
 /** Somebody whom a tool wants to see walk by. They arrive at their place at a chosen moment. */
@@ -62,6 +88,12 @@ export interface Rehearsal {
   self: Partial<BodySelf>;
   /** Seconds that they have walked for longer, to see another part of the step. */
   later?: number;
+  /** What their body says, in a new look of `figures.ts`. Whoever is `still` does not walk. */
+  does?: Partial<Bearing>;
+  /** Whose hand they hold: how far to the left from where they look, as an angle, and how far away. */
+  joins?: { aside: number; meters: number };
+  /** Their skin, as a place in the list from pale to deep. */
+  skin?: number;
   /** Strength of a storm that only they walk through, as `Storm.force`. */
   storm?: number;
 }
@@ -79,6 +111,10 @@ export class Walkers {
   /** From the object into the space of each bone, by joint, for each version of the figure. */
   private readonly binds = new Map<number, Matrix4[]>();
   private readonly matrices = new Float32Array(BONES.length * BONE_VALUES);
+  /** Where everybody has put their feet in this picture, in a new look of `figures.ts`. */
+  readonly soles: Sole[] = [];
+  /** Who held hands in the last picture. */
+  private readonly joined = new Set<string>();
   /** How many people may still learn to walk in this picture. */
   private lessons = 0;
   private day = 0;
@@ -193,6 +229,7 @@ export class Walkers {
     }: { atOnce?: boolean; reach?: number; hands?: ReadonlyMap<number, Handling> } = {},
   ): Map<number, Movement> {
     const began = performance.now();
+    this.soles.length = 0;
     const moves = new Map<number, Movement>();
     const near = outside
       .map((one, row) => ({
@@ -212,6 +249,10 @@ export class Walkers {
     const chosen = near.slice(0, MOST);
     this.letGo(new Set(chosen.map(({ one }) => one.figure)));
     this.lessons = atOnce ? Infinity : 1;
+    const joined = isNewLook()
+      ? handsOf(outside, pairsAmong(outside, this.state.people, this.day), this.joined)
+      : null;
+    const circles = joined && circlesAmong(outside, seconds);
     for (const { one, row, away } of chosen) {
       // The meshes of a child may come a little later.
       if (!jointsOf(one.variant)) continue;
@@ -239,8 +280,22 @@ export class Walkers {
       const { x, y, z, heading } = one;
       const size = one.scale * (STATURES[one.variant] ?? GROWN).joints;
       const standing = { x, y, z, heading, scale: size };
-      const held = withHands(body.hold, hands.get(one.person) ?? null, pose, standing, seconds);
-      this.write(body.place, one.variant, held, girthOf(self, this.world.gravity));
+      const bearing =
+        joined &&
+        bearingOf(
+          outside,
+          row,
+          { ageYears: self.ageYears, lot: lot(one.person, 91), seconds },
+          circles!,
+        );
+      const held = withHands(
+        body.hold,
+        hands.get(one.person) ?? joined?.get(row) ?? null,
+        bearing ? withBearing(pose, bearing, body.habit) : pose,
+        standing,
+        seconds,
+      );
+      this.write(body.place, one.variant, held, this.stoutness(self), standing, height);
       const kept = Math.max(
         smoothstep(reach * FADES_FROM, reach, away),
         1 - smoothstep(0, COMES_IN, seconds - body.since),
@@ -267,7 +322,7 @@ export class Walkers {
    */
   rehearse(
     { x, z, heading }: { x: number; z: number; heading: number },
-    { self: wanted, later = 0, storm = this.world.storm }: Rehearsal,
+    { self: wanted, later = 0, storm = this.world.storm, does, joins }: Rehearsal,
     seconds: number,
     height: HeightProbe,
   ): { motion: Movement; scale: number; variant: number } | null {
@@ -282,7 +337,8 @@ export class Walkers {
       },
     };
     const { stature, size, girth } = outlineOf(self, this.world.gravity);
-    if (!jointsOf(stature.version)) return null;
+    const variant = figureAt(stature.version, self.ageYears);
+    if (!jointsOf(variant)) return null;
     const [place] = this.rehearsing.length > 0 ? [this.rehearsing.pop()!] : MOTIONS.claim(1);
     if (place === undefined) return null;
     this.rehearsed.push(place);
@@ -293,17 +349,43 @@ export class Walkers {
     const walker = new Walker(stride);
     const [sin, cos] = [Math.sin(heading), Math.cos(heading)];
     let pose = null;
+    const isStill = isNewLook() && (does?.still ?? 0) > 0.5;
     // Whoever has walked for longer is in a later part of the step.
     for (let before = Math.round((REHEARSED + later) * 60); before >= 0; before -= 1) {
-      const back = (before / 60) * speed * scale;
+      const back = isStill ? 0 : (before / 60) * speed * scale;
       const [ax, az] = [x - sin * back, z - cos * back];
       pose = walker.at({
         ...{ seconds: seconds - before / 60, x: ax, y: height(ax, az), z: az },
-        ...{ heading, scale, height, wind, pace: 1 },
+        ...{ heading, scale, height, wind, pace: 1 - (isNewLook() ? (does?.still ?? 0) : 0) },
       });
     }
-    this.write(place, stature.version, pose!, girth);
-    return { motion: { live: place }, scale: size, variant: stature.version };
+    const own = lot(self.key, 91);
+    const bearing: Bearing = {
+      ...{ manner: 'walks', still: 0, looks: [0, 0], lot: own, seconds },
+      ...{ bent: smoothstep(60, 82, self.ageYears), ...does },
+    };
+    const standing = { x, y: height(x, z), z, heading, scale };
+    const handling = joins && {
+      grips: { L: null, R: null, ...handToward(standing, joins) },
+      stoop: 0,
+      isBeside: true,
+    };
+    const shown = isNewLook()
+      ? withHands(
+          freeHands(-Infinity),
+          handling ?? null,
+          withBearing(pose!, bearing),
+          standing,
+          seconds,
+        )
+      : pose!;
+    this.write(place, variant, shown, girth * buildOf(lot(self.key, 92)), standing, height);
+    return { motion: { live: place }, scale: size, variant };
+  }
+
+  /** The mesh that `rehearse` needs for somebody. It comes once something of it is drawn. */
+  versionFor({ self: { ageYears = 34 } }: Rehearsal): number {
+    return figureAt(statureAt(ageYears).version, ageYears);
   }
 
   /** Before the next rehearsal: all places can be taken again. */
@@ -324,6 +406,7 @@ export class Walkers {
     const body = {
       ...{ walker: new Walker(stride, share), place, stride, since: seconds },
       hold: freeHands(Number.isFinite(seconds) ? seconds : 0),
+      habit: newHabit(),
     };
     this.bodies.set(figure, body);
     return body;
@@ -338,12 +421,25 @@ export class Walkers {
       }
   }
 
+  /** How stout somebody is, by how they grew up, and in a new look by who they are. */
+  private stoutness(self: BodySelf): number {
+    return girthOf(self, this.world.gravity) * buildOf(lot(self.key, 92));
+  }
+
   /** `girth` is how stout somebody is, compared with whoever grew up on Earth. */
-  private write(place: number, variant: number, pose: Pose, girth: number): void {
+  private write(
+    place: number,
+    variant: number,
+    pose: Pose,
+    girth: number,
+    standing: { x: number; y: number; z: number; heading: number; scale: number },
+    height: HeightProbe,
+  ): void {
     const { matrices } = this;
     const joints = jointsOf(variant)!;
     const stature = STATURES[variant] ?? GROWN;
     const frames = solvePose(pose, stature);
+    if (isNewLook()) this.tread(frames, standing, standing.scale / stature.joints, height);
     const binds = this.bindsOf(variant, joints);
     joints.bones!.forEach((bone, j) => {
       const frame = frames[BONES[bone]!];
@@ -355,6 +451,30 @@ export class Walkers {
       matrices[bone * BONE_VALUES + 7]! -= SINK * stature.joints;
     });
     MOTIONS.pose(place, joints, matrices);
+  }
+
+  /** Writes down where the soles are. `size` is that of the copy. */
+  private tread(
+    frames: Frames,
+    { x, y, z, heading }: { x: number; y: number; z: number; heading: number },
+    size: number,
+    height: HeightProbe,
+  ): void {
+    const [sin, cos] = [Math.sin(heading), Math.cos(heading)];
+    const isOnFloor = Math.abs(height(x, z) - y) > ON_FLOOR;
+    for (const bone of ['footL', 'footR'] as const) {
+      // The middle of the sole, as seen from the ankle.
+      const at = new Vector3(0, -SOLE_BELOW, SOLE_AHEAD).applyMatrix4(frames[bone]);
+      const toe = new Vector3(0, 0, 1).transformDirection(frames[bone]);
+      const soleX = x + (cos * at.x + sin * at.z) * size;
+      const soleZ = z + (cos * at.z - sin * at.x) * size;
+      // On a step or a ramp, what they stand on is higher than the open ground. As in `steps.ts`.
+      const ground = isOnFloor ? y : height(soleX, soleZ);
+      this.soles.push({
+        ...{ x: soleX, ground, z: soleZ, heading: heading + Math.atan2(toe.x, toe.z) },
+        ...{ lift: Math.max(0, y + at.y * size - ground), size, body: { x, z } },
+      });
+    }
   }
 
   private bindsOf(variant: number, { bones, binds }: ModelJoints): Matrix4[] {
@@ -377,6 +497,16 @@ export class Walkers {
     this.places = null;
     this.bodies.clear();
   }
+}
+
+/** The place of a hand that holds that of somebody at the other end, by its side. */
+function handToward(
+  { x, y, z, heading }: { x: number; y: number; z: number; heading: number },
+  { aside, meters }: NonNullable<Rehearsal['joins']>,
+): Partial<Record<Side, Triple>> {
+  const [sin, cos] = [Math.sin(heading + aside), Math.cos(heading + aside)];
+  const at: Triple = [x + (sin * meters) / 2, y + HANDS_MEET, z + (cos * meters) / 2];
+  return { [Math.sin(aside) > 0 ? 'L' : 'R']: at };
 }
 
 type Rows = [

@@ -6,7 +6,7 @@
  *
  * - `state.ts`, upper left: the planet, how many people, and the two readings that count now.
  *   Without it nobody knows how the town is doing. The name, the hour, and the world went into the
- *   small planet, and all readings into the key beside them.
+ *   small planet, and all readings into the key beside them. Sound is turned on here: `sound.ts`.
  * - `years.ts`, lower left: play, three speeds, the film, the year, and the century as one line.
  *   Without it nobody could touch time. The chart of the people and the list of moments went into
  *   the line, which unfolds under a hand into one light for everybody who ever lived here.
@@ -85,16 +85,22 @@ import {
   aboveBottom,
   edge,
   inset,
+  isLying,
   isNarrow,
+  isSlim,
   isStacked,
   measureEdges,
 } from './room.ts';
+import { Seeking } from './seeking.ts';
 import { State } from './state.ts';
+import { SoundKey } from './sound.ts';
 import { Tip } from './tip.ts';
 import { TOOL_SIGNS } from './trays.ts';
 import { World } from './world.ts';
 import { Years } from './years.ts';
 
+/** What stands in place of the invitation once a colony has been lived, and left or changed. */
+const BEFORE = 'The colony before this:';
 /** The invitation in words that are read before anybody has decided to read. */
 const IN_SHORT = 'Settle here and watch 100 years pass. Nobody knows how they end.';
 
@@ -117,11 +123,15 @@ export class Edges extends PlayFace {
   private readonly beside: Beside;
   private readonly tip: Tip;
   private readonly pointing: Pointing;
+  private readonly seeking: Seeking;
   private readonly quiet = new Quiet();
+  private readonly sound: SoundKey;
   /** Words that are said once in place of the news, because something went wrong. */
   private failure = '';
   /** Whether the story lay open in the last picture. */
   private wasStory = false;
+  /** Whether the window was that of a phone on its side. */
+  private wasLying = isLying();
   /** Whether a colony lived in the last picture. */
   private wasLived = false;
 
@@ -152,6 +162,7 @@ export class Edges extends PlayFace {
       this.writeReadings();
     });
     this.world = new World(this.room, visit, () => this.touch());
+    this.sound = new SoundKey(() => visit.view.heard());
     this.state = new State(
       this.room,
       visit.view.work,
@@ -159,11 +170,13 @@ export class Edges extends PlayFace {
       reach,
       (key) => this.openWorld(key),
       () => this.world.close(),
+      this.sound.node,
     );
     this.told = new News(this.room, visit, this.story, {
       goTo: (beat) => this.goToNews(beat),
       goToMoment: (moment) => this.goToMoment(moment),
       recall: () => this.time.film.recall(),
+      goToThing: (thing) => this.seeking.goTo(thing),
       goToLamp: ({ day, who, house }) => {
         // On the last day itself, nobody is there any more.
         visit.jumpTo(day - 1);
@@ -181,6 +194,7 @@ export class Edges extends PlayFace {
     this.places = mayChoosePlaces(visit) ? new Places(this.room, visit) : null;
     this.time = new Years(this.room, visit, play, () => this.dock.left);
     this.distance = new Distance(this.room, visit, play);
+    this.seeking = new Seeking(play);
     this.pointing = new Pointing(visit, play, marks, this.beside);
     addEventListener('resize', () => this.settle());
     // Whoever reaches into the land is done with the small panes of the keys.
@@ -195,6 +209,7 @@ export class Edges extends PlayFace {
   /** Puts every piece at its edge. Runs again when the window has changed. */
   private settle(): void {
     measureEdges();
+    this.keepOne();
     document.documentElement.classList.toggle('stacked', isStacked());
     this.state.settle();
     this.told.settle();
@@ -207,18 +222,38 @@ export class Edges extends PlayFace {
     this.touch();
   }
 
+  /** A phone that is turned while several things lie open keeps one, or they would lie on each other. */
+  private keepOne(): void {
+    const isTurned = this.wasLying !== isLying();
+    this.wasLying = isLying();
+    const { dock, state, world, readings, told } = this;
+    // They stand beside other pieces in each of the two, and come back with one touch.
+    if (isTurned && readings.isOpen) readings.close();
+    if (!isNarrow() && !isLying()) return;
+    const ways = [
+      () => dock.closeTray(),
+      () => state.closeOne(),
+      () => world.close(),
+      () => told.closeFind() || told.closeStory(),
+      () => (readings.isOpen ? (readings.close(), true) : false),
+    ];
+    const open = (): number => this.room.asked + Number(readings.isOpen) + Number(told.isOpen);
+    for (const close of ways) if (open() > 1) close();
+  }
+
   /**
    * One reading opens where the values of the world stand. And a narrow window has room for the
-   * story or for what another key has called, but not for both. Whatever was called last stays.
+   * story, or the search, or for what another key has called, but not for two of them. Whatever was called last stays.
    */
   private makeRoom(): void {
     const { room, told, readings, world, state, dock, wasStory } = this;
     // The world lets go of an open reading by itself, so here the reading came later.
     if (state.isAsked && world.isOpen) world.close();
-    this.wasStory = told.isStory;
-    if (!isNarrow() || !told.isStory || !(room.isAsked || readings.isOpen)) return;
+    this.wasStory = told.isOpen;
+    told.hush((isNarrow() || isLying()) && (state.isAsked || world.isOpen || readings.isOpen));
+    if (!isNarrow() || !told.isOpen || !(room.isAsked || readings.isOpen)) return;
     if (wasStory) {
-      this.wasStory = !told.closeStory();
+      this.wasStory = !(told.closeFind() || told.closeStory());
       return;
     }
     dock.closeTray();
@@ -265,14 +300,14 @@ export class Edges extends PlayFace {
       base.summary,
       shared
         ? [shared.greeting.opening, ...shared.greeting.lines].join(' ')
-        : (impossible?.message ?? (this.greeting === INVITATION ? IN_SHORT : this.greeting)),
+        : (impossible?.message ?? this.invitation),
       !run && !this.world.isOpen && !this.readings.isOpen,
     );
     const shown = this.shown;
     const glance = new Set(
       atAGlance(
         shown.map(({ now }) => now),
-        isNarrow() ? NARROW_GLANCE : GLANCE,
+        isSlim() ? NARROW_GLANCE : GLANCE,
       ),
     );
     state.showReadings(
@@ -283,6 +318,13 @@ export class Edges extends PlayFace {
     if (!readings.isOpen) return;
     if (run) this.writeReadings();
     else readings.close();
+  }
+
+  /** How the last colony went, as long as somebody can still go back to it, or what can be done. */
+  private get invitation(): string {
+    const { earlier } = this.visit;
+    if (earlier) return `${BEFORE} ${earlier.report.headline}`;
+    return this.greeting === INVITATION ? IN_SHORT : this.greeting;
   }
 
   /** Every reading of the shown day, beside the same one in another future. */
@@ -344,7 +386,9 @@ export class Edges extends PlayFace {
     this.state.advance(seconds);
     this.readings.advance(seconds);
     this.pointing.advance(now);
+    this.seeking.advance(seconds);
     this.tip.advance(now);
+    this.sound.advance();
     const { visit, play } = this;
     this.quiet.advance(now, visit.playing && !play.tool && !play.thing);
   }
@@ -368,6 +412,9 @@ export class Edges extends PlayFace {
   private press(event: KeyboardEvent): void {
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     const { key, target } = event;
+    // Whoever writes a name means its letters, and only Escape leads out.
+    const isWriting = target instanceof HTMLInputElement && target.type === 'search';
+    if (isWriting && key !== 'Escape') return;
     if (key === 'Escape') {
       if (!this.time.film.leave()) this.letGoOfOne();
       return;
@@ -380,15 +427,22 @@ export class Edges extends PlayFace {
       if (!event.repeat) this.visit.togglePlay();
     } else if (key === '1' || key === '2' || key === '3') {
       if (this.visit.run) this.time.go(Number(key) - 1);
+    } else if (key === 'm' || key === 'M') {
+      if (!event.repeat) this.sound.toggle();
     } else if (key === 'c' || key === 'C') this.time.film.toggle();
     else if (key === 'h' || key === 'H') this.distance.goHome();
     else if (key === 'n' || key === 'N') this.distance.turnNorth();
+    else if (key === '/' && !this.time.film.isOn) {
+      // The sign itself does not belong to the name.
+      event.preventDefault();
+      this.told.toggleFind();
+    }
   }
 
   /** Lets go of one thing at a time, the lightest first. */
   private letGoOfOne(): void {
     const { dock, state, play, told, world, readings } = this;
-    if (dock.closeTray() || state.closeOne() || this.places?.leave()) return;
+    if (told.closeFind() || dock.closeTray() || state.closeOne() || this.places?.leave()) return;
     if (play.tool) play.hold(null);
     else if (play.thing) play.letGo();
     else if (told.closeStory() || world.close()) return;

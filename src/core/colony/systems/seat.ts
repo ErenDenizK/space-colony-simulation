@@ -360,6 +360,7 @@ export const seatSystem: ColonySystem = {
     'flows',
     'metal',
     'afloat',
+    'history',
   ],
   writes: ['society', 'log'],
   step(context) {

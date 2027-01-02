@@ -17,13 +17,17 @@ A search compared all of it with the files on 26 December 2026. No test was run 
 | **May Titan show belts from space?** The real one is nearly blank | [The pairs](../look/orbit-0102.jpg) |
 | **Dust between the planets:** is it too dense? And does the ring of hours stay all the time? | [Maren](../look/system-maren.jpg) |
 | **Each world opens at its own hour, and the light goes on by itself.** Does he like the harsh last light on a world without air, where sunlight drowns the lamps? | [The pairs](../look/own-hours-before-and-after.jpg) |
-| **Sound:** may it come to the page, off at first? | He has three recordings since 2 January, and five better ones follow |
+| **A town built by hand:** low pallets before the ship, good or clutter? One person at a time on the ramp, too slow? | [The greenhouse](../look/founding/greenhouse-down.jpg), better on the page |
+| **Which black sky by day,** on a world without air: glare, stars, or lamps? And may the nearer night become the normal one? All four are merged and off ([0101](../decisions/0101-a-black-sky-to-choose-from.md)) | [The sheet](../look/black-sky.jpg) |
+| **Which look for people:** weight, drawn, or seen? All three are merged and off ([0099](../decisions/0099-three-looks-of-people.md)). The proposal is the faces of seen on the suits of weight | [The sheet](../look/people-three-looks.jpg) |
+| **Sound:** may the key stay? It is off at every visit, and loads nothing before | Five recordings of 2 January: `node tools/listen.ts output/listen tools/listen-first.json` ([0106](../decisions/0106-an-ear-that-settles.md)) |
+| **Which wall of dust:** wall, night, or river? Night has sparks, which [0084](../decisions/0084-one-weather.md) leaves out | [Wall](../look/dust-wall.jpg), [night](../look/dust-night.jpg), [river](../look/dust-river.jpg), all merged and off ([0096](../decisions/0096-a-wall-of-dust.md)) |
 | **Switch GitHub Pages on, then try the first build for ten minutes on the iPad.** In the settings of the repository, under Pages: branch `pages`, folder `/ (root)` | Not yet. On 28 December the build missed its gate by a little, and he decided to wait: the technique gets better first, then comes the build. Next look at it: when the [shore](board.md#work-for-the-mac) costs less |
 | **His eye on night, Mars, and the window,** once he enters. Is each going the right way? | The build. He was asked about each in a picture and has not answered. Not asked again one by one |
 | **His one or two new mechanics.** He said on 28 December that they had come to him | One question: was it the idea of events and people who lean, or is there another? |
 | **Rain that feels like another planet.** Does a street in the rain on TRAPPIST-1e feel foreign, or like a wet evening on Earth? | The strip from the trial: dry, in a shower, after it, and the star in a gap of the cloud. On 27 December, he found that the work on rain looks good in general, and left this question open |
 | **Before the landing, may one know how many of twenty colonies lived?** We would show it only on request, after a guess of one's own | [The proposal](any-planet.md) was told to him on 27 December |
-| **What should impress a guest in the first half minute?** The bare address still opens the old page | A proposal in the edges, the layout that he has chosen |
+| **What should impress a guest in the first half minute?** The bare address opens the edges since 2 January, and the first half minute itself is not worked on yet | A proposal in the edges, the layout that he has chosen |
 | **Keep `?ui=window` open for an hour beside other work.** Does the eye drift to it, and does the computer stay quiet? | Not yet. Today's town stands finished, so little changes in it ([0064](../decisions/0064-a-small-window-beside-the-work.md)). The step of the calendar no longer exchanges people, but nobody has watched it on a real card yet |
 | **Approve the first pull request, and close number 1.** Number 2 holds all of the code, but it leads into `docs/visual-direction` and not into `main`. Number 1 is still open, and everything in it is in the main line already | After the first build, the lead writes the text of number 2 anew, because it still offers three layouts, and points it at `main`. With 1,600 files nobody can read it, so he decides by trying the page. |
 | **Read the new wording of [the brief](../brief.md)** | The changed lines, side by side |
@@ -33,7 +37,7 @@ A search compared all of it with the files on 26 December 2026. No test was run 
 | **Does the ship of the first people stay for ever?** It could stand there as the oldest thing in the town, or leave where the rules have it fly home. Until he answers, it stays | Pictures of the town with the old ship, once the founding is drawn |
 | **When does the shared colony begin,** and does the bare address open it? | The rules have to settle first |
 | **Is this what he meant?** [The bar](../look/README.md) reads all that he said about pictures as one rule for the whole project | A short reading in conversation |
-| **Listen to the sound.** It is built, and no page plays it | Three short recordings from `tools/listen.ts`, then a key |
+| **Listen to the sound.** The page has a key for it, off at first | Five recordings of 40 s: `node tools/listen.ts output/listen tools/listen-first.json` |
 | **Three unfinished things:** people who live in their rooms, a view of radiation, the door of a shelter | One question beside [the picture of them](../look/unseen.jpg) |
 | **One loved frame is lost:** people who walk before a wooden porch | Can he point to it? ([choice](../look/choice.md)) |
 
@@ -130,7 +134,7 @@ The reasons stand in [decision 0063](../decisions/0063-a-colony-that-lives-on.md
 |---|---|---|
 | As cared for as the simulation itself: small and plain, like frosted glass, with a clear order, motion where it helps, the same on every planet | Partly | [Rules](../interface.md). Eren has chosen the edges ([0047](../decisions/0047-the-edges-carry-the-interface.md)), and the other two layouts are gone. It has not run on a real graphics card |
 | Like the operating system of a world that lives by itself | Partly | [0042](../decisions/0042-the-operating-system-of-the-simulation.md). Not joined with the colony of one's own |
-| The old page stays until the new one is approved, and nothing it can do gets lost | Partly | The [handover](handover-interface.md) lists it. Still missing: finding by letters, hour of the day, eclipse, a key that copies the link, shared colony, phone |
+| The old page stays until the new one is approved, and nothing it can do gets lost | Built, waits for Eren | It stays at `?ui=old`. `node tools/same-page.ts` tries on both pages all that the [handover](handover-interface.md#what-a-visitor-can-do-today) lists ([0094](../decisions/0094-the-edges-open-by-themselves.md)) |
 
 **Built:** a free camera without a break, from the system to a window ([camera](../camera.md)), and the film with its fixed way beside it; eyes for warmth, stores, and ground, with keys in the new layouts only. The eye for magnetism is shelved.
 

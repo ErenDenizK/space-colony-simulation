@@ -68,7 +68,7 @@ const BLIGHT: Blight = {
 };
 const PAST_BLIGHT: PastBlight = { source: 0, event: 0, startDay: 0, endDay: 0, share: 0 };
 const SPORES: Spores = { disease: '', event: 0, endDay: 0 };
-const OUTBREAK: Outbreak = { event: 0, name: '', endDay: 0, spread: 0, lethality: 0 };
+const OUTBREAK: Outbreak = { event: 0, name: '', endDay: 0, spread: 0, lethality: 0, had: [] };
 const SPELL: Spell = { person: 0, from: 0, until: 0, days: 0 };
 const GROWTH: Growth = { day: 0, labor: 0 };
 const SHIP: HomeShip = {

@@ -23,17 +23,10 @@ The measure for the picture: "Her açıdan, her uzaklıktan, her mesafeden her �
 |---|---|---|---|
 | Lead | `claude/clever-gates-t2r33z` | Everything but the files below | Works through [the roadmap](../plan.md#now) from the top |
 | Mac | `claude/mac-2-<row>` | `tools/film.ts`, `docs/look/film/`, and light, clouds, air, and exposure in `src/view`. | [Work for the Mac](#work-for-the-mac) |
-| Page | `claude/night-page` | `src/app/edges`, the bare address, fingers, and phones | R42 |
-| Founding | `claude/night-founding` | A town that its people build: sites, ship, and moving in | R9 |
-| Dust | `claude/night-dust` | A wall of dust that comes, swallows the evening, and goes | R12 |
-| Figures | `claude/night-figures` | How people look from 4 m and from 15 m, in `objects` and the crowd | R36 |
-| Black sky | `claude/night-black-sky` | Day and night of a world without air, and the night near the ground | R12, R53 |
-| Rules | `claude/night-rules` | `src/core/colony/systems`, after the leader and opponent are merged | R15 |
 | Worlds | `claude/night-worlds` | `src/core/planet`, and what breaks on worlds by lot | R25 |
 | Audit | `claude/night-audit` | Faults anywhere, with the smallest repair | |
 | Water | `claude/night-water` | Sea, shore, rain on things, wet and dry | R29 |
 | Far | `claude/night-far` | Land away from the town, up to 24 km | R50 |
-| Sound | `claude/night-sound` | `src/sound`, and a key for it | R46 |
 | News | `claude/night-news` | Three people whom one meets again. Reads the state only | R8, R6 |
 | Objects | `claude/night-objects` | `objects/src` without people, and recipes | R54 |
 | Traces | `claude/night-traces` | What a town has lived through, seen in its streets | R31 |
@@ -204,7 +197,7 @@ On `838b24c` against `30907bc`, taken in turns, while the MacBook was also busy 
 
 | Built | Where | What is missing | Belongs to |
 |---|---|---|---|
-| Sound from the numbers of the world | `src/sound`, [decision 0038](../decisions/0038-sound-from-the-numbers.md) | No page creates it, there is no button, and nobody has listened | Scenes 1 and 3 |
+| Sound from the numbers of the world | `src/sound`, [0038](../decisions/0038-sound-from-the-numbers.md), [0106](../decisions/0106-an-ear-that-settles.md) | It has a key, off at first, and nobody has listened | Scenes 1 and 3 |
 | Greeting and news after an absence | `src/app/shared.ts` | Only the old page shows them | Scene 1 |
 | The shared colony | `src/app/shared.ts`, `?shared=rehearsal` | No date, and no link in the new layouts. In the new layouts, nothing seems to keep a visitor from choosing another world in it (read in the code, not tried) | Scene 1 |
 | People who sleep, are ill, sit at a bedside, are silent, talk, and get up | `objects/src/body/life`, [how](../../objects/handover/people.md) | The page draws a still pose in each room. It needs residents that are baked with bones (["People at home"](../../objects/HANDOVER.md)), the household near the eye, a bed, and the reasons from the record. An unfinished start lies in `fee7492` | Scene 2 |
@@ -258,7 +251,9 @@ Known faults that are small enough to mend in passing:
 - The drum before the round back window of a grown house on a world of soil is full of soil.
 - `src/app/play/` still names the tool "Renew". Its command is gone, because no later entry of the log could name it ([decision 0037](../decisions/0037-stepping-in.md)).
 - On a slow machine and a new card, the loading line stands still between the last program that all worlds share and the first one of this world, because `say` in `visit.ts` drops its words while `warming.counts` is true. An M1 Pro never gets there.
-- A scaffold can go through a workshop beside it: Mars, seed 924, 40 years under rules 21, the building `grown` at row 1865. `site-clearance.test.ts` found it, and looks at the town of rules 20 since then, in which it does not happen. To repair in `sites.ts`, after `claude/night-founding` is merged.
+- A scaffold can go through a workshop beside it: Mars, seed 924, 40 years under rules 21, the building `grown` at row 1865. `site-clearance.test.ts` found it, and looks at the town of rules 20 since then, in which it does not happen. To repair in `sites.ts`.
+- The reading of power goes up to 999%, while its curve stops at 300%, and its alarm rises above 1 when power falls below about 19% (`measuring/works.ts`). Found while rules 22 were made.
+- On Mars, seeds 2 and 6, two people coming off the ship stand in one place for 7 to 11 seconds (`doorways.test.ts` looks at other towns since rules 22).
 - The eye for the stores misses up to 37% of the food in some famines (`src/view/eyes/stores.ts`).
 - The first draw of water says `uniform4fv: invalid size`: `uChopPlace` in `stage.ts` starts too short.
 - Nobody has looked at the cliff of r57651, at closed decks of clouds from orbit, or at Titan's clouds since the clouds were made cheaper.

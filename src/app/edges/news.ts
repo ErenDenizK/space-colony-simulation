@@ -13,17 +13,21 @@ import { accountOf, onlyNote } from '../account.ts';
 import type { Beat } from '../beats.ts';
 import { make } from '../dom.ts';
 import type { Pane } from '../frost/pane.ts';
-import type { Story } from '../story.ts';
+import { inNumbers, type Story } from '../story.ts';
+import { isHere, known } from '../known.ts';
+import type { Thing } from '../play/things.ts';
 import { threeSince } from '../three-words.ts';
 import type { Moment } from '../visit-words.ts';
 import type { LastLamp, Stop } from '../last-lamp.ts';
-import type { Lived, Visit } from '../visit.ts';
+import type { Lived, Said, Visit } from '../visit.ts';
 import { isNow } from '../watching.ts';
+import { Find } from './find.ts';
 import { WayBack } from './last-lamp.ts';
 import { Layers } from './layers.ts';
-import { key, mark } from './parts.ts';
+import { linkKey, offerLink } from './link-key.ts';
+import { key, mark, show } from './parts.ts';
 import { ReadAccount, ReadMoments, type StillNew } from './read-before.ts';
-import { BAR, type Room, edge, isNarrow, newsRow } from './room.ts';
+import { BAR, KEY, type Room, edge, isNarrow, newsRow } from './room.ts';
 import { SecondLine } from './second-line.ts';
 import { whileAway } from './while-away.ts';
 
@@ -34,6 +38,8 @@ const LAND_FIRST = 2;
 export interface NewsWays {
   readonly goTo: (beat: Beat) => void;
   readonly goToMoment: (moment: Moment) => void;
+  /** Chooses a thing and brings the eye there. */
+  readonly goToThing: (thing: Thing) => void;
   /** Goes to the last lamp of a town that ended, or to a stop on the way back from it. */
   readonly goToLamp: (lamp: LastLamp) => void;
   readonly goToStop: (stop: Stop) => void;
@@ -46,9 +52,19 @@ export class News {
   private readonly visit: Visit;
   private readonly room: Room;
   /** The note and the story share one piece of glass, so that one grows out of the other. */
-  private readonly layers = new Layers('news', BAR, () => this.pane.measure());
+  private readonly layers = new Layers('news', BAR, () => this.pane.measure(), BAR + KEY);
   private readonly storyKey: HTMLButtonElement;
+  private readonly findKey: HTMLButtonElement;
+  private readonly find: Find;
+  /** Whether somebody looks for something. */
+  private isFinding = false;
+  private isHushed = false;
   private readonly page: HTMLElement;
+  /** Stands below the story until the end, which offers the same with all that it tells. */
+  private readonly linkKey = linkKey('link-to-here');
+  /** How many came, were born, and died, once all of it is over. */
+  private readonly numbers = make('div', { class: 'in-numbers' });
+  private numbersOf: object | null = null;
   private readonly story: Story;
   private readonly ways: NewsWays;
   /** Whether the story lies open. */
@@ -91,7 +107,7 @@ export class News {
     this.page = make(
       'section',
       { class: 'story-page', attributes: { 'aria-label': 'The story' } },
-      make('div', { class: 'scroll' }, story.node),
+      make('div', { class: 'scroll' }, story.node, this.numbers, this.linkKey),
     );
     this.storyKey = key({
       sign: 'story',
@@ -99,7 +115,24 @@ export class News {
       data: { open: 'story' },
       act: () => this.toggleStory(),
     });
-    this.layers.node.append(make('div', { class: 'bar' }, this.storyKey));
+    this.find = new Find(visit, {
+      goToThing: (thing) => {
+        this.closeFind(true);
+        ways.goToThing(thing);
+      },
+      goToMoment: (beat) => {
+        this.closeFind(true);
+        ways.goTo(beat);
+      },
+    });
+    this.findKey = key({
+      sign: 'find',
+      name: 'Find somebody or something',
+      letter: '/',
+      data: { open: 'find' },
+      act: () => this.toggleFind(),
+    });
+    this.layers.node.append(make('div', { class: 'bar' }, this.findKey, this.storyKey));
     this.pane = room.page('piece');
     this.pane.node.setAttribute('role', 'group');
     this.pane.node.setAttribute('aria-label', 'News');
@@ -180,7 +213,10 @@ export class News {
 
   private toggleStory(): void {
     this.isRead = true;
+    this.isFinding = false;
     this.isStory = !this.isStory;
+    offerLink(this.linkKey);
+    if (this.isStory) this.room.call(this);
     // Whoever came with the keyboard goes on inside, and comes back to the sign.
     const isByKeyboard = this.pane.node.contains(document.activeElement);
     // Inside, somebody may have found out what the note calls unknown.
@@ -198,6 +234,47 @@ export class News {
     return true;
   }
 
+  toggleFind(): void {
+    if (this.isFinding) {
+      this.closeFind();
+      return;
+    }
+    if (!this.visit.run) return;
+    this.isStory = false;
+    this.isFinding = true;
+    this.room.call(this);
+    this.find.begin();
+    this.draw();
+    // Only within the click that has called it does a tablet bring its keyboard.
+    this.find.focus();
+    // Glass that is only on its way takes no letters yet.
+    this.room.afterwards(() => this.isFinding && this.find.focus());
+  }
+
+  /**
+   * Puts the search away. Returns whether it was there. Whoever has found something is done with its
+   * key as well, and the next press of Space belongs to the years.
+   */
+  closeFind(hasFound = false): boolean {
+    if (!this.isFinding) return false;
+    const isInside = this.find.node.contains(document.activeElement);
+    this.isFinding = false;
+    this.draw();
+    if (isInside && !hasFound) this.findKey.focus({ preventScroll: true });
+    else if (isInside) (document.activeElement as HTMLElement).blur();
+    return true;
+  }
+
+  /** Gives its room to something else. */
+  close(): void {
+    if (!this.closeFind()) this.closeStory();
+  }
+
+  /** Whether something lies open here that a narrow window has no room for beside another thing. */
+  get isOpen(): boolean {
+    return this.isStory || this.isFinding;
+  }
+
   /** `beat` is what was told last. `failure` is said instead, where something went wrong. */
   update(beat: Beat | undefined, failure: string): void {
     const { visit, pane } = this;
@@ -213,6 +290,7 @@ export class News {
       this.secondLine.forget();
       this.wayBack = null;
       this.isStory = false;
+      this.isFinding = false;
       this.shown = '';
       this.account = null;
       if (pane.isOpen) pane.vanish();
@@ -224,7 +302,7 @@ export class News {
     const shows =
       failure ||
       (wayBack && `the way back ${this.waysBack}`) ||
-      `${beat?.day} ${beat?.text} ${beat?.future ?? ''} ${isEnd} ${this.story.verdict}`;
+      `${beat?.day} ${beat?.text} ${beat?.future ?? ''} ${isEnd} ${this.story.verdict} ${JSON.stringify(this.ofKnown)}`;
     if (shows !== this.shown) {
       this.shown = shows;
       this.isRead = this.isStory;
@@ -240,8 +318,16 @@ export class News {
     const isOld = visit.shared !== null && this.readMoments.isOld(beat?.day, isNow(visit.watching));
     if (isOld && beat && !failure && !isEnd) this.isRead = true;
     this.updateAccount();
+    if (this.isFinding) this.find.write();
     this.draw();
     if (!pane.isOpen) pane.stand(this.place);
+  }
+
+  /** Folds the note into its sign, for as long as something else needs its room in a narrow window. */
+  hush(isHushed: boolean): void {
+    if (isHushed === this.isHushed) return;
+    this.isHushed = isHushed;
+    if (this.pane.isOpen) this.draw();
   }
 
   /** The way back, from the end of a town on and for as long as somebody walks along it. */
@@ -268,14 +354,39 @@ export class News {
   }
 
   private draw(): void {
-    const { layers, storyKey, page, isStory, account, told } = this;
+    const { layers, storyKey, findKey, find, page, isStory, isFinding, account, told } = this;
     const isTold = this.isEnd || !this.isRead;
     const [, failure] = told;
-    const note = account && !failure ? account.node : isTold ? this.note : null;
-    layers.show(isStory ? page : note);
+    const words = account && !failure ? account.node : isTold ? this.note : null;
+    const note = this.isHushed ? null : words;
+    const { isOver, shared } = this.visit;
+    show(this.linkKey, !isOver && !shared?.ownPlan);
+    if (isStory) this.writeNumbers();
+    layers.show(isStory ? page : isFinding ? find.node : note);
     mark(storyKey, 'aria-expanded', String(isStory));
-    this.pane.node.classList.toggle('telling', isStory || note !== null);
+    mark(findKey, 'aria-expanded', String(isFinding));
+    this.pane.node.classList.toggle('telling', this.isOpen || note !== null);
     this.pane.measure();
+  }
+
+  private writeNumbers(): void {
+    const { visit, numbers } = this;
+    const { run, isOver, followed, other, shared } = visit;
+    const isTold = run !== null && isOver && !followed && !other && !shared;
+    show(numbers, isTold);
+    if (!isTold || this.numbersOf === run.report) return;
+    this.numbersOf = run.report;
+    numbers.replaceChildren(
+      make('h3', { text: 'In numbers' }),
+      make(
+        'dl',
+        {},
+        ...inNumbers(run.report).flatMap(([label, value]) => [
+          make('dt', { text: label }),
+          make('dd', { text: value }),
+        ]),
+      ),
+    );
   }
 
   /** What is known about why a colony ended, or null where nobody can find out. */
@@ -293,6 +404,46 @@ export class News {
     return this.verdict === null || this.story.verdict ? 'Why' : 'Find out';
   }
 
+  /**
+   * What became of the one whom the visitor got to know, for as long as the years stand still. In a
+   * living colony, the account of the time between two visits tells of them.
+   */
+  private get ofKnown(): Said | null {
+    const { run, playing, shared, followed, summary } = this.visit;
+    return !run || playing || shared || followed || !known(run.state) ? null : summary;
+  }
+
+  private writeKnown(): HTMLElement | null {
+    const { ofKnown, visit } = this;
+    const person = visit.run && known(visit.run.state)?.id;
+    if (!ofKnown || person == null) return null;
+    const who = visit.run!.state.people[person]!;
+    const node = make('button', {
+      class: 'moment known',
+      attributes: { type: 'button', 'data-tip': 'Go to them', 'data-do': 'known' },
+      on: {
+        click: () => {
+          const { day } = visit;
+          // Whoever has died is at their stone, and no longer at home.
+          const isDead = who.end?.kind === 'died' && !isHere(who, day);
+          this.ways.goToThing({ kind: isDead ? 'stone' : 'person', person });
+        },
+      },
+    });
+    const said = typeof ofKnown === 'string' ? ofKnown : ofKnown.map(({ text }) => text).join(' ');
+    // Whoever has forgotten them reads who they are, unless the line says it itself.
+    if (!said.includes('first ship'))
+      node.append(make('span', { class: 'when', text: `${who.name}, from the first ship.` }), ' ');
+    if (typeof ofKnown === 'string') node.append(ofKnown);
+    else
+      node.append(
+        ...ofKnown.map(({ future, text }) =>
+          make('span', { class: 'in-future' }, make('span', { class: 'when', text: future }), text),
+        ),
+      );
+    return node;
+  }
+
   private write(beat: Beat | undefined, failure: string, isEnd: boolean): HTMLElement {
     const { visit } = this;
     if (failure || !beat) return make('p', { class: 'moment', text: failure });
@@ -303,7 +454,8 @@ export class News {
       on: { click: () => this.ways.goTo(beat) },
     });
     told.append(make('span', { class: 'when', text: year }), ' ', beat.text);
-    if (!isEnd) return this.withSecondLine(told, beat);
+    const ofKnown = this.writeKnown();
+    if (!isEnd) return make('div', { class: 'note' }, this.withSecondLine(told, beat), ofKnown);
     const wayBack = this.findWayBack();
     const offer = (name: 'other luck' | 'new planet', words: string): HTMLElement | null => {
       // The living colony is the same for everybody, and no other one takes its place.
@@ -315,6 +467,7 @@ export class News {
       { class: 'ended' },
       wayBack ? wayBack.node : told,
       !wayBack && this.verdict !== null && make('p', { class: 'unsolved', text: this.verdict }),
+      !wayBack && ofKnown,
       make(
         'div',
         { class: 'deeds' },

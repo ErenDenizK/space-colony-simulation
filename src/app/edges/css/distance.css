@@ -76,6 +76,25 @@
   background: none;
 }
 
+/* A phone on its side: from far away to close by, as from left to right. */
+.distance.lying {
+  width: auto;
+}
+
+.distance.lying .scales {
+  flex-direction: row;
+}
+
+.distance.lying.turned {
+  padding: 1px 1px 1px calc(var(--key) + 1px);
+}
+
+.lying .scales .key.north {
+  right: 100%;
+  bottom: 0;
+  left: auto;
+}
+
 /* What stands beside the column comes out from behind it. */
 .piece.beside-eye {
   z-index: 2;
