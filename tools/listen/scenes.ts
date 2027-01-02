@@ -53,6 +53,10 @@ export interface SceneWish {
   storms?: { from: number; to: number; before: number; after: number };
   /** Seconds at which two people come out of a door 14 m away and walk past the ear. */
   street?: number;
+  /** Second at which whoever plays or hammers begins. Without it, they are at it from the start. */
+  begins?: number;
+  /** Writes the second of every single sound into the log. */
+  log?: boolean;
   /** Leaves out what happens, who plays, and who walks by, to measure what they add. */
   without?: boolean;
   /** Doors that somebody goes through, as the seconds at which they open. */
@@ -223,7 +227,11 @@ export function sceneOf(wish: SceneWish): Scene {
       machines: isDark ? (dark ??= stopped(moment.machines)) : moment.machines,
       rooms: isDark
         ? []
-        : moment.rooms.filter(({ key }) => !wish.without || !wish.strings || !playsStrings(key)),
+        : moment.rooms.filter(
+            ({ key }) =>
+              (!wish.without && now >= (wish.begins ?? 0)) || !wish.strings || !playsStrings(key),
+          ),
+      atWork: moment.atWork && now >= (wish.begins ?? 0),
       outside: [0, 1].flatMap((key) => {
         const past = now - (wish.street ?? Infinity);
         if (past < 0 || wish.without) return [];
@@ -267,6 +275,13 @@ export function sceneOf(wish: SceneWish): Scene {
   const struck = new Map<string, number[]>();
   for (const { sound, gain } of steps.flatMap(({ strokes }) => strokes))
     struck.set(sound, [...(struck.get(sound) ?? []), 20 * Math.log10(gain)]);
+  if (wish.log)
+    steps.forEach(({ strokes }, step) =>
+      strokes.forEach(({ sound, inSeconds, gain }) => {
+        const second = (step * STEP_SECONDS + inSeconds).toFixed(1);
+        notes += `\n  ${sound} at ${second} s, ${(20 * Math.log10(gain)).toFixed(0)} dB`;
+      }),
+    );
   for (const [sound, levels] of struck)
     notes += `, ${levels.length} x ${sound} up to ${Math.max(...levels).toFixed(0)} dB`;
   return { name: wish.name, seconds, steps, notes, cost: spent / steps.length };

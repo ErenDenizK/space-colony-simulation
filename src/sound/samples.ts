@@ -482,10 +482,10 @@ function leaf(
   }
   // Metal on metal: this is what an ear finds in a wind, which is loud only below it.
   for (const [hertz, long, share] of [
-    [640, 0.02, 0.5],
-    [1_180, 0.014, 0.6],
-    [2_050, 0.009, 0.6],
-    [3_100, 0.006, 0.4],
+    [640, 0.06, 0.5],
+    [1_180, 0.045, 0.5],
+    [2_050, 0.025, 0.4],
+    [3_100, 0.012, 0.25],
   ] as const)
     ring(out, hit, hertz, long, share);
   return struck(out);

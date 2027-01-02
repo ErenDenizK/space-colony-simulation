@@ -66,6 +66,8 @@ import { groundAt, terrainOf, type WorldData } from './world.ts';
 
 /** Seconds in which the eye turns from one window to another, low between both or from higher up. */
 const TURN_SECONDS = { low: 8, high: 5 } as const;
+/** Rows of the map in which each look for sound seeks the shore. All of it takes about a second. */
+const SHORE_ROWS = 12;
 /** Steps of the way down in which the eye looks out for a sharp turn. */
 const LOOKS_AHEAD = { step: 0.008, count: 5 } as const;
 /** Seconds between two steps of what comes to its end after the years stand still. */
@@ -1526,7 +1528,10 @@ export class ColonyView {
     // Before the first picture, the eye is nowhere.
     if (!place || position.lengthSq() === 0) return null;
     if (this.hearing?.place !== place)
-      this.hearing = { place, ear: new Hearing(place.facts, place.world, place.terrain) };
+      this.hearing = {
+        place,
+        ear: new Hearing(place.facts, place.world, place.terrain, SHORE_ROWS),
+      };
     const ahead = this.stage.camera.getWorldDirection(new Vector3());
     const town = lead?.heard(this.walked) ?? null;
     // Whoever wants a picture that rests still hears waves arrive and blades pass.

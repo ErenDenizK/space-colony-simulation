@@ -145,6 +145,9 @@ const FRONT_METERS = 2_500;
 const FRONT_LEVEL = 4;
 /** What a roof adds to the rain below its edge, in decibels, and how far it is heard (estimates). */
 const ROOF = { level: 4, meters: 7 };
+/** Joints of a deck under the feet, in decibels, and the wind in which a hanging one is strained. */
+const CREAK_LEVEL = 48;
+const HANGS_IN = 3;
 /** Waves slap against so many edges of a hull near the ear in each of their periods (estimate). */
 const SLAPS = 5;
 /** People whose steps are heard one by one, and how far away they may be. */
@@ -796,11 +799,11 @@ export class Listening {
       const strain =
         footing === 'sea'
           ? (swell?.heightMeters ?? 0) / 3
-          : windIn(world.windMetersPerSecond, storm) / 6;
+          : windIn(world.windMetersPerSecond, storm) / HANGS_IN;
       if (random.chance(passed * creaksPerSecond(strain)))
         add('creak', {
           // The deck brings it to the feet, and the air to the ears.
-          decibels: 40 + 8 * Math.min(strain, 1.5) + random.between(-8, 3),
+          decibels: CREAK_LEVEL + 8 * Math.min(strain, 1.5) + random.between(-8, 3),
           pan: random.between(-0.6, 0.6),
           hertz: random.between(900, 2_600),
           rate: random.between(0.6, 1.25),

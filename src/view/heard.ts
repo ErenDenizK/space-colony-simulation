@@ -117,11 +117,24 @@ export class Hearing {
   private readonly sea: { scale: SeaScale; period: number; calm: SeaState } | null;
   private state: { storm: number; state: SeaState } | null = null;
   private shore: Spot[] | null = null;
+  /** The search for the shore, until all of it is found. */
+  private search: Generator<void, Spot[]> | null = null;
+  private readonly rowsPerLook: number;
   private counted: Counted | null = null;
   /** Places on the shore that were heard last, and where the ear was then. */
   private chosen: { x: number; z: number; spots: readonly Spot[] } | null = null;
 
-  constructor(facts: PlanetFacts, world: WorldData, terrain: Terrain) {
+  /**
+   * Looking through the whole map for its shore takes up to 90 ms on a busy machine. With
+   * `rowsPerLook`, each look goes through only so many rows, and the surf is heard once all are done.
+   */
+  constructor(
+    facts: PlanetFacts,
+    world: WorldData,
+    terrain: Terrain,
+    rowsPerLook = Number.POSITIVE_INFINITY,
+  ) {
+    this.rowsPerLook = rowsPerLook;
     this.facts = facts;
     this.world = world;
     this.terrain = terrain;
@@ -254,7 +267,7 @@ export class Hearing {
   }
 
   /** Every place of the map where the waves of a calm day break. */
-  private shoreOf(): Spot[] {
+  private *shoreOf(): Generator<void, Spot[]> {
     const { lay, sea } = this.world;
     if (!lay || !sea || !this.sea) return [];
     const { heightMeters, lengthMeters } = this.sea.calm;
@@ -269,7 +282,8 @@ export class Hearing {
     const step = Math.max(6, (2 * lay.half) / lay.size);
     const found: Spot[] = [];
     const reach = lay.half * 0.78;
-    for (let z = -reach; z <= reach; z += step)
+    for (let z = -reach; z <= reach; z += step) {
+      yield;
       for (let x = -reach; x <= reach; x += step) {
         const here = coastAt(lay, x, z);
         if (!here || here.reach < 0.25 || here.sea > breaks) continue;
@@ -278,17 +292,30 @@ export class Hearing {
         if ([right, ahead, left, behind].some((one) => one && one.sea > breaks))
           found.push({ x, y: 0, z });
       }
+    }
     // The sea lies lower than the town.
-    const [down] = found.map(({ x, z }) => groundAt(this.world, this.terrain, x, z));
-    return found.map((spot) => ({ ...spot, y: down ?? 0 }));
+    const [first] = found;
+    const down = first ? groundAt(this.world, this.terrain, first.x, first.z) : 0;
+    return found.map((spot) => ({ ...spot, y: down }));
+  }
+
+  /** The whole shore, or null while rows of the map are left. */
+  private shoreSoFar(): readonly Spot[] | null {
+    this.search ??= this.shoreOf();
+    for (let row = 0; !this.shore && row < this.rowsPerLook; row += 1) {
+      const { done, value } = this.search.next();
+      if (done) this.shore = value;
+    }
+    return this.shore;
   }
 
   /** A few places on the shore near the ear, not too close to each other. */
   private spotsNear(ear: Ear): readonly Spot[] {
     const last = this.chosen;
     if (last && Math.hypot(last.x - ear.x, last.z - ear.z) < MOVED) return last.spots;
-    this.shore ??= this.shoreOf();
-    const near = this.shore
+    const shore = this.shoreSoFar();
+    if (!shore) return [];
+    const near = shore
       .map((spot) => ({ spot, meters: Math.hypot(spot.x - ear.x, spot.z - ear.z) }))
       .filter(({ meters }) => meters < SHORE_METERS)
       .sort((a, b) => a.meters - b.meters);
