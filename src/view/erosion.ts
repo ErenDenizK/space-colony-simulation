@@ -33,6 +33,8 @@ const LEAST_FALL = 0.002;
 const AREA_POWER = 0.45;
 /** Meters cut for each step where one square kilometer drains over a slope of 1, before hard rock. */
 const CUTS = 34;
+/** Share by which hard rock slows a stream. */
+const HARDER = 0.88;
 
 export interface Worn {
   heights: Float32Array<ArrayBuffer>;
@@ -42,7 +44,8 @@ export interface Worn {
 
 /**
  * Wears down a square of land of `cells` by `cells`, each `wide` meters. What is marked in `sea` stays, and so does
- * the border of the square.
+ * the border of the square. `walls` tells from 0 to 1 where hard rock stands. Streams cut it slowly, and no soil
+ * creeps over its edge.
  */
 export function wearDown(
   land: Float32Array,
@@ -50,6 +53,7 @@ export function wearDown(
   cells: number,
   wide: number,
   { water, slides, creep, fills, rises, steps = 8 }: Wear,
+  walls?: Float32Array,
 ): Worn {
   const count = cells * cells;
   const heights = Float32Array.from(land);
@@ -83,7 +87,8 @@ export function wearDown(
         }
         const across = at - to === 1 || to - at === 1 || Math.abs(at - to) === cells;
         const away = across ? wide : wide * Math.SQRT2;
-        const cut = ((water * CUTS) / away) * Math.pow(streams[at]! * 1e-6, AREA_POWER) * soft(own);
+        const gives = soft(own) * (walls ? 1 - HARDER * walls[at]! : 1);
+        const cut = ((water * CUTS) / away) * Math.pow(streams[at]! * 1e-6, AREA_POWER) * gives;
         heights[at] = (own + cut * below) / (1 + cut);
       }
     }
@@ -97,7 +102,8 @@ export function wearDown(
             (before[i - 1]! + before[i + 1]! + before[i - cells]! + before[i + cells]!) / 4;
           // A stream washes away what creeps into it.
           const keeps = streams[i]! > 2e5 ? 0.3 : 1;
-          heights[i] = before[i]! + creep * 0.3 * keeps * (around - before[i]!);
+          const loose = walls ? 1 - walls[i]! : 1;
+          heights[i] = before[i]! + creep * 0.3 * keeps * loose * (around - before[i]!);
         }
     }
   }

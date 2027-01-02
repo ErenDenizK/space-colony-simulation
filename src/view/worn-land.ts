@@ -97,12 +97,12 @@ export function wearOf(look: Look): Ages {
   return {
     water,
     slides: lerp(0.5, 0.55, wet),
-    creep: clamp(lerp(0.9, lerp(0.45, 0.3, wet), air) + 0.35 * frost, 0, 1),
+    creep: clamp(lerp(0.9, lerp(0.24, 0.2, wet), air) + 0.35 * frost, 0, 1),
     fills: lerp(0.5, 0.7, wet) * air,
     rises: lerp(0.15, 0.1, thick * (1 - wet)),
     // Impacts have left the plains of a world without air uneven as well.
     hills: lerp(55, 24, wet) * (1 - 0.6 * shell),
-    battered: (1 - air) * look.craters,
+    battered: smoothstep(0.1, 0.8, 1 - air) * look.craters,
   };
 }
 
@@ -159,19 +159,25 @@ function shrunk(map: Float32Array, cells: number, times: number): Float32Array<A
   return small;
 }
 
-/** The land as it began on one map, without craters, and its height above the sea. */
-function landOn(terrain: Terrain, frame: SiteFrame, half: number): [Float32Array, Float32Array] {
+/** The land as it began on one map, without craters, its height above the sea, and where it is a wall of rock. */
+function landOn(
+  terrain: Terrain,
+  frame: SiteFrame,
+  half: number,
+): [Float32Array, Float32Array, Float32Array] {
   const wide = (2 * half) / CELLS;
   const heights = new Float32Array(CELLS * CELLS);
   const above = new Float32Array(CELLS * CELLS);
+  const rocks = new Float32Array(CELLS * CELLS);
   for (let row = 0; row < CELLS; row += 1)
     for (let i = 0; i < CELLS; i += 1) {
       const [x, z] = [(i + 0.5) * wide - half, (row + 0.5) * wide - half];
       const s = terrain.sample(directionOnMap(frame, terrain.look.radius, x, z), wide);
       heights[row * CELLS + i] = s.height - s.crater;
       above[row * CELLS + i] = Math.min(s.aboveSea, 1000);
+      rocks[row * CELLS + i] = s.rock;
     }
-  return [heights, above];
+  return [heights, above, rocks];
 }
 
 /** Works out how the land around a town has worn, or null where there is none. */
@@ -185,7 +191,7 @@ export function wearLand(terrain: Terrain, frame: SiteFrame): WornLand | null {
   let coarser: Sheet | null = null;
   let smallest = LARGEST_CRATER;
   for (const [order, { half, rounds }] of MAPS.entries()) {
-    const [began, above] = landOn(terrain, frame, half);
+    const [began, above, rocks] = landOn(terrain, frame, half);
     let streams = new Float32Array(0);
     for (const { cells, steps } of rounds) {
       const wide = (2 * half) / cells;
@@ -217,7 +223,8 @@ export function wearLand(terrain: Terrain, frame: SiteFrame): WornLand | null {
         batter(start, { cells, half, key: look.key, from: least, to: smallest, share: battered });
         smallest = least;
       }
-      const worn = wearDown(start, sea, cells, wide, { ...wear, steps });
+      const walls = shrunk(rocks, CELLS, CELLS / cells);
+      const worn = wearDown(start, sea, cells, wide, { ...wear, steps }, walls);
       streams = worn.streams;
       const map = worn.heights;
       for (let at = 0; at < map.length; at += 1) map[at] = map[at]! - base[at]!;
