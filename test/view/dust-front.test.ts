@@ -132,15 +132,16 @@ describe('the front of a storm of dust', () => {
       hours: 0,
       strength: 1,
     });
+    const [night, wall] = [moment('night'), moment('wall')];
     const peaks: number[] = [];
     let [before, rising] = [0, false];
     for (let second = 0; second < 600; second += 0.02) {
-      const power = sparkOn(moment('night'), second, 3, false)?.power ?? 0;
+      const power = sparkOn(night, second, 3, false)?.power ?? 0;
       if (rising && power < before) peaks.push(second);
       rising = power > before;
       before = power;
-      expect(sparkOn(moment('wall'), second, 3, false)).toBeNull();
-      expect(sparkOn(moment('night'), second, 3, true)).toBeNull();
+      expect(sparkOn(wall, second, 3, false)).toBeNull();
+      expect(sparkOn(night, second, 3, true)).toBeNull();
     }
     expect(peaks.length).toBeGreaterThan(10);
     for (const peak of peaks) {
