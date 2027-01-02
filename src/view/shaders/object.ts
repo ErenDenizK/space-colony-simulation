@@ -459,7 +459,9 @@ const MIRRORS = /* glsl */ `#ifndef BAR
     float full = smoothstep(0.3, 5.0, lain);
     float stands = shallowsAt(vPosition, max(full, 0.8 * soaks));
     float open_ = max(smoothstep(0.42, 0.75, vTrait.z) * (1.0 - exp(-lain / 0.5)), soaks);
-    float skin_ = (0.16 + 0.5 * texture(uNoise, vPosition / 0.43).g) * (0.5 + 0.5 * full);
+    // While it rains, the skin covers nearly all of it, and only what stands out of the grain breaks it.
+    float skin_ = mix(0.3, 0.72, max(full, smoothstep(0.0, 0.3, runsOff))) * (0.75 + 0.5 * texture(uNoise, vPosition / 0.43).g);
+    skin_ = min(skin_, 0.8);
     imaged = smoothstep(0.995, 0.999, level) * open_ * max(skin_, 0.97 * stands);
     color *= 1.0 - 0.3 * open_ * stands;
   }
