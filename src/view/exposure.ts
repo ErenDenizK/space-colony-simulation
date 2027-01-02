@@ -103,15 +103,30 @@ export function dustyEvening({ haze, gas }: Pick<Look, 'haze' | 'gas'>, sine: nu
   );
 }
 
+/** The same over a town, where several airs follow each other while a storm rises. */
+export const dustyEveningIn = (
+  { gas }: Look,
+  airs: readonly Pick<Look, 'haze'>[],
+  sine: number,
+): number =>
+  airs.reduce((sum, { haze }) => sum + dustyEvening({ haze, gas }, sine), 0) / airs.length;
+
 /**
  * By how much an eye strengthens each channel that the dust has taken out of the whole sky. That sky is the
  * lamp of such an evening, so a part of its rust is forgotten, and what comes from the star itself turns blue
- * beside it: the heart around it, and every face that looks there. `white` is what the eye sees as white by day.
+ * beside it: the heart around it, and every face that looks there. `white` is what the eye sees as white by day,
+ * and `dusty` how far the evening belongs to the dust.
  */
-export function adaptedToDust(look: Look, tables: AirTables, sine: number, white: Rgb): Rgb {
+export function adaptedToDust(
+  look: Look,
+  tables: AirTables,
+  sine: number,
+  white: Rgb,
+  dusty = dustyEvening(look, sine),
+): Rgb {
   const { sky } = lightAtSite(look, tables, look.floatHeight, Math.max(sine, -0.02));
   const seen = sky.map((c, i) => c * white[i]! + 1e-6) as unknown as Rgb;
-  const [warm, , cold] = adaptedBy(seen, DUST_FORGOTTEN * dustyEvening(look, sine));
+  const [warm, , cold] = adaptedBy(seen, DUST_FORGOTTEN * dusty);
   // An eye follows from warm to cold, and hardly from green to violet. Else the star would turn teal.
   return [warm, Math.sqrt(warm * cold), cold];
 }

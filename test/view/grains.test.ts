@@ -12,6 +12,7 @@ import {
 } from '../../src/view/exposure.ts';
 import { bentAround, dustIn, grainMicrometers, hazePhase, lobe } from '../../src/view/grains.ts';
 import { createLook } from '../../src/view/look.ts';
+import { hazeIn } from '../../src/view/weather.ts';
 
 const lookOf = (id: string, blueEvenings = true) => {
   const planet = /^r\d/.test(id) ? generatePlanet(Number(id.slice(1))) : findPreset(id);
@@ -108,6 +109,17 @@ describe('light that bends around fine dust', () => {
     // Both kinds of worlds have to be there, or this says nothing.
     expect(clean).toBeGreaterThan(50);
     expect(dusty).toBeGreaterThan(20);
+  });
+
+  it('lets a storm of dust swallow the star, as it does without the switch', () => {
+    const [on, off] = [lookOf('mars'), lookOf('mars', false)];
+    const above = (look: typeof on, angle: number): number[] => {
+      const inStorm = { ...look, haze: hazeIn(look, 4) };
+      return skyAbove(inStorm, buildAirTables(inStorm), LOW, angle);
+    };
+    expect(dustyEvening({ ...on, haze: hazeIn(on, 4) }, LOW)).toBe(0);
+    for (const angle of [0.02, 0.1, 0.5])
+      above(on, angle).forEach((c, i) => expect(c).toBeCloseTo(above(off, angle)[i]!, 6));
   });
 
   it('is off without its switch', () => {

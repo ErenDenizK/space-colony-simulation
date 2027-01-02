@@ -78,7 +78,7 @@ import {
   adaptedToDust,
   adaptedToLowStar,
   closedForGlow,
-  dustyEvening,
+  dustyEveningIn,
   glowInSky,
   SPILLS,
   lightOnWalls,
@@ -3512,7 +3512,7 @@ export class Stage {
     const smoggy = lerp(1, LID.smog.settles, this.smogLid);
     const usual = (key * dimmed * gloomy * smoggy * Math.PI) / (white * total);
     const sees = (1 - Math.max(closes, stands)) * (1 - height) * glows;
-    const dusty = star ? dustyEvening(look, sine) * sees : 0;
+    const dusty = star ? dustyEveningIn(look, airs, sine) * sees : 0;
     const light = star?.color.map((c) => c * star.irradiance * share) as unknown as Rgb;
     const closed = dusty > 0 ? closedForGlow(look, airs, sine, light, usual) ** dusty : 1;
     const near = usual * closed;
@@ -3653,7 +3653,13 @@ export class Stage {
       // Under an open sky it follows the light of a low star. A storm has a color of its own to show.
       const opens = (1 - Math.max(closes, stands)) * (1 - height);
       const low = adaptedToLowStar(look, this.world!.air, sine);
-      const dust = adaptedToDust(look, this.world!.air, sine, seen);
+      const dust = adaptedToDust(
+        look,
+        this.world!.air,
+        sine,
+        seen,
+        dustyEveningIn(look, airs, sine),
+      );
       // Whoever sits among lamps at noon takes their light for a little whiter, and the day for bluer.
       const among = adaptedBy(WARM, LID.eye.lampsForgotten * deep * lamps);
       const tint = seen.map(
@@ -3827,7 +3833,8 @@ export class Stage {
     const clear = (1 - look.smog) * near;
     // After that the band says it all. From high above, one sees places with all heights of the star.
     this.shareTheSky(airs, sine, near * smoothstep(-0.04, 0.1, sine));
-    const dusty = dustyEvening(look, sine) * clear * (1 - Math.max(closes, stands)) * (1 - last);
+    const dusty =
+      dustyEveningIn(look, airs, sine) * clear * (1 - Math.max(closes, stands)) * (1 - last);
     const dusk = 0.75 * last * clear;
     const lit = this.shared.uDusk!.value as Vector4;
     lit.set(band[0]!, band[1]!, band[2]!, dusk);

@@ -70,9 +70,12 @@ export function hazeIn(look: Look, depth: number): Medium {
       Math.pow(haze.albedo[c], lerp(1, STORM_GRAIN[c], strength)),
     ) as unknown as Rgb,
     forward: forward as unknown as Rgb,
-    // Light bends around half of whatever a grain takes, however large it is. Coarse grains fall out first,
-    // so the size is that of those which stay.
-    bent: haze.bent,
+    // Only the dust of calm days bends light where one can see it. What a storm adds turns light aside so
+    // often that nothing is left of any heart, and so its star drowns.
+    bent: bentLeft(
+      haze.bent,
+      (haze.extinction[1] / Math.max(extinction[1]!, 1e-12)) * (1 - strength),
+    ),
   };
 }
 
