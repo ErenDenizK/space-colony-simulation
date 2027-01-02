@@ -106,23 +106,30 @@ const INTO_HOLD = {
 } as const;
 /** From this version of the load on, nothing stands behind the front wall any more. */
 const EMPTIER_FROM = 2;
-/**
- * Pallets for what comes out of the hold: how many, how far a person stands beside the way and the
- * middle of a pallet before them, and how much is free around it and beside
- * those who pass, in meters. Carts turn before the
- * gate of the yard, so a pallet there is farther from the end of the way.
- */
+/** From somebody who unloads to the middle of the pallet before them, in meters. */
 export const PALLET_AHEAD = 0.69;
+/** Carts and wagons wait and turn on this ground before the gate of a yard. See `carts.ts`. */
+const CARTS_WAIT = { deep: 7.6, aside: 13 };
+/** Rovers come so close to the end of a track, and so far to its side, in meters. See `rovers.ts`. */
+const ROVERS = { turn: 10.5, reach: 4.1 };
+/** Whoever passes a pallet keeps so far from its middle, in meters. */
+const PALLET_ROOM = { along: 1, before: 0.4, beside: 0.72 };
+/**
+ * Pallets for what comes out of the hold, in rows beside the ways: how many, how far people stand
+ * from the way, how much is free around each and beside those who pass, and how far apart they are,
+ * all in meters.
+ */
 const PALLETS = {
   ...{
     yard: 3,
     shelves: 2,
-    beside: [1.25, 2, 2.75, 3.5, 4.5],
+    beside: [1.25, 2, 2.75, 3.5, 4.25, 5, 6, 7],
     free: 0.75,
     passing: 1.45,
-    apart: 2.6,
+    apart: 1.8,
+    row: [0, 1, -1, 2, -2],
   },
-  ...{ before: { yard: 6.9, shelves: 0.6 }, step: 0.5, most: 16 },
+  ...{ before: { yard: 6.9, shelves: 0.6 }, step: 0.5, most: 20 },
 };
 /** How far in front of a slab people stand, in meters. */
 const BEFORE_STONE = 0.9;
@@ -448,35 +455,63 @@ export class Places {
    */
   get unloading(): Readonly<Record<Unloaded, readonly Place[]>> {
     if (this.pallets) return this.pallets;
-    const taken: Spot[] = [];
     const walked = this.load ? this.walked : [];
+    const taken: Spot[] = [];
     const find = (stock: Unloaded): Place[] => {
       const way = this.load ? spotsOf(this.stocks.get(stock) ?? []) : [];
-      const found: Place[] = [];
+      let most: { pallets: Spot[]; places: Place[] } = { pallets: [], places: [] };
       for (const beside of PALLETS.beside)
         for (let s = PALLETS.before[stock]; s < PALLETS.most; s += PALLETS.step)
           for (const side of [1, -1]) {
-            if (found.length >= PALLETS[stock]) return found;
             const on = alongWay(way, s);
-            if (!on) break;
+            if (!on || most.places.length >= PALLETS[stock]) continue;
             const { spot, ahead, rest } = on;
             const heading = ahead + (side * Math.PI) / 2;
-            const aside = (meters: number): Spot => [
-              spot[0] + Math.sin(heading) * meters,
-              spot[1] + Math.cos(heading) * meters,
+            const [sin, cos] = [Math.sin(heading), Math.cos(heading)];
+            const at = (left: number, out: number): Spot => [
+              spot[0] + cos * left + sin * out,
+              spot[1] - sin * left + cos * out,
             ];
-            const pallet = aside(beside + PALLET_AHEAD);
-            if (!this.isFreeFor(pallet, taken, walked)) continue;
-            taken.push(pallet);
-            found.push({
-              key: `${stock} pallet ${found.length}`,
-              path: [...aside(beside), ...spot, ...rest.flat()],
-              ...{ passage: null, isExact: true, heading, staySeconds: UNLOADS.pallet },
-            });
+            // They stand in a row, the first ones in its middle.
+            const row = PALLETS.row
+              .map((nth) => nth * PALLETS.apart)
+              .filter((left) => this.isFreeFor(at(left, beside + PALLET_AHEAD), taken, walked))
+              .slice(0, PALLETS[stock]);
+            if (row.length <= most.places.length) continue;
+            most = {
+              pallets: row.map((left) => at(left, beside + PALLET_AHEAD)),
+              places: row.map((left, nth) => ({
+                key: `${stock} pallet ${nth}`,
+                path: [...at(left, beside), ...spot, ...rest.flat()],
+                ...{ passage: null, isExact: true, heading, staySeconds: UNLOADS.pallet },
+              })),
+            };
           }
-      return found;
+      taken.push(...most.pallets);
+      return most.places;
     };
     return (this.pallets = { yard: find('yard'), shelves: find('shelves') });
+  }
+
+  /** How far somebody can go to each side before they touch a pallet, as `Foreman` tells for sites. */
+  roomBeside({ x, z, heading }: { x: number; z: number; heading: number }): {
+    left: number;
+    right: number;
+  } {
+    const room = { left: Infinity, right: Infinity };
+    if (!this.load) return room;
+    const [sin, cos] = [Math.sin(heading), Math.cos(heading)];
+    for (const { path, heading: to } of [...this.unloading.yard, ...this.unloading.shelves]) {
+      const dx = path[0]! + Math.sin(to) * PALLET_AHEAD - x;
+      const dz = path[1]! + Math.cos(to) * PALLET_AHEAD - z;
+      const left = cos * dx - sin * dz;
+      // Whoever stands right before one looks at it.
+      if (Math.abs(sin * dx + cos * dz) > PALLET_ROOM.along) continue;
+      if (Math.abs(left) < PALLET_ROOM.before) continue;
+      const side = left > 0 ? 'left' : 'right';
+      room[side] = Math.min(room[side], Math.abs(left) - PALLET_ROOM.beside);
+    }
+    return room;
   }
 
   /** People go on to the same pallets and the same place in the hold after the town was laid out anew. */
@@ -494,6 +529,15 @@ export class Places {
     );
   }
 
+  private isAmongCarts([x, z]: Spot): boolean {
+    const { gate } = this.plan;
+    if (!gate) return false;
+    const [dx, dz] = [x - gate.spot[0], z - gate.spot[1]];
+    const [sin, cos] = [Math.sin(gate.heading), Math.cos(gate.heading)];
+    const isBefore = -(sin * dx + cos * dz) < CARTS_WAIT.deep;
+    return isBefore && Math.abs(cos * dx - sin * dz) < CARTS_WAIT.aside;
+  }
+
   /** Whether nothing stands near a place, and no way leads over it. */
   private isFreeFor(
     at: Spot,
@@ -501,7 +545,8 @@ export class Places {
     walked: readonly (readonly Spot[])[],
   ): boolean {
     const away = ([x, z]: Spot): number => Math.hypot(at[0] - x, at[1] - z);
-    if (this.isTaken(at) || taken.some((one) => away(one) < PALLETS.apart)) return false;
+    if (this.isAmongCarts(at) || this.isTaken(at) || taken.some((one) => away(one) < PALLETS.apart))
+      return false;
     const isClear = (corners: readonly Spot[], room: number): boolean =>
       corners.every((corner, i) => {
         const next = corners[i + 1] ?? corner;
@@ -510,10 +555,16 @@ export class Places {
         const t = clamp(along / Math.max(1e-6, dx * dx + dz * dz), 0, 1);
         return away([corner[0] + dx * t, corner[1] + dz * t]) > room;
       });
+    // Rovers drive beside the middle of a track, and turn before its end.
+    const isOffTrack = (points: ArrayLike<number>): boolean => {
+      const driven = alongWay(spotsOf(points), ROVERS.turn);
+      return !driven || isClear([driven.spot, ...driven.rest], ROVERS.reach);
+    };
     return (
       walked.every((way) => isClear(way, PALLETS.passing)) &&
-      this.plan.paths.every(({ points, width }) =>
-        isClear(spotsOf(points), width / 2 + PALLETS.free),
+      this.plan.paths.every(
+        ({ points, width }) =>
+          isClear(spotsOf(points), width / 2 + PALLETS.free) && (width <= 2 || isOffTrack(points)),
       )
     );
   }
