@@ -202,8 +202,8 @@ async function townIn(hand: Hand, isOld: boolean): Promise<Point> {
 const isAtTown = (hand: Hand): Promise<boolean> =>
   hand.page.evaluate(() => {
     // From here on, people can be told apart and answer. See `ASKS_FROM` in src/view/view.ts.
-    const { position } = window.page.visit.view;
-    return position > 0.401 && position < 0.9;
+    const { position, camera } = window.page.visit.view;
+    return position > 0.401 && position < 0.9 && !camera.isFlying;
   });
 
 /** Comes closer to the land with the wheel or two fingers. */
