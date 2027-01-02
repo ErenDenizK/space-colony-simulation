@@ -67,7 +67,7 @@ vec2 craterProfile(float r, float deep, float round_, float wide, float lump) {
 
 export const CRATERS = /* glsl */ `
 uniform vec4 uCraters; // share of cells with a large one, with a small one, smallest radius, sand in them
-uniform vec3 uCraterSeed; // two seeds, and the radius from which craters are flatter
+uniform vec3 uCraterSeed; // two seeds, and the radius from which craters are flatter, below 0 where nobody has filled any
 
 struct Craters {
   vec3 slope;    // rise of the ground per meter, along the axes of the picture
@@ -207,7 +207,7 @@ Craters cratersAt(vec3 place, vec3 eye, vec3 star, vec3 land, float near, float 
     float age = pow(float(h.y >> 16u) / 65536.0, mix(${number(MOSTLY_OLD)}, 1.0, large));
     // People have filled the small ones around their town.
     float clear_ = length(center - town) * uRadius - 1.3 * radius;
-    float filled = 1.05 * (1.0 - smoothstep(${number(TOWN_FILLS[0])}, ${number(TOWN_FILLS[1])}, clear_));
+    float filled = step(0.0, uCraterSeed.z) * 1.05 * (1.0 - smoothstep(${number(TOWN_FILLS[0])}, ${number(TOWN_FILLS[1])}, clear_));
     float kept = max(smoothstep(filled - 0.05, filled, float((h.z >> 16u) & 255u) / 256.0), smoothstep(200.0, 300.0, radius));
     // Where people walk and build, the ground is as they see it. Nothing is left to the line of sight.
     float walked = max(length(center - town) * uRadius * ${number(MESH_GROWTH)}, ${number(MESH_LEAST)});
@@ -223,7 +223,7 @@ Craters cratersAt(vec3 place, vec3 eye, vec3 star, vec3 land, float near, float 
     if (left <= 0.0) continue;
 
     float turn = float(h.z >> 24u) / 256.0 * 2.0 * PI;
-    float deep = ${number(SHAPE.floor)} * (1.0 - uCraters.w) * min(1.0, pow(uCraterSeed.z / radius, 0.7));
+    float deep = ${number(SHAPE.floor)} * (1.0 - uCraters.w) * min(1.0, pow(abs(uCraterSeed.z) / radius, 0.7));
     float young = 1.0 - age;
     float tall = mix(mix(${number(WORN_LEAST[0])}, ${number(WORN_LEAST[1])}, large), 1.0, young * sqrt(young)) * left;
     float inMesh = smoothstep(${number(MESH_FROM)}, ${number(MESH_ALL)}, radius / step_);
@@ -251,7 +251,7 @@ Craters cratersAt(vec3 place, vec3 eye, vec3 star, vec3 land, float near, float 
     float real = radius * (1.0 + bulge);
     float r = away / real;
     float round_ = 0.03 + 0.35 * age + 0.8 * foot / radius;
-    float wide_ = smoothstep(1.1, 2.4, radius / uCraterSeed.z) * young;
+    float wide_ = smoothstep(1.1, 2.4, radius / abs(uCraterSeed.z)) * young;
     // From orbit, whole steps of a wall would look as if somebody had drawn the rim two or three times.
     vec2 here = craterProfile(r, deep, round_, wide_, mix(1.0 + 4.0 * bulge, min(1.0 + 4.0 * bulge, 0.92), afar)) * tall;
 
