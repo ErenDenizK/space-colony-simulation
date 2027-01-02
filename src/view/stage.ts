@@ -211,7 +211,6 @@ import { directionFromSite, type Vector } from './terrain.ts';
 import { MAX_VENTS, ventNumbers } from './vents.ts';
 import { afarPart, afarShare, drawersOf, type AfarPart } from './afar.ts';
 import { FINE_SEGMENTS, type WorldData } from './world.ts';
-import { WATER_ANSWERS } from './wet-switch.ts';
 
 /** How much work a frame may take. */
 export interface Quality {
