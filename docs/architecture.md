@@ -430,6 +430,8 @@ A real sky would whirl while years go by. The bodies wait at their places instea
 
 `outwardPose` goes on where `descentPose` begins. `view.position` runs from 1 at the window through 0 in orbit to −1, where the star, the orbits, and home are in view. The eye turns around the world, then around its giant, and at last around the star. A test walks the way for all known worlds and for 50 drawn ones, and checks that the world stays in the picture. When the world is only a few pixels wide, one of the bodies replaces it, and ground, town, and air are not drawn any more.
 
+That is the way with true distances. The page takes another one: `closerPose`, while `drawnTogether` brings the star, the orbits, and a giant nearer around a world that keeps its size. `Surroundings` holds both, and `causes.ts` draws the light and the shadows between them ([0098](decisions/0098-a-system-drawn-together.md)). `test/view/closer.test.ts` walks it for all known worlds and 40 drawn ones, on four shapes of screen.
+
 The way has one strong picture in the middle, and which one depends on the world.
 
 - **A giant holds the world.** The first picture already looks over the edge of the moon at the giant (`riseOver`), with the town on this side of the edge. The giant cannot stand lower there than it stands over the town, so it is left out where it stands higher than about 28 degrees. On the way out, the eye sinks behind the moon and the lens gets longer, down to about 16 degrees, until the moon stands small before the giant. Hours pass meanwhile (`Surroundings.hour`), so that the star lights both from the side.
