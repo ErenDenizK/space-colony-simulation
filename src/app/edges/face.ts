@@ -83,6 +83,7 @@ import {
   isStacked,
   measureEdges,
 } from './room.ts';
+import { Seeking } from './seeking.ts';
 import { State } from './state.ts';
 import { Tip } from './tip.ts';
 import { TOOL_SIGNS } from './trays.ts';
@@ -108,11 +109,14 @@ export class Edges extends PlayFace {
   private readonly beside: Beside;
   private readonly tip: Tip;
   private readonly pointing: Pointing;
+  private readonly seeking: Seeking;
   private readonly quiet = new Quiet();
   /** Words that are said once in place of the news, because something went wrong. */
   private failure = '';
   /** Whether the story lay open in the last picture. */
   private wasStory = false;
+  /** Whether the window was that of a phone on its side. */
+  private wasLying = isLying();
   /** Whether a colony lived in the last picture. */
   private wasLived = false;
 
@@ -154,14 +158,12 @@ export class Edges extends PlayFace {
       goTo: (beat) => this.goToNews(beat),
       goToMoment: (moment) => this.goToMoment(moment),
       recall: () => this.time.film.recall(),
-      goToThing: (thing) => {
-        play.choose(thing);
-        play.goThere();
-      },
+      goToThing: (thing) => this.seeking.goTo(thing),
     });
     this.dock = new Dock(this.room, visit, play, () => this.touch());
     this.time = new Years(this.room, visit, play, () => this.dock.left);
     this.distance = new Distance(this.room, visit, play);
+    this.seeking = new Seeking(play);
     this.pointing = new Pointing(visit, play, marks, this.beside);
     addEventListener('resize', () => this.settle());
     // Whoever reaches into the land is done with the small panes of the keys.
@@ -189,8 +191,12 @@ export class Edges extends PlayFace {
 
   /** A phone that is turned while several things lie open keeps one, or they would lie on each other. */
   private keepOne(): void {
-    if (!isNarrow() && !isLying()) return;
+    const isTurned = this.wasLying !== isLying();
+    this.wasLying = isLying();
     const { dock, state, world, readings, told } = this;
+    // They stand beside other pieces in each of the two, and come back with one touch.
+    if (isTurned && readings.isOpen) readings.close();
+    if (!isNarrow() && !isLying()) return;
     const ways = [
       () => dock.closeTray(),
       () => state.closeOne(),
@@ -337,6 +343,7 @@ export class Edges extends PlayFace {
     this.state.advance(seconds);
     this.readings.advance(seconds);
     this.pointing.advance(now);
+    this.seeking.advance(seconds);
     this.tip.advance(now);
     const { visit, play } = this;
     this.quiet.advance(now, visit.playing && !play.tool && !play.thing);
