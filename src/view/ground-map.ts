@@ -63,6 +63,8 @@ export const NOTHING: Settling = {
   touching: [],
   sills: [],
   traces: [],
+  worn: 0,
+  spared: [],
   isRough: false,
   vague: [],
   kinds: 0,
@@ -107,6 +109,9 @@ export class GroundMap {
   private readonly strewn: Mesh;
   private readonly thawed: Mesh;
   private readonly pads: Mesh;
+  /** Open ground that has worn down, and the ground below houses and ways, which has not. */
+  private readonly worn: Mesh;
+  private readonly spared: readonly Mesh[];
   /** What each foot of a thing does to the ground: drifts, a wall of what gave way, and steps. */
   private readonly feet: readonly Mesh[];
   private readonly bowls: readonly Mesh[];
@@ -121,6 +126,7 @@ export class GroundMap {
   private readonly doors: readonly Mesh[];
   private readonly ways: readonly Mesh[];
   private readonly tile = new Vector4();
+  private readonly wear: IUniform<number> = { value: 0 };
   private readonly rain: IUniform<number> = { value: 0 };
   private readonly bank: IUniform<Vector3> = { value: new Vector3() };
   private standing: Settling = NOTHING;
@@ -159,6 +165,7 @@ export class GroundMap {
       uTread: { value: this.uniforms.uTread },
       uPress: this.press,
       uContact: this.contactImages,
+      uWear: this.wear,
     };
     const layer = (
       order: number,
@@ -193,6 +200,9 @@ export class GroundMap {
       this.scene.add(mesh);
       return mesh;
     };
+    this.worn = layer(-2, { WEAR: 1 }, 'adds');
+    fill([this.worn], [Array.from({ length: 12 }, () => 0)]);
+    this.spared = [layer(-1, { SPARED: 1 }, 'clears'), layer(-1, { SPARED: 1, WAYS: 1 }, 'clears')];
     // People heap soil against a wall but not before its door. Only then the wind comes.
     this.heaped = layer(0, { HEAPED: 1 }, 'adds');
     const gaps = layer(1, { SWEPT: 1, EVER: 1 }, 'clears');
@@ -262,7 +272,7 @@ export class GroundMap {
     { height, reach, snow }: Bank,
     { sink, pressing, bowl }: Treading,
   ): void {
-    const { pads, obstacles, doorsteps, touching, sills, traces, kinds } = settling;
+    const { pads, obstacles, doorsteps, touching, sills, traces, kinds, worn, spared } = settling;
     const before = [this.press.value, this.uniforms.uTread, this.bank.value].map((one) =>
       one.toArray(),
     );
@@ -273,8 +283,12 @@ export class GroundMap {
     const now = [this.press.value, this.uniforms.uTread, this.bank.value].map((one) =>
       one.toArray(),
     );
-    if (this.rain.value !== rain || !isSame(before.flat(), now.flat())) this.change([EVERYWHERE]);
+    if (this.wear.value !== worn || this.rain.value !== rain || !isSame(before.flat(), now.flat()))
+      this.change([EVERYWHERE]);
     this.rain.value = rain;
+    this.wear.value = worn;
+    this.worn.visible = worn > 0;
+    for (const layer of this.spared) layer.visible = worn > 0;
     this.lay(
       [this.pads],
       (row) => widthOf(row) + 12,
@@ -282,6 +296,15 @@ export class GroundMap {
         ...[p.x, p.z, Math.sin(p.heading), Math.cos(p.heading)],
         ...[p.halfWidth, p.halfDepth, 0, Math.abs(p.x * 0.37 + p.z * 0.61) % 1],
         ...[p.slope[0], p.slope[1], p.sunk, p.isCleared ? 1 : 0],
+      ]),
+    );
+    this.lay(
+      [this.spared[0]!],
+      (row) => widthOf(row) + 18,
+      spared.map((p) => [
+        ...[p.x, p.z, Math.sin(p.heading), Math.cos(p.heading)],
+        ...[p.halfWidth, p.halfDepth, 0, 0.37],
+        ...[0, 0, 0, 0],
       ]),
     );
     this.lay([this.laid], driftOf, [
@@ -368,7 +391,7 @@ export class GroundMap {
   setWays(stretches: readonly Stretch[]): void {
     this.treaded = stretches;
     this.lay(
-      this.ways,
+      [...this.ways, this.spared[1]!],
       null,
       stretches.map(({ from, to, half, load, loads, meets }) => [
         ...[from[0], from[1], to[0], to[1]],

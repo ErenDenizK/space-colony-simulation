@@ -275,7 +275,14 @@ void main() {
   vSpot = vec4(spot.xy, sin(spot.z), cos(spot.z));
   vMost = spot.w;
 #endif
-#if defined(WAYS)
+#if defined(WEAR)
+  vec2 at = uTile.xy + corner * uTile.z;
+#elif defined(SPARED) && defined(WAYS)
+  vec2 along = normalize(spot.zw - spot.xy + 1e-4);
+  vec2 at = mix(spot.xy, spot.zw, 0.5 + 0.5 * corner.x) + (along * corner.x + vec2(-along.y, along.x) * corner.y) * (size.x + 16.0);
+#elif defined(SPARED)
+  vec2 at = spot.xy + corner * (length(size.xy) + 18.0);
+#elif defined(WAYS)
   // From one end of a stretch of the way to the other, with room for its rim.
   vec2 along = normalize(spot.zw - spot.xy + 1e-4);
   float room = 5.0 * max(size.x, uTile.z / float(TILE)) + 2.2;
@@ -459,9 +466,55 @@ vec4 traced(vec2 at) {
 }
 #endif
 
+#ifdef WEAR
+uniform float uWear; // how deep open ground has worn down where it has worn most, in meters
+/**
+ * Open ground that has worn down, see worn.ts: how far, in meters, and how much of it is a bank on
+ * which only what is heavy stays. Land like this has an old level, a floor, and little in between.
+ */
+vec2 worn(vec2 at) {
+  vec2 blown = vec2(dot(at, uWind), dot(at, vec2(-uWind.y, uWind.x)));
+  float region = textureLod(uNoise, cutAt(blown / vec2(1300.0, 800.0) + 5.3), 1.0).r;
+  float broad = textureLod(uNoise, cutAt(blown / vec2(620.0, 300.0) + 3.1), 1.0).r;
+  float middle = textureLod(uNoise, cutAt(blown / vec2(230.0, 120.0) + 7.7), 1.0).g;
+  float small = textureLod(uNoise, cutAt(blown / vec2(70.0, 44.0) + 1.3), 0.0).g - 0.5;
+  float fine = textureLod(uNoise, cutAt(blown.yx / vec2(19.0, 23.0) + 4.1), 0.0).r - 0.5;
+  float finest = textureLod(uNoise, cutAt(at / 7.0 + 8.2), 0.0).g - 0.5;
+  // Where little has worn, the land stays level and quiet, and small hollows stand alone.
+  float much = smoothstep(0.4, 0.58, region);
+  float n = mix(0.5 * broad + 0.5 * middle - 0.035, 0.72 * broad + 0.28 * middle + 0.012, much);
+  // Runnels cut back into the edge, so it is a line of its own and no contour of a wave.
+  n += 0.07 * small + 0.055 * fine + 0.02 * finest;
+  float in_ = (n - 0.492) / 0.05;
+  // Steep below the edge, and then ever flatter: what has come down lies there.
+  float t = clamp(in_, 0.0, 1.0);
+  float low = 1.0 - (1.0 - t) * (1.0 - t) * (1.0 - 0.35 * t);
+  float bank = smoothstep(0.0, 0.1, in_) * smoothstep(1.15, 0.35, in_);
+  float deep = mix(0.45, 1.0, much);
+  // Ribs between the runnels stand out of the bank, and blocks have come down.
+  float rough = bank * (0.2 * fine + 0.16 * finest);
+  float floor_ = low * 0.08 * (small + 0.5);
+  float level = 0.1 * middle;
+  return vec2(uWear * (deep * (0.82 * low - rough) + floor_ + level), bank * clamp(0.55 + 1.6 * fine + 1.2 * finest, 0.0, 1.0));
+}
+#endif
+
 void main() {
   vec2 q = vAt - vSpot.xy;
-#if defined(PAD)
+#if defined(WEAR)
+  vec2 wear = worn(vAt);
+  outColor = vec4(-wear.x, 0.0, wear.y, 0.0);
+#elif defined(SPARED)
+  // Feet, wheels, and walls keep the ground below them, and it stands out as the rest wears down.
+#ifdef WAYS
+  vec2 to = vSpot.zw - vSpot.xy;
+  float away = length(q - to * clamp(dot(q, to) / max(dot(to, to), 1e-3), 0.0, 1.0)) - vSize.x - 1.0;
+#else
+  float away = boxed(vec2(dot(q, vec2(vSpot.w, -vSpot.z)), dot(q, vSpot.zw)), vSize.xy) - 2.0;
+#endif
+  float spared = 1.0 - smoothstep(0.0, 1.0, (away + 9.0 * wavy(vAt, 41.0)) / (5.0 + 5.0 * wavy(vAt, 130.0)));
+  outColor = vec4(1.0 - spared, 1.0, 1.0, 1.0);
+#elif defined(PAD)
   // Level ground below a thing, with a bank around it. See padLift in settling.ts.
   vec2 off = abs(vec2(dot(q, vec2(vSpot.w, -vSpot.z)), dot(q, vSpot.zw))) - vSize.xy;
   vec2 near = max(off, 0.0);

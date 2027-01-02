@@ -22,6 +22,7 @@ import { outlineOf, type Contact, type Foot } from './objects/outline.ts';
 import type { Placement } from './settlement.ts';
 import { indoorsOf, sillsOf, type Indoors, type OpenGround, type Sill } from './sills.ts';
 import type { Lying } from './traces.ts';
+import { protects, wornDepth } from './worn.ts';
 
 /** Something that stands in the wind. Lengths are in meters. */
 export interface Obstacle {
@@ -106,6 +107,9 @@ export interface Settling {
   sills: Sill[];
   /** What disasters have left, and the engines of the first ship. */
   traces: readonly Lying[];
+  /** How deep open ground has worn down, in meters, and what protects the ground below it. See `worn.ts`. */
+  worn: number;
+  spared: Pick<Pad, 'x' | 'z' | 'heading' | 'halfWidth' | 'halfDepth'>[];
   /** Whether the foot of something is only a guess, because its mesh has not arrived. */
   isRough: boolean;
   /** Models of which it is not known yet exactly where they touch the ground. */
@@ -382,6 +386,8 @@ export function settlingOf(
   const doorsteps: Doorstep[] = [];
   const touching: Touching[] = [];
   const sills: Sill[] = [];
+  const spared: Settling['spared'] = [];
+  const worn = wornDepth(footing);
   const fresh = placements.map(() => 1);
   const vague = new Set<ObjectModel>();
   const kinds = new Set<ObjectModel>();
@@ -404,6 +410,11 @@ export function settlingOf(
       // Long before somebody builds it, or the ground would change a moment after it stands.
       if (outlineOf(model)?.contact === undefined) outlineOf(model)?.request();
     }
+    if (worn > 0 && protects(p.kind))
+      spared.push({
+        ...{ x: p.x, z: p.z, heading: p.heading },
+        ...{ halfWidth: 0.5 * model.width * p.scale, halfDepth: 0.5 * model.depth * p.scale },
+      });
     if (risen < SETTLES_FROM) return;
     lying.push(...blastsOf(p, years, footing));
     const measured = isStone || p.kind === 'stone' ? guessedFoot(model) : footOf(model);
@@ -457,7 +468,7 @@ export function settlingOf(
     sills.push(...sillsOf(p, model, slope, ground, used, lies, kept));
   });
   return {
-    ...{ fresh, pads, obstacles, doorsteps, touching, sills, isRough },
+    ...{ fresh, pads, obstacles, doorsteps, touching, sills, isRough, worn, spared },
     traces: lying,
     vague: [...vague],
     kinds: kinds.size,

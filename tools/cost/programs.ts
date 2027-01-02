@@ -96,12 +96,24 @@ export function variantsOf(source: string): Defines[] {
     !BORROWED.some(([, text]) => text === source)
   )
     shapes.push({ PAGE: '1' }, { PAGE: '1', DRY: '1' }, { PAGE: '1', SEA: '1' });
-  for (const layer of ['WAYS', 'SWEPT', 'THAWED', 'PAD', 'HEAPED', 'BOWL', 'CONTACT', 'SILL'])
+  for (const layer of [
+    'WAYS',
+    'SWEPT',
+    'THAWED',
+    'PAD',
+    'HEAPED',
+    'BOWL',
+    'CONTACT',
+    'SILL',
+    'WEAR',
+    'SPARED',
+  ])
     if (asks(layer)) shapes.push({ [layer]: '1' }, { [layer]: '1', CLEARS: '1' });
   if (asks('CONTACT'))
     shapes.push(...['PRESSED', 'VISITED', 'CLOSE'].map((one) => ({ CONTACT: '1', [one]: '1' })));
   if (asks('CLOSE')) shapes.push({ CONTACT: '1', CLOSE: '1', CLEARS: '1' });
   if (asks('BOWL')) shapes.push({ BOWL: '1', WORN: '1' });
+  if (asks('SPARED')) shapes.push({ SPARED: '1', WAYS: '1' });
   if (asks('SILL')) shapes.push({ SILL: '1', LIMITS: '1' });
   if (asks('INDOORS')) shapes.push({ CONTACT: '1', INDOORS: '1' });
   if (asks('EVER')) shapes.push({ SWEPT: '1', CLEARS: '1', EVER: '1' });
