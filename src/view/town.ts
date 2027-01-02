@@ -69,7 +69,6 @@ import { SHADOW_HALVES, ShadowAreas, starCamera } from './shadow-areas.ts';
 import type { Bank, Obstacle, Settling, Treading } from './settling.ts';
 import { SEA_LAMPS } from './shaders/sea.ts';
 import type { Lay } from './shore.ts';
-import { looseRow } from './shaders/standing.ts';
 import { stonesAtShore, type ShoreStone } from './shore-stones.ts';
 import type { EyePose } from './stage.ts';
 import { Turns } from './turns.ts';
@@ -85,11 +84,6 @@ const SHARP_LAMP_BELOW = 45;
 const LAMP_STEP = 0.04;
 /** So many of the star's maps are fine enough for walkers, rotors, and doors. */
 const KEPT_MAPS = 2;
-/**
- * The eye goes this far before stones get new shadows, in meters, where nothing else asks for them. Within it,
- * no stone that grows changes by more than a pixel, see `standing.ts`.
- */
-const SHADES_FOLLOW = 0.5;
 /** Number of the maps of the lamp among all maps of shadows. They come after those of the star. */
 const LAMP = SHADOW_HALVES.length;
 /** How often each map gets its turn while all are out of date. */
@@ -321,8 +315,6 @@ export class Town {
   flotilla: Flotilla | null = null;
   private stones: readonly NearStone[] = [];
   private stonesStale = false;
-  /** Where the eye was when the maps of shadows last got what moves. */
-  private readonly shadedFrom = new Vector3();
   private placements: readonly Placement[] = [];
   private grown: number[] = [];
   private worn: number[] = [];
@@ -920,38 +912,17 @@ export class Town {
     this.floor.setStones([...stones, ...this.placements.filter(({ kind }) => kind === 'boulder')]);
   }
 
-  /** Whether stones near the eye rise with the ground and grow with the distance. See `standing.ts`. */
-  get hasStandingStones(): boolean {
-    return (this.tools.shared.uStanding!.value as number) > 0;
-  }
-
-  /** The copies of the stones of the last call, as long as they have the same row. */
-  private stoneCopies = new WeakMap<NearStone, Copy>();
-  private stoneRow = -1;
-
-  /** Hands the stones to the graphics card. Most lay there before the last step, and keep their copies. */
   private arrangeStones(): void {
     this.stonesStale = false;
-    const { length } = this.placements;
-    const { hasStandingStones } = this;
-    const row = hasStandingStones ? looseRow(length) : length;
-    if (row !== this.stoneRow) this.stoneCopies = new WeakMap();
-    this.stoneRow = row;
     const turn = new Quaternion();
-    this.strewn.renew(
-      this.stones.map((p) => {
-        const known = this.stoneCopies.get(p);
-        if (known) return known;
-        const copy: Copy = {
-          model: objectModel(p.kind, p.variant),
-          matrix: placed(p, turn, p.flat),
-          state: [hasStandingStones ? looseRow(length, p.reach) : length, 0, p.chance, 1],
-          scale: p.scale,
-          motion: undefined,
-        };
-        this.stoneCopies.set(p, copy);
-        return copy;
-      }),
+    this.strewn.set(
+      this.stones.map((p) => ({
+        model: objectModel(p.kind, p.variant),
+        matrix: placed(p, turn, p.flat),
+        state: [this.placements.length, 0, p.chance, 1],
+        scale: p.scale,
+        motion: undefined,
+      })),
     );
     this.hasStepped = true;
   }
@@ -1534,10 +1505,6 @@ export class Town {
     // One look at what moves serves all maps, so it counts as anew only if all are.
     const isAllAnew =
       (anew.length === all.length || !hasStar || this.star.y <= 0) && (isLampNow || !isLit);
-    // Stones grow with the distance of the eye, and their shadows with them.
-    if (this.hasStandingStones && this.stones.length > 0)
-      this.hasStepped ||= position.distanceTo(this.shadedFrom) > SHADES_FOLLOW;
-    if (this.hasStepped) this.shadedFrom.copy(position);
     const changes = this.hasStepped || isAllAnew ? this.copies.sortOut(isAllAnew) : null;
     this.hasStepped = false;
     const renewalOf = (map: number, isNow: boolean): Renewal | null =>

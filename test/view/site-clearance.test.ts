@@ -1,7 +1,5 @@
 import { readFile } from 'node:fs/promises';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { runColony } from '../../src/core/colony/engine.ts';
-import { createExperiment } from '../../src/core/experiment.ts';
 import { derivePlanet } from '../../src/core/planet/physics.ts';
 import { findPreset } from '../../src/core/planet/presets.ts';
 import { DECK } from '../../src/view/aloft.ts';
@@ -21,6 +19,7 @@ import { isCovered } from '../../src/view/unfolding.ts';
 import { waysOf } from '../../src/view/ways.ts';
 import { buildWorld, groundAt, terrainOf } from '../../src/view/world.ts';
 import { makeObjects } from '../../tools/objects/make.ts';
+import { storedTown } from './stored.ts';
 
 /** Places of corners in the world, three numbers each. */
 type Corners = Float32Array;
@@ -37,7 +36,7 @@ type Ground = (x: number, z: number) => number;
 
 function townOn(id: string, seed: number, years: number): { colony: ShownColony; ground: Ground } {
   const planet = findPreset(id);
-  const { state } = runColony(createExperiment(planet, seed, {}, years));
+  const state = storedTown(id, seed, years);
   const world = buildWorld(planet, 120);
   const place = {
     ...{ planet, facts: derivePlanet(planet.parameters), world, terrain: terrainOf(world) },

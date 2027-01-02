@@ -4,6 +4,7 @@ import { clamp, lerp, smoothstep } from '../core/math.ts';
 import type { ColonyState } from '../core/colony/types.ts';
 import type { KnownStorm } from '../core/planet/weather-course.ts';
 import { buildAirTables, type AirTable, type AirTables } from './air.ts';
+import { bentLeft } from './grains.ts';
 import type { Look, Medium, Rgb } from './look.ts';
 
 /** Depths of a storm overhead for which the air is worked out ahead of time. */
@@ -49,6 +50,7 @@ export function hazeIn(look: Look, depth: number): Medium {
       extinction: extinction as unknown as Rgb,
       albedo: channels.map((c) => lerp(haze.albedo[c], 0.99, share[c]!)) as unknown as Rgb,
       forward: channels.map((c) => lerp(haze.forward[c], 0.72, share[c]!)) as unknown as Rgb,
+      bent: bentLeft(haze.bent, 1 - share[1]!),
     };
   }
   const strength = smoothstep(0, 4, depth);
@@ -68,6 +70,12 @@ export function hazeIn(look: Look, depth: number): Medium {
       Math.pow(haze.albedo[c], lerp(1, STORM_GRAIN[c], strength)),
     ) as unknown as Rgb,
     forward: forward as unknown as Rgb,
+    // Only the dust of calm days bends light where one can see it. What a storm adds turns light aside so
+    // often that nothing is left of any heart, and so its star drowns.
+    bent: bentLeft(
+      haze.bent,
+      (haze.extinction[1] / Math.max(extinction[1]!, 1e-12)) * (1 - strength),
+    ),
   };
 }
 
