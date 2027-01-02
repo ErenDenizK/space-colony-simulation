@@ -83,6 +83,10 @@ describe('the world that a landing names', () => {
       const facts = derivePlanet(parameters);
       const kelvin = facts.site.temperatureKelvin;
       for (const { text } of foundingFacts(parameters, facts)) {
+        if (text.includes('presses like the air at home')) {
+          expect(facts.site.pressureBar).toBeGreaterThan(0.7);
+          expect(facts.site.pressureBar).toBeLessThan(1.5);
+        }
         if (!/only a mask|only a broken wall/.test(text)) continue;
         isTold += 1;
         expect(kelvin).toBeGreaterThan(240);

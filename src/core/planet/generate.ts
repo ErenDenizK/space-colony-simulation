@@ -702,19 +702,28 @@ function describeTrials(parameters: PlanetParameters, facts: PlanetFacts): strin
 }
 
 /** The air that lies on the ground, if there is enough of it to see. */
-function describeFallen([most]: readonly FallenGas[], isThin: boolean): string[] {
+function describeFallen([most]: readonly FallenGas[], facts: PlanetFacts): string[] {
   if (!most) return [];
+  const isThin = facts.site.pressureBar < 0.05;
   const place = most.isHere ? 'on the ground' : 'on the night side';
   if (most.isLiquid) return [`liquid ${GAS_LABELS[most.gas]} ${place}`];
+  // Hydrogen stays a gas where all others freeze, so below such a sky the other one has a name.
+  if (!isThin && facts.air.h2 > 0.5) return [`frozen ${GAS_LABELS[most.gas]} ${place}`];
   return [isThin ? `the rest of it frozen ${place}` : `frozen air ${place}`];
 }
+
+/** Heat from below, in watts per square meter, that alone keeps the ground at only about 24 K. */
+const FAINT_HEAT = 0.02;
 
 /** Names what a settler would notice first about a planet, and what will decide life there. */
 export function describePlanet(parameters: PlanetParameters, facts: PlanetFacts): string {
   const parts: string[] = [];
   if (facts.giant)
     parts.push(facts.star ? 'A moon of a giant' : 'A moon of a giant without a star');
-  else if (!facts.star) parts.push('No star, heat from below');
+  else if (!facts.star)
+    parts.push(
+      `No star, ${facts.heatFromBelow < FAINT_HEAT ? 'hardly any heat' : 'heat'} from below`,
+    );
   else if (parameters.tidallyLocked) {
     const angle = parameters.siteAngleDegrees;
     parts.push(angle > 70 ? 'A star that never leaves the horizon' : 'A star that never sets');
@@ -745,7 +754,7 @@ export function describePlanet(parameters: PlanetParameters, facts: PlanetFacts)
   else if (facts.air.h2 > 0.5) parts.push('hydrogen air');
 
   const fallen = fallenGases(parameters, facts);
-  parts.push(...describeFallen(fallen, pressure < 0.05));
+  parts.push(...describeFallen(fallen, facts));
   // Where air lies on the ground, nobody has to be told that it is cold.
   if (!fallen[0]?.isHere) {
     if (celsius < -150) parts.push('cold that makes steel brittle');

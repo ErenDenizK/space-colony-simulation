@@ -115,7 +115,7 @@ export function foundingFacts(parameters: PlanetParameters, facts: PlanetFacts):
     'There is no rock here, only ice as hard as stone. When the power fails, the houses freeze.',
   );
   add(
-    star !== null && kelvin < 170,
+    star !== null && kelvin < 170 && !facts.iceBedrock,
     freezing,
     `It is ${celsius(kelvin)} outside. When the power fails, the houses freeze.`,
   );
@@ -178,7 +178,7 @@ export function foundingFacts(parameters: PlanetParameters, facts: PlanetFacts):
       !isTooHot &&
       kelvin > MASK_FROST_KELVIN,
     2.6,
-    `Nobody needs a suit here, only a mask${kelvin < 285 ? ' and a coat' : ''}. The air outside presses like the air at home.`,
+    `Nobody needs a suit here, only a mask${kelvin < 285 ? ' and a coat' : ''}. The air outside ${pressure > 0.7 && pressure < 1.5 ? 'presses like the air at home' : 'neither swells nor crushes anybody'}.`,
   );
   add(
     pressure < 0.06,
