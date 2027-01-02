@@ -14,6 +14,8 @@ import type { ObjectModel } from './objects/model.ts';
 /** A person in a suit, whose cloth gets the dye of this world. */
 export interface SuitedModel extends ObjectModel {
   suited: true;
+  /** Whether it has one of the looks of `figures.ts`, whose cloth says by itself what takes a dye. */
+  colored?: boolean;
 }
 
 /** The shade of somebody whom nobody knows, from 0 to 1. See `shades.ts`. */
