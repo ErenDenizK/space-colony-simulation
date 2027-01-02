@@ -14,9 +14,12 @@ import type { Beat } from '../beats.ts';
 import { make } from '../dom.ts';
 import type { Pane } from '../frost/pane.ts';
 import type { Story } from '../story.ts';
+import { known } from '../known.ts';
+import type { Thing } from '../play/things.ts';
 import type { Moment } from '../visit-words.ts';
-import type { Visit } from '../visit.ts';
+import type { Said, Visit } from '../visit.ts';
 import { isNow } from '../watching.ts';
+import { Find } from './find.ts';
 import { Layers } from './layers.ts';
 import { key, mark } from './parts.ts';
 import { ReadAccount, ReadMoments, type StillNew } from './read-before.ts';
@@ -30,6 +33,8 @@ const LAND_FIRST = 2;
 export interface NewsWays {
   readonly goTo: (beat: Beat) => void;
   readonly goToMoment: (moment: Moment) => void;
+  /** Chooses a thing and brings the eye there. */
+  readonly goToThing: (thing: Thing) => void;
   /** Shows the last days of a living colony once more. */
   readonly recall: () => void;
 }
@@ -41,6 +46,10 @@ export class News {
   /** The note and the story share one piece of glass, so that one grows out of the other. */
   private readonly layers = new Layers('news', BAR, () => this.pane.measure());
   private readonly storyKey: HTMLButtonElement;
+  private readonly findKey: HTMLButtonElement;
+  private readonly find: Find;
+  /** Whether somebody looks for something. */
+  private isFinding = false;
   private readonly page: HTMLElement;
   private readonly story: Story;
   private readonly ways: NewsWays;
@@ -83,7 +92,24 @@ export class News {
       data: { open: 'story' },
       act: () => this.toggleStory(),
     });
-    this.layers.node.append(make('div', { class: 'bar' }, this.storyKey));
+    this.find = new Find(visit, {
+      goToThing: (thing) => {
+        this.closeFind();
+        ways.goToThing(thing);
+      },
+      goToMoment: (beat) => {
+        this.closeFind();
+        ways.goTo(beat);
+      },
+    });
+    this.findKey = key({
+      sign: 'find',
+      name: 'Find somebody or something',
+      letter: 'F',
+      data: { open: 'find' },
+      act: () => this.toggleFind(),
+    });
+    this.layers.node.append(make('div', { class: 'bar' }, this.findKey, this.storyKey));
     this.pane = room.page('piece');
     this.pane.node.setAttribute('role', 'group');
     this.pane.node.setAttribute('aria-label', 'News');
@@ -159,6 +185,7 @@ export class News {
 
   private toggleStory(): void {
     this.isRead = true;
+    this.isFinding = false;
     this.isStory = !this.isStory;
     // Whoever came with the keyboard goes on inside, and comes back to the sign.
     const isByKeyboard = this.pane.node.contains(document.activeElement);
@@ -177,6 +204,35 @@ export class News {
     return true;
   }
 
+  toggleFind(): void {
+    if (this.isFinding) {
+      this.closeFind();
+      return;
+    }
+    if (!this.visit.run) return;
+    this.isStory = false;
+    this.isFinding = true;
+    this.find.begin();
+    this.draw();
+    // Only within the click that has called it does a tablet bring its keyboard.
+    this.find.focus();
+  }
+
+  /** Puts the search away. Returns whether it was there. */
+  closeFind(): boolean {
+    if (!this.isFinding) return false;
+    const isInside = this.find.node.contains(document.activeElement);
+    this.isFinding = false;
+    this.draw();
+    if (isInside) this.findKey.focus({ preventScroll: true });
+    return true;
+  }
+
+  /** Whether something lies open here that a narrow window has no room for beside another thing. */
+  get isOpen(): boolean {
+    return this.isStory || this.isFinding;
+  }
+
   /** `beat` is what was told last. `failure` is said instead, where something went wrong. */
   update(beat: Beat | undefined, failure: string): void {
     const { visit, pane } = this;
@@ -190,6 +246,7 @@ export class News {
     }
     if (!visit.run) {
       this.isStory = false;
+      this.isFinding = false;
       this.shown = '';
       this.account = null;
       if (pane.isOpen) pane.vanish();
@@ -198,7 +255,8 @@ export class News {
     const isEnd = visit.isOver && !visit.followed;
     this.isEnd = isEnd;
     const shows =
-      failure || `${beat?.day} ${beat?.text} ${beat?.future ?? ''} ${isEnd} ${this.story.verdict}`;
+      failure ||
+      `${beat?.day} ${beat?.text} ${beat?.future ?? ''} ${isEnd} ${this.story.verdict} ${JSON.stringify(this.ofKnown)}`;
     if (shows !== this.shown) {
       this.shown = shows;
       this.isRead = this.isStory;
@@ -213,18 +271,20 @@ export class News {
     const isOld = visit.shared !== null && this.readMoments.isOld(beat?.day, isNow(visit.watching));
     if (isOld && beat && !failure && !isEnd) this.isRead = true;
     this.updateAccount();
+    if (this.isFinding) this.find.write();
     this.draw();
     if (!pane.isOpen) pane.stand(this.place);
   }
 
   private draw(): void {
-    const { layers, storyKey, page, isStory, account, told } = this;
+    const { layers, storyKey, findKey, find, page, isStory, isFinding, account, told } = this;
     const isTold = this.isEnd || !this.isRead;
     const [, failure] = told;
     const note = account && !failure ? account.node : isTold ? this.note : null;
-    layers.show(isStory ? page : note);
+    layers.show(isStory ? page : isFinding ? find.node : note);
     mark(storyKey, 'aria-expanded', String(isStory));
-    this.pane.node.classList.toggle('telling', isStory || note !== null);
+    mark(findKey, 'aria-expanded', String(isFinding));
+    this.pane.node.classList.toggle('telling', this.isOpen || note !== null);
     this.pane.measure();
   }
 
@@ -243,6 +303,34 @@ export class News {
     return this.verdict === null || this.story.verdict ? 'Why' : 'Find out';
   }
 
+  /**
+   * What became of the one whom the visitor got to know, for as long as the years stand still. In a
+   * living colony, the account of the time between two visits tells of them.
+   */
+  private get ofKnown(): Said | null {
+    const { run, playing, shared, followed, summary } = this.visit;
+    return !run || playing || shared || followed || !known(run.state) ? null : summary;
+  }
+
+  private writeKnown(): HTMLElement | null {
+    const { ofKnown, visit } = this;
+    const person = visit.run && known(visit.run.state)?.id;
+    if (!ofKnown || person == null) return null;
+    const node = make('button', {
+      class: 'moment known',
+      attributes: { type: 'button', 'data-tip': 'Go to them', 'data-do': 'known' },
+      on: { click: () => this.ways.goToThing({ kind: 'person', person }) },
+    });
+    if (typeof ofKnown === 'string') node.append(ofKnown);
+    else
+      node.append(
+        ...ofKnown.map(({ future, text }) =>
+          make('span', { class: 'in-future' }, make('span', { class: 'when', text: future }), text),
+        ),
+      );
+    return node;
+  }
+
   private write(beat: Beat | undefined, failure: string, isEnd: boolean): HTMLElement {
     const { visit } = this;
     if (failure || !beat) return make('p', { class: 'moment', text: failure });
@@ -253,7 +341,8 @@ export class News {
       on: { click: () => this.ways.goTo(beat) },
     });
     told.append(make('span', { class: 'when', text: year }), ' ', beat.text);
-    if (!isEnd) return told;
+    const ofKnown = this.writeKnown();
+    if (!isEnd) return make('div', { class: 'note' }, told, ofKnown);
     const offer = (name: 'other luck' | 'new planet', words: string): HTMLElement | null => {
       // The living colony is the same for everybody, and no other one takes its place.
       const one = visit.shared ? null : visit.offers.find((each) => each.name === name);
@@ -264,6 +353,7 @@ export class News {
       { class: 'ended' },
       told,
       this.verdict !== null && make('p', { class: 'unsolved', text: this.verdict }),
+      ofKnown,
       make(
         'div',
         { class: 'deeds' },
