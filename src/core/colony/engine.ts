@@ -64,7 +64,7 @@ import {
 } from './types.ts';
 
 /** The rules of this version. Raise it when old experiments no longer replay. */
-export const RULES_VERSION = 21;
+export const RULES_VERSION = 22;
 
 /** Every system, in the order in which it runs. A new system is one more line. */
 export const SYSTEMS: readonly ColonySystem[] = [
@@ -156,7 +156,7 @@ function blankState(experiment: Experiment): ColonyState {
     },
     metal: null,
     afloat: null,
-    power: { generation: 0, demand: 0, lifeSupport: 1, farming: 1, industry: 1 },
+    power: { generation: 0, demand: 0, lifeSupport: 1, farming: 1, industry: 1, digging: 1 },
     labor: {
       capacity: even(0),
       demand: even(0),

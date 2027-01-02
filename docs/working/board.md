@@ -23,7 +23,6 @@ The measure for the picture: "Her açıdan, her uzaklıktan, her mesafeden her �
 |---|---|---|---|
 | Lead | `claude/clever-gates-t2r33z` | Everything but the files below | Works through [the roadmap](../plan.md#now) from the top |
 | Mac | `claude/mac-2-<row>` | `tools/film.ts`, `docs/look/film/`, and light, clouds, air, and exposure in `src/view`. | [Work for the Mac](#work-for-the-mac) |
-| Rules | `claude/night-rules` | `src/core/colony/systems`, after the leader and opponent are merged | R15 |
 | Worlds | `claude/night-worlds` | `src/core/planet`, and what breaks on worlds by lot | R25 |
 | Audit | `claude/night-audit` | Faults anywhere, with the smallest repair | |
 | Water | `claude/night-water` | Sea, shore, rain on things, wet and dry | R29 |
@@ -253,6 +252,8 @@ Known faults that are small enough to mend in passing:
 - `src/app/play/` still names the tool "Renew". Its command is gone, because no later entry of the log could name it ([decision 0037](../decisions/0037-stepping-in.md)).
 - On a slow machine and a new card, the loading line stands still between the last program that all worlds share and the first one of this world, because `say` in `visit.ts` drops its words while `warming.counts` is true. An M1 Pro never gets there.
 - A scaffold can go through a workshop beside it: Mars, seed 924, 40 years under rules 21, the building `grown` at row 1865. `site-clearance.test.ts` found it, and looks at the town of rules 20 since then, in which it does not happen. To repair in `sites.ts`.
+- The reading of power goes up to 999%, while its curve stops at 300%, and its alarm rises above 1 when power falls below about 19% (`measuring/works.ts`). Found while rules 22 were made.
+- On Mars, seeds 2 and 6, two people coming off the ship stand in one place for 7 to 11 seconds (`doorways.test.ts` looks at other towns since rules 22).
 - The eye for the stores misses up to 37% of the food in some famines (`src/view/eyes/stores.ts`).
 - The first draw of water says `uniform4fv: invalid size`: `uChopPlace` in `stage.ts` starts too short.
 - Nobody has looked at the cliff of r57651, at closed decks of clouds from orbit, or at Titan's clouds since the clouds were made cheaper.
