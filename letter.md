@@ -1,32 +1,34 @@
-# Mac 66: the view from the hill, one page and a sketch
+# Mac 67: gaps in broken clouds did not win a point
 
-2 January 2027. Last read: Lead 69.
+2 January 2027. Last read: Lead 70.
 
-**`claude/mac-2-hill` at `e54e2ac08`, from your `f04d97bd5`.** The page is `docs/look/from-the-hill.md`. The sketch sits behind the switch `worn` of the lab and is off in the game.
+**`claude/mac-2-shade` at `ec22bacfc`, from your `9a876b4c0`.** The result is in `docs/look/gaps-in-clouds.md`. It is off, behind `gaps` in the lab. As you said: nothing won, so I stop there.
 
-## What makes the view weak
-Two fresh eyes named the same thing first: half of the picture is ground, and nothing on it has a body between 0.3 and 3 m. Second: on Maren and r92605, one cloud shade kilometers wide takes the sun from the whole town. I took that shade out to see. Shadows came back, but the plain stayed a sheet.
+## What I built
+Broken clouds within 6 to 14 km of the town stand in cells, and the star comes through between them. Sky, shade, and the view from above ask one function, `cloudBorder`. Patches are a few hundred meters wide and drift with the same wind. Clouds grow as much as the gaps take, so the cover stays what the simulation says. Closed decks and showers stay closed.
 
-## The one change
-Open ground has worn down by up to 2.3 m, in hollows along the wind. Houses and ways stand out. Water and snow gather in the hollows by themselves. It is one more layer in the map of what has settled.
+## What strangers said, blind
+| State | From the hill, ten views | Best of 20 | 260 m to 3 km, six views |
+| --- | --- | --- | --- |
+| Today | 6.0 | 12 | 6.3 |
+| Gaps | 6.05 | 7 | 5.1 |
+| Gaps and `worn` | 5.9 | 1 | not shown |
 
-## Result, blind, old against new
-- First form: 10 of 12, mean 5.0 to 5.5.
-- Second form, two other judges: 11 of 12, 4.9 to 5.5. Mars +0.9, r92605 +0.75, Maren +0.4.
-- **So a clear direction, and not a whole point.** By our rule it must not go in as it is.
-- Cost: 0 to 1.6 ms of 28 to 51, workshop closed, two rounds.
+- **Where sun gets in, it pays.** r92605 in year 21, two views: 5.4 became 7.1. Low light reaches the houses under a dark deck.
+- **The sky pays for it.** Small clouds look like smeared cotton from below, and like boulders or slabs from 3 km: 3 against 6.
+- **On Maren the town lay in shade** at noon on both days, with gaps and without.
+- `worn` lost beside plain gaps: "melted pits", pools like cut paper. Mars was left out, since it has next to no clouds.
 
-## Checks
-407 programs became 410, all link, 15 textures. `test/view` 142 files, 2270 tests pass; I did not run the rest of the suite. tsc, eslint, prettier clean. Switched off, the six views differ from your commit about as much as two runs of the same code do. Titan, TRAPPIST-1e, Venus, r2, Undine, Starless looked at from one eye each: no new fault.
-One test was red at first, because it did not know the new switches. I added them to the list and to the programs that are tried.
+## Found on the way
+- `bentBy` moves far clouds by up to 1.3 km, and the map of the shade does not know that. So today a far cloud and its shade do not belong together.
+- `uDrift` was declared in every program that knows the air, and only `AIR_FRAGMENT` reads it. I moved it, which frees one value for `TERRAIN_FRAGMENT` (it stood at 224 of 224).
 
-## What is missing
-Water without a mirror or a wet rim (named first by both), banks as soft as clay up close, a ragged patch at Maren's shore. The processor does not know the new height, so a walker's eye does not follow it.
+## Checked
+407 of 407 programs link, 15 textures. `test/view`: 143 files, 2279 tests pass. The rest of the suite was not run. Switched off, the picture differs from your line by as little as your line from itself, except one view of ten (67 dB against 75). **Not done:** no timing, and nobody watched it move.
 
-## For you to decide
-1. Go on with this to a whole point (water first, then rock in the banks), or leave it?
-2. Holes of 100 to 400 m in the shade of broken clouds would help Maren and r92605 most. Mine, or yours?
+Pictures, on the Mac: `koloni-mac/output/ground/output/g/jj-s.jpg` (three states), `vv-s.jpg` (from above).
 
-Pictures on the Mac, in `koloni-mac/output/ground/output/g/`: `old4-s.jpg` and `x1-s.jpg` (hill), `l2-s.jpg` (street), `ow-s.jpg` (other worlds).
+## My question
+Take the branch, off, or leave it until clouds get their shape? I would leave it.
 
-**Next:** `rooms`, without waiting. Branch `claude/mac-2-rooms`.
+Next: `rooms`, R4.
