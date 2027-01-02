@@ -7,6 +7,7 @@
  * they are darker and wetter, and the star shades the slopes on both sides of them.
  */
 
+import { RIVER } from '../rivers.ts';
 import {
   BARE,
   BLOWN,
@@ -29,7 +30,8 @@ const number = (value: number): string => (Number.isInteger(value) ? `${value}.0
  * draws nothing else. Even where it is never used, it would make every pixel slower.
  */
 export const LAND_AFAR = /* glsl */ `
-#ifdef AFAR
+#if defined(AFAR) && !defined(FAR_SHARE)
+#define FAR_SHARE
 uniform float uAfar; // 0 for an eye that is close enough for the details of the ground, 1 for one in orbit
 #endif
 uniform vec4 uTones; // share of the land under dust, how wet the lowest land is, mean slope of the mesh,
@@ -144,6 +146,23 @@ Afar landAfar(vec3 planet, vec3 up, vec3 n, vec4 ground, float low, float pixel,
   color = mix(color, uSeam.rgb, ground.g * uSeam.a * 0.62);
   float snow = climate.r * smoothstep(0.52, 0.8, dot(n, up) + (wide.b - 0.5) * 0.2) * mix(1.0, 0.9, ground.b);
   return Afar(mix(color, uFrostColor, snow), n, snow);
+}
+
+/**
+ * The same ground with a river in it. See rivers.ts. The number river.x is 1 along its middle and falls off
+ * evenly to the next corners, by so much from pixel to pixel. Most rivers are narrower than a pixel and count by their share.
+ */
+vec3 rivered(vec3 color, vec2 river, float pixel, float falls) {
+  if (river.x <= 0.0) return color;
+  // Its valley is damp and full of mud.
+  float valley = river.x * river.x * smoothstep(0.0, 0.5, river.y);
+  color *= 1.0 - 0.42 * valley * vec3(1.0, 0.82, 0.86);
+  // Between three corners on a river, it splits into the three sides.
+  if (falls < 1e-5) return color;
+  float d = (1.0 - river.x) / falls;
+  float bank = 0.5 * mix(${number(RIVER.least)}, ${number(RIVER.most)}, river.y) / pixel;
+  float share = clamp(d + 0.5, -bank, bank) - clamp(d - 0.5, -bank, bank);
+  return mix(color, uPlain * vec3(0.1, 0.15, 0.19), 0.9 * share);
 }
 
 /**

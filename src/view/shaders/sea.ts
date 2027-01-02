@@ -3,6 +3,7 @@
 import { CHOP_LAYERS, FAR_LAYERS, SWELL_WAVES } from '../sea.ts';
 import { SHORE_STONES } from '../shore-stones.ts';
 import { CUT } from './cut.ts';
+import { FAR_COAST } from './far-coast.ts';
 import { MIRRORED_SKY } from './mirrored-sky.ts';
 
 /** Number of lamps on the shore that lie on the water. `Town` picks them. */
@@ -460,6 +461,7 @@ struct Shore {
   float salt; // what stays on the ground where a sea has dried
 };
 
+${FAR_COAST}
 /** A place on the sea and two level directions there, as on a map whose middle is the settlement. */
 struct Chart {
   vec2 at;
@@ -550,6 +552,8 @@ vec3 waterAt(vec3 p, vec3 up, vec3 eye, float away, vec3 bed, float gust, Light 
 
   // What comes back out of the water: a little blue from the deep, or the bed where it is shallow.
   vec3 clear = exp(-uSwallow * depth * 2.2);
+  float afar = coastAfar(p, away);
+  if (afar > 0.0 && depth < 60.0) clear = mix(clear, clearAfar(depth, p), afar);
   vec3 body = mix(uSeaColor, bed, clear);
   body = mix(body, bed * 1.15, shore.murk * (1.0 - clear));
   // Low light shines through the thin tops of the waves.
