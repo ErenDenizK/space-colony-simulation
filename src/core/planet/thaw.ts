@@ -7,15 +7,8 @@
 
 import { exp, log } from '../math.ts';
 import type { PlanetParameters } from './parameters.ts';
-import { derivePlanet } from './physics.ts';
+import { derivePlanet, isOpenSea } from './physics.ts';
 
-/** Water boils or freezes at once below this pressure, in bar: its triple point. */
-const LEAST_BAR = 0.00612;
-const FREEZES_KELVIN = 273.15;
-/** Water boils here at one bar. */
-const BOILS_KELVIN = 372.8;
-/** Gas constant over the heat that turns water into steam, in 1/kelvin (from memory, 40.7 kJ/mol). */
-const STEAM = 8.314 / 40_700;
 /** Distances that are asked, as logarithms around one astronomical unit, and how finely. */
 const ASKED = { from: 0.005, to: 60, steps: 30, halvings: 7 };
 
@@ -25,22 +18,14 @@ export interface Thaw {
   readonly outerAu: number;
 }
 
-/** How far the water is from flowing: below 0 it is ice, above 1 it is steam, between them it flows. */
-function flowsAt(parameters: PlanetParameters, orbitAu: number): number {
-  const { site } = derivePlanet({ ...parameters, orbitAu });
-  if (site.pressureBar < LEAST_BAR) return -1;
-  const boils = 1 / (1 / BOILS_KELVIN - STEAM * log(site.pressureBar));
-  return (site.temperatureKelvin - FREEZES_KELVIN) / Math.max(boils - FREEZES_KELVIN, 0.01);
-}
-
 /** The widest such belt around the star of this world, or null where water flows at no distance. */
 export function findThaw(parameters: PlanetParameters): Thaw | null {
   if (!derivePlanet(parameters).star) return null;
   const [low, high] = [log(ASKED.from), log(ASKED.to)];
   const at = (i: number): number => exp(low + ((high - low) * i) / ASKED.steps);
-  const flows = (orbit: number): boolean => {
-    const share = flowsAt(parameters, orbit);
-    return share >= 0 && share <= 1;
+  const flows = (orbitAu: number): boolean => {
+    const { surfaceKelvin, surfacePressureBar } = derivePlanet({ ...parameters, orbitAu });
+    return isOpenSea(surfaceKelvin, surfacePressureBar);
   };
   const asked = Array.from({ length: ASKED.steps + 1 }, (_, i) => flows(at(i)));
   let best: [number, number] | null = null;
