@@ -1,8 +1,6 @@
 import { Vector3 } from 'three';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import { runColony } from '../../src/core/colony/engine.ts';
 import { DAYS_PER_YEAR } from '../../src/core/colony/types.ts';
-import { createExperiment } from '../../src/core/experiment.ts';
 import { smoothstep } from '../../src/core/math.ts';
 import { derivePlanet } from '../../src/core/planet/physics.ts';
 import { findPreset } from '../../src/core/planet/presets.ts';
@@ -19,6 +17,7 @@ import { arrivalClock, eveningClock } from '../../src/view/sky.ts';
 import { ColonyView } from '../../src/view/view.ts';
 import { buildWorld } from '../../src/view/world.ts';
 import { Told } from './living.ts';
+import { storedTown } from './stored.ts';
 
 /** A town that nobody draws. It knows where its windows are, and counts how often it is laid out. */
 class Plain extends Told {
@@ -91,7 +90,7 @@ function turnsOf(
   hill = 0,
 ): Turn[] {
   const planet = findPreset(planetId);
-  const { state } = runColony(createExperiment(planet, 3, {}, years));
+  const state = storedTown(planetId, 3, years);
   const view = new ColonyView({} as HTMLCanvasElement, QUALITIES.high);
   const world = buildWorld(planet, 60);
   view.setWorld(planet, world);
@@ -211,7 +210,7 @@ interface Left {
 function roomLeft({ planetId, years }: { planetId: string; years: number }, seconds: number): Left {
   const planet = findPreset(planetId);
   const facts = derivePlanet(planet.parameters);
-  const { state } = runColony(createExperiment(planet, 3, {}, years + 10));
+  const state = storedTown(planetId, 3, years + 10);
   const day = years * DAYS_PER_YEAR;
   const view = new ColonyView({} as HTMLCanvasElement, QUALITIES.high);
   view.setWorld(planet, buildWorld(planet, 60));
@@ -283,7 +282,7 @@ function roomLeft({ planetId, years }: { planetId: string; years: number }, seco
 /** How long a turn takes to a window whose room is there, or never comes. */
 function secondsTo(isThere: boolean): number {
   const planet = findPreset('undine');
-  const { state } = runColony(createExperiment(planet, 3, {}, 20));
+  const state = storedTown('undine', 3, 20);
   const view = new ColonyView({} as HTMLCanvasElement, QUALITIES.high);
   view.setWorld(planet, buildWorld(planet, 60));
   view.setRun(state);

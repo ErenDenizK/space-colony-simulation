@@ -727,13 +727,60 @@ export interface Outbreak {
   lethality: number;
 }
 
+/** Something that somebody did and that others have not forgotten. It fades over years. */
+export interface Mark {
+  /** Whom they think of. */
+  person: number;
+  /** Whether they thank this person or hold it against them. */
+  isGood: boolean;
+  day: number;
+  /** The log entry that says what it was. */
+  event: number;
+  /** Those whom it touched themselves, or through somebody close. */
+  by: number[];
+  /** Whether all others have a small share in it, because it touched the whole town. */
+  isForAll: boolean;
+}
+
+/**
+ * What somebody can ask for: a building, a rule, one repair before another, full meals for the
+ * children, or the ship home.
+ */
+export type Wish = StructureKind | RuleKind | 'repair' | 'full-meals' | 'way-home';
+
+/** A wish that the leader put off, until the town knows what came of it. */
+export interface Matter {
+  /** The log entry of the day on which the leader decided against it. */
+  event: number;
+  day: number;
+  leader: number;
+  opponent: number;
+  /** What the opponent asked for. */
+  wanted: Wish;
+  /**
+   * The first day on which they could have had it, or null if nobody could have built it. Nobody
+   * blames the leader for a blow before that.
+   */
+  ready: number | null;
+  /** For a bed: who needs it, and the house in which they slept on that day, or null for a ship. */
+  sleeper: { person: number; house: number | null } | null;
+  /** For a repair: what stands still. */
+  broken: number | null;
+  /** The day on which it was over, or null while it is open. */
+  until: number | null;
+}
+
 /** Who leads, and what they want. A new council can turn a colony around, or into a wall. */
 export interface Council {
-  /** Null for the crew's own rule in the first years. */
+  /** Null for a handful of people, who talk things over at one table. */
   leader: number | null;
   caution: number;
   ambition: number;
   nextVoteDay: number;
+  matters: Matter[];
+  marks: Mark[];
+  /** How many entries of the log people have talked about, so that each counts once. */
+  heard: number;
 }
 
 export interface SocietyState {

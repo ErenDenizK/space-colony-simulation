@@ -288,7 +288,8 @@ const REASONS: Partial<Record<MeasureName, Reason>> = {
   caution: lessons,
   knowledge: news('knowledge', Infinity),
 
-  food: first(shortage('food'), going(blightTold), news('decision', YEAR, /rations food/)),
+  // The log says when rations begin, and they can go on for longer than a year.
+  food: first(shortage('food'), going(blightTold), news('decision', 2 * YEAR, /rations food/)),
   water: first(shortage('water'), (past, day) => {
     const deposit = past.last('deposit', day, 10 * YEAR);
     return deposit && alone(deposit);
