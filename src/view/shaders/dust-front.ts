@@ -27,7 +27,10 @@ float pastFront(vec3 site) {
     : max(behind - 0.97 * frontNumber(4), 0.0) / max(-toward, 1e-3);
   float meets = up + gap * uStarDirection.y + gap * gap * (1.0 - uStarDirection.y * uStarDirection.y) / (2.0 * uRadius);
   float hides = wide * (1.0 - smoothstep(0.8 * high, 1.15 * high, meets));
-  float deep = frontNumber(6) * min(max(1.15 * high - meets, 0.0) / max(uStarDirection.y, 0.05), frontNumber(4));
+  // The way that the ray has in it ends at its crest, or at its nose or rear.
+  float long_ = frontNumber(4);
+  float room = (toward > 0.0 ? max(long_ - max(behind, 0.0), 0.0) : clamp(behind, 0.0, long_)) / max(abs(toward), 1e-3);
+  float deep = frontNumber(6) * min(max(1.15 * high - meets, 0.0) / max(uStarDirection.y, 0.05), room);
   return 1.0 - hides * (1.0 - exp(-0.6 * deep));
 }
 `;
@@ -115,7 +118,7 @@ vec2 riverDust(vec3 at, float pixel) {
   float thick = smoothstep(0.34 + 0.6 * leaves, 0.8 + 0.3 * leaves, 0.72 * streams + 0.28 * fine + 0.12);
   thick *= comes * (1.0 - smoothstep(0.75, 1.0, abs(at.y) / uFrontSize.z)) * uFront.w;
   // The first gusts throw it up, so its head stands over the roofs before the rest comes.
-  float head = 1.0 + 2.2 * exp(-max(at.x, 0.0) / (34.0 * size)) * smoothstep(0.35, 0.75, fine);
+  float head = 1.0 + 2.2 * exp(-max(at.x, 0.0) / (34.0 * size)) * smoothstep(0.3, 0.7, streams);
   float high = size * (0.12 + 1.1 * thick * (0.55 + 0.9 * fine) * head);
   float up = max(at.z, 0.0) / high;
   return vec2(thick * 1.9 * exp(-up * up * 1.4), high - at.z);
@@ -212,7 +215,7 @@ Cloud marchFront(vec3 from, vec3 ray, float t0, float t1, float cosine) {
       float sine = dot(p, uStarDirection) / length(p);
       vec3 direct = uStarLight * starlightAt(height, sine);
       // Light that wanders gets through far more dust than a beam.
-      vec3 lit = direct * (phase * exp(-shade) + wide * 1.2 / (1.0 + 0.55 * shade + 0.05 * shade * shade));
+      vec3 lit = direct * (phase * exp(-shade) + wide * (0.5 + 0.9 * uFrontShape.w) / (1.0 + 0.55 * shade + 0.05 * shade * shade));
       // The sky lights its crest and its outer side, and its foot hardly gets anything.
       float rises = clamp(at.z / max(size * uFront.w, 1.0), 0.0, 1.0);
       float creases = runs ? 1.0 : mix(0.35, 1.0, smoothstep(0.34 * uFrontShape.y, 0.0, dust.y));
@@ -220,7 +223,7 @@ Cloud marchFront(vec3 from, vec3 ray, float t0, float t1, float cosine) {
       if (!runs) creases *= 1.0 / (1.0 + 2.2 * extinction * max(frontDust(at + vec3(0.0, 0.0, 0.11 * size), pixel, true).y, 0.0));
       float sees = 1.0 / (1.0 + 0.45 * over) * creases * (runs ? 1.0 : mix(0.45, 1.0, rises));
       // Around a town that lies under it, the light of the sky has come through its dust already.
-      sees = mix(sees * uFrontShape.w, 0.07 + 0.11 * uFrontShape.w, uFrontTint.a);
+      sees = mix(sees * uFrontShape.w, 0.07 + 0.11 * min(uFrontShape.w, 1.0), uFrontTint.a);
       vec3 sky = (uStarLight * skyAt(height, sine) / PI + uNight * 0.6) * 0.75 * sees;
       vec3 source = (lit * mix(1.0, 0.25, uFrontTint.a) + sky) * uFrontTint.rgb;
       if (uFrontSpark.w > 0.0) source += sparkAt(at, lost) * mix(vec3(1.0), uFrontTint.rgb, 0.35);

@@ -46,11 +46,11 @@ interface Manner {
 const MANNERS: Record<DustKind, Manner> = {
   wall: {
     ...{ tall: 1, dense: 2, leans: 0.12, billows: 0.42 },
-    ...{ darkens: 1, open: 1, sparks: 0, runs: 0 },
+    ...{ darkens: 1, open: 2.2, sparks: 0, runs: 0 },
   },
   night: {
     ...{ tall: 1.7, dense: 3.2, leans: 0.75, billows: 0.34 },
-    ...{ darkens: 1.9, open: 0.16, sparks: 11, runs: 0 },
+    ...{ darkens: 2.5, open: 0.16, sparks: 11, runs: 0 },
   },
   river: {
     ...{ tall: 1, dense: 0.1, leans: 0, billows: 0.8 },
@@ -67,7 +67,7 @@ const COLDER = 10;
 /** Share of a scale height that a front reaches at most. Above it, air is no longer stirred (estimate). */
 const HIGHEST = 0.35;
 /** Grains that hop fly so high: a part of speed squared over gravity, and what gusts add, in meters (estimate). */
-const HOPS = { share: 0.1, least: 4 };
+const HOPS = { share: 0.12, least: 6 };
 /** What a meter of sand takes that runs along the ground, for each unit of depth of the storm. */
 const RUNS = 0.02;
 /**
