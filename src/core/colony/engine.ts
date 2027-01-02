@@ -22,7 +22,6 @@ import {
 } from './colony.ts';
 import { FOOD_USE, OXYGEN_USE, STRUCTURE_TYPES } from './content.ts';
 import { describeLanding, packAgain, whoLands } from './founding.ts';
-import { FIRST_VOTE_DAY } from './seat.ts';
 import { landFamilies, partyOf } from './settlers.ts';
 import { afloatSystem } from './systems/afloat.ts';
 import { chronicleSystem, takeSample } from './systems/chronicle.ts';
@@ -47,7 +46,6 @@ import { powerSystem, sharePower } from './systems/power.ts';
 import { noteShipDay, shipSystem } from './systems/ship.ts';
 import { societySystem } from './systems/society.ts';
 import { retreatSystem } from './systems/retreat.ts';
-import { seatSystem } from './systems/seat.ts';
 import { rulesSystem } from './systems/rules.ts';
 import { tiesSystem } from './systems/ties.ts';
 import { landedShare, supplySystem } from './systems/supply.ts';
@@ -64,7 +62,7 @@ import {
 } from './types.ts';
 
 /** The rules of this version. Raise it when old experiments no longer replay. */
-export const RULES_VERSION = 21;
+export const RULES_VERSION = 20;
 
 /** Every system, in the order in which it runs. A new system is one more line. */
 export const SYSTEMS: readonly ColonySystem[] = [
@@ -90,7 +88,6 @@ export const SYSTEMS: readonly ColonySystem[] = [
   tiesSystem,
   societySystem,
   councilSystem,
-  seatSystem,
   rulesSystem,
   retreatSystem,
   chronicleSystem,
@@ -175,10 +172,7 @@ function blankState(experiment: Experiment): ColonyState {
         leader: null,
         caution: colony.caution,
         ambition: colony.ambition,
-        nextVoteDay: FIRST_VOTE_DAY,
-        matters: [],
-        marks: [],
-        heard: 0,
+        nextVoteDay: 5 * DAYS_PER_YEAR,
       },
       caution: colony.caution,
       technology: 0.12 + 0.2 * colony.training,

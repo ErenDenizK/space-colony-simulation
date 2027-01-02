@@ -89,7 +89,7 @@ The scaffold of `found` follows time (`siteAt`, `sites.ts:31`). Here it has to f
 - **Additions to houses** (`grown`) follow time today and would rise in 8.5 seconds in the quiet window. They have no labor in the state, so give them a slow pace of their own, some hours before `from`.
 - **The core has to give a little more,** without changing any rule. On day 0 the page knows of nobody who carries, though all 80 do, because `withWorkUnderWay` (`shared.ts:159`) hands over sites only. It also has to hand over who carries next. A site needs the day on which its material was complete, and each day the panels outside. Add them before the landing, or old records will lack them.
 
-**The first house is built like this now** ([decision 0079](../decisions/0079-one-act-at-a-time.md)). The table was changed in one point: poles and cloth are up at 0.34, because the first panel leaves the pile at 0.35. All other buildings that go up behind cloth follow since 2 January ([decision 0095](../decisions/0095-one-table-for-all-that-is-built-by-hand.md)), each with its own shares in `src/view/by-hand.ts`. Heat wells and fields of film still wait for it.
+**The first house is built like this now** ([decision 0079](../decisions/0079-one-act-at-a-time.md)). The table was changed in one point: poles and cloth are up at 0.34, because the first panel leaves the pile at 0.35. Greenhouses, wells, and everything else still wait for it.
 
 ## Crates and wall panels
 
@@ -130,25 +130,23 @@ Two people can share it after step 3: one takes sites (4 and 6), one the ship (5
 1. **The survey, as data only.** Done, and drawn anew after a review of the first pictures ([decision 0073](../decisions/0073-a-survey-before-the-landing.md)). This is not small: rectangles, streets with room for scaffolds, the heap, and plots that can be added later. _Script:_ no two plots come closer than two scaffolds, all are dry and not too steep, ways keep 1.65 m from walls, and drawing the sheet twice gives the same bytes. _Eye:_ a plan from above.
 2. **The empty ground of day 0.** Done, with a first part of four later steps. Of step 3, names, versions, places, and ways follow the plot. Of step 4, scaffolds follow the labor up to closed cloth, and the tunnels of a greenhouse go up one after the other. Of step 5, whoever sleeps aboard goes out and comes back by the stair. Of step 6, people walk between hold, yard, shelves, and sites, with empty hands. Ship, yard, ruin, stakes, the new frame. _Eye:_ the nine pictures named above, which decide the frame and then the sheet. _Must not spoil:_ the layout of any old town.
 3. **Plots become the key.** Places, names, versions, scaffolds, and ways follow the plot. 22 files of the page read `builtDay` today. _Script:_ for lucks 0 to 5, step by step to day 3,000, no plot, look, name, or way changes. _Eye:_ a film of the first year from above. _Must not spoil:_ old links, byte for byte, and the test of the calendar.
-4. **Sites by labor.** Done for the houses, for as long as the ship is a home ([decision 0079](../decisions/0079-one-act-at-a-time.md)): people carry every bar and roll, roll every panel on a dolly, and put it in its place. **Done for all that goes up behind cloth** since 2 January ([0095](../decisions/0095-one-table-for-all-that-is-built-by-hand.md)), and the table of them is `src/view/by-hand.ts`. Open is the heat well, which is 14 m tall and needs acts of its own without cloth. Acts, stakes, nights, heat wells, dark finished houses. Begin with one house alone and look at it for ten minutes before anything else is built. _Script:_ the last pole goes exactly at `doneDay`, no door opens before `builtDay`, nothing moves without somebody beside it, and nobody stands within a scaffold. _Eye:_ house 1 at 12:10, 14:04, 15:38, and 16:08. _Must not spoil:_ scaffolds of repairs in old towns, and the film of the days one missed.
+4. **Sites by labor.** Done for the houses, for as long as the ship is a home ([decision 0079](../decisions/0079-one-act-at-a-time.md)): people carry every bar and roll, roll every panel on a dolly, and put it in its place. Open are the oxygen plant, the greenhouse, the clinic, the foundry, and the heat well, which is 14 m tall and needs acts of its own without cloth. `isInActs` in `shown.ts` and `toSites` in `errands.ts` name houses alone, and the yard has carts as long as people build by hand, also after the ship is empty. Acts, stakes, nights, heat wells, dark finished houses. Begin with one house alone and look at it for ten minutes before anything else is built. _Script:_ the last pole goes exactly at `doneDay`, no door opens before `builtDay`, nothing moves without somebody beside it, and nobody stands within a scaffold. _Eye:_ house 1 at 12:10, 14:04, 15:38, and 16:08. _Must not spoil:_ scaffolds of repairs in old towns, and the film of the days one missed.
 5. **People aboard.** Home, cabins, lamps, stair, moving out. 17 files ask for the house of a person. _Script:_ lit cabins match those aboard on each day, everybody has exactly one home, and nobody appears away from a door. _Eye:_ the first night, and the night of day 110. _Must not spoil:_ night in finished towns.
 6. **Carrying and building.** Errands to the hold, yard, piles, load, shelves, and the hours without a site. _Script:_ tonnes in the picture match the state to one panel, and no walker goes through a crate, a pole, or the ship. _Eye:_ one hour at one site, and days 451 to 480. _Must not spoil:_ the count of people outside in finished towns.
 7. **The end of the ship.** The last people leaving, the dark ship, sounds. _Script:_ a film ends in the same picture as living through it. _Eye:_ days 450 to 470. _Must not spoil:_ what it costs to keep the window open.
 
-### What a review of the first house had found
+### First, before other buildings go up by hand
 
-All eight points from December 28, 2026 are settled, in the order of that list. Numbers were measured on the machine of a cloud session.
+A review of the first house on December 28, 2026, found these. None of them shows in the picture of a house today. The first three stand in the way of the next kind of building.
 
-1. **A scaffold that changes its version** lets everybody drop what they are at, and the wagon stays. `test/view/by-hand.test.ts` does it on purpose.
-2. **A scaffold may have 62 acts,** because the parts of an act take half a step. What has more joins acts of one stage. The foundry has 32.
-3. **One table says how each kind is built** (`by-hand.ts`), and `works.ts` names none. Bars, pieces, porch, and the ground of a site have files of their own. Who has which act, tool, and cart still stands in `Site` and `Job` in `works.ts`, which has some 2,400 lines.
-4. **The place of a panel** is looked at again on arrival, and one person at a time changes a pile.
-5. **Whoever is lost** leaves one thing after another, a second each, and nobody looks for their ways.
-6. **All bars of a site** take 0.26 to 0.5 MB, and not 4.24 any more. One is cut in 0.1 to 0.7 ms on average, and the first one of a site in up to 42. What a picture costs with three sites open was not measured on a real card.
-7. **Sounds** ask the picture where somebody lives.
-8. **Exports of the building code** have TSDoc.
-
-`node tools/founding-watch.ts` lives through 300 days of a founding and counts what may never be seen. Ask it after every change to a site.
+1. **`Works.follow` breaks when the scaffold of a site changes its version.** It begins the site anew and then goes on with the old one, so the wagon is lost and the acts of those at work belong to nothing. Let everybody drop what they are at first, or take the branch out if no version can change.
+2. **A scaffold may have 31 acts (`MOST_ACTS`), and above that the page throws an error.** The school, the workshop, and the clinic come to exactly 31, and nothing limits the acts of a roof. Join acts until they fit, and test it for all kinds.
+3. **`works.ts` has some 2,300 lines and knows only houses.** One reviewer asks for one table for each kind of building, for claims of who has which act, tool, and cart in one place, and for the file to be split along them. Decide on that before the second kind, not after it.
+4. **The place of a panel in the wall is chosen when somebody sets out.** Others may have changed the pile by then.
+5. **Whoever is lost for 40 seconds finishes all that they had planned at once** (`abandon`), and the ways of all those steps are looked for in a single picture.
+6. **One bar has a model of its own.** A site had 4.24 MB of them (measured before they were cut out of one drawing, and not since). Measure that again, and what a picture costs with three sites open.
+7. **Sounds may count people as at home who have not moved in yet** (read, not seen). Look at the first picture after day 60, on which a family moves.
+8. **Some exports have no TSDoc,** such as `Works`, `Carts`, `Piece`, and the sizes in `haulage.ts`.
 
 ## The seams
 

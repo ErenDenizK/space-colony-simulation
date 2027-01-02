@@ -2,9 +2,11 @@
 
 import { describe, expect, it } from 'vitest';
 import { answerTo } from '../../src/app/answers.ts';
+import { runColony } from '../../src/core/colony/engine.ts';
 import { stonesOf } from '../../src/core/colony/stones.ts';
 import { quarrelOf, tiesOf } from '../../src/core/colony/ties.ts';
-import { PRESETS } from '../../src/core/planet/presets.ts';
+import { createExperiment } from '../../src/core/experiment.ts';
+import { findPreset, PRESETS } from '../../src/core/planet/presets.ts';
 import { ErrandRecord, type Errand } from '../../src/view/errands.ts';
 import { withGuests } from '../../src/view/household.ts';
 import { MAX_LAMPS } from '../../src/view/objects/model.ts';
@@ -15,11 +17,10 @@ import { MOST_WALKERS, Traffic } from '../../src/view/traffic.ts';
 import { visitsOf } from '../../src/view/visits.ts';
 import { awakeAtHome, statusAt } from '../../src/view/windows.ts';
 import { Living, placeOn } from './living.ts';
-import { storedTown } from './stored.ts';
 
 const YEAR = 365;
 const planet = PRESETS[0]!;
-const state = storedTown('mars', 2, 45);
+const { state } = runColony(createExperiment(planet, 2, {}, 45));
 const record = new ErrandRecord(state, stonesOf(state));
 const days = Array.from({ length: 21 }, (_, i) => Math.round((2 * i + 2.7) * YEAR));
 const visitsAt = (day: number, clock: number | null): Errand[] =>
@@ -97,7 +98,7 @@ describe('visits', () => {
   });
 
   it('end some time where no star tells the hour', () => {
-    const dark = storedTown('starless', 5, 60);
+    const { state: dark } = runColony(createExperiment(findPreset('starless'), 5, {}, 60));
     const there = new ErrandRecord(dark, stonesOf(dark));
     let [asked, some, longest] = [0, 0, 0];
     for (let start = 3000; start + 3 < dark.clock.day; start += 1501) {
@@ -122,7 +123,7 @@ describe('visits', () => {
   });
 
   it('come to most turns of a small town whose star stands still', () => {
-    const locked = storedTown('trappist-1e', 3, 40);
+    const { state: locked } = runColony(createExperiment(findPreset('trappist-1e'), 3, {}, 40));
     const there = new ErrandRecord(locked, stonesOf(locked));
     let [turns, some] = [0, 0];
     for (let day = 2000; day + 1 < locked.clock.day; day += 331)
@@ -275,7 +276,7 @@ describe('a room with guests', () => {
   }, 60_000);
 
   it('is without those who live there before they come out of the door', () => {
-    const land = storedTown('mars', 3, 60);
+    const { state: land } = runColony(createExperiment(planet, 3, {}, 60));
     const start = 5300;
     // An evening of five minutes, in which somebody of house 48 goes to their circle.
     const pace = (0.31 * place.facts.site.dayHours) / 24 / 300;

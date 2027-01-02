@@ -9,10 +9,25 @@
 import { STRUCTURE_TYPES } from '../../core/colony/content.ts';
 import { HAULING_PER_TONNE } from '../../core/colony/home-ship.ts';
 import { shareDone } from '../../core/colony/sites.ts';
-import { STEP_DAYS, type ColonyState, type Project } from '../../core/colony/types.ts';
+import { STEP_DAYS, type ColonyState, type Project, type Site } from '../../core/colony/types.ts';
 import { clamp } from '../../core/math.ts';
-import { inWalls } from '../by-hand.ts';
 import { PANEL, PANELS_IN_STACK } from '../objects/plots.ts';
+
+/**
+ * Shares of the work on a building between which its panels go from the pile into its walls. Before
+ * that, the scaffold goes up, and after that, it comes down.
+ */
+const BUILT_IN = { from: 0.35, to: 0.9 };
+
+/**
+ * Whether a building goes up act by act, see `works.ts`: a house for which others waited in the ship
+ * when the council decided to build it. That stays so until it is done, also after the ship is empty.
+ */
+export function isByHand({ log, ship }: ColonyState, { kind, decision }: Site): boolean {
+  if (kind !== 'house' || !ship) return false;
+  const day = decision === null ? 0 : (log[decision]?.day ?? Infinity);
+  return ship.aboard > 0 || (ship.days.findLast((one) => one.day <= day)?.aboard ?? 0) > 0;
+}
 
 /** The step of the calendar that a state stands at. Its sites know already where they end up. */
 type Now = Pick<ColonyState, 'clock'>;
@@ -33,9 +48,8 @@ function carried({ kind, haul, begunDay }: Project, { clock }: Now, day: number)
 export function panelsAt(project: Project, now: Now, day: number): number {
   const { material, labor } = STRUCTURE_TYPES[project.kind];
   const done = shareDone(project, day, labor);
-  return Math.round(
-    (material * carried(project, now, day) * (1 - inWalls(project.kind, done))) / PANEL.kilograms,
-  );
+  const inWalls = clamp((done - BUILT_IN.from) / (BUILT_IN.to - BUILT_IN.from), 0, 1);
+  return Math.round((material * carried(project, now, day) * (1 - inWalls)) / PANEL.kilograms);
 }
 
 /**
@@ -74,7 +88,6 @@ const LEAST_FULL = 8;
  * nobody has to get past it.
  */
 export const RACKS_IN_ROW = 6;
-/** So many racks stand in the row farthest from the gate. */
 export const RACKS_AT_BACK = RACKS_IN_ROW + 1;
 
 /**

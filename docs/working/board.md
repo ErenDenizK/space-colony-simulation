@@ -31,19 +31,8 @@ The measure for the picture: "Her açıdan, her uzaklıktan, her mesafeden her �
 | Landing | `claude/night-landing` | Choosing where the ship comes down, and the proposed places | R14, R1 |
 | System | `claude/night-system` | The planet in its system: star, moons, orbit, and what they cause | R20 |
 | Figures | `claude/night-figures` | How people look from 4 m and from 15 m, in `objects` and the crowd | R36 |
-| Space | `claude/night-space` | The planet from space: coasts, land, ice, and the edge | R51 |
-| Black sky | `claude/night-black-sky` | Day and night of a world without air, and the night near the ground | R12, R53 |
-| Rules | `claude/night-rules` | `src/core/colony/systems`, after the leader and opponent are merged | R15 |
-| Worlds | `claude/night-worlds` | `src/core/planet`, and what breaks on worlds by lot | R25 |
-| Audit | `claude/night-audit` | Faults anywhere, with the smallest repair | |
-| Water | `claude/night-water` | Sea, shore, rain on things, wet and dry | R29 |
-| Far | `claude/night-far` | Land away from the town, up to 24 km | R50 |
-| Sound | `claude/night-sound` | `src/sound`, and a key for it | R46 |
-| News | `claude/night-news` | Three people whom one meets again. Reads the state only | R8, R6 |
-| Objects | `claude/night-objects` | `objects/src` without people, and recipes | R54 |
-| Traces | `claude/night-traces` | What a town has lived through, seen in its streets | R31 |
 
-The sessions of the night to 2 January each have a cloud machine of their own, and only the lead merges them. Their decisions have the numbers 0092 to 0109.
+The eight sessions of the night to 2 January each have a cloud machine of their own, and only the lead merges them.
 
 The objects, interface, and eyes sessions have ended. All of their work is merged: `claude/youthful-sagan-fspb3n` up to `6e3d56d`, `claude/interface` up to `a1d2a9a`, and `claude/eyes` up to `0708f8a`. What was left on branches that nobody could merge is listed in [kept work](kept-work.md).
 
@@ -272,8 +261,6 @@ Known faults that are small enough to mend in passing:
 - The drum before the round back window of a grown house on a world of soil is full of soil.
 - `src/app/play/` still names the tool "Renew". Its command is gone, because no later entry of the log could name it ([decision 0037](../decisions/0037-stepping-in.md)).
 - On a slow machine and a new card, the loading line stands still between the last program that all worlds share and the first one of this world, because `say` in `visit.ts` drops its words while `warming.counts` is true. An M1 Pro never gets there.
-- A scaffold can go through a workshop beside it: Mars, seed 924, 40 years under rules 21, the building `grown` at row 1865. `site-clearance.test.ts` found it, and looks at the town of rules 20 since then, in which it does not happen. To repair in `sites.ts`, after `claude/night-founding` is merged.
-- The eye for the stores misses up to 37% of the food in some famines (`src/view/eyes/stores.ts`).
 - The first draw of water says `uniform4fv: invalid size`: `uChopPlace` in `stage.ts` starts too short.
 - Nobody has looked at the cliff of r57651, at closed decks of clouds from orbit, or at Titan's clouds since the clouds were made cheaper.
 
@@ -353,7 +340,7 @@ Some pages were written for a stage that is over. Where they disagree with this 
 
 - [Batch 1](../batches/01-foundation.md), [batch 1b](../batches/01b-objects.md), and [batch 2](../batches/02-depth.md) tell the story of finished tasks. Their hours, their numbers of helpers, and "no ultracode" no longer apply. Their limits do: nothing goes to `main`, nothing is published, no money is spent, nothing personal is written down, and nobody claims what was not run.
 - The look is settled: [docs/look/choice.md](../look/choice.md) wins over [the art directions](../art-directions.md) and the three directions in [visual-direction](../visual-direction/README.md).
-- The numbers of decisions 0001 to 0039 and 0060 to 0062 are taken. The interface uses 0040 to 0049, the camera and the eyes use 0050 to 0059. 0063 to 0085 and 0087 are taken as well. `work/places` gets 0086. 0088 to 0090 are taken. 0091 to 0109 are given to the work of the night to 2 January. The next free one is 0110.
+- The numbers of decisions 0001 to 0039 and 0060 to 0062 are taken. The interface uses 0040 to 0049, the camera and the eyes use 0050 to 0059. 0063 to 0085 and 0087 are taken as well. `work/places` gets 0086. 0088 to 0090 are taken. The next free one is 0091.
 
 ## For Eren
 

@@ -265,15 +265,6 @@ function runUnrest(context: ColonyContext, people: readonly Person[]): void {
 /** How the log begins when a vote ends a colony. */
 export const VOTES_TO_LEAVE = 'The colony votes to go home';
 
-/**
- * The morale below which somebody would vote for the ship. Where half of the people are gone, the
- * others do not wait for so much.
- */
-export function votesBelow({ history }: ColonyState, people: number): number {
-  const peak = Math.max(...history.map((sample) => sample.population), people);
-  return people < peak * 0.5 ? 0.5 : 0.26;
-}
-
 /** Where ships still come, a colony that has lost hope packs up. */
 function considerLeaving(context: ColonyContext, people: readonly Person[]): void {
   const { state } = context;
@@ -294,6 +285,8 @@ function considerLeaving(context: ColonyContext, people: readonly Person[]): voi
     }
     return;
   }
+  const peak = Math.max(...state.history.map((sample) => sample.population), people.length);
+  const shrunk = people.length < peak * 0.5;
   // Machines that nobody can mend any more are a reason to go while a ship still comes.
   const worn = [state.shortages.parts, state.shortages.electronics].some(
     (shortage) => shortage && state.clock.day - shortage.startedDay > 400,
@@ -303,7 +296,7 @@ function considerLeaving(context: ColonyContext, people: readonly Person[]): voi
   /** How many would go. The harder the place, the sooner somebody votes for the ship. */
   const vote = (limit: number): number => grown.filter((person) => person.morale < limit).length;
   const most = grown.length / 2;
-  const now = vote(votesBelow(state, people.length));
+  const now = vote(shrunk ? 0.5 : 0.26);
   const count = now > most ? now : tired ? vote(0.52) : 0;
   if (count <= most) return;
   const chance = now > most ? 0.08 : 0.025;

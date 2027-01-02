@@ -147,7 +147,7 @@ describe('answers', () => {
         });
     };
     const first = said(0).join(' ');
-    expect(first).toContain('carries supplies from the hold of the ship to the yard.');
+    expect(first).toContain('carries wall panels from the hold of the ship to the yard.');
     expect(first).toContain('carries supplies from the hold of the ship to the shelves.');
     expect(first).toContain('measures the ground for House 1');
     expect(said(40).join(' ')).toMatch(/builds House \d/);

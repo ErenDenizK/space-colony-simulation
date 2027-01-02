@@ -69,22 +69,6 @@ export function loadOn(ship: HomeShip, day: number): number {
 }
 
 /**
- * Who sleeps in which cabin, from the lowest one up. Everybody keeps the cabin in which they have
- * landed. Only whoever is in one of the highest, which are not needed any more, takes a free bed below.
- * So a cabin that closes stays closed, and no lamp goes on or out because somebody left another one.
- */
-export function cabinsFor(aboard: readonly number[], beds: number): number[][] {
-  const cabins = Array.from({ length: Math.ceil(aboard.length / beds) }, (): number[] => []);
-  const moving = aboard.filter((person) => {
-    const own = cabins[Math.floor(person / beds)];
-    own?.push(person);
-    return !own;
-  });
-  for (const cabin of cabins) cabin.push(...moving.splice(0, beds - cabin.length));
-  return cabins;
-}
-
-/**
  * Lights the lamps of a ship among all placements. `lights` has `MAX_LAMPS` for each of them. Without
  * a clock, people keep three shifts.
  */
@@ -106,11 +90,10 @@ export function lightShip(
   const aboard = [...sleepersOn(state, day), ...still].sort((a, b) => a - b);
   const isHome = aboard.length > 0;
   const isLoaded = unloadedBy(ship, day) < 1;
-  const sleepers = cabinsFor(aboard, beds);
   const cabin = (number: number): number => {
-    const awake = (sleepers[number] ?? []).filter((person) =>
-      awakeAtHome({ person, followed: false }, clock),
-    ).length;
+    const awake = aboard
+      .slice(number * beds, (number + 1) * beds)
+      .filter((person) => awakeAtHome({ person, followed: false }, clock)).length;
     if (awake === 0) return 0;
     // One small lamp for whoever cannot sleep, and all of them for a full cabin.
     const tone = new RandomStream('cabin', number).between(0.8, 1.1);
