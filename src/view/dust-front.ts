@@ -280,3 +280,17 @@ export function numbersOf(moment: FrontMoment): FrontNumbers {
     tint: law.tint,
   };
 }
+
+/** So many numbers of a front lie in the alpha of the tables of the air, one in each texel. */
+export const FRONT_TEXELS = 8;
+
+/** What `pastFront` reads: see `shaders/dust-front.ts`. Halves are coarse far out, so the nose counts in heights. */
+export function texelsOf(front: FrontNumbers | null): readonly number[] {
+  const numbers = new Array<number>(FRONT_TEXELS).fill(0);
+  if (!front) return numbers;
+  const [x, z, nose, risen] = front.place;
+  const [height, length, halfWidth, extinction] = front.size;
+  const high = height * risen;
+  if (high < 0.5) return numbers;
+  return [high, x, z, nose / high, length, halfWidth, extinction, front.shape[0]];
+}

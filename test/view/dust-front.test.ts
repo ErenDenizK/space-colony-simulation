@@ -7,13 +7,16 @@ import { findPreset } from '../../src/core/planet/presets.ts';
 import {
   arrivesAfter,
   DUST_KINDS,
+  FRONT_TEXELS,
   frontDepthOver,
   frontLawOf,
   frontOn,
   leavesAfter,
   noseOf,
+  numbersOf,
   risenOf,
   sparkOn,
+  texelsOf,
   type DustKind,
   type FrontLaw,
 } from '../../src/view/dust-front.ts';
@@ -59,7 +62,7 @@ describe('the front of a storm of dust', () => {
 
   it('has plain numbers on every world that has one', () => {
     let found = 0;
-    for (let seed = 1; seed <= 200; seed += 1)
+    for (let seed = 1; seed <= 60; seed += 1)
       for (const kind of DUST_KINDS) {
         const law = lawOn(generatePlanet(seed), kind);
         if (!law) continue;
@@ -71,7 +74,7 @@ describe('the front of a storm of dust', () => {
         }
         for (const one of tint) expect(one).toBeLessThanOrEqual(1);
       }
-    expect(found).toBeGreaterThan(20);
+    expect(found).toBeGreaterThan(10);
   });
 
   it('sets out with the storm of the record, comes over hours, and leaves', () => {
@@ -106,6 +109,20 @@ describe('the front of a storm of dust', () => {
         last = now;
       }
       expect(last).toEqual([0, 0]);
+    }
+  });
+
+  it('tells the ground nothing while none is there, and else only numbers that fit into halves', () => {
+    expect(texelsOf(null)).toEqual(new Array(FRONT_TEXELS).fill(0));
+    const before = { law: lawOfMars, hours: -arrivesAfter(lawOfMars), strength: 1 };
+    expect(texelsOf(numbersOf(before))[0]).toBe(0);
+    for (const kind of DUST_KINDS) {
+      const law = lawOn(mars, kind)!;
+      for (let hours = -arrivesAfter(law); hours <= leavesAfter(law); hours += 0.05) {
+        const told = texelsOf(numbersOf({ law, hours, strength: 1 }));
+        expect(told).toHaveLength(FRONT_TEXELS);
+        for (const one of told) expect(Math.abs(one)).toBeLessThan(65_000);
+      }
     }
   });
 

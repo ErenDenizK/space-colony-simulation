@@ -5,13 +5,43 @@
  */
 
 /**
- * Where a place lies in the front, and how much of the star it takes from what stands before it. Goes with
- * `AIR`. All that the star lights asks this.
+ * How much of the star a front takes from a place behind it. Goes with `AIR`. All that the star lights asks
+ * this, and the programs of ground and things have no room for another uniform. So the numbers lie where
+ * nobody else looks: in the alpha of the first texels of the tables of the air. See `FRONT_TEXELS`.
  */
 export const FRONT_SHADE = /* glsl */ `
+float frontNumber(int i) { return texelFetch(uAirTables, ivec2(i, 0), 0).a; }
+/** Share of the light of the star that gets past it. It does not know the billows, so no edge flickers. */
+float pastFront(vec3 site) {
+  float high = frontNumber(0);
+  if (high <= 0.0) return 1.0;
+  vec2 goes = vec2(frontNumber(1), frontNumber(2));
+  float halfWidth = frontNumber(5);
+  float across = dot(site.xz, vec2(-goes.y, goes.x));
+  float behind = high * frontNumber(3) - across * across / (2.4 * halfWidth) - dot(site.xz, goes);
+  float up = length(site - uCenter) + uCenter.y;
+  float toward = -dot(uStarDirection.xz, goes);
+  float wide = 1.0 - smoothstep(0.75, 1.0, abs(across) / halfWidth);
+  // Before it, a ray that runs toward it meets its leaning crest, and behind it, one that follows it meets its rear.
+  float gap = behind < 0.0 ? max(-behind - frontNumber(7), 0.0) / max(toward, 1e-3)
+    : max(behind - 0.6 * frontNumber(4), 0.0) / max(-toward, 1e-3);
+  float meets = up + gap * uStarDirection.y + gap * gap * (1.0 - uStarDirection.y * uStarDirection.y) / (2.0 * uRadius);
+  float hides = wide * (1.0 - smoothstep(0.8 * high, 1.15 * high, meets));
+  float deep = frontNumber(6) * min(max(1.15 * high - meets, 0.0) / max(uStarDirection.y, 0.05), frontNumber(4));
+  return 1.0 - hides * (1.0 - exp(-0.6 * deep));
+}
+`;
+
+/** Marches through it. Needs `AIR`, `FRONT_SHADE`, and `Cloud` and `sphere` of `AIR_FRAGMENT`. */
+export const FRONT_BODY = /* glsl */ `
+#define FRONT_STEPS 40
 uniform vec4 uFront; // way that it goes, x and z; meters that its nose has come past the town; how far it has risen, or 0
 uniform vec4 uFrontSize; // height, length, half its width, extinction per meter
 uniform vec4 uFrontShape; // meters by which its crest leans forward, size of its billows, 1 where it runs along the ground as a river, and how much light of the sky gets into it
+uniform vec4 uFrontTint; // color that its dust gives to light that wanders in it, and how far the tables of the air know already that the town lies under it
+uniform vec4 uFrontSpark; // a flash in it, in its own space, and how bright it is
+uniform vec3 uFrontSparkColor;
+
 /** Meters behind its nose, to the side of its middle, and above the ground of the town. */
 vec3 inFront(vec3 site) {
   float along = dot(site.xz, uFront.xy);
@@ -24,28 +54,6 @@ vec3 inFront(vec3 site) {
 vec3 towardFront(vec3 ray) {
   return vec3(-dot(ray.xz, uFront.xy), dot(ray.xz, vec2(-uFront.y, uFront.x)), ray.y);
 }
-/** Share of the light of the star that gets past it. It does not know the billows, so no edge flickers. */
-float pastFront(vec3 site) {
-  if (uFront.w <= 0.0) return 1.0;
-  vec3 at = inFront(site);
-  vec3 way = towardFront(uStarDirection);
-  float high = uFrontSize.x * uFront.w;
-  float wide = 1.0 - smoothstep(0.75, 1.0, abs(at.y) / uFrontSize.z);
-  // Before it, a ray that runs toward it meets its nose, and behind it, one that follows it meets its rear.
-  float gap = at.x < 0.0 ? max(-at.x - uFrontShape.x, 0.0) / max(way.x, 1e-3) : max(at.x - 0.6 * uFrontSize.y, 0.0) / max(-way.x, 1e-3);
-  float meets = at.z + gap * way.z + gap * gap * (1.0 - way.z * way.z) / (2.0 * uRadius);
-  float hides = wide * (1.0 - smoothstep(0.8 * high, 1.15 * high, meets));
-  float deep = uFrontSize.w * min(max(1.15 * high - meets, 0.0) / max(way.z, 0.05), uFrontSize.y);
-  return 1.0 - hides * (1.0 - exp(-0.6 * deep));
-}
-`;
-
-/** Marches through it. Needs `AIR`, `FRONT_SHADE`, and `Cloud` and `sphere` of `AIR_FRAGMENT`. */
-export const FRONT_BODY = /* glsl */ `
-#define FRONT_STEPS 40
-uniform vec4 uFrontTint; // color that its dust gives to light that wanders in it, and how far the tables of the air know already that the town lies under it
-uniform vec4 uFrontSpark; // a flash in it, in its own space, and how bright it is
-uniform vec3 uFrontSparkColor;
 
 /** How far a place lies inside of it, in meters, without billows: below 0 outside. */
 float frontHull(vec3 at) {

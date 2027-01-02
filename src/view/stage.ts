@@ -198,11 +198,14 @@ import { Water } from './water.ts';
 import {
   frontDepthOver,
   frontLawOf,
+  FRONT_TEXELS,
   numbersOf,
   sparkOn,
+  texelsOf,
   type DustKind,
   type FrontLaw,
   type FrontMoment,
+  type FrontNumbers,
 } from './dust-front.ts';
 import { airIn, hazeIn, stormCover, wetStorm, type StormAir } from './weather.ts';
 import { WeatherMap, type Drawing, type WeatherMoment } from './weather-map.ts';
@@ -591,6 +594,7 @@ function tablesTexture(tables: AirTables): DataTexture {
 
 function fillTables(texture: DataTexture, tables: AirTables): void {
   const half = texture.image.data as Uint16Array;
+  const alphas = Array.from({ length: FRONT_TEXELS }, (_, i) => half[i * 4 + 3]!);
   for (const name of ['transmittance', 'scatter', 'scatterOverDark', 'sky'] as const) {
     const { width, height, row, column } = AIR_TABLES.places[name];
     const { data } = tables[name];
@@ -600,7 +604,20 @@ function fillTables(texture: DataTexture, tables: AirTables): void {
           data[y * width * 4 + x]!,
         );
   }
+  // A front writes its own numbers there.
+  alphas.forEach((value, i) => (half[i * 4 + 3] = value));
   texture.needsUpdate = true;
+}
+
+/** Writes the front of a storm of dust where `pastFront` in the shaders looks for it. */
+function writeFront(texture: DataTexture, front: FrontNumbers | null): void {
+  const half = texture.image.data as Uint16Array;
+  texelsOf(front).forEach((value, i) => {
+    const number = DataUtils.toHalfFloat(value);
+    if (half[i * 4 + 3] === number) return;
+    half[i * 4 + 3] = number;
+    texture.needsUpdate = true;
+  });
 }
 
 /** Height at which the way through the air begins, as with `airEye` in the shaders. */
@@ -3227,16 +3244,18 @@ export class Stage {
   }
 
   /** Tells the shaders where the front over a town is. */
-  private standFront({ front }: ShownAir): void {
+  private standFront({ front, texture }: ShownAir): void {
     const { shared } = this;
+    const numbers = front && numbersOf(front);
+    writeFront(texture, numbers);
     const place = shared.uFront!.value as Vector4;
     const spark = shared.uFrontSpark!.value as Vector4;
     spark.w = 0;
-    if (!front) {
+    if (!front || !numbers) {
       place.w = 0;
       return;
     }
-    const { place: at, size, shape, tint } = numbersOf(front);
+    const { place: at, size, shape, tint } = numbers;
     place.set(...at);
     (shared.uFrontSize!.value as Vector4).set(...size);
     (shared.uFrontShape!.value as Vector4).set(...shape);
