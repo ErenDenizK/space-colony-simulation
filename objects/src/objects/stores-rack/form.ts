@@ -5,7 +5,7 @@ import { clamp01, lerp, smoothstep } from '../../kit/shapes';
 export const RACK = {
   width: 6,
   depth: 1.2,
-  shelves: [0.3, 1.06, 1.82],
+  shelves: [0.34, 1.06, 1.82],
   /** The straight rail in front, from which the lamps hang. */
   roof: 2.72,
   columns: 4,

@@ -16,6 +16,8 @@ const GREEN = blend(PALETTE.shell, PALETTE.canvas, 0.14);
 const ASH = blend(PALETTE.wood, PALETTE.linen, 0.3);
 const CLOTH = blend(PALETTE.ballast, PALETTE.canvas, 0.3);
 
+const STRAP = shade(PALETTE.webbing, 0.62);
+
 type Outline = readonly (readonly [radius: number, along: number])[];
 
 /** Something round that lies along z, with its ends toward both sides of the shelf. */
@@ -48,13 +50,19 @@ interface CrateLook {
   paint: Color;
   lid: Color;
   label: Color;
+  /** Lashing over the lid, as shares of half the width. */
+  straps?: readonly number[];
 }
 
 /**
  * The small sister of the crates that houses came in: drawn in at its foot, a thick rim that takes
  * the lashing, a lid that is a little crowned, and pressed fields to stiffen its sides.
  */
-function addCrate(parts: PartBin, at: Vector3, { size, paint, lid, label }: CrateLook): void {
+function addCrate(
+  parts: PartBin,
+  at: Vector3,
+  { size, paint, lid, label, straps = [] }: CrateLook,
+): void {
   const [width, height, depth] = size;
   const rim = height - 0.17;
   const profile = [
@@ -93,13 +101,113 @@ function addCrate(parts: PartBin, at: Vector3, { size, paint, lid, label }: Crat
       }),
       label,
     );
+    // What is inside, on a card of a tone that the paint does not have.
+    const isPale = paint === PALETTE.linen;
+    const [cardAt, card] = [fields.length > 1 ? 0.21 : 0, Math.min(0.24, wide * 0.6)];
+    const place = face(cardAt * side, rim * 0.5).add(at3(0, 0, side * 0.027));
+    const back = side > 0 ? 'back' : 'front';
+    for (const [up, w, h, out, tone] of [
+      [0, card, 0.17, 0, isPale ? PALETTE.ink : PALETTE.linen],
+      [0.035, card * 0.72, 0.035, 0.006, isPale ? PALETTE.linen : PALETTE.ink],
+      [-0.035, card * 0.5, 0.035, 0.006, isPale ? PALETTE.linen : PALETTE.ink],
+    ] as const)
+      parts.add(
+        'hard',
+        slab([w, h, 0.01], place.clone().add(at3(0, up, side * out)), {
+          hidden: [back, 'left', 'right', 'top', 'bottom'],
+        }),
+        tone,
+      );
+  }
+  for (const share of straps) {
+    const dx = (share * width) / 2;
+    const half = depth / 2 + 0.024;
+    const path = [
+      [half - 0.02, 0.01],
+      [half, rim + 0.06],
+      [half - 0.05, height + 0.018],
+      [-half + 0.05, height + 0.018],
+      [-half, rim + 0.06],
+      [-half + 0.02, 0.01],
+    ].map(([z, y]) => at.clone().add(at3(dx, y!, z!)));
+    const normals = [0, 0, 1, 1, 2, 2].map((k) => [at3(0, 0, 1), Y, at3(0, 0, -1)][k]!);
+    parts.add('canvas', band(path, normals, 0.085), STRAP);
+    parts.add(
+      'hard',
+      slab([0.13, 0.09, 0.03], at.clone().add(at3(dx, rim * 0.72, half)), {
+        hidden: ['back', 'bottom'],
+      }),
+      PALETTE.fitting,
+    );
   }
 }
 
 const crate =
-  (paint: Color, lid: Color, label: Color = PALETTE.shellDark) =>
+  (paint: Color, lid: Color, straps: readonly number[], label: Color = PALETTE.shellDark) =>
   (parts: PartBin, at: Vector3): void =>
-    addCrate(parts, at, { size: [PLACE.width, PLACE.height, PLACE.depth], paint, lid, label });
+    addCrate(parts, at, {
+      size: [PLACE.width, PLACE.height, PLACE.depth],
+      paint,
+      lid,
+      label,
+      straps,
+    });
+
+/** One of two is in use somewhere. Its place is kept, and its lashing waits there. */
+function addHalfTaken(parts: PartBin, at: Vector3): void {
+  addCrate(parts, at.clone().add(at3(0.33, 0, 0)), {
+    size: [0.58, 0.54, 0.88],
+    paint: PALETTE.linen,
+    lid: GREEN,
+    label: PALETTE.accent,
+    straps: [0.62],
+  });
+  addLoose(parts, at.clone().add(at3(-0.3, 0, 0)), 0);
+}
+
+/** Boards on both sides keep what is round from rolling. */
+function addStops(parts: PartBin, at: Vector3, height: number): void {
+  for (const side of [-1, 1])
+    parts.add(
+      'hard',
+      slab([0.06, height, 0.94], at.clone().add(at3(side * 0.645, height / 2, 0)), {
+        hidden: ['bottom'],
+      }),
+      PALETTE.woodDark,
+    );
+}
+
+/** Binder for walls and floors, in sacks that have settled onto each other. */
+function addSacks(parts: PartBin, at: Vector3): void {
+  const outline = [
+    [0.07, -0.46],
+    [0.2, -0.33],
+    [0.2, 0.13],
+    [0.2, 0.27],
+    [0.15, 0.42],
+    [0.05, 0.47],
+  ] as const;
+  for (const [i, [dx, y, wide]] of [
+    [-0.32, 0.115, 1.52],
+    [0.31, 0.115, 1.5],
+    [-0.28, 0.325, 1.46],
+    [0.33, 0.32, 1.4],
+    [-0.2, 0.52, 1.42],
+  ].entries()) {
+    const cloth = i % 2 ? shade(CLOTH, 0.86) : CLOTH;
+    parts.add(
+      'canvas',
+      lying(at3(0, 0, 0), outline, 9)
+        .scale(wide!, 0.61, 1)
+        .rotateY(0.07 * Math.sin(i * 2.3))
+        .translate(at.x + dx!, at.y + y!, at.z),
+      (_point, _normal, index) => {
+        const step = stepAt(index, 9);
+        return step === 2 ? PALETTE.clay : shade(cloth, step === 0 || step > 3 ? 0.8 : 1);
+      },
+    );
+  }
+}
 
 /** Two of the smaller size, one color each. */
 function addPair(parts: PartBin, at: Vector3): void {
@@ -146,13 +254,7 @@ function addBottles(parts: PartBin, at: Vector3): void {
         body,
     );
   }
-  // A board on each side keeps them from rolling.
-  for (const side of [-1, 1])
-    parts.add(
-      'hard',
-      slab([0.05, 0.2, 0.8], at.clone().add(at3(side * 0.63, 0.1, 0)), { hidden: ['bottom'] }),
-      PALETTE.woodDark,
-    );
+  addStops(parts, at, 0.2);
 }
 
 /** Skin for a whole house, rolled up. Turn over turn shows at both ends. */
@@ -171,9 +273,9 @@ function addRolls(parts: PartBin, at: Vector3, seed: number): void {
       lying(
         middle,
         [
+          // The end behind is cut plainly, because hardly anybody sees it.
           [r * 0.42, -half - 0.015],
-          [r * 0.9, -half + 0.02],
-          [r, -half + 0.05],
+          [r, -half + 0.02],
           [r, half - 0.05],
           [r * 0.9, half - 0.02],
           [r * 0.42, half + 0.015],
@@ -184,6 +286,29 @@ function addRolls(parts: PartBin, at: Vector3, seed: number): void {
         const out = Math.hypot(p.x - middle.x, p.y - middle.y) / r;
         return shade(paint, out < 0.5 ? 0.42 : 1);
       },
+    );
+  }
+  addStops(parts, at, 0.26);
+  // Two straps go over the heap, from board to board.
+  for (const z of [-0.3, 0.3]) {
+    const over = [
+      [-0.63, 0.24],
+      [-0.52, 0.37],
+      [-0.33, 0.66],
+      [-0.19, 0.73],
+      [-0.03, 0.66],
+      [0.5, 0.36],
+      [0.63, 0.24],
+    ].map(([x, y]) => at.clone().add(at3(x!, y!, z)));
+    const middle = at.clone().add(at3(0, 0.1, z));
+    parts.add(
+      'canvas',
+      band(
+        over,
+        over.map((p) => p.clone().sub(middle).normalize()),
+        0.09,
+      ),
+      STRAP,
     );
   }
 }
@@ -220,6 +345,7 @@ function addReels(parts: PartBin, at: Vector3): void {
       },
     );
   }
+  addStops(parts, at, 0.17);
 }
 
 /** Seed and dried food, in tins that no damp gets into. */
@@ -257,16 +383,16 @@ type Builder = (parts: PartBin, at: Vector3) => void;
  */
 const KEPT: readonly Builder[] = [
   addBottles,
-  crate(PALETTE.linen, PALETTE.accent),
+  crate(PALETTE.linen, PALETTE.accent, [0.72]),
   (parts, at) => addRolls(parts, at, 1),
   addTins,
-  crate(PALETTE.linen, GREEN, PALETTE.accent),
-  crate(GREEN, PALETTE.shell, PALETTE.accent),
-  crate(PALETTE.linen, PALETTE.linen),
+  addHalfTaken,
+  crate(GREEN, PALETTE.shell, [-0.72, 0.72], PALETTE.accent),
+  addSacks,
   addReels,
   addPair,
-  crate(GREEN, PALETTE.linen),
-  crate(PALETTE.linen, PALETTE.shell, PALETTE.accent),
+  crate(GREEN, PALETTE.linen, [-0.72, 0.72]),
+  crate(PALETTE.linen, PALETTE.shell, [-0.72], PALETTE.accent),
   (parts, at) => addRolls(parts, at, 2),
 ];
 

@@ -33,7 +33,7 @@ export const definition: ObjectDefinition = {
     const parts = new PartBin();
     addFrame(parts);
     addCloth(parts);
-    addLadder(parts);
+    addLadder(parts, footing);
     addGoods(parts, Math.round(crates));
     addFoot(parts, footing);
     contactShade(parts, boxLoop(new Vector3(), RACK.width, RACK.depth, 0.1), {

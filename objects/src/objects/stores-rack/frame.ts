@@ -1,9 +1,8 @@
 import { Vector3 } from 'three';
 import { plainBag } from '../../../../buildings/power-kit/plain';
 import type { Footing } from '../../contract';
-import { lampStrip } from '../../kit/hard-parts';
 import { blend, PALETTE, shade } from '../../kit/palette';
-import { chamferedOutline, lerp, type PartBin, rod } from '../../kit/shapes';
+import { chamferedOutline, lerp, loftLoops, type PartBin, rod } from '../../kit/shapes';
 import { sweepFrames } from '../../kit/soft-strap';
 import { dune, sheet } from '../../kit/yard';
 import { band, beam, slab } from '../house/plain';
@@ -94,11 +93,21 @@ export function addFrame(parts: PartBin): void {
   // One long rail in front carries the lamps, dead level below the cloth that climbs.
   parts.add('hard', slab([width, 0.08, 0.05], [0, roof, BACK + 0.06], {}), DARK);
   for (const x of [-1.5, 1.5]) {
-    lampStrip(parts, {
-      at: { position: [x, roof, RACK.depth / 2 + 0.2], facing: [0, -0.7, -0.7] },
-      length: 1.6,
-      width: 0.08,
-    });
+    const z = RACK.depth / 2 + 0.2;
+    // The tube hangs below its hood, so that one sees what shines from wherever one stands. It is
+    // thin, because its halo by night grows with what one sees of it.
+    parts.add('hard', slab([1.66, 0.045, 0.24], [x, roof, z]), DARK);
+    parts.add(
+      'glow',
+      slab([1.46, 0.045, 0.05], [x, roof - 0.045, z], { hidden: ['top', 'left', 'right'] }),
+      PALETTE.linen,
+    );
+    for (const end of [-0.76, 0.76])
+      parts.add(
+        'hard',
+        slab([0.07, 0.065, 0.09], [x + end, roof - 0.05, z], { hidden: ['top'] }),
+        PALETTE.fitting,
+      );
     for (const dx of [-0.6, 0.6])
       parts.add(
         'hard',
@@ -106,6 +115,22 @@ export function addFrame(parts: PartBin): void {
         DARK,
       );
   }
+  // What came and what went is written on a board at the post that everybody passes.
+  const note = at3(0, 1.56, BACK + 0.075);
+  parts.add('hard', slab([0.25, 0.36, 0.03], note, { hidden: ['back'] }), PALETTE.linen);
+  for (const [up, high, paint] of [
+    [0.17, 0.05, PALETTE.accent],
+    [0.06, 0.025, PALETTE.ink],
+    [-0.01, 0.025, PALETTE.ink],
+    [-0.08, 0.025, PALETTE.ink],
+  ] as const)
+    parts.add(
+      'hard',
+      slab([up > 0.1 ? 0.13 : 0.18, high, 0.02], note.clone().add(at3(0, up, 0.012)), {
+        hidden: ['back', 'left', 'right'],
+      }),
+      paint,
+    );
   // Two rods cross at each end and keep it square.
   for (const x of [-SIDE, SIDE])
     for (const side of [-1, 1])
@@ -202,7 +227,7 @@ function addMending(parts: PartBin): void {
 }
 
 /** Dust has to come off the roof, or it tears. The way up leans on a hoop, where the wall is open. */
-export function addLadder(parts: PartBin): void {
+export function addLadder(parts: PartBin, footing: Footing): void {
   const x = xAt(LADDER_AT);
   const edge = at3(x, ridgeAt(LADDER_AT) - 0.17, -0.7);
   const foot = at3(x, 0, -1.42);
@@ -225,6 +250,13 @@ export function addLadder(parts: PartBin): void {
       slab([0.4, 0.035, 0.05], foot.clone().lerp(head, i / count), { hidden: ['left', 'right'] }),
       shade(ASH, 0.85),
     );
+  // Both legs stand on one plank on edge, dug in, because the ground is nowhere level.
+  const low = depthOf(footing);
+  parts.add(
+    'hard',
+    slab([0.56, 0.03 - low, 0.07], [x, (0.03 + low) / 2, foot.z + 0.01], { hidden: ['bottom'] }),
+    PALETTE.woodDark,
+  );
   // A padded bar takes the pressure off the cloth.
   parts.add(
     'canvas',
@@ -232,10 +264,14 @@ export function addLadder(parts: PartBin): void {
     PALETTE.webbing,
   );
   // The broom that goes up with whoever climbs stands on its stick, so that its hair stays straight.
-  const [low, high] = [at3(x + 0.78, -0.02, -1.02), at3(x + 0.66, 1.62, -0.66)];
-  const along = high.clone().sub(low).normalize();
+  const [end, high] = [at3(x + 0.78, -0.02, -1.02), at3(x + 0.66, 1.62, -0.66)];
+  const along = high.clone().sub(end).normalize();
   const lean = Math.atan2(-along.x, along.y);
-  parts.add('hard', rod(low, high, 0.018, 5), ASH);
+  parts.add(
+    'hard',
+    rod(footing === 'deck' ? end : end.clone().addScaledVector(along, -0.35), high, 0.018, 5),
+    ASH,
+  );
   parts.add('hard', slab([0.44, 0.06, 0.08], high, { rotation: [0.2, 0, lean] }), PALETTE.woodDark);
   parts.add(
     'hard',
@@ -247,10 +283,36 @@ export function addLadder(parts: PartBin): void {
   );
 }
 
+/** What carries goes down to where the ground may lie: below the slope, but not through a deck. */
+const depthOf = (footing: Footing): number => (footing === 'deck' ? -0.03 : -0.7);
+
+/** A cast block, wider below, in which a post in front stands clear of the soil. */
+function addBlock(parts: PartBin, x: number, footing: Footing): void {
+  const low = depthOf(footing);
+  const loops = [
+    [0.2 - low * 0.05, low],
+    [0.19, 0.36],
+    [0.16, 0.4],
+  ].map(([half, y]) =>
+    chamferedOutline(half! * 2, half! * 2, 0.04).map(([dx, dz]) => at3(x + dx!, y!, 0.62 + dz!)),
+  );
+  parts.add('hard', loftLoops(loops, { capEnd: true }), (p) =>
+    blend(PALETTE.shellInside, PALETTE.canvasSoil, 0.2 + 0.6 * (p.y < 0.3 ? 1 : 0)),
+  );
+  // The collar that the post is bolted to.
+  parts.add('hard', slab([0.19, 0.07, 0.19], [x, 0.43, BACK], { hidden: ['bottom'] }), DARK);
+}
+
 /** The roof is a wing. Sills under the posts reach out behind, and bags lie on them. */
 export function addFoot(parts: PartBin, footing: Footing): void {
   for (const x of POSTS) {
-    parts.add('hard', slab([0.24, 0.12, 1.9], [x, 0.03, -0.18], { hidden: ['bottom'] }), DARK);
+    const low = depthOf(footing);
+    addBlock(parts, x, footing);
+    parts.add(
+      'hard',
+      slab([0.24, 0.09 - low, 1.5], [x, (0.09 + low) / 2, -0.38], { hidden: ['bottom', 'front'] }),
+      DARK,
+    );
     parts.add('hard', beam(at3(x, 0.08, -1.05), at3(x, 0.86, -BACK), [0.05, 0.06]), DARK);
   }
   const bags: [number, number, number, number][] = [
@@ -267,8 +329,18 @@ export function addFoot(parts: PartBin, footing: Footing): void {
       height: 0.34,
       seed: i * 1.9 + 2,
       detail: [7, 8],
-      soil: i > 0,
+      soil: false,
     });
+    if (footing === 'deck') continue;
+    // The course below, for where the ground falls away.
+    parts.add(
+      'canvas',
+      slab([length * 0.8, 0.75, 0.34], [x, -0.33, z], {
+        rotation: [0, -turn, 0],
+        hidden: ['top', 'bottom'],
+      }),
+      PALETTE.canvasSoil,
+    );
   }
   // Behind the wall of cloth, the wind lets go of what it carried.
   dune(parts, footing, {
