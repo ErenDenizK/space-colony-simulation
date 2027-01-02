@@ -37,9 +37,12 @@ export interface Prospect {
 }
 
 /**
- * What decides between the places. `star`: power comes from the star at one of them at least, and the
- * places differ in it. `alike`: power comes from the wind or the ground, as well at one place as at
- * the next, or the star gives all of them as much. `none`: no machine gives enough anywhere.
+ * What decides between the places. `star`: at one of them at least, people would live from panels, and at
+ * another one from something else, or from far fewer kilowatts. `alike`: power comes from the wind or the
+ * ground everywhere, or the star gives all of them as much. `none`: no machine gives enough anywhere.
+ *
+ * The first rule asked only for the kilowatts. On drawn worlds 4 to 22 it said `alike` three times where
+ * the lives differed: panels go dark in storms and long nights, whatever they give in the mean of a year.
  */
 export type Verdict = 'star' | 'alike' | 'none';
 
@@ -109,6 +112,9 @@ export function placesFor(planet: Planet): Prospect[] {
 
 export function verdictOn(places: readonly Prospect[]): Verdict {
   if (places.every(({ source }) => source === null)) return 'none';
-  const differ = places.some((a) => places.some((b) => powerApart(a, b) > DIFFERS));
-  return differ && places.some(({ source }) => source === 'solar-field') ? 'star' : 'alike';
+  const isSunny = places.some(({ source }) => source === 'solar-field');
+  const differ = places.some((a) =>
+    places.some((b) => a.source !== b.source || powerApart(a, b) > DIFFERS),
+  );
+  return isSunny && differ ? 'star' : 'alike';
 }

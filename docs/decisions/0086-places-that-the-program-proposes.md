@@ -1,6 +1,6 @@
 # 0086: Places that the program proposes
 
-- **Status:** proposed. Tried on a branch. The page doesn't show the marks yet
+- **Status:** proposed. The page shows the marks behind a switch that is off ([0097](0097-choose-where-the-ship-comes-down.md))
 - **Date:** 2026-12-28
 - **Belongs to:** choosing a world and a place on it
 

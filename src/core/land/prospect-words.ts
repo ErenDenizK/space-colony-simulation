@@ -19,15 +19,18 @@ const WATER: Readonly<Record<WaterState, string>> = {
   scarce: 'hard to find',
 };
 
-const MACHINES: Partial<Record<StructureKind, readonly [one: string, source: string]>> = {
-  'solar-field': ['a field of panels', 'the star'],
-  'wind-turbine': ['a wind turbine', 'the wind'],
-  'high-kite': ['a kite', 'the wind high above'],
-  'heat-well': ['a heat well', 'hot rock below'],
-  reactor: ['a reactor', 'reactors'],
+/** What people live from, one machine for it, and the same in a cell of the table. */
+const MACHINES: Partial<
+  Record<StructureKind, readonly [source: string, one: string, short: string]>
+> = {
+  'solar-field': ['the star', 'a field of panels', 'panels'],
+  'wind-turbine': ['the wind', 'a turbine', 'turbines'],
+  'high-kite': ['the wind high above', 'a kite', 'kites'],
+  'heat-well': ['hot rock below', 'a heat well', 'heat wells'],
+  reactor: ['the reactors that they bring, while the fuel lasts', 'a reactor', 'reactors'],
 };
-
-const PLACES = ['the first place', 'the second', 'the third'] as const;
+/** From so many storms in a year on, whoever lives from panels has to expect them (invented). */
+const STORMY = 0.25;
 
 function celsius(kelvin: number): string {
   const value = Math.round(kelvin - 273.15);
@@ -40,8 +43,12 @@ const hours = (value: number): string =>
 function darkWords({ darkDays, darkestShare, lightWatts }: Prospect): string {
   if (lightWatts < 1) return 'hardly any light at all';
   if (darkDays >= 1) return `no star for ${Math.round(darkDays)} days`;
-  if (darkestShare > 0.9) return 'as light as ever';
+  if (darkestShare > 0.9) return 'no darker than usual';
   return `${Math.round(100 * darkestShare)}% of the usual light`;
+}
+
+function powerWords({ source, sourceKilowatts }: Prospect): string {
+  return source ? `${MACHINES[source]![2]}, ${Math.round(sourceKilowatts)} kW` : 'nothing enough';
 }
 
 function row(name: string, each: readonly string[]): Row {
@@ -58,7 +65,7 @@ export function rowsOf(places: readonly Prospect[]): Row[] {
   const brightest = Math.max(...places.map(({ lightWatts }) => lightWatts), 1e-6);
   return [
     row(
-      'Light',
+      'Light, beside the brightest',
       places.map(({ lightWatts }) =>
         star ? `${Math.round((100 * lightWatts) / brightest)}%` : 'none',
       ),
@@ -71,13 +78,14 @@ export function rowsOf(places: readonly Prospect[]): Row[] {
       ),
     ),
     row(
-      'Warmth',
+      'Warmth, in the mean',
       places.map(({ kelvin }) => celsius(kelvin)),
     ),
     row(
       'To heat or cool a house',
       places.map(({ houseKilowatts }) => `${houseKilowatts.toFixed(1)} kW`),
     ),
+    row('Power from', places.map(powerWords)),
     row(
       'Wind',
       [...places].fill(first).map(() => `${site.windMetersPerSecond.toFixed(0)} m/s`),
@@ -89,26 +97,43 @@ export function rowsOf(places: readonly Prospect[]): Row[] {
   ];
 }
 
-const kilowatts = (value: number): string =>
-  value < 1 ? 'nothing' : `${Math.round(value)} kilowatts`;
+/** What people would live from at a place, as a sentence that follows its number. */
+function livesFrom(one: Prospect): string {
+  const { source, sourceKilowatts, darkestShare, darkDays } = one;
+  const [from, machine] = (source && MACHINES[source]) ?? ['', ''];
+  if (!source)
+    return darkDays >= 1
+      ? `no machine carries them through the ${Math.round(darkDays)} days without a star`
+      : 'no machine gives enough all year';
+  const gives = `${machine} gives ${Math.round(sourceKilowatts)} kW`;
+  if (source !== 'solar-field') return `they live from ${from}: ${gives}`;
+  const dark =
+    darkestShare > 0.9 ? '' : `, but ${Math.round(surePower(one))} kW in the darkest weeks`;
+  return `they live from ${from}: ${gives}${dark}`;
+}
 
-/** What decides between the places, in two or three sentences. */
+/** What decides between the places, in a few sentences. */
 export function verdictWords(places: readonly Prospect[]): string {
   const verdict = verdictOn(places);
   if (verdict === 'none')
-    return 'No machine that people can build gives enough power at any of these places. They live from what they bring. Where they land changes little.';
+    return 'No machine that people can build gives enough power at any of these places. They live from what they bring, and where they land changes little.';
   if (verdict === 'alike') {
-    const source = places.find((one) => one.source)!.source!;
-    const [one, from] = MACHINES[source] ?? ['a machine', 'machines'];
-    return `Power here comes from ${from}, and ${one} gives about as much at each place. Where people land hardly changes how they live. Choose the ground that you want to stand on.`;
+    const { source } = places.find((one) => one.source)!;
+    const [from, machine] = MACHINES[source!]!;
+    return `Power comes from ${from} here, and ${machine} gives about as much at each place. Where people land hardly changes how they live. Choose the ground that you want to stand on.`;
   }
-  const each = places.map((one, i) => {
-    const power = one.source === null ? 0 : surePower(one);
-    return `${kilowatts(power)} at ${PLACES[i] ?? 'another'}`;
-  });
-  const list = `${each.slice(0, -1).join(', ')}, and ${each.at(-1)}`;
-  return `Power here comes from the star. In the darkest weeks, people can count on ${list} from each field of panels. Whoever has too little of it grows less food and sits in the cold.`;
+  const each = places.map((one, i) => `At ${i + 1}, ${livesFrom(one)}.`).join(' ');
+  const { stormsPerYear } = derivePlanet(places[0]!.planet.parameters);
+  const risks = [
+    ...(stormsPerYear > STORMY ? ['in storms'] : []),
+    ...(places.some(({ nightHours }) => nightHours > 0) ? ['in long nights'] : []),
+  ];
+  const risk =
+    risks.length > 0
+      ? ` Panels go dark ${risks.join(' and ')}, and then even a strong field gives little.`
+      : '';
+  return `The place can decide here, because power does not come as surely to each. ${each}${risk} Whoever is short of power has dark crops and cold houses.`;
 }
 
 /** What nobody should expect of the ground. */
-export const GROUND_WORDS = 'The ground itself changes what they see, and not yet how they live.';
+export const GROUND_WORDS = 'Walls, craters, and the view are for the eye alone so far.';

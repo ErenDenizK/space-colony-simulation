@@ -81,7 +81,7 @@ export function whyWords({ because }: Pick<Proposal, 'because'>): string {
     case 'view':
       return viewWords(because);
     case 'cliff':
-      return `The land ends here and falls ${lengthWords(because.fall)} to the ${because.isFrozen ? 'frozen sea' : 'sea'}${because.isSafe ? ', so no storm reaches this place' : ''}.`;
+      return `The land ends here and falls ${lengthWords(because.fall)} to the ${because.isFrozen ? 'frozen sea' : 'sea'}${because.isSafe ? ', so no wave of a storm reaches this place' : ''}.`;
     case 'ice edge':
       return `The ice of the sea ends at this shore: frozen water to the ${because.frozenNorth ? 'north' : 'south'}, open water to the ${because.frozenNorth ? 'south' : 'north'}.`;
     case 'lip':
