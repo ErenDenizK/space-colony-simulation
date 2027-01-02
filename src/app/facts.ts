@@ -19,13 +19,17 @@ function celsius(kelvin: number): string {
   return `${value < 0 ? '−' : ''}${Math.abs(value)} °C`;
 }
 
+/** An amount with its unit, and a single one without the s. */
+function counted(amount: number, unit: string): string {
+  const said = spoken(amount);
+  return `${said} ${unit}${said === '1' ? '' : 's'}`;
+}
+
 function dayInWords({ tidallyLocked }: PlanetParameters, { star, site }: PlanetFacts): string {
   if (!star) return 'No sun rises';
   if (tidallyLocked) return 'Never ends';
   if (site.dayHours <= 0) return 'None in this season';
-  return site.dayHours > 72
-    ? `${spoken(site.dayHours / 24)} days`
-    : `${spoken(site.dayHours)} hours`;
+  return site.dayHours > 72 ? counted(site.dayHours / 24, 'day') : counted(site.dayHours, 'hour');
 }
 
 /** What the giant and the way from home mean for this world, where it has them. */
@@ -36,7 +40,7 @@ function neighborRows(facts: PlanetFacts): [string, string][] {
     const width = Math.round(giant.widthDegrees / MOON_DEGREES);
     rows.push(['Giant in the sky', `${width} times as wide as our Moon`]);
     if (giant.eclipseHours > 0 && giant.heightDegrees > 0)
-      rows.push(['Longest eclipse', `${spoken(giant.eclipseHours)} hours`]);
+      rows.push(['Longest eclipse', counted(giant.eclipseHours, 'hour')]);
   }
   if (describeBelow(facts)) rows.push(['Molten rock', `${spoken(facts.moltenKilometers)} km down`]);
   if (supply) {
@@ -54,7 +58,7 @@ export function factRows(parameters: PlanetParameters, facts: PlanetFacts): [str
     ['Air pressure', pressure(site.pressureBar)],
     ['Starlight', facts.star ? `${spoken(facts.insolationEarth)} of Earth’s` : 'None'],
     ['Day', dayInWords(parameters, facts)],
-    ['Year', facts.yearDays === null ? 'None' : `${spoken(facts.yearDays)} days`],
+    ['Year', facts.yearDays === null ? 'None' : counted(facts.yearDays, 'day')],
     ...neighborRows(facts),
   ];
 }

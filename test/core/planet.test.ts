@@ -234,6 +234,20 @@ describe('a settlement afloat', () => {
   });
 });
 
+describe('the air far above the ground', () => {
+  const at = (kilometers: number) =>
+    derivePlanet({ ...findPreset('mars').parameters, siteAltitudeKilometers: kilometers }).site;
+
+  it('cools only to the warmth that the planet gives off, and goes on thinning', () => {
+    // On Mars, the air stays near 140 to 180 K from 40 km up (Viking and Pathfinder, on the way down).
+    for (const kilometers of [60, 70, 80]) {
+      expect(at(kilometers).temperatureKelvin).toBeGreaterThan(140);
+      expect(at(kilometers).temperatureKelvin).toBeLessThan(190);
+    }
+    expect(at(80).pressureBar).toBeLessThan(at(70).pressureBar / 2);
+  });
+});
+
 describe('a value that is said to change nothing', () => {
   const planets = [...PRESETS, ...Array.from({ length: 40 }, (_, i) => generatePlanet(9100 + i))];
 

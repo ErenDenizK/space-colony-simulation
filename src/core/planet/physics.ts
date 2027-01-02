@@ -44,6 +44,8 @@ const EARTH_ESCAPE_KMS = 11.186;
 const SOLAR_CONSTANT = 1361;
 const SOLAR_TEMPERATURE = 5772;
 const BAR = 100_000;
+/** How warm the thin air high up stays, as a share of the warmth at which its planet glows (Eddington). */
+const SKIN = 0.841;
 
 /** Grams per mole. */
 const MOLAR_MASS: AirMix = { co2: 44.01, n2: 28.01, o2: 32.0, h2: 2.016, ch4: 16.04 };
@@ -511,6 +513,7 @@ export function derivePlanet(stated: PlanetParameters): PlanetFacts {
     star,
     giant,
     starlight,
+    glowKelvin: power(power(equilibriumKelvin, 4) + heatFromBelow / STEFAN_BOLTZMANN, 0.25),
     surfaceKelvin,
     surfacePressureBar,
     molarMass,
@@ -605,6 +608,8 @@ interface SiteInputs {
   star: StarFacts | null;
   giant: GiantFacts | null;
   starlight: number;
+  /** Warmth at which the planet gives off all that it receives, from its star and from below. */
+  glowKelvin: number;
   surfaceKelvin: number;
   surfacePressureBar: number;
   molarMass: number;
@@ -632,11 +637,16 @@ function deriveSite(parameters: PlanetParameters, inputs: SiteInputs): SiteFacts
           cos(parameters.siteAngleDegrees * DEGREES),
         )
       : 1);
-  const temperatureKelvin = Math.max(groundKelvin - inputs.lapseRate * altitude, 20);
-  // Pressure along the same lapse rate, so that density, buoyancy, and warmth agree.
-  const exponent =
-    (inputs.gravity * (inputs.molarMass / 1000)) / (GAS_CONSTANT * (inputs.lapseRate / 1000));
-  const pressureBar = inputs.surfacePressureBar * power(temperatureKelvin / groundKelvin, exponent);
+  // Air cools upward only until it glows as much as it receives, and keeps that warmth above.
+  const highKelvin = Math.min(groundKelvin, inputs.glowKelvin * SKIN);
+  const temperatureKelvin = Math.max(groundKelvin - inputs.lapseRate * altitude, highKelvin);
+  // Pressure along the same temperatures, so that density, buoyancy, and warmth agree.
+  const weight = (inputs.gravity * (inputs.molarMass / 1000)) / GAS_CONSTANT;
+  const evenKilometers = Math.max(0, altitude - (groundKelvin - highKelvin) / inputs.lapseRate);
+  const pressureBar =
+    inputs.surfacePressureBar *
+    power(temperatureKelvin / groundKelvin, weight / (inputs.lapseRate / 1000)) *
+    exp((-weight * evenKilometers * 1000) / highKelvin);
   const share = inputs.surfacePressureBar > 0 ? pressureBar / inputs.surfacePressureBar : 0;
   const airDensity =
     (pressureBar * BAR * (inputs.molarMass / 1000)) / (GAS_CONSTANT * temperatureKelvin);
