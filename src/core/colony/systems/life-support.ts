@@ -439,6 +439,9 @@ function sealRooms(context: ColonyContext, daily: DailyNeeds): void {
   }
 }
 
+/** What the log says when the council begins to ration. */
+export const RATIONS_FOOD = 'The council rations food.';
+
 function updateRationing(
   context: ColonyContext,
   foodDays: number,
@@ -455,7 +458,7 @@ function updateRationing(
     record(state, {
       kind: 'decision',
       weight: 1,
-      text: 'The council rations food.',
+      text: RATIONS_FOOD,
       causes: [
         { fact: `The stores last ${spokenDays(foodDays)}, and the harvest does not keep up.` },
         ...(state.farm.blight ? [{ event: state.farm.blight.event }] : []),
