@@ -283,6 +283,9 @@ function shoresNear(terrain: Terrain, up: Vector): Vector[] {
   return found;
 }
 
+/** Places all over a planet of islands that are looked at, and of those the nearest that are rated. */
+const ISLES = { looked: 4000, rated: 60 };
+
 /** Looks at places all around the planet, and then more closely around the best ones. */
 export function chooseSite(
   terrain: Terrain,
@@ -311,6 +314,20 @@ export function chooseSite(
     const longitude = (i * 2.399963229728653) % (PI * 2);
     const up = at(longitude, latitude + (((i % 7) - 3) / 3) * 0.05);
     look(up, MAP_WEIGHT * coastShape(terrain, up));
+  }
+  // Where the sea leaves no land at that latitude, people land on the nearest that there is. Anywhere
+  // else, their town would stand on the sea floor.
+  const isLand = (up: Vector): boolean => terrain.sample(up, 60).aboveSea > 1;
+  if (terrain.look.sea.kind !== 'none' && !seen.some(({ up }) => isLand(up))) {
+    const isles = Array.from({ length: ISLES.looked }, (_, i) =>
+      at((i * 2.399963229728653) % (PI * 2), asin(1 - (2 * (i + 0.5)) / ISLES.looked)),
+    )
+      .filter(isLand)
+      .map((up) => ({ up, far: Math.abs(asin(up[1]) - latitude) }))
+      .sort((a, b) => a.far - b.far)
+      .slice(0, ISLES.rated);
+    if (isles.length > 0) seen.length = 0;
+    for (const { up } of isles) look(up, MAP_WEIGHT * coastShape(terrain, up));
   }
   // Few places lie beside the water by chance. Where the map is best, somebody walks to the shore.
   const promising = seen
