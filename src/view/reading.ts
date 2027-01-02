@@ -52,6 +52,7 @@ import { Sites } from './sites.ts';
 import { giantBearing, starDirection } from './sky.ts';
 import { tentsIn } from './by-hand.ts';
 import type { Survey } from './survey/survey.ts';
+import { isMildOutside, remainsOf, toldBy } from './remains.ts';
 import { planOnSurvey } from './survey/town.ts';
 import type { Terrain } from './terrain.ts';
 import { TraceRecord } from './traces.ts';
@@ -283,12 +284,14 @@ function* layOut(
     blocks.push({ ...block, y: probe(x, z).y + (block.kind === 'boulder' ? lies(block) : 0) });
     yield;
   }
-  const added = JSON.stringify([additions, blocks, traces?.holes]);
+  const told = firm ? toldBy(state) : [];
+  yield;
+  const added = JSON.stringify([additions, blocks, traces?.holes, told]);
   if (before && planned === before.planned && added === before.added)
     return { layout: before, traces };
 
   const [placements, names] = [[...standing, ...blocks], namesOf([...standing, ...blocks])];
-  for (const { name, thing } of earlier ? leavingFrom(earlier, names) : []) {
+  for (const { name, thing } of earlier ? leavingFrom(earlier, names, (p) => !isRemain(p)) : []) {
     names.push(name);
     placements.push(thing);
   }
@@ -306,6 +309,21 @@ function* layOut(
     );
   yield;
   const ways = yield* waysInSteps(placements, plan.paths);
+  yield;
+  // Nobody walks around these, so they come last, and find a place beside the ways.
+  const remains = yield* remainsOf(placements, told, state, {
+    windReach: surface.footing.windReach,
+    isMild: isMildOutside(facts),
+    heightAt: (x, z) => probe(x, z).y,
+    ways,
+    before: before?.plan.placements ?? [],
+  });
+  placements.push(...remains);
+  names.push(...namesOf(remains));
+  for (const { name, thing } of earlier ? leavingFrom(earlier, names, isRemain) : []) {
+    names.push(name);
+    placements.push(thing);
+  }
   yield;
 
   const places = new Places(plan, stones, floor);
@@ -412,6 +430,8 @@ export function slopeBelow(
   return [rise(half, 0), rise(0, half)];
 }
 
+const isRemain = ({ kind }: Placement): boolean => kind === 'remains';
+
 /**
  * What stood there before and is in the plan no more, such as a rock where people build now. It
  * keeps its name and gets a row at the end, so that it can go away instead of being gone.
@@ -419,11 +439,13 @@ export function slopeBelow(
 function leavingFrom(
   { reading, isThere }: Earlier,
   names: readonly string[],
+  /** Which things are asked about. */
+  isMeant: (placement: Placement) => boolean,
 ): { name: string; thing: Placement }[] {
   const known = new Set(names);
   return reading.plan.placements.flatMap((placement, row) => {
     const name = reading.names[row]!;
-    if (known.has(name) || !isThere(row)) return [];
+    if (!isMeant(placement) || known.has(name) || !isThere(row)) return [];
     const thing: Placement = { ...placement, structure: null, until: 0 };
     // The house that it belonged to has another row now.
     delete thing.on;

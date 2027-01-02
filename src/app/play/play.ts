@@ -303,7 +303,8 @@ export class Play {
     const { thing, place, visit } = this;
     if (!thing || !place) return;
     const { x, z } = place.foot;
-    if (thing.kind === 'stone') visit.view.camera.goTo({ x, z, size: STONE_VIEW });
+    if (thing.kind === 'stone' || thing.kind === 'remain')
+      visit.view.camera.goTo({ x, z, size: STONE_VIEW });
     else this.eye.goToThing(thing);
     visit.redraw();
   }

@@ -233,6 +233,7 @@ A calibration factor multiplies a general relation so that a real planet comes o
 | Crack of a quake | 0.4 to 0.8 m wide, 0.7 m deep, and up to 26 m long on each side. One side sinks by 15 cm | Invented. The log only says which buildings a quake broke |
 | Soot without air | Lies up to 12 m in front of every opening, black at the opening | Theoretical: the rooms are vented to end the fire, and nothing slows down what flies out. The distance is estimated |
 | Soot in air | Lies up to 4 m in front of the openings. Smoke that rises along the wall is not drawn | Estimated |
+| What people leave behind | One thing for each quake that cracked a wall, hunger, outbreak, flare that broke a machine, fire, great storm, strike, sudden death, burned store, and house whose people died. One to three of a kind stand at once, for 30 to 60 years, and props as long as their wall (`src/view/remains.ts`) | Day, kind, number of people, and building come from the log. What it is, how long it stays, and where at the building it stands are invented |
 | How long a hollow lasts | It fills by half the growth of a drift, 3 cm a year in full rain, and 2 cm in snow | Invented |
 | How long soot lasts | 0.1 mm of dust hides most of it, which takes three months where sand flies. Rain washes half of it off in a year, and snow covers half in half a year | Estimated thickness, invented rates |
 | Without air | Everything stays | On the Moon, about 0.1 mm of dust settles in a century (from memory), so soot would grow paler toward the end of a run |
