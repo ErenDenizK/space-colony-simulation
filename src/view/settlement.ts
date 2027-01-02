@@ -267,7 +267,19 @@ export function unitsOf(
   const fitting = (UNITS[kind] ?? [{ right: 0, ahead: 0 }]).filter(
     (unit, _, all) => all.length === 1 || Math.abs(unit.ahead) + model.depth / 2 <= depth / 2 + 1,
   );
-  return fitting.map((unit, i) => {
+  /** How far the ends of a row would hang over ground that bends away below it, in meters. */
+  const hangs = (unit: Unit): number => {
+    const at = ahead(heading, unit.right * scale, unit.ahead * scale);
+    const end = ahead(heading + (unit.turn ?? 0), 0.45 * model.width * scale, 0);
+    const [one, other] = [1, -1].map((side) =>
+      heightAt(x + at.x + side * end.x, z + at.z + side * end.z),
+    ) as [number, number];
+    return Math.abs(heightAt(x + at.x, z + at.z) - (one + other) / 2);
+  };
+  // Whoever lays out many rows leaves out the one that would hang over a hole.
+  const laid = fitting.length > 6 ? fitting.filter((unit) => hangs(unit) <= BENT_METERS) : fitting;
+  return (laid.length > 0 ? laid : fitting).map((unit) => {
+    const i = fitting.indexOf(unit);
     const at = ahead(heading, unit.right * scale, unit.ahead * scale);
     // Everything else stands on that level as well. Measured at its door, a long one on a slope would
     // hover over the ground that people have leveled for it, or sink into it.
@@ -320,31 +332,37 @@ const BENT_METERS = 1.5;
 /** Half the width of what the probe has looked at already, in meters. */
 const LOOKED_AT = 14;
 
-/** Whether people can level the ground below something as wide as a field without building a wall. */
-function isEven(
+/** Places in one half of a lot, as shares of its width and depth. Those across are the other half. */
+const HALF = [-0.5, -0.25, 0, 0.25, 0.5].flatMap((right) =>
+  [0, 0.25, 0.5].filter((ahead) => ahead > 0 || right > 0).map((ahead) => [right, ahead] as const),
+);
+
+/**
+ * How much people would have to dig to level the ground below something as wide as a field. Up to 1,
+ * they need no wall for it.
+ */
+function diggingAt(
   probe: GroundProbe,
   { x, z, heading }: Pick<Slot, 'x' | 'z' | 'heading'>,
   { width, depth }: { width: number; depth: number },
-): boolean {
-  if (Math.max(width, depth) <= 2 * LOOKED_AT) return true;
+): number {
+  if (Math.max(width, depth) <= 2 * LOOKED_AT) return 0;
   const { y } = probe(x, z);
   const rise = (right: number, forward: number): number => {
     const at = ahead(heading, right * width, forward * depth);
     return probe(x + at.x, z + at.z).y - y;
   };
-  // From the middle to four places on its edge, and to those across from them.
-  return [
-    [0.5, 0],
-    [0, 0.5],
-    [0.5, 0.5],
-    [0.5, -0.5],
-  ].every(([right, forward]) => {
-    const [one, across] = [rise(right!, forward!), rise(-right!, -forward!)];
-    return (
-      Math.max(Math.abs(one), Math.abs(across)) <= LEVELED_METERS &&
-      Math.abs(one + across) / 2 <= BENT_METERS
-    );
-  });
+  // From the middle to twelve places of one half, and to those across from them. With fewer, a
+  // crater could hide between them.
+  return Math.max(
+    ...HALF.map(([right, forward]) => {
+      const [one, across] = [rise(right, forward), rise(-right, -forward)];
+      return Math.max(
+        Math.max(Math.abs(one), Math.abs(across)) / LEVELED_METERS,
+        Math.abs(one + across) / 2 / BENT_METERS,
+      );
+    }),
+  );
 }
 
 /** How far the ground around a place lies above or below its middle, in meters. */
@@ -1039,38 +1057,42 @@ function* layTown(
 
   const used = new Set<Slot>();
   const low = new Set<Slot>();
-  const sloping = new Map<StructureKind, Set<Slot>>();
+  const digging = new Map<StructureKind, Map<Slot, number>>();
   /**
-   * The best place that is left in its district. On a slope too long for what is built there, only
-   * with `slopes`, and where the sea may come in, only with `anywhere`.
+   * The best place that is left in its district, or else the one that needs the least digging. Where
+   * the sea may come in, only with `anywhere`.
    */
-  const choose = (
-    structure: Structure,
-    { anywhere = false, slopes = anywhere }: { anywhere?: boolean; slopes?: boolean } = {},
-  ): Slot | undefined => {
+  const choose = (structure: Structure, anywhere: boolean): Slot | undefined => {
     const { district } = STRUCTURE_TYPES[structure.kind];
     const radius = radiusOf(structure);
     const list = slots[district];
-    const tilted = sloping.get(structure.kind) ?? new Set();
-    sloping.set(structure.kind, tilted);
+    const size = footprint(structure.kind, versionOf(structure, homes));
+    const known = digging.get(structure.kind) ?? new Map<Slot, number>();
+    digging.set(structure.kind, known);
+    let gentlest: Slot | undefined;
+    let least = Infinity;
     for (let i = next[district]; i < list.length; i += 1) {
       const slot = list[i]!;
       if (used.has(slot)) {
         if (i === next[district]) next[district] += 1;
         continue;
       }
-      if ((low.has(slot) && !anywhere) || (tilted.has(slot) && !slopes)) continue;
+      if (low.has(slot) && !anywhere) continue;
       if (!free(slot.x, slot.z, radius) || !isClear(structure, slot)) continue;
       if (probe(slot.x, slot.z).steep) {
         used.add(slot);
         continue;
       }
-      const size = footprint(structure.kind, versionOf(structure, homes));
-      if (!anywhere && !isDry(probe, slot, size)) low.add(slot);
-      else if (!slopes && !isEven(probe, slot, size)) tilted.add(slot);
-      else return slot;
+      if (!anywhere && !isDry(probe, slot, size)) {
+        low.add(slot);
+        continue;
+      }
+      const digs = known.get(slot) ?? diggingAt(probe, slot, size);
+      known.set(slot, digs);
+      if (digs <= 1) return slot;
+      if (digs < least) [gentlest, least] = [slot, digs];
     }
-    return undefined;
+    return gentlest;
   };
   // Without this, one place that is no longer free would make all later homes move up.
   const found = new Map<number, Slot>();
@@ -1117,10 +1139,7 @@ function* layTown(
       continue;
     }
     // On a narrow beach, a wet floor is still better than no home.
-    const chosen =
-      choose(structure) ??
-      choose(structure, { slopes: true }) ??
-      choose(structure, { anywhere: true });
+    const chosen = choose(structure, false) ?? choose(structure, true);
     yield;
     if (!chosen) continue;
     used.add(chosen);
