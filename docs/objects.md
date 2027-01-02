@@ -194,6 +194,8 @@ A new kind of structure can start the same way, as a plain shape of the right si
 
 `buildings/resident/` makes the people at home. `src/view/objects/people.ts` lists them by age, build, and what they do, and gives every person their own skin, hair, and clothes ([decision 0010](decisions/0010-people-with-a-face.md)). `src/view/household.ts` decides who is in the room and what each of them does there, from the state of the colony: the partner first, then the children.
 
+`src/view/indoors.ts` lets them live there. It tells a `Household` from `objects/src/body/life/` who is in the room: their age, their years here, how tired they are, and how warm the room is with the power that is left. Live places are few, so the nearest rooms get them, up to 36 people in a town and 70 m from what is looked at. Everybody else holds still. `src/view/sitters.json` keeps the poses of the figures as numbers, so the page needs none of the code that sculpts them. `npx vitest run test/view/indoors.test.ts -u` writes it anew after a change to a figure.
+
 People outside wear suits: `walker`, who walks and stands, and `sitter` for those on the bench. Their cloth is designed in undyed canvas, and `src/view/suits.ts` gives it the dye of the world ([decision 0066](decisions/0066-suits-that-can-be-found.md)). `src/view/shades.ts` gives each household one shade of it. `src/view/appearance.ts` picks the figure by age alone, and scales it to the height of the person.
 
 ## Building sites
