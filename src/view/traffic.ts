@@ -1232,6 +1232,8 @@ export class Traffic {
     // Whoever comes out of a door is led on as soon as everybody is there.
     if (isComingOut(walk, seconds)) return;
     walk.isOutdated = false;
+    // Nobody builds on a way of a surveyed town, and around a site these know more than the town does.
+    if (from.lane || to.lane) return;
     // Those who turn back, or have not set out from where they are, ask for the way anew.
     if (turn || stage === 'door' || stage === 'there' || stage === 'inside') return;
     const { atMeters, pace } = momentOf(trip, seconds - began);

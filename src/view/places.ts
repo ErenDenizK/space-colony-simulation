@@ -657,8 +657,12 @@ function alongWay(
 }
 
 /** Where people come to the site on a plot, at the end of the way from it. */
-export const siteAt = (plot: number, way: ArrayLike<number> | undefined): Place | null =>
-  before(`site ${plot}`, way, STAY.site);
+export function siteAt(plot: number, way: ArrayLike<number> | undefined): Place | null {
+  const place = before(`site ${plot}`, way, STAY.site);
+  return place && { ...place, room: BESIDE_GATE };
+}
+/** So far to each side of the gate of a site, nobody has put racks or a wagon, in meters. */
+const BESIDE_GATE = [2.2, 2.2] as const;
 
 /** The end of a way, where people stand and look at what it leads to. */
 function before(
