@@ -268,6 +268,9 @@ Known faults that are small enough to mend in passing:
 - The eye for the stores misses up to 37% of the food in some famines (`src/view/eyes/stores.ts`).
 - The first draw of water says `uniform4fv: invalid size`: `uChopPlace` in `stage.ts` starts too short.
 - Nobody has looked at the cliff of r57651, at closed decks of clouds from orbit, or at Titan's clouds since the clouds were made cheaper.
+- **Safari deletes one's own colony without a word** after seven days of use of the browser in which nobody touched the page: it deletes `localStorage` and the database together. What the page does then was seen in Chromium: found a colony, delete both, and open the same address. The world of the first visit opens as if there had never been a colony. That Safari deletes them is its documented rule, and nobody has waited a week. What is missing is words, in the offer (`WHAT` in `own-tray.ts`) and on coming back (`openOwn` answers null for an address with `shared=own`).
+- A count of one reads like several in three reasons of the rules: "1 people cannot look after 4 houses." (`retreat.ts`), "0 greenhouses still feed 1 people." (`life-support.ts`), and "For 1 years, fewer than half of them have had anyone in them." (`industry.ts`). They showed in the log of causes of all presets with seeds 1 to 3. `countOf` in `colony.ts` is there for it.
+- The first checkpoint of the shared colony will not be found: `textOf` in `worker.ts` asks for `shared/<file>` from within a worker, which looks beside its own script in `assets/`. Read in the code, not tried, and out of reach until that colony gets a date.
 
 ### What a stranger saw in the first build
 
