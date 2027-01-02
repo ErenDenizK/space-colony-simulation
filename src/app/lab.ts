@@ -51,8 +51,6 @@ interface LabRequest {
   crew?: number;
   /** How far the tide has fallen, from 0 to 1. Left out, the sea has no bed. A trial. */
   fallen?: number;
-  /** Fine dust bends blue light toward the eye, so a low star stands in a blue heart. A trial. */
-  blueEvenings?: boolean;
   quality?: Quality['name'];
   /** Whether the skin of the land is kept in pages, which is usual, or worked out for each pixel. */
   land?: 'pages' | 'pixels';
@@ -65,6 +63,8 @@ interface LabRequest {
   foresees?: boolean;
   /** Samples for each pixel of the scene, instead of what the quality says. Counts in the first call. */
   samples?: number;
+  /** Small stones near the eye are bodies that stand on the ground, with crumbs between them. */
+  standing?: boolean;
   /** Leaves the planet to itself, as whoever opens the page finds it. */
   empty?: boolean;
   /** The moment that decides which window the pictures are about. */
@@ -106,8 +106,6 @@ export interface LabShot {
   scale?: number;
   /** False takes away the lamps of dull days and the dark lid of a closed deck, to compare. */
   grayDay?: boolean;
-  /** Clouds are bodies for an eye below them. Without it, the picture as before. A trial. */
-  cloudBodies?: boolean;
   /** Without it, the finest map of shadows lies where it did before it reached toward the eye. */
   nearShadows?: boolean;
   /** Rain that falls, or that has fallen. A trial. */
@@ -186,10 +184,6 @@ export interface LabShot {
   /** Another way of seeing the scene, and how far it has opened, from 0 to 1. */
   sight?: EyeKind;
   opened?: number;
-  /** Outside, every distance stays true, as before the system was drawn together. To compare. */
-  apart?: boolean;
-  /** Seconds that the world has turned on under an eye outside. */
-  lingers?: number;
   /** A free eye drawn by lot. See `tools/lots.ts`. */
   look?: Look;
   /** An eye in space, placed by the star, so that every planet shows the same phase of light. */
@@ -303,13 +297,12 @@ export const lab = {
     planet = life
       ? life.experiment.planet
       : { ...base, parameters: settle({ ...base.parameters, ...request.changes }) };
-    (globalThis as any).__closes = (request as any).closes ?? 0.65;
-    (globalThis as any).__limit = (request as any).limit ?? 0.6;
     const t0 = performance.now();
-    const world = buildWorld(planet, quality.terrainSegments, {
-      ...(request.fallen !== undefined && { tide: { fallen: request.fallen } }),
-      trials: { blueEvenings: request.blueEvenings ?? false },
-    });
+    const world = buildWorld(
+      planet,
+      quality.terrainSegments,
+      request.fallen === undefined ? {} : { tide: { fallen: request.fallen } },
+    );
     const t1 = performance.now();
     const changes = request.crew === undefined ? {} : { crew: request.crew };
     const state = life
@@ -327,6 +320,7 @@ export const lab = {
     // A picture that is compared with another one waits for all of its pages.
     view.stage.keepLand(request.land !== 'pixels', true);
     if (request.foresees) view.stage.foresee();
+    view.stage.hasStandingGround = request.standing ?? false;
     wind = world.surface;
     view.setWorld(planet, world, drawn);
     view.setStormAir(planet, buildStormAir(world.look));
@@ -481,8 +475,6 @@ export const lab = {
       view.camera.goTo(shot.goes);
       for (let passed = 0; passed < 15; passed += 0.05) view.camera.advance(0.05);
     }
-    if (shot.apart) view.showTrueDistances();
-    for (let passed = 0; passed < (shot.lingers ?? 0); passed += 0.1) view.advance(0.1);
     view.weather(1);
     view.stage.unseen = shot.unseen ? deriveUnseen(planet.parameters, facts) : null;
     view.setEye(null, true);
@@ -495,7 +487,6 @@ export const lab = {
     const gone = (shot.blown ?? 0) * 3600 * wind.windMetersPerSecond;
     const hand_ = view as unknown as { drift: Vector3 };
     hand_.drift.set(-Math.sin(wind.wind) * gone, 0, -Math.cos(wind.wind) * gone);
-    view.stage.hasCloudBodies = shot.cloudBodies ?? false;
     view.stage.hasNearShadows = shot.nearShadows ?? true;
     if (shot.storm !== undefined) view.stage.setStorm(view.stage.town, shot.storm);
     const { liquid } = wind.footing;

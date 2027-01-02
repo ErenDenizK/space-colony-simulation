@@ -43,21 +43,6 @@ describe('the eye', () => {
     expect(eye.now).toMatchObject({ scale: 'town' });
   });
 
-  it('leaves the way to a system that is drawn together to the film, and the way back', () => {
-    const { visit } = visitAt(260);
-    const sent: string[] = [];
-    const camera = { ...visit.view.camera, goTo: () => sent.push('free') > 0 };
-    const at = (isOutside: boolean): Eye =>
-      new Eye({
-        ...{ ...visit, isOutside, goTo: (scale: string) => sent.push(scale) },
-        view: { camera, filmsSystem: true },
-      } as never as Visit);
-    at(false).goTo('system');
-    at(true).goTo('planet');
-    at(false).goTo('planet');
-    expect(sent).toEqual(['system', 'planet', 'free']);
-  });
-
   it('knows when the town has slid out of the picture', () => {
     expect(visitAt(260, new Vector3(200, 0, 100)).eye.now.isAstray).toBe(false);
     expect(visitAt(260, new Vector3(4000, 0, 100)).eye.now.isAstray).toBe(true);

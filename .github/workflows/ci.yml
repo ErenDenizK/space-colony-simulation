@@ -5,14 +5,13 @@ on:
   # The whole check runs here and not on the machine where people and helpers work. Started there
   # beside other work, it took 36 minutes for a sixth of the tests, and failed by running out of time.
   push:
-    branches: [main, claude/clever-gates-t2r33z, 'claude/night-*']
+    branches: [main, claude/clever-gates-t2r33z]
     paths-ignore: ['docs/**']
 
-# One check runs to its end, and only the newest state waits behind it. The branches of the night push
-# often, so that there a newer state takes the place of the older one.
+# One check runs to its end, and only the newest state waits behind it.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ startsWith(github.ref, 'refs/heads/claude/night-') }}
+  cancel-in-progress: false
 
 permissions:
   contents: read
