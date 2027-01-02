@@ -66,8 +66,8 @@ const TIERS = [
 const SLABS = { tier: 9, cell: 1.9, reach: 125, from: 0.7, to: 3 } as const;
 /**
  * Stones of a hand's width and less. Only `standing.ts` asks for them: without it, the map of the floor draws
- * them. They end where the eye can no longer tell them from a spot: at 17 meters, the middle one of them is
- * five pixels wide, and hardly one pixel of it stands out of the ground behind it.
+ * them. They end where the eye can no longer tell them from a spot: at 17 meters, most of them are four to
+ * seven pixels wide.
  */
 const PEBBLES = { tier: 10, cell: 0.34, reach: 17, from: 0.055, to: 0.2, patchy: 0.5 } as const;
 /**

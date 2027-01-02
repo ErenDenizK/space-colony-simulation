@@ -1,5 +1,6 @@
 /**
- * Stones near the eye that stand on the ground as bodies. See `Stage.hasStandingGround`.
+ * Stones near the eye that stand on the ground as bodies. `Stage.hasStandingGround` sets the uniform
+ * `uStanding` to 1 for that, and everybody asks that one.
  *
  * Without it, the map of the floor draws whatever is smaller than two hands. Each such stone is a dark line
  * around a spot, and from eye height a field of them looks like rings in the soil. With it, they are bodies
