@@ -85,7 +85,7 @@ Each piece has one line here that says why it is there, what would be lost witho
 
 ## The pieces at the edges
 
-`?ui=edges` is the layout that is being finished. Five small pieces stand there while somebody plays. They cover about 4% of a window of 1280 by 800, and what opens out of them stays at its edge and leaves the town free.
+The edges are the page that everybody gets, and `?ui=old` opens the one before it. Five small pieces stand there while somebody plays. They cover about 4% of a window of 1280 by 800, and what opens out of them stays at its edge and leaves the town free.
 
 | Piece | Why it is there | Without it | Could be joined with |
 |---|---|---|---|

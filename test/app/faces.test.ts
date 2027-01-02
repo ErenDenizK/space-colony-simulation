@@ -9,6 +9,7 @@ describe('the face that an address asks for', () => {
   });
 
   it('is the usual one where none is named, or one that is gone', () => {
+    expect(USUAL).toBe('edges');
     for (const query of ['', 'planet=mars', 'ui=lights', 'ui=']) expect(faceOf(query)).toBe(USUAL);
   });
 });

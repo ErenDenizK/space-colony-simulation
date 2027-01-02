@@ -1,10 +1,10 @@
 # Handover: interface
 
-Branch `claude/interface`. The old interface, the sheet, is the default. Others open with a name in the address. `?ui=edges` is the one that is being finished: tiny pieces of frosted glass at the edges of the living picture. `?ui=bare` has almost nothing on it and serves the studio. The first attempt, `?ui=lights`, was refused by the owner as a page over a picture and is deleted.
+Branch `claude/interface`. The edges are the default since 2 January 2027, and the others open with a name in the address. `?ui=old` is the sheet, the first page. `?ui=edges` still works, and is the same as no name: tiny pieces of frosted glass at the edges of the living picture. `?ui=bare` has almost nothing on it and serves the studio. The first attempt, `?ui=lights`, was refused by the owner as a page over a picture and is deleted.
 
 ## How to open it
 
-Run `npm run dev` and open `/?ui=edges`. `/?ui=edges&planet=mars&seed=3&settle&still=25` lands on the hill above a town of 220 people, in year 25, where time stands still until somebody presses play. Without `ui`, the old page opens.
+Run `npm run dev` and open `/`. `/?planet=mars&seed=3&settle&still=25` lands on the hill above a town of 220 people, in year 25, where time stands still until somebody presses play. With `ui=old`, the old page opens.
 
 **What the owner should try first:** the row of small planets before the landing; "Settle here"; a click on a house, and then on a name in its card; the line of the years, with the mouse resting on it; "Step in", then "Quake" or "Tear open", and "If you had not" to see both lives; the key with three bars, where everything is measured; C for the film.
 
