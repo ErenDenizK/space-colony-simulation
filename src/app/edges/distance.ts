@@ -28,6 +28,9 @@ const STEP = KEY;
 const AHEAD = { seconds: 0.3, damping: 0.95 };
 const BEHIND = { seconds: 0.46, damping: 0.95 };
 
+/** Width of a phone on its side from which on a name fits between the years and the distances. */
+const ROOM_BETWEEN = 800;
+
 /** Degrees that a hand has to turn the eye before the needle comes, and that count as north. */
 const TURNED = 12;
 const NORTH = 1;
@@ -162,7 +165,11 @@ export class Distance {
   /** Beside a key of the column. The column stands still, so nothing has to be measured. */
   private beside(scale: Scale): Place {
     const { left, top } = this.place;
-    if (isLying()) return { left, top: top - BAR - GAP, x: 1, y: 1 };
+    if (isLying()) {
+      // Between the years and the distances, or over them where a phone is too short for that.
+      if (innerWidth < ROOM_BETWEEN) return { left, top: top - BAR - GAP, x: 1, y: 1 };
+      return { left: left - this.column.offsetWidth - GAP, top, x: 1, y: 1 };
+    }
     // In a narrow window, the line of years takes the lowest row.
     const lowest = isStacked() ? innerHeight - inset.bottom() - BAR / 2 : Infinity;
     return {

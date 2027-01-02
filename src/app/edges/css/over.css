@@ -163,9 +163,13 @@
 }
 
 /* Each question of a list is a line that a finger finds. */
-.fingers .tray-list .key.line {
+.fingers :is(.tray-list, .found) .key.line {
   flex-shrink: 0;
   min-height: 40px;
+}
+
+.fingers .moment.known {
+  min-height: 44px;
 }
 
 .fingers .story .if {
@@ -230,10 +234,47 @@
     scrollbar-width: none;
   }
 
-  /* These are always longer than that, so what goes on below fades out. */
-  .fingers :is(.deeds-list, .questions) {
+  /* The world itself and its hour stand beside its values, which would begin below the glass. */
+  .fingers .world {
+    width: 572px;
+  }
+
+  .fingers .world .scroll {
+    position: relative;
+    min-height: 190px;
+    padding-left: 304px;
+  }
+
+  .fingers .world :is(header, .hour) {
+    position: absolute;
+    top: 10px;
+    left: 12px;
+    width: 256px;
+    margin: 0;
+  }
+
+  .fingers .world .hour {
+    top: 84px;
+  }
+
+  .fingers .world .tabs {
+    margin-top: 0;
+  }
+
+  /* What goes on below fades out, and the last line has room to come out of it. */
+  .fingers .tray-list {
     padding-bottom: 24px;
     mask: linear-gradient(#000 calc(100% - 26px), transparent);
+  }
+
+  /* The keyboard of the phone covers the lower half, and the lines scroll over it. */
+  .fingers .found {
+    max-height: calc(
+      100dvh - var(--edge-top, 14px) - var(--edge-bottom, 14px) - 3 * var(--bar) - 18px
+    );
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
   }
 
   .fingers .readings {
