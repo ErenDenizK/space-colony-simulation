@@ -11,7 +11,7 @@ type Point = readonly [x: number, y: number, z: number];
 /** What moves and is in nobody's hands. All others need somebody, also kinds that come later. */
 const BY_ITSELF: ReadonlySet<ObjectKind> = new Set<ObjectKind>([
   ...(['walker', 'rover', 'person', 'sitter', 'bench', 'pennant', 'landing-ship'] as const),
-  ...(['spoil-heap', 'boulder', 'stone', 'skiff', 'mast', 'watch-spar'] as const),
+  ...(['spoil-heap', 'boulder', 'stone', 'skiff', 'mast', 'watch-spar', 'ship-hull'] as const),
 ]);
 export const isOfHands = ({ kind }: Placement): boolean => !BY_ITSELF.has(kind);
 

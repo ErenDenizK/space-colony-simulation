@@ -56,6 +56,12 @@ const { luck, from, to: until, every, seconds } = numbers;
 if (!(every > 0 && seconds > 0 && until > from && Number.isFinite(luck)))
   throw new Error('--every and --seconds are more than 0, and --to is after --from.');
 
+const SHIPS = {
+  home: 'the ship in which people live stands there',
+  hull: 'only an empty hull lies there, and NOT THE SHIP IN WHICH PEOPLE LIVE',
+  none: 'NO SHIP IS IN THE PICTURE',
+};
+
 /** One line for each fault at all buildings of one kind, with the plots on which it was seen. */
 function tableOf({ lines }: Pick<Found, 'lines'>): string {
   const groups = new Map<string, { rows: Found['lines']; where: string; plots: string[] }>();
@@ -125,7 +131,7 @@ try {
     console.log(
       `${found.pictures} pictures in ${found.stretches} stretches. ` +
         `${found.isSurveyed ? 'The town is surveyed' : 'Nobody has surveyed the town'}, and ` +
-        `${found.hasShip ? 'the ship stands there' : 'NO SHIP IS IN THE PICTURE'}. ` +
+        `${SHIPS[found.ship ?? 'none']}. ` +
         `${found.outside.toFixed(1)} people are outside on average.\n`,
     );
     console.log(tableOf(found));

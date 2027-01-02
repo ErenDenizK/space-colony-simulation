@@ -31,8 +31,8 @@ export interface Wish {
 export interface Found {
   world: string;
   planet: string;
-  /** Whether a ship stands in the picture, and on how many plots people are seen to build. */
-  hasShip: boolean;
+  /** The ship that people live in, only the hull that lies beside a town at sea, or nothing. */
+  ship: 'home' | 'hull' | null;
   isSurveyed: boolean;
   stretches: number;
   pictures: number;
@@ -60,16 +60,17 @@ export async function watchFounding(wish: Wish, say: (text: string) => void): Pr
   });
   const ledger = new Ledger();
   const sites = new Map<string, SiteSeen>();
-  let [passed, pictures, outside, hasShip] = [0, 0, 0, false];
+  let [passed, pictures, outside] = [0, 0, 0];
+  let ship: Found['ship'] = null;
   const began = performance.now();
   for (const [i, stretch] of stretches.entries()) {
     const start = Math.max(0, stretch.from - SETTLES * DAYS_PER_SECOND);
     const state = founding.on(lastStepDay(start));
     const living = new Living(founding.place, state, start, DAYS_PER_SECOND);
-    const { ship, eye: window } = founding.survey ?? {};
+    const { ship: home, eye: window } = founding.survey ?? {};
     // The eye of the quiet window looks at the ground between itself and the ship.
-    if (ship && window)
-      living.colony.near = { x: (ship.x + window.x) / 2, z: (ship.z + window.z) / 2 };
+    if (home && window)
+      living.colony.near = { x: (home.x + window.x) / 2, z: (home.z + window.z) / 2 };
     living.watch(SETTLES);
     for (const { kind, variant } of living.colony.plan.placements) objectModel(kind, variant);
     for (const { kind, variant } of living.colony.plan.placements)
@@ -83,7 +84,8 @@ export async function watchFounding(wish: Wish, say: (text: string) => void): Pr
     passed += living.passed + 60;
     pictures += eye.pictures;
     outside += eye.outside;
-    hasShip ||= living.colony.plan.placements.some(({ kind }) => kind === 'home-ship');
+    if (living.colony.plan.placements.some(({ kind }) => kind === 'home-ship')) ship = 'home';
+    if (living.told.moving.some(({ kind }) => kind === 'ship-hull')) ship ??= 'hull';
     for (const [key, site] of eye.sites) addSite(sites, key, site);
     const spent = (performance.now() - began) / 1000;
     const left = (spent / (i + 1)) * (stretches.length - i - 1);
@@ -97,7 +99,7 @@ export async function watchFounding(wish: Wish, say: (text: string) => void): Pr
   const isByHand = (kind: string): boolean =>
     all.some((site) => site.kind === kind && site.isByHand);
   return {
-    ...{ world, planet: founding.planet.name, hasShip, isSurveyed: founding.survey !== null },
+    ...{ world, planet: founding.planet.name, ship, isSurveyed: founding.survey !== null },
     ...{ stretches: stretches.length, pictures, outside: outside / pictures, lines: ledger.all() },
     sites: Object.fromEntries(
       [...sites].map(([key, { people, isByHand, counted }]) => [
