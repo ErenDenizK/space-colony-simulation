@@ -18,7 +18,7 @@ import { RAFT_HALF } from './honeycomb.ts';
 import type { ObjectKind } from './objects/catalog.ts';
 import { HULL, HULL_SLICES } from './objects/rafts.ts';
 import type { Placement } from './settlement.ts';
-import { STANDING_FAR, STANDING_HALF } from './shaders/standing.ts';
+import { STANDING_FAR, STANDING_HALF } from './shaders/sea-standing.ts';
 import { coastAt, type Lay } from './shore.ts';
 import type { WorldData } from './world.ts';
 

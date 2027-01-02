@@ -12,7 +12,7 @@ import { ICE } from './ice.ts';
 import { GUSTS, STONES, SURF, SWELL, WATER } from './sea.ts';
 import { GLINT } from './wet.ts';
 import { SETTLED_VERTEX } from './settled.ts';
-import { STANDING } from './standing.ts';
+import { STANDING } from './sea-standing.ts';
 import { WASH } from './wash.ts';
 import { ifAnswers } from '../wet-switch.ts';
 

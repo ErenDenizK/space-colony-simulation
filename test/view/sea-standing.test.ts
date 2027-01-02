@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from 'vitest';
 import type { Placement } from '../../src/view/settlement.ts';
-import { STANDING_FAR, STANDING_HALF } from '../../src/view/shaders/standing.ts';
+import { STANDING_FAR, STANDING_HALF } from '../../src/view/shaders/sea-standing.ts';
 import type { Lay } from '../../src/view/shore.ts';
 import {
   drawStanding,
@@ -10,7 +10,7 @@ import {
   STANDING_SIZE,
   standingIn,
   type Standing,
-} from '../../src/view/standing.ts';
+} from '../../src/view/sea-standing.ts';
 import type { WorldData } from '../../src/view/world.ts';
 
 const SEA_RADIUS = 6e6;

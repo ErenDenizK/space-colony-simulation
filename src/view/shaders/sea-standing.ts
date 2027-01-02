@@ -1,6 +1,6 @@
 /**
  * What the sea does around a thing that stands or floats in it: a boulder, a boat, a hull, a
- * breakwater. All of them come from one map, drawn in `src/view/standing.ts`, which only says how far
+ * breakwater. All of them come from one map, drawn in `src/view/sea-standing.ts`, which only says how far
  * off the nearest side is, how large that thing is, and which way leads out.
  */
 

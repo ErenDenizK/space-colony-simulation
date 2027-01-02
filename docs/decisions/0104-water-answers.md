@@ -24,7 +24,7 @@ Rain wetted the ground, and every world was dry again after three to four hours,
 
 **Roofs shed their water** in threads that follow the slope, and stop soon after the rain.
 
-**One map tells the sea what stands in it.** `standing.ts` draws how far off the nearest side is, how large that thing is, and which way leads out. Foam gathers on the side that the waves hit and runs off behind, short waves come back from the side, and the lee is calm. A thing of another kind needs one line, and no code in the shaders.
+**One map tells the sea what stands in it.** `sea-standing.ts` draws how far off the nearest side is, how large that thing is, and which way leads out. Foam gathers on the side that the waves hit and runs off behind, short waves come back from the side, and the lee is calm. A thing of another kind needs one line, and no code in the shaders.
 
 ## Tried and dropped
 

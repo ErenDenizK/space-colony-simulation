@@ -17,7 +17,7 @@ import { BEACH, BESIDE_SEA, STONES, SURF, SWELL, WATER } from './sea.ts';
 import { CLIMATE_ROW, ROCK_ROW, TABLE_SIZE } from '../ground-table.ts';
 import { BED, BED_LOOK } from './sea-bed.ts';
 import { SETTLED, SETTLED_MAP, SETTLED_VERTEX } from './settled.ts';
-import { STANDING } from './standing.ts';
+import { STANDING } from './sea-standing.ts';
 import { WASH } from './wash.ts';
 import { ifAnswers } from '../wet-switch.ts';
 import { GLINT, WET } from './wet.ts';

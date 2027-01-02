@@ -71,7 +71,7 @@ import type { Bank, Obstacle, Settling, Treading } from './settling.ts';
 import { SEA_LAMPS } from './shaders/sea.ts';
 import type { Lay } from './shore.ts';
 import { stonesAtShore, type ShoreStone } from './shore-stones.ts';
-import { standingIn, StandingMap } from './standing.ts';
+import { standingIn, StandingMap } from './sea-standing.ts';
 import type { EyePose } from './stage.ts';
 import { Turns } from './turns.ts';
 import type { Ring } from './warmth.ts';
