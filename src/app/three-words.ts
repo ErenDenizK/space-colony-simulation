@@ -1111,13 +1111,22 @@ class Storyteller {
     const here = person.children.filter((id) => !this.person(id).end);
     const word = child.female ? 'daughter' : 'son';
     const old = lengthOf(this.today - child.bornDay);
-    const begin = voice.begin(person.id);
+    const mate = this.otherParent(person, child);
+    const begin = mate === null ? voice.begin(person.id) : voice.name(person.id);
+    const both = mate === null ? begin : `${begin} and ${voice.explain(mate).name(mate)}`;
+    const has = mate === null ? 'has' : 'have';
     const lost = person.children.some((id) => this.person(id).end?.kind === 'died');
     this.say(
       here.length === 1 && !lost
-        ? `${begin} has a ${word} now, ${first(child)}, who is ${old} old.`
-        : `${begin} has another child, ${first(child)}, who is ${old} old.`,
+        ? `${both} ${has} a ${word} now, ${first(child)}, who is ${old} old.`
+        : `${both} ${has} another child, ${first(child)}, who is ${old} old.`,
     );
+    if (mate !== null) voice.pause();
+  }
+
+  /** The other parent of a child, where that is one of the three as well, or null. */
+  private otherParent(person: Person, child: Person): number | null {
+    return child.parents?.find((id) => id !== person.id && this.isOne(id)) ?? null;
   }
 
   // -------------------------------------------------------------------------
@@ -1302,6 +1311,12 @@ class Storyteller {
     if (youngest && age >= 1 && age > then && voice.tell(`age ${youngest.id}`)) {
       const word = youngest.female ? 'daughter' : 'son';
       voice.pause();
+      const mate = this.otherParent(person, youngest);
+      if (mate !== null) {
+        const both = `${voice.explain(id).name(id)} and ${voice.explain(mate).name(mate)}`;
+        this.say(`${first(youngest)}, the ${word} of ${both}, is ${inWords(age)} now.`);
+        return;
+      }
       this.say(
         `${voice.explain(id).name(id)}’s ${word} ${first(youngest)} is ${inWords(age)} now.`,
       );
@@ -1317,13 +1332,6 @@ class Storyteller {
 
   private say(...sentences: readonly (string | null | false)[]): void {
     this.voice.say(...sentences);
-  }
-
-  /** Whether somebody who was here before has read of a person then. */
-  private isMet(id: number): boolean {
-    const { from } = this;
-    if (from === null || this.voice.words < 12) return false;
-    return this.places.some(({ person, since }) => person === id && since <= from);
   }
 
   private isNews(turn: Turn): boolean {
@@ -1559,9 +1567,7 @@ class Storyteller {
     }
     this.remindOfOld();
     if (this.quiet.length > 0) {
-      const names = this.quiet
-        .filter((id) => !voice.named.has(id) && !this.isMet(id))
-        .map((id) => voice.known(id));
+      const names = this.quiet.filter((id) => !voice.named.has(id)).map((id) => voice.known(id));
       voice.pause();
       if (names.length > 0)
         this.say(`${listOf(names)} ${names.length === 1 ? 'is' : 'are'} still there.`);
