@@ -1,0 +1,137 @@
+/**
+ * How the programs of the ground read the land that has been worn. See `worn-land.ts` for where its shape
+ * comes from, and `worn-map.ts` for who draws the map that is read here.
+ */
+
+import { AIR } from './air.ts';
+import { LEVELED } from './pages.ts';
+
+/** Most maps that lie within one another, the finest first. */
+export const WORN_MAPS = 3;
+
+/** Needs `LEVELED`, `uRadius`, and `uPlain`. */
+export const WORN = /* glsl */ `
+// The shore that the tide bares, a trial of the lab, has no room for one more number. Worn land ends above it.
+#ifndef BARED
+uniform highp sampler2DArray uWorn; // rise along x and z on level ground, share of the star's light that no far hill holds back, and wear
+uniform vec4 uWornHalf; // half the width of each map in meters, or 0 where there is none, and how much of it an eye this high sees
+#endif
+
+struct WornAt {
+  float share; // 0 where the mesh is all that is known
+  vec2 rises;
+  float lit;
+  float wear; // from -1 where a stream has cut to 1 where it has laid something down
+};
+const WornAt NOT_WORN = WornAt(0.0, vec2(0.0), 1.0, 0.0);
+
+/**
+ * Where a place lies on the maps, by its direction from the center of the planet. Unlike on the map of the
+ * pages, its height does not count: on a mountain far out, that would move it by hundreds of meters.
+ */
+vec2 onWorn(vec3 up) { return up.xz * uRadius * sqrt(2.0 / max(1.0 + up.y, 1e-6)); }
+
+/** The worn land at a place on the maps. A pixel there reaches along dx and dy. */
+WornAt wornAt(vec2 at, vec2 dx, vec2 dy) {
+#ifdef BARED
+  return NOT_WORN;
+#else
+  float strength = uWornHalf.w;
+#ifdef PAGE
+  // Nothing in a page may depend on where the eye is.
+  strength = 1.0;
+#endif
+  if (uWornHalf.x <= 0.0 || strength <= 0.0) return NOT_WORN;
+  vec4 sum = vec4(0.0);
+  float left = 1.0;
+  for (int i = 0; i < ${WORN_MAPS}; i++) {
+    float half_ = uWornHalf[i];
+    if (half_ <= 0.0 || left <= 0.0) break;
+    float out_ = max(abs(at.x), abs(at.y)) / half_;
+    float share = left * (1.0 - smoothstep(0.78, 0.97, out_));
+    if (share <= 0.0) continue;
+    float scale = 0.5 / half_;
+    sum += share * textureGrad(uWorn, vec3(at * scale + 0.5, float(i)), dx * scale, dy * scale);
+    left -= share;
+  }
+  float all = 1.0 - left;
+  if (all <= 0.0) return NOT_WORN;
+  sum /= all;
+  return WornAt(all * strength, sum.xy, sum.z, sum.w);
+#endif
+}
+
+/** The direction that the ground faces, where a map knows it better than the triangles. */
+vec3 wornNormal(vec3 n, vec3 up, WornAt worn) {
+  if (worn.share <= 0.0) return n;
+  return normalize(mix(n, unleveled(normalize(vec3(-worn.rises.x, 1.0, -worn.rises.y)), up), worn.share));
+}
+
+/** Streams carry off what is pale and fine, and lay it down where they come to rest. */
+vec3 wornTone(vec3 color, WornAt worn) {
+  float wear = worn.wear * worn.share;
+  color *= 1.0 - 0.12 * clamp(-wear, 0.0, 1.0);
+  return mix(color, uPlain * 1.06, 0.1 * clamp(wear, 0.0, 1.0));
+}
+`;
+
+/** Steps toward the star, and how far they go, in meters. */
+const STEPS = 40;
+const FARTHEST = 12_000;
+
+/**
+ * Draws one of the maps. Goes with `SCREEN_VERTEX`. The maps of shadows end some kilometers from the town, and a
+ * hill behind their end would throw none. This looks for it once for each place, and not at every pixel.
+ */
+export const WORN_MAP_FRAGMENT = /* glsl */ `
+precision highp float;
+${AIR}
+${LEVELED}
+uniform highp sampler2DArray uWornLand; // height above the radius, rise along x and z, and wear
+uniform vec4 uWornReach; // half the width of each map in meters, or 0 where there is none, and how many there are
+uniform float uWornLayer;
+uniform float uStarWidth; // half of its apparent size, in radians
+in vec2 vUv;
+layout(location = 0) out vec4 outColor;
+float heightOn(vec2 at, float wide, float own) {
+  int last = int(uWornReach.w) - 1;
+  for (int i = 0; i <= last; i++) {
+    float half_ = uWornReach[i];
+    vec2 q = abs(at) / half_;
+    if (max(q.x, q.y) > 0.99) continue;
+    float cell = 2.0 * half_ / float(textureSize(uWornLand, 0).x);
+    return textureLod(uWornLand, vec3(at * 0.5 / half_ + 0.5, float(i)), log2(max(wide / cell, 1.0))).x;
+  }
+  return own;
+}
+void main() {
+  vec4 land = textureLod(uWornLand, vec3(vUv, uWornLayer), 0.0);
+  float half_ = uWornReach[int(uWornLayer)];
+  vec2 at = (vUv * 2.0 - 1.0) * half_;
+  // The map keeps every area, see onWorn.
+  float far = length(at);
+  float sine = min(0.5 * far / uRadius, 1.0);
+  float turn = 2.0 * asin(sine);
+  vec3 up = vec3(far > 0.0 ? at / far * sin(turn) : vec2(0.0), cos(turn)).xzy;
+  vec3 toward = leveled(uStarDirection, up);
+  float flat_ = length(toward.xz);
+  float lit = 1.0;
+  if (flat_ > 0.02) {
+    vec2 way = toward.xz / flat_;
+    float climb = toward.y / flat_;
+    float from = 3.0 * half_ / float(textureSize(uWornLand, 0).x);
+    float grows = pow(${FARTHEST.toFixed(1)} / from, ${(1 / (STEPS - 1)).toFixed(6)});
+    float highest = -1.0;
+    float along = from;
+    for (int i = 0; i < ${STEPS}; i++) {
+      // Half numbers keep a height only to half a meter or so.
+      float over = heightOn(at + way * along, along * (grows - 1.0), land.x) - land.x - 0.5 * along * along / uRadius - 1.0;
+      highest = max(highest, over / along);
+      along *= grows;
+    }
+    float soft = max(uStarWidth, 0.006) * (1.0 + climb * climb);
+    lit = smoothstep(-1.5 * soft, 0.5 * soft, climb - highest);
+  }
+  outColor = vec4(land.yz, lit, land.w);
+}
+`;

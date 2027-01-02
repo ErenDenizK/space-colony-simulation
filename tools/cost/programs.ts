@@ -29,6 +29,7 @@ import * as terrain from '../../src/view/shaders/terrain.ts';
 import * as unseen from '../../src/view/shaders/unseen.ts';
 import * as weatherField from '../../src/view/shaders/weather-field.ts';
 import * as weatherMap from '../../src/view/shaders/weather-map.ts';
+import * as wornLand from '../../src/view/shaders/worn-land.ts';
 import { preprocessed, type Defines } from './shader-text.ts';
 
 /** The eyes borrow the programs of the ground and of things, and give them another end. */
@@ -64,6 +65,7 @@ export const PROGRAMS: ReadonlyMap<string, string> = new Map([
     unseen,
     weatherField,
     weatherMap,
+    wornLand,
   ].flatMap((file) =>
     Object.entries(file).filter(
       (entry): entry is [string, string] =>

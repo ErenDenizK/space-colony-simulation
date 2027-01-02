@@ -733,6 +733,9 @@ float lampTap(float side, vec2 at, float depth) {
   return texture(uLampShadow, vec3((clamp(at.x, 0.001, 0.999) + side) * 0.5, at.y, depth));
 }
 
+/** Share of the star's light that far hills leave, where no map of shadows reaches. The ground knows it. */
+float farLit = 1.0;
+
 /** From a place in a crater up to where the ground was before. The widest map knows no craters. */
 vec3 filled = vec3(0.0);
 
@@ -776,13 +779,14 @@ float mapShadow(vec3 p, vec3 n, vec3 from) {
     open *= 1.0 - inside;
     if (open < 0.01) break;
   }
-  // Beyond all maps, nothing is known to stand in the way.
-  return lit + open;
+  // Beyond all maps, only the ground itself knows what stands in the way.
+  return lit + open * farLit;
 }
 
 /** Share of direct starlight at a point. Deep in the night the maps serve another lamp. */
 float starShadow(vec3 p, vec3 n) {
-  return uShadowOn < 0.5 || uNightBeam.w > 0.0 ? 1.0 : mapShadow(p, n, uStarDirection);
+  if (uNightBeam.w > 0.0) return 1.0;
+  return uShadowOn < 0.5 ? farLit : mapShadow(p, n, uStarDirection);
 }
 ${NIGHT_SHADOW}
 

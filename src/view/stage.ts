@@ -110,6 +110,8 @@ import { shoreIceOf, standsOnShore, type ShoreIce } from './open-sea.ts';
 import { rememberUnpacking } from './unpacking.ts';
 import { showUnseen, unseenUniforms } from './unseen.ts';
 import { CLOUD_SHADE_FRAGMENT } from './shaders/cloud-shade.ts';
+import { WORN_MAP_FRAGMENT } from './shaders/worn-land.ts';
+import { WornMap } from './worn-map.ts';
 import { lotsOf } from './shaders/cut.ts';
 import { LAND_FRAGMENT } from './shaders/land.ts';
 import { PAGE_VERTEX } from './shaders/pages.ts';
@@ -811,6 +813,9 @@ export class Stage {
   private readonly weatherMap: WeatherMap;
   /** How clouds shade the ground of each town. */
   private readonly shades = new Map<Town, CloudShade>();
+  /** How the land away from the town has been worn, and where its hills shade it. */
+  private readonly worn = new WornMap();
+  private readonly wornMaterial: RawShaderMaterial;
   /** The map of the land around the settlement. */
   private layTexture: Texture | null = null;
   private readonly barScene = new Scene();
@@ -980,6 +985,7 @@ export class Stage {
       this.weatherMap.forget();
       this.mirroredSky.forget();
       for (const shade of this.shades.values()) shade.forget();
+      this.worn.forget();
       MOTIONS.forget();
       this.pages?.forget();
       this.programs.forget();
@@ -1121,6 +1127,8 @@ export class Stage {
       uAfloat: value(ASHORE),
       uDecks: value(NO_DECKS),
       uLayHalf: value(0),
+      uWorn: value<Texture | null>(null),
+      uWornHalf: value(new Vector4()),
       uBedMap: value<Texture | null>(null),
       uBed: value(new Vector4()),
       uBedSand: value(new Vector4(0.08, 0.2, 0, 1)),
@@ -1259,6 +1267,7 @@ export class Stage {
     this.airMaterial = this.createAirMaterial();
     this.deckMaterial = this.createAirMaterial({ CLOUD_DECK: 1 });
     this.shadeMaterial = this.pass(CLOUD_SHADE_FRAGMENT, {});
+    this.wornMaterial = this.pass(WORN_MAP_FRAGMENT, this.worn.own);
     this.composeMaterial = this.pass(COMPOSE_FRAGMENT, {
       uScene: value<Texture | null>(null),
       uAway: value(0),
@@ -1583,6 +1592,7 @@ export class Stage {
     this.layTexture = layTexture(world);
     set('uLay', this.layTexture);
     set('uLayHalf', world.lay?.half ?? 0);
+    this.worn.setLand(world.worn);
     (this.shared.uBedMap!.value as Texture | null)?.dispose();
     set('uBedMap', bedTexture(world.bed));
     const { bed } = world;
@@ -1990,6 +2000,7 @@ export class Stage {
       alone(this.composeMaterial, screen, composed),
       ...[...shared.sky, ...shared.light],
       ...(sea ? [alone(this.mirroredSky.material, screen, laid)] : []),
+      ...(world.worn ? [alone(this.wornMaterial, screen, laid)] : []),
       // The pages wait until all of these are done, and the ground does without them until then.
       ...(pages && pageMap ? [alone(pages.materialFor(pageMap), tiny.land, tiny.page)] : []),
       ...shared.floor,
@@ -2152,7 +2163,7 @@ export class Stage {
   }
 
   /** What every picture needs, and what the maps of a town are drawn with. */
-  private firstPrograms({ look, sea, clouds }: WorldData): Material[] {
+  private firstPrograms({ look, sea, clouds, worn }: WorldData): Material[] {
     const { materials: own, town, shores } = this;
     const dry = [own.terrain, own.smooth];
     return [
@@ -2162,6 +2173,7 @@ export class Stage {
       look.cloudWorld ? this.deckMaterial : this.airMaterial,
       ...(clouds ? this.weatherMap.materials : []),
       ...[this.shadeMaterial, this.composeMaterial, this.downMaterial, this.upMaterial],
+      ...(worn ? [this.wornMaterial] : []),
       ...[this.lensMaterial, this.developMaterial, this.finishMaterial, this.gatherMaterial],
       this.sharpenMaterial,
       ...[this.stars, this.galaxy, this.bodies.mesh].map((one) => one.material as Material),
@@ -4126,6 +4138,17 @@ export class Stage {
     shade.update(this.shared, (target) => this.draw(this.shadeMaterial, target));
   }
 
+  /** Finds out which of the worn land the star does not reach, if it has moved on. */
+  private shadeFar({ position }: EyePose): void {
+    const { shared, renderer } = this;
+    const height = position.distanceTo(shared.uCenter!.value as Vector3) - this.world!.look.radius;
+    this.worn.update(shared, height, (target, layer) => {
+      this.screen.material = this.wornMaterial;
+      renderer.setRenderTarget(target, layer);
+      renderer.render(this.screenScene, this.screenCamera);
+    });
+  }
+
   /**
    * Draws a frame. With a split, the settlement stands on the left of the border and the other
    * one on the right, on the same ground and under the same sky. `rests` says that nothing at all
@@ -4243,6 +4266,8 @@ export class Stage {
     camera.projectionMatrix.elements[8]! += eye.shift[0] * 2;
     camera.projectionMatrix.elements[9]! += eye.shift[1] * 2;
     camera.updateMatrixWorld();
+    // The pages read it, so it comes before them.
+    this.shadeFar(eye);
     this.waitsForPages = isPaged && !this.pages!.prepare(camera, perRadian / this.scale, this.town);
     this.readPages(isPaged);
     this.fitSurf(perRadian);
