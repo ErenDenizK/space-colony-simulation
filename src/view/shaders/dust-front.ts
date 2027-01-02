@@ -9,13 +9,13 @@
  * this, and the programs of ground and things have no room for another uniform. So the numbers lie where
  * nobody else looks: in the alpha of the first texels of the tables of the air. See `FRONT_TEXELS`.
  */
-export const FRONT_SHADE = /* glsl */ `
-float frontNumber(int i) { return texelFetch(uAirTables, ivec2(i, 0), 0).a; }
+const SHADE = /* glsl */ `
 /** Share of the light of the star that gets past it. It does not know the billows, so no edge flickers. */
 float pastFront(vec3 site) {
   float high = frontNumber(0);
   if (high <= 0.0) return 1.0;
   vec2 goes = vec2(frontNumber(1), frontNumber(2));
+  float length_ = frontNumber(4);
   float halfWidth = frontNumber(5);
   float across = dot(site.xz, vec2(-goes.y, goes.x));
   float behind = high * frontNumber(3) - across * across / (2.4 * halfWidth) - dot(site.xz, goes);
@@ -24,23 +24,35 @@ float pastFront(vec3 site) {
   float wide = 1.0 - smoothstep(0.75, 1.0, abs(across) / halfWidth);
   // Before it, a ray that runs toward it meets its leaning crest, and behind it, one that follows it meets its rear.
   float gap = behind < 0.0 ? max(-behind - frontNumber(7), 0.0) / max(toward, 1e-3)
-    : max(behind - 0.97 * frontNumber(4), 0.0) / max(-toward, 1e-3);
+    : max(behind - 0.97 * length_, 0.0) / max(-toward, 1e-3);
   float meets = up + gap * uStarDirection.y + gap * gap * (1.0 - uStarDirection.y * uStarDirection.y) / (2.0 * uRadius);
   float hides = wide * (1.0 - smoothstep(0.8 * high, 1.15 * high, meets));
   // The way that the ray has in it ends at its crest, or at its nose or rear.
-  float long_ = frontNumber(4);
-  float room = (toward > 0.0 ? max(long_ - max(behind, 0.0), 0.0) : clamp(behind, 0.0, long_)) / max(abs(toward), 1e-3);
+  float room = (toward > 0.0 ? max(length_ - max(behind, 0.0), 0.0) : clamp(behind, 0.0, length_)) / max(abs(toward), 1e-3);
   float deep = frontNumber(6) * min(max(1.15 * high - meets, 0.0) / max(uStarDirection.y, 0.05), room);
   return 1.0 - hides * (1.0 - exp(-0.6 * deep));
 }
 `;
 
-/** Marches through it. Needs `AIR`, `FRONT_SHADE`, and `Cloud` and `sphere` of `AIR_FRAGMENT`. */
-export const FRONT_BODY = /* glsl */ `
-#define FRONT_STEPS 40
+/** The same for the programs of ground and things. */
+export const FRONT_SHADE = /* glsl */ `
+float frontNumber(int i) { return texelFetch(uAirTables, ivec2(i, 0), 0).a; }
+${SHADE}`;
+
+/** The same for the air, which asks at every step and has the numbers at hand. */
+export const FRONT_SHADE_OF_AIR = /* glsl */ `
 uniform vec4 uFront; // way that it goes, x and z; meters that its nose has come past the town; how far it has risen, or 0
 uniform vec4 uFrontSize; // height, length, half its width, extinction per meter
 uniform vec4 uFrontShape; // meters by which its crest leans forward, size of its billows, 1 where it runs along the ground as a river, and how much light of the sky gets into it
+float frontNumber(int i) {
+  return i == 0 ? uFrontSize.x * uFront.w : i < 3 ? uFront[i - 1] : i == 3 ? uFront.z / (uFrontSize.x * uFront.w)
+    : i < 7 ? uFrontSize[i - 3] : uFrontShape.x;
+}
+${SHADE}`;
+
+/** Marches through it. Needs `AIR`, `FRONT_SHADE_OF_AIR`, and `Cloud` and `sphere` of `AIR_FRAGMENT`. */
+export const FRONT_BODY = /* glsl */ `
+#define FRONT_STEPS 30
 uniform vec4 uFrontTint; // color that its dust gives to light that wanders in it, and how far the tables of the air know already that the town lies under it
 uniform vec4 uFrontSpark; // a flash in it, in its own space, and how bright it is
 uniform vec3 uFrontSparkColor;
@@ -103,7 +115,8 @@ vec2 frontDust(vec3 at, float pixel, bool isFine) {
 }
 /**
  * Sand that runs along the ground in streams. They lie along the wind, wind around each other, and leave
- * ground free between them, and the sky above them is clear.
+ * ground free between them, and the sky above them is clear. Gives
+ * how much there is at the ground, and the height over which that falls to a third.
  */
 vec2 riverDust(vec3 at, float pixel) {
   float size = uFrontSize.x;
@@ -111,17 +124,16 @@ vec2 riverDust(vec3 at, float pixel) {
   vec2 q = vec2(at.x + 1.7 * uFront.z, at.y + 46.0 * size * bends) / size;
   float level = log2(max(pixel * 64.0 / (26.0 * size), 1.0));
   float streams = textureLod(uNoise, vec3(q.x / 150.0, q.y / 26.0, 0.13), level).r;
-  float fine = textureLod(uNoise, vec3(q.x / 34.0, q.y / 7.0, at.z / (9.0 * size) + 0.4), level + 1.9).g;
+  float fine = textureLod(uNoise, vec3(q.x / 34.0, q.y / 7.0, at.z / (2.5 * size) + 0.4), level + 1.9).g;
   // Tongues run ahead of it, and its rear breaks up into single ones.
   float comes = smoothstep(-26.0, 60.0, at.x / size + 90.0 * (streams - 0.5));
   float leaves = smoothstep(0.45, 1.0, at.x / uFrontSize.y);
   float thick = smoothstep(0.34 + 0.6 * leaves, 0.8 + 0.3 * leaves, 0.72 * streams + 0.28 * fine + 0.12);
   thick *= comes * (1.0 - smoothstep(0.75, 1.0, abs(at.y) / uFrontSize.z)) * uFront.w;
   // The first gusts throw it up, so its head stands over the roofs before the rest comes.
-  float head = 1.0 + 2.2 * exp(-max(at.x, 0.0) / (34.0 * size)) * smoothstep(0.3, 0.7, streams);
-  float high = size * (0.12 + 1.1 * thick * (0.55 + 0.9 * fine) * head);
-  float up = max(at.z, 0.0) / high;
-  return vec2(thick * 1.9 * exp(-up * up * 1.4), high - at.z);
+  float head = 1.0 + 1.3 * exp(-max(at.x, 0.0) / (34.0 * size));
+  // Its top hardly changes from stream to stream, or each of them would stand there as a curtain.
+  return vec2(thick * 2.6, size * (0.3 + 0.16 * bends) * head);
 }
 
 /** How much of the light from a flash gets through so many meters of dust and around the corner. */
@@ -173,20 +185,28 @@ Cloud marchFront(vec3 from, vec3 ray, float t0, float t1, float cosine) {
   float phase = mix(lobe(0.62, cosine), lobe(-0.15, cosine), 0.3);
   float wide = mix(lobe(0.25, cosine), 1.0 / (4.0 * PI), 0.5);
   for (int i = 0; i < FRONT_STEPS; i++) {
-    if (t >= b || body.kept < 0.03) break;
+    if (t >= b || body.kept < 0.05) break;
     vec3 p = from + ray * t;
     vec3 at = inFront(p + uCenter) - vec3(0.0, 0.0, lift);
     float pixel = uAirFoot * t;
-    vec2 dust = runs ? riverDust(at, pixel) : frontDust(at, pixel, true);
+    // Sand lies lower than a step is long. So each step asks for it in its middle, and gets the mean over its
+    // heights. A single look would draw each step as a ring around the eye.
+    float runsOn = max(finest, 0.13 * t * (1.0 - down)) + max(at.z - 5.0 * size, 0.0) * 0.5;
+    runsOn = min(min(runsOn, 0.35 * (t + 6.0)), b - t + 0.01);
+    vec3 next = inFront(from + ray * (t + runsOn) + uCenter) - vec3(0.0, 0.0, lift);
+    vec2 dust = runs ? riverDust(0.5 * (at + next), pixel) : frontDust(at, pixel, true);
+    if (runs) {
+      float za = max(at.z, 0.0) / dust.y;
+      float zb = max(next.z, 0.0) / dust.y;
+      dust.x *= abs(zb - za) < 0.02 ? exp(-0.5 * (za + zb)) : (exp(-za) - exp(-zb)) / (zb - za);
+    }
     // No rim is thinner than a step, or it would be cut into slices.
     float far = b - t;
-    float stride = runs
-      ? max(finest, 0.045 * t * (1.0 - down)) + max(-dust.y - 4.0 * size, 0.0) * 0.5
-      : dust.y < 0.0 ? max(-dust.y * 0.7, max(finest, 0.0015 * t)) : max(finest, 0.35 * min(dust.y, 0.5 * size) + 0.05 * (t - last));
+    float stride = dust.y < 0.0 ? max(-dust.y * 0.7, max(finest, 0.0015 * t)) : max(max(finest, 0.35 * min(dust.y, 0.5 * size) + 0.05 * (t - last)), 0.45 / extinction);
     // Around an eye inside of it, the first meters count most.
-    stride = min(stride, max(0.35 * (t + 6.0), 0.01 * size));
-    stride = min(max(stride, far / float(FRONT_STEPS - i) * (runs ? 0.25 : 0.0)), far + 0.01);
-    if (dust.x > 0.002) {
+    stride = min(stride, max(0.5 * (t + 6.0), 0.01 * size));
+    stride = runs ? runsOn : min(stride, far + 0.01);
+    if (dust.x > 0.001) {
       float foot = runs ? 1.0 : 1.0 + 0.35 * exp(-max(at.z, 0.0) / (0.09 * size));
       float thins = runs ? 1.0 : 1.0 - 0.35 * smoothstep(0.6, 1.0, at.x / uFrontSize.y);
       float lost = extinction * dust.x * foot * thins;
@@ -198,14 +218,13 @@ Cloud marchFront(vec3 from, vec3 ray, float t0, float t1, float cosine) {
       float shade = 0.0;
       float over = 0.0;
       if (runs) {
-        shade = lost * max(dust.y, 0.0) / max(way.z, 0.08) * 0.5;
-        over = lost * max(dust.y, 0.0) * 0.5;
+        shade = 0.5 * lost * dust.y / max(way.z, 0.08);
+        over = 0.5 * lost * dust.y;
       } else {
-        float ago = 0.0;
-        for (int k = 0; k < 3; k++) {
-          float ahead = size * (k == 0 ? 0.05 : k == 1 ? 0.17 : 0.5);
-          shade += frontDust(at + way * 0.5 * (ahead + ago), pixel, k < 2).x * (ahead - ago) * extinction;
-          ago = ahead;
+        // A town that lies under it knows all of this from the tables of the air.
+        if (uFrontTint.a < 0.95) {
+          shade = frontDust(at + way * 0.05 * size, pixel, true).x * 0.1 * size * extinction
+            + frontDust(at + way * 0.28 * size, pixel, false).x * 0.36 * size * extinction;
         }
         shade += 1.5 * extinction * max(frontHull(at + way * 0.75 * size), 0.0);
         shade *= 1.0 - uFrontTint.a;
@@ -220,7 +239,7 @@ Cloud marchFront(vec3 from, vec3 ray, float t0, float t1, float cosine) {
       float rises = clamp(at.z / max(size * uFront.w, 1.0), 0.0, 1.0);
       float creases = runs ? 1.0 : mix(0.35, 1.0, smoothstep(0.34 * uFrontShape.y, 0.0, dust.y));
       // A bulge is lit from above and dark below, where more of the body hangs over it.
-      if (!runs) creases *= 1.0 / (1.0 + 2.2 * extinction * max(frontDust(at + vec3(0.0, 0.0, 0.11 * size), pixel, true).y, 0.0));
+      if (!runs && uFrontTint.a < 0.95) creases *= 1.0 / (1.0 + 2.2 * extinction * max(frontDust(at + vec3(0.0, 0.0, 0.11 * size), pixel, true).y, 0.0));
       float sees = 1.0 / (1.0 + 0.45 * over) * creases * (runs ? 1.0 : mix(0.45, 1.0, rises));
       // Around a town that lies under it, the light of the sky has come through its dust already.
       sees = mix(sees * uFrontShape.w, 0.07 + 0.11 * min(uFrontShape.w, 1.0), uFrontTint.a);
@@ -236,7 +255,7 @@ Cloud marchFront(vec3 from, vec3 ray, float t0, float t1, float cosine) {
   }
   if (weight > 0.0) body.at = sum / weight;
   // What is left at the end is nothing, or the disc of the star would burn through any storm.
-  body.kept = max(body.kept - 0.03, 0.0) / 0.97;
+  body.kept = max(body.kept - 0.05, 0.0) / 0.95;
   return body;
 }
 `;
