@@ -1,0 +1,54 @@
+{"name":"Maren","worldMs":6142,"runMs":183,"outcome":{"kind":"alive","day":18250,"event":763},"structures":48}
+maren-street-old1 {"ms":3938,"each":62.9,"eye":[-84385,12220,1679],"star":0.81,"gray":[0,0,0,48042.92,0,1],"error":0,"triangles":702409,"calls":153,"textures":14,"pages":{"kept":521,"drawn":694}}
+maren-down-old1 {"ms":3527,"each":52.2,"eye":[-84385,12220,1679],"star":0.81,"gray":[0,0,0,48042.92,0,1],"error":0,"triangles":841166,"calls":190,"textures":14,"pages":{"kept":946,"drawn":1121}}
+maren-hill-old1 {"ms":4226,"each":62.4,"eye":[-351,6,-176],"star":0.81,"gray":[0,0,0,48042.92,0,1],"error":0,"triangles":1181398,"calls":272,"textures":14,"pages":{"kept":1024,"drawn":1906}}
+{"name":"Mars","worldMs":4373,"runMs":531,"outcome":{"kind":"alive","day":18250,"event":3200},"structures":394}
+mars-street-old1 {"ms":2177,"each":34.5,"eye":[13682,25867,-16516],"star":0.67,"gray":[0,0,0,27468.45,0,1],"error":0,"triangles":1426589,"calls":224,"textures":14,"pages":{"kept":752,"drawn":1024}}
+mars-down-old1 {"ms":2239,"each":35.8,"eye":[13682,25867,-16516],"star":0.67,"gray":[0,0,0,27468.45,0,1],"error":0,"triangles":1305175,"calls":165,"textures":14,"pages":{"kept":1024,"drawn":1489}}
+mars-hill-old1 {"ms":3655,"each":51.3,"eye":[308,19,-8],"star":0.67,"gray":[0,0,0,27468.45,0,1],"error":0,"triangles":1571627,"calls":326,"textures":14,"pages":{"kept":1024,"drawn":2058}}
+mars-storm-old1 {"ms":2201,"each":35.2,"eye":[13682,25867,-16516],"star":0.67,"gray":[0,0,0,10997.96,0,1],"error":0,"triangles":1426589,"calls":224,"textures":14,"pages":{"kept":1024,"drawn":2544}}
+{"name":"Maren","worldMs":6115,"runMs":192,"outcome":{"kind":"alive","day":18250,"event":763},"structures":48}
+maren-street-new1 {"ms":5283,"each":85.5,"eye":[-84385,12220,1679],"star":0.81,"gray":[0,0,0,48042.92,0,1],"error":0,"triangles":727293,"calls":166,"textures":14,"pages":{"kept":521,"drawn":694}}
+maren-down-new1 {"ms":3768,"each":54.8,"eye":[-84385,12220,1679],"star":0.81,"gray":[0,0,0,48042.92,0,1],"error":0,"triangles":854490,"calls":199,"textures":14,"pages":{"kept":946,"drawn":1121}}
+maren-hill-new1 {"ms":4092,"each":61.6,"eye":[-351,6,-176],"star":0.81,"gray":[0,0,0,48042.92,0,1],"error":0,"triangles":1181446,"calls":273,"textures":14,"pages":{"kept":1024,"drawn":1906}}
+{"name":"Mars","worldMs":4379,"runMs":520,"outcome":{"kind":"alive","day":18250,"event":3200},"structures":394}
+mars-street-new1 {"ms":2323,"each":37.1,"eye":[13682,25867,-16516],"star":0.67,"gray":[0,0,0,27468.45,0,1],"error":0,"triangles":1434851,"calls":225,"textures":14,"pages":{"kept":752,"drawn":1024}}
+mars-down-new1 {"ms":2360,"each":37.6,"eye":[13682,25867,-16516],"star":0.67,"gray":[0,0,0,27468.45,0,1],"error":0,"triangles":1307959,"calls":165,"textures":14,"pages":{"kept":1024,"drawn":1489}}
+mars-hill-new1 {"ms":3224,"each":51.3,"eye":[308,19,-8],"star":0.67,"gray":[0,0,0,27468.45,0,1],"error":0,"triangles":1576363,"calls":327,"textures":14,"pages":{"kept":1024,"drawn":2058}}
+mars-storm-new1 {"ms":2392,"each":38.2,"eye":[13682,25867,-16516],"star":0.67,"gray":[0,0,0,10997.96,0,1],"error":0,"triangles":1434851,"calls":225,"textures":14,"pages":{"kept":1024,"drawn":2544}}
+{"name":"Maren","worldMs":6562,"runMs":191,"outcome":{"kind":"alive","day":18250,"event":763},"structures":48}
+maren-street-old2 {"ms":4007,"each":63.9,"eye":[-84385,12220,1679],"star":0.81,"gray":[0,0,0,48042.92,0,1],"error":0,"triangles":702409,"calls":153,"textures":14,"pages":{"kept":521,"drawn":694}}
+maren-down-old2 {"ms":3327,"each":53.2,"eye":[-84385,12220,1679],"star":0.81,"gray":[0,0,0,48042.92,0,1],"error":0,"triangles":841166,"calls":190,"textures":14,"pages":{"kept":946,"drawn":1121}}
+maren-hill-old2 {"ms":3939,"each":62.9,"eye":[-351,6,-176],"star":0.81,"gray":[0,0,0,48042.92,0,1],"error":0,"triangles":1181398,"calls":272,"textures":14,"pages":{"kept":1024,"drawn":1906}}
+{"name":"Mars","worldMs":5210,"runMs":608,"outcome":{"kind":"alive","day":18250,"event":3200},"structures":394}
+mars-street-old2 {"ms":2263,"each":36.1,"eye":[13682,25867,-16516],"star":0.67,"gray":[0,0,0,27468.45,0,1],"error":0,"triangles":1426589,"calls":224,"textures":14,"pages":{"kept":752,"drawn":1024}}
+mars-down-old2 {"ms":2304,"each":36.6,"eye":[13682,25867,-16516],"star":0.67,"gray":[0,0,0,27468.45,0,1],"error":0,"triangles":1305175,"calls":165,"textures":14,"pages":{"kept":1024,"drawn":1489}}
+mars-hill-old2 {"ms":3285,"each":52.6,"eye":[308,19,-8],"star":0.67,"gray":[0,0,0,27468.45,0,1],"error":0,"triangles":1571627,"calls":326,"textures":14,"pages":{"kept":1024,"drawn":2058}}
+mars-storm-old2 {"ms":2294,"each":36.3,"eye":[13682,25867,-16516],"star":0.67,"gray":[0,0,0,10997.96,0,1],"error":0,"triangles":1426589,"calls":224,"textures":14,"pages":{"kept":1024,"drawn":2544}}
+{"name":"Maren","worldMs":6628,"runMs":190,"outcome":{"kind":"alive","day":18250,"event":763},"structures":48}
+maren-street-new2 {"ms":4107,"each":65.4,"eye":[-84385,12220,1679],"star":0.81,"gray":[0,0,0,48042.92,0,1],"error":0,"triangles":727293,"calls":166,"textures":14,"pages":{"kept":521,"drawn":694}}
+maren-down-new2 {"ms":3487,"each":55.9,"eye":[-84385,12220,1679],"star":0.81,"gray":[0,0,0,48042.92,0,1],"error":0,"triangles":854490,"calls":199,"textures":14,"pages":{"kept":946,"drawn":1121}}
+maren-hill-new2 {"ms":3937,"each":63.1,"eye":[-351,6,-176],"star":0.81,"gray":[0,0,0,48042.92,0,1],"error":0,"triangles":1181446,"calls":273,"textures":14,"pages":{"kept":1024,"drawn":1906}}
+{"name":"Mars","worldMs":4622,"runMs":542,"outcome":{"kind":"alive","day":18250,"event":3200},"structures":394}
+mars-street-new2 {"ms":2384,"each":38,"eye":[13682,25867,-16516],"star":0.67,"gray":[0,0,0,27468.45,0,1],"error":0,"triangles":1434851,"calls":225,"textures":14,"pages":{"kept":752,"drawn":1024}}
+mars-down-new2 {"ms":2441,"each":38.9,"eye":[13682,25867,-16516],"star":0.67,"gray":[0,0,0,27468.45,0,1],"error":0,"triangles":1307959,"calls":165,"textures":14,"pages":{"kept":1024,"drawn":1489}}
+mars-hill-new2 {"ms":3321,"each":52,"eye":[308,19,-8],"star":0.67,"gray":[0,0,0,27468.45,0,1],"error":0,"triangles":1576363,"calls":327,"textures":14,"pages":{"kept":1024,"drawn":2058}}
+mars-storm-new2 {"ms":2345,"each":37.6,"eye":[13682,25867,-16516],"star":0.67,"gray":[0,0,0,10997.96,0,1],"error":0,"triangles":1434851,"calls":225,"textures":14,"pages":{"kept":1024,"drawn":2544}}
+{"name":"Mars","worldMs":4413,"runMs":516,"outcome":{"kind":"alive","day":18250,"event":3200},"structures":394}
+mars-walk-00 {"ms":67,"eye":[13682,25867,-16516],"star":0.67,"gray":[0,0,0,27468.45,0,1],"error":0,"triangles":6670383,"calls":764,"textures":14,"pages":{"kept":752,"drawn":1024}}
+mars-walk-01 {"ms":58,"eye":[13682,25867,-16516],"star":0.67,"gray":[0,0,0,27468.45,0,1],"error":0,"triangles":1697361,"calls":298,"textures":14,"pages":{"kept":761,"drawn":1033}}
+mars-walk-02 {"ms":58,"eye":[13682,25867,-16516],"star":0.67,"gray":[0,0,0,27468.45,0,1],"error":0,"triangles":1836827,"calls":314,"textures":14,"pages":{"kept":764,"drawn":1036}}
+mars-walk-03 {"ms":55,"eye":[13682,25867,-16516],"star":0.67,"gray":[0,0,0,27468.45,0,1],"error":0,"triangles":1699487,"calls":299,"textures":14,"pages":{"kept":769,"drawn":1041}}
+mars-walk-04 {"ms":69,"eye":[13682,25867,-16516],"star":0.67,"gray":[0,0,0,27468.45,0,1],"error":0,"triangles":2435907,"calls":392,"textures":14,"pages":{"kept":785,"drawn":1057}}
+mars-walk-05 {"ms":75,"eye":[13682,25867,-16516],"star":0.67,"gray":[0,0,0,27468.45,0,1],"error":0,"triangles":2319748,"calls":387,"textures":14,"pages":{"kept":797,"drawn":1069}}
+mars-walk-06 {"ms":123,"eye":[13682,25867,-16516],"star":0.67,"gray":[0,0,0,27468.45,0,1],"error":0,"triangles":2274274,"calls":402,"textures":14,"pages":{"kept":805,"drawn":1082}}
+mars-walk-07 {"ms":57,"eye":[13682,25867,-16516],"star":0.67,"gray":[0,0,0,27468.45,0,1],"error":0,"triangles":1741202,"calls":314,"textures":14,"pages":{"kept":809,"drawn":1086}}
+{"name":"Maren","worldMs":6034,"runMs":178,"outcome":{"kind":"alive","day":18250,"event":763},"structures":48}
+maren-walk-00 {"ms":69,"eye":[-84385,12220,1679],"star":0.81,"gray":[0,0,0,48042.92,0,1],"error":0,"triangles":3708730,"calls":601,"textures":14,"pages":{"kept":822,"drawn":1180}}
+maren-walk-01 {"ms":95,"eye":[-84385,12220,1679],"star":0.81,"gray":[0,0,0,48042.92,0,1],"error":0,"triangles":1463342,"calls":610,"textures":14,"pages":{"kept":835,"drawn":1224}}
+maren-walk-02 {"ms":66,"eye":[-84385,12220,1679],"star":0.81,"gray":[0,0,0,48042.92,0,1],"error":0,"triangles":1359690,"calls":336,"textures":14,"pages":{"kept":839,"drawn":1228}}
+maren-walk-03 {"ms":95,"eye":[-84385,12220,1679],"star":0.81,"gray":[0,0,0,48042.92,0,1],"error":0,"triangles":1225936,"calls":397,"textures":14,"pages":{"kept":846,"drawn":1243}}
+maren-walk-04 {"ms":68,"eye":[-84385,12220,1679],"star":0.81,"gray":[0,0,0,48042.92,0,1],"error":0,"triangles":1187600,"calls":360,"textures":14,"pages":{"kept":859,"drawn":1256}}
+maren-walk-05 {"ms":75,"eye":[-84385,12220,1679],"star":0.81,"gray":[0,0,0,48042.92,0,1],"error":0,"triangles":1197066,"calls":376,"textures":14,"pages":{"kept":864,"drawn":1267}}
+maren-walk-06 {"ms":73,"eye":[-84385,12220,1679],"star":0.81,"gray":[0,0,0,48042.92,0,1],"error":0,"triangles":1104114,"calls":332,"textures":14,"pages":{"kept":872,"drawn":1275}}
+maren-walk-07 {"ms":90,"eye":[-84385,12220,1679],"star":0.81,"gray":[0,0,0,48042.92,0,1],"error":0,"triangles":1381002,"calls":535,"textures":14,"pages":{"kept":881,"drawn":1317}}
