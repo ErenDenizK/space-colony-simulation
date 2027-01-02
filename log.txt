@@ -1,8 +1,0 @@
-{"name":"Titan","worldMs":3520,"runMs":390,"outcome":{"kind":"alive","day":18250,"event":2303},"structures":211}
-titan-old {"ms":62,"eye":[-55733,9486,-34482],"star":0.27,"gray":[0,0.17,0,54.73,1,2.35],"error":0,"triangles":4678221,"calls":695,"textures":14,"pages":{"kept":790,"drawn":1172}}
-{"name":"Titan","worldMs":3502,"runMs":399,"outcome":{"kind":"alive","day":18250,"event":2303},"structures":211}
-titan-new {"ms":64,"eye":[-55733,9486,-34482],"star":0.27,"gray":[0,0.17,0,54.73,1,2.35],"error":0,"triangles":4709039,"calls":707,"textures":14,"pages":{"kept":790,"drawn":1172}}
-{"name":"TRAPPIST-1e","worldMs":6424,"runMs":148,"outcome":{"kind":"alive","day":18250,"event":595},"structures":34}
-trappist-1e-old {"ms":52,"eye":[27715,33928,5076],"star":0.16,"gray":[0,0.71,0,3659.08,0.81,1],"error":0,"triangles":3467547,"calls":500,"textures":14,"pages":{"kept":599,"drawn":838}}
-{"name":"TRAPPIST-1e","worldMs":6280,"runMs":146,"outcome":{"kind":"alive","day":18250,"event":595},"structures":34}
-trappist-1e-new {"ms":56,"eye":[27715,33928,5076],"star":0.16,"gray":[0,0.71,0,3659.08,0.81,1],"error":0,"triangles":3485103,"calls":520,"textures":14,"pages":{"kept":599,"drawn":838}}
