@@ -106,7 +106,7 @@ export const BLOWN = 0.14;
  * from far off and which do not follow the heights. They are as wide as so many meters. What is left bare is coarse
  * and dark, and fresh dust is pale. The two numbers give back together what they take, so the land keeps its mean.
  */
-export const REGIONS = { differ: 0.95, wide: 47_000, bays: 15_000, darker: 0.55, paler: 1.3 };
+export const REGIONS = { differ: 0.95, wide: 47_000, bays: 15_000, darker: 0.63, paler: 1.37 };
 /** How much of the second kind of ground shows where it lies. Some dust blows even into a hollow. */
 export const FULL = 0.85;
 /** Cosines of the slopes between which dust slides off the rock: 8 and 24 degrees. */

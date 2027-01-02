@@ -63,7 +63,7 @@ vec3 currentsAfar(vec3 p) {
   float broad = texture(uNoise, cutGently(planet / 150000.0 + 0.16 * bend)).g;
   float streaks = texture(uNoise, cutGently(vec3(planet.x, planet.y * 2.2, planet.z) / 74000.0 + 0.25 * bend)).a;
   float bloom = smoothstep(0.25, 0.85, 0.5 * broad + 0.5 * streaks);
-  return mix(vec3(0.8, 0.85, 0.9), vec3(1.5, 1.7, 1.4), bloom);
+  return mix(vec3(0.7, 0.76, 0.84), vec3(1.34, 1.5, 1.28), bloom);
 }
 /**
  * Color of a frozen sea. A sheet that swells, shrinks, and is kneaded by tides tears along lines that run around a
