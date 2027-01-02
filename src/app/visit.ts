@@ -57,7 +57,7 @@ import { GoingOn, SKY_SECONDS, type Course } from './going-on.ts';
 import { hostOn, known, knownLine } from './known.ts';
 import { noteVisit } from './leaving.ts';
 import { remember, remembered } from './memory.ts';
-import { MOMENT, type Place } from './place.ts';
+import { MOMENT, type Place, writeAddress } from './place.ts';
 import { lifeOf, type Life } from './lives.ts';
 import type { Arrival } from './arrival/arrival.ts';
 import { TakingTurns } from './arrival/taking-turns.ts';
@@ -348,6 +348,10 @@ export class Visit {
   private runTicket = 0;
   /** Counts the landings. All lives of one landing share the ground that they stand on. */
   private landed = 0;
+  /** The planet whose land is in the picture, or on its way there. */
+  private standing: Planet | null = null;
+  /** Whether all that the address asks for has been shown once. */
+  private hasArrived = false;
   private town: { state: ColonyState; landed: number } | null = null;
 
   private worldShown = false;
@@ -375,6 +379,8 @@ export class Visit {
   /** The size of the window as the picture has it, and when it takes on that of today. */
   private shape = { width: innerWidth, height: innerHeight };
   private reshapeAt = Infinity;
+  /** The density of the screen as the picture has it. */
+  private density = devicePixelRatio;
   /** Not null while no picture is drawn, so that the card gets done before the canvas changes its size. */
   private clearing: { isDone: boolean } | null = null;
   /**
@@ -861,6 +867,8 @@ export class Visit {
   private letYearsPass(pass: boolean): void {
     // Whoever asks for the years does not have to wait for the eye.
     this.awaited = false;
+    // Whoever stops them on the way down means it, and the end of the way may not begin them again.
+    if (!pass) this.opening.end();
     this.playing = pass;
     // The years would pass in the shadow of the giant.
     const covered = eclipseClock(this.planet.parameters, this.facts);
@@ -1039,6 +1047,15 @@ export class Visit {
   }
 
   changeParameters(parameters: PlanetParameters, resting: boolean): void {
+    const { standing } = this;
+    if (resting && standing && JSON.stringify(parameters) === JSON.stringify(standing.parameters)) {
+      // A hand has come back to where it was, so the land and the town on it can stay.
+      this.planet = standing;
+      this.facts = derivePlanet(parameters);
+      this.face.showFacts();
+      if (!this.worldReady) void this.loadWorld(false);
+      return;
+    }
     this.planet = editedPlanet(this.planet, parameters);
     this.facts = derivePlanet(this.planet.parameters);
     this.face.showFacts();
@@ -1142,7 +1159,8 @@ export class Visit {
   /** Sends the eye somewhere, and lets the years begin once it is there. */
   private playFrom(goal: 1 | 'rest'): void {
     const { view } = this;
-    const still = this.options.has('still');
+    // Only the moment that the address asks for stands still, and nothing that somebody asks later.
+    const still = this.options.has('still') && !this.hasArrived;
     const place = goal === 'rest' ? this.restOn : goal;
     const { isFree } = view.camera;
     const isAbove = isFree || view.position < place;
@@ -1151,6 +1169,13 @@ export class Visit {
     const isFar = isFree || Math.abs(place - view.position) > NEARLY_THERE;
     this.awaited = !still && isFar && this.heading === goal;
     this.playing = !still && !this.awaited;
+  }
+
+  /** What the address wants done belongs to its own colony, whether that one has landed or not. */
+  private forgetWishes(): void {
+    this.sharedDeeds = [];
+    this.sharedQuestion = null;
+    this.sharedLife = null;
   }
 
   /** Stops a run that nobody waits for any more. */
@@ -1285,7 +1310,11 @@ export class Visit {
     this.running = true;
     this.stopYears();
     this.face.showActions();
-    const deeds = lived.deeds.filter(({ intervention }) => intervention.day <= question.day);
+    // Whoever steps in lives on from that day. Two futures side by side differ in one thing only, so what
+    // was done later happens in both, as it does under the other lucks.
+    const deeds = lived.deeds.filter(
+      ({ intervention }) => isBeside || intervention.day <= question.day,
+    );
     this.runTicket += 1;
     const ticket = this.runTicket;
     let result: Awaited<ReturnType<Jobs['fork']>> = null;
@@ -1339,9 +1368,19 @@ export class Visit {
       this.showAlone(lived, this.day),
     );
     this.face.tellBoth(answer.node);
-    this.jobs.tryLucks(this.experimentWith(lived.deeds), question, LUCKS, (trial) => {
-      if (this.other?.question === question) answer.add(trial);
-    });
+    const both = [lived, changed].map(({ deeds }) => this.experimentWith(deeds)) as [
+      Experiment,
+      Experiment,
+    ];
+    this.jobs.tryLucks(
+      both,
+      question,
+      LUCKS,
+      (trial) => {
+        if (this.other?.question === question) answer.add(trial);
+      },
+      () => answer.fail(),
+    );
     this.borderStart = performance.now();
     this.rememberInAddress();
     this.face.openPage('story', true);
@@ -1388,6 +1427,7 @@ export class Visit {
 
   /** Forgets the run, because its conditions no longer hold. */
   private forget(): void {
+    this.forgetWishes();
     if (this.running) {
       this.stopRunning();
       this.face.showActions();
@@ -1412,6 +1452,7 @@ export class Visit {
   }
 
   private loadWorld(chosen: boolean): Promise<void> {
+    this.standing = this.planet;
     let placed!: () => void;
     this.landPlaced = new Promise((done) => (placed = done));
     this.landRaised = this.raiseLand(chosen, placed).finally(placed);
@@ -1463,7 +1504,12 @@ export class Visit {
       await this.patterns;
     } catch (error) {
       warming?.stop();
-      this.fail('This planet could not be built. Change a value or choose another one.', error);
+      this.fail(
+        shared
+          ? 'The land of this colony could not be built just now. Nothing of it is lost. Open the page again.'
+          : 'This planet could not be built. Change a value or choose another one.',
+        error,
+      );
       return;
     }
     // Someone has chosen another planet in the meantime.
@@ -1576,7 +1622,10 @@ export class Visit {
     this.drift = 0;
     this.rememberInAddress();
     this.face.showPlanet(words);
-    if (this.worldShown) this.forgetMoment();
+    if (this.worldShown) {
+      this.forgetMoment();
+      this.forgetWishes();
+    }
     this.slidesIn = this.worldShown;
     this.gone = this.worldShown ? this.leave() : Promise.resolve();
     this.worldShown = true;
@@ -1608,7 +1657,9 @@ export class Visit {
       set('rules', this.run && String(RULES_VERSION));
       // Whoever steps in has made a colony of their own. Loading the page anew may not take it away.
       if (this.face.canStepIn) set('settle', this.run && 'yes');
-      set('did', this.run && this.run.deeds.map(writeQuestion).join('*'));
+      // Done again in the order of their days, or an earlier one would take back what was done after it.
+      const inOrder = this.run?.deeds.toSorted((a, b) => a.intervention.day - b.intervention.day);
+      set('did', inOrder ? inOrder.map(writeQuestion).join('*') : null);
       set('if', this.other && writeQuestion(this.other.question));
       set('life', this.followed && String(this.followed.life.person));
     }
@@ -1616,7 +1667,7 @@ export class Visit {
     const { parameters } = homeOf(this.planet);
     const at = this.planet.landing?.point;
     set('change', writeChanges(this.untouched, { parameters, colony: this.colony, at }));
-    window.history.replaceState(null, '', address);
+    writeAddress(address);
   }
 
   /**
@@ -1723,7 +1774,13 @@ export class Visit {
     this.toldSeconds = 0;
     this.face.showActions();
     if (question) await this.ask(question, this.day);
-    if (person && !question) this.follow(lifeOf(now, person));
+    if (person && !question) {
+      const { day } = this;
+      this.follow(lifeOf(now, person));
+      // A page that is loaded anew goes on with that life where somebody was in it.
+      if (options.has('still') && day > this.day) this.moveTo(day);
+    }
+    this.hasArrived = true;
   }
 
   /** Does everything again that was done to the colony of the address. */
@@ -1865,7 +1922,7 @@ export class Visit {
     for (const [name, value] of this.options)
       if (!OF_A_PLANET.includes(name)) address.searchParams.set(name, value);
     address.searchParams.set('shared', OWN);
-    window.history.replaceState(null, '', address);
+    writeAddress(address);
   }
 
   /** Goes from a living colony back to the worlds. It lives on without anybody who looks. */
@@ -2098,6 +2155,7 @@ export class Visit {
     this.clearing = null;
     this.reshapeAt = Infinity;
     this.shape = { width: innerWidth, height: innerHeight };
+    this.density = devicePixelRatio;
     stage.resize(innerWidth, innerHeight, Math.min(devicePixelRatio, this.quality.pixelRatio));
     // A picture that moves keeps at least one pixel for each point, but a coarse screen shows each.
     if (this.pace) this.pace.least = Math.min(0.83, 1 / stage.sharpness);
@@ -2149,6 +2207,8 @@ export class Visit {
     const seconds = Math.min(0.1, elapsed / 1000);
     this.last = now;
     // Here and not when it is said, because a canvas of a new size is empty until something is drawn.
+    // A window that comes to a screen of another density and keeps its size says nothing about it.
+    if (devicePixelRatio !== this.density) this.reshapeAt = Math.min(this.reshapeAt, now);
     if (now >= this.reshapeAt && this.hasRoom()) this.resize();
     this.attend(now);
     if (this.pulled === 'shown') {
@@ -2292,7 +2352,10 @@ export class Visit {
     } else {
       this.toldSeconds += seconds * this.speed;
       // The telling is smoothed, so right after a told day it may lie a little before it.
-      this.day = Math.max(this.day, this.telling.dayAt(this.toldSeconds));
+      const told = this.telling.dayAt(this.toldSeconds);
+      // A living colony that ended long ago is told only for some years after its end, and today is later.
+      const isToldOut = !!this.shared && this.toldSeconds >= this.telling.seconds;
+      this.day = isToldOut ? lastDay : Math.max(this.day, told);
     }
     if (now - this.lastMoment > 90 || this.day >= lastDay) {
       this.lastMoment = now;

@@ -299,7 +299,7 @@ export class Edges extends PlayFace {
     state.welcomeTo(
       base.summary,
       shared
-        ? [shared.greeting.opening, ...shared.greeting.lines].join(' ')
+        ? this.failure || [shared.greeting.opening, ...shared.greeting.lines].join(' ')
         : (impossible?.message ?? this.invitation),
       !run && !this.world.isOpen && !this.readings.isOpen,
     );
@@ -420,8 +420,9 @@ export class Edges extends PlayFace {
       return;
     }
     if (key === ' ') {
-      // On a key that the keyboard has chosen, Space presses it, as everywhere.
-      const isOnKey = target instanceof HTMLElement && target.matches('.key:focus-visible, input');
+      // On a key or a name that the keyboard has chosen, Space presses it, as everywhere.
+      const isOnKey =
+        target instanceof HTMLElement && target.matches('button:focus-visible, input');
       if (isOnKey) return;
       event.preventDefault();
       if (!event.repeat) this.visit.togglePlay();

@@ -506,6 +506,14 @@ export class ShownColony {
       // The last plan knows only the old rows, so the next one must not wait.
       if (this.planned) Object.assign(this.planned, { key: '', seconds: -Infinity });
     }
+    if (this.isOtherLife(before.state, state)) {
+      // Whoever walks or sits here may never have been born there. Nobody of them goes on.
+      this.planned = null;
+      this.isJump = true;
+      this.rooms.empty();
+      this.visit.fit([], 0, true);
+      this.gone = null;
+    }
     // Until the next moment, everything is what it was, under its new row.
     this.moveTo(this.day, this.clock, this.passed);
     // A page that slept knows the day before it knows what has happened. Nobody does all of that again.
@@ -514,6 +522,14 @@ export class ShownColony {
     this.attend([], true);
     // Somebody may stand where a building has gone up since, so all of them are somewhere else now.
     this.planned = null;
+  }
+
+  /** Whether somebody who is here on the shown day is somebody else, or nobody, in another record. */
+  private isOtherLife(before: ColonyState, after: ColonyState): boolean {
+    return before.people.some(({ arrivedDay, bornDay, name }, id) => {
+      const other = after.people[id];
+      return arrivedDay <= this.day && (other?.name !== name || other.bornDay !== bornDay);
+    });
   }
 
   /** Everything about this moment that gives something to hear. */

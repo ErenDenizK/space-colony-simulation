@@ -45,7 +45,8 @@ export function populationOn(state: ColonyState, day: number): number {
 /** How many people live there on a day, in words. */
 export function peopleInWords(state: ColonyState, day: number): string {
   const people = populationOn(state, day);
-  return people === 0 ? 'Nobody left' : `${people.toLocaleString('en-US')} people`;
+  if (people === 0) return 'Nobody left';
+  return people === 1 ? '1 person' : `${people.toLocaleString('en-US')} people`;
 }
 
 /** Day on which nobody was left, or null while people live there. */
@@ -102,6 +103,8 @@ export class Timeline {
   /** The latest day that the visitor has seen. What comes after stays unknown. */
   private seen = 0;
   private day = 0;
+  /** Whether a mouse or a finger moves the slider, and not a key. */
+  private isPulled = false;
 
   constructor(move: (day: number) => void) {
     this.slider = make('input', {
@@ -109,8 +112,13 @@ export class Timeline {
       on: {
         input: () => {
           const share = Number(this.slider.value) / 1000;
-          move(this.markNear(share)?.day ?? share * this.lastDay);
+          // An arrow moves it by less than a mark draws in, and would never come away from one.
+          const mark = this.isPulled ? this.markNear(share) : null;
+          move(mark?.day ?? share * this.lastDay);
         },
+        pointerdown: () => (this.isPulled = true),
+        pointerup: () => (this.isPulled = false),
+        pointercancel: () => (this.isPulled = false),
         pointermove: (event) => {
           const box = this.slider.getBoundingClientRect();
           const mark = this.markNear((event.clientX - box.left) / box.width);

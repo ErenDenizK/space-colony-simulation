@@ -149,7 +149,7 @@ export class Play {
     this.refresh();
     const { visit, holds } = this;
     this.holds = false;
-    if (holds && !visit.playing && visit.run) visit.togglePlay();
+    if (holds && !visit.playing && visit.run) visit.goOn();
   }
 
   private wait(): void {

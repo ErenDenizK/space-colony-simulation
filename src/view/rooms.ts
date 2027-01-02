@@ -56,6 +56,12 @@ export class Rooms {
     return !!this.rooms.get(house)?.people.some(({ key }) => key === `person ${person}`);
   }
 
+  /** Lets everybody go at once, also where a lamp burns. */
+  empty(): void {
+    this.rooms.clear();
+    this.waiting.clear();
+  }
+
   get isSettled(): boolean {
     return this.waiting.size === 0 && !this.isRelit;
   }
