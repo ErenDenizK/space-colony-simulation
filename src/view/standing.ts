@@ -193,8 +193,11 @@ export function drawStanding(things: readonly Standing[]): Float32Array<ArrayBuf
         const z = (row + 0.5) * step - STANDING_HALF;
         const [off, outX, outZ] = offSide(thing, x, z);
         const at = (row * STANDING_SIZE + column) * 4;
-        if (off < reach && off < values[at]!)
-          values.set([off, size, outX * thing.met, outZ * thing.met], at);
+        if (off >= reach || off >= values[at]!) continue;
+        values[at] = off;
+        values[at + 1] = size;
+        values[at + 2] = outX * thing.met;
+        values[at + 3] = outZ * thing.met;
       }
   }
   return values;
