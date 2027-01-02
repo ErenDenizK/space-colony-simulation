@@ -234,7 +234,8 @@ function distances(isGoal: (cell: number) => boolean): Float32Array {
     for (const step of NEIGHBORS) {
       const other = beside(cell, step);
       if (other < 0) continue;
-      const meters = far[cell]! + (step[0] !== 0 && step[1] !== 0 ? 1.4142 : 1) * CELL;
+      // Rounded as it is stored. Else a way would be shorter than itself, and be taken again without end.
+      const meters = Math.fround(far[cell]! + (step[0] !== 0 && step[1] !== 0 ? 1.4142 : 1) * CELL);
       if (meters >= far[other]!) continue;
       far[other] = meters;
       queue.push(other, meters);
@@ -261,7 +262,7 @@ function ways(land: Pick<Land, 'height' | 'slope' | 'aboveSea'>): {
       const meters = (step[0] !== 0 && step[1] !== 0 ? 1.4142 : 1) * CELL;
       const rise = Math.abs(land.height[other]! - land.height[cell]!) / meters;
       const wet = land.aboveSea[other]! < 0 ? 12 : 1;
-      const cost = wayMeters[cell]! + meters * wet * (1 + 3 * rise + 14 * rise * rise);
+      const cost = Math.fround(wayMeters[cell]! + meters * wet * (1 + 3 * rise + 14 * rise * rise));
       if (cost >= wayMeters[other]!) continue;
       wayMeters[other] = cost;
       way[other] = cell;
