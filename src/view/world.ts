@@ -376,18 +376,9 @@ export function terrainOf(world: WorldData): Terrain {
   return terrain;
 }
 
-/**
- * Height of the ground at a place near the settlement, in the settlement's own frame. With a wider `spacing`,
- * in meters, it leaves out what is smaller and takes less time.
- */
-export function groundAt(
-  world: WorldData,
-  terrain: Terrain,
-  x: number,
-  z: number,
-  spacing = 2,
-): number {
-  return heightAt(terrain, world.frame, x, z, spacing);
+/** Height of the ground at a place near the settlement, in the settlement's own frame. */
+export function groundAt(world: WorldData, terrain: Terrain, x: number, z: number): number {
+  return heightAt(terrain, world.frame, x, z, 2);
 }
 
 function heightAt(

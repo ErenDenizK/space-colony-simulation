@@ -19,31 +19,25 @@ const STEPS = 240;
 /** How much of a living colony somebody sees again who comes back: real days, in seconds of film. */
 export const RECALLED = { days: 2, seconds: 20 };
 
-/** How long a moment of the film stays, by the height of the star as a sine. */
-function staysInFilm(sine: number): number {
-  const isDay = smoothstep(DUSK.dark, DUSK.light, sine);
-  const { night, dark, light, day, longer } = TWILIGHT;
-  const isTwilight = smoothstep(night, dark, sine) * smoothstep(day, light, sine);
-  return lerp(NIGHT, 1, isDay) + longer * isTwilight;
-}
-
 /**
  * The hour of each moment of such a film, by the share of it that has passed.
  *
  * @param now The hour in which the film ends, from 0 at midnight to 1.
  * @param sineAt Height of the star at an hour, as a sine.
- * @param stays How long a moment stays under a star of such a height, against all others.
  */
 export function lightOver(
   now: number,
   sineAt: (clock: number) => number,
-  stays: (sine: number) => number = staysInFilm,
 ): (share: number) => number {
   const hourAt = (step: number): number => (now + step / STEPS) % 1;
   // How much of the film has passed when each step of the day begins.
   const passed = [0];
   for (let i = 0; i < STEPS; i += 1) {
-    passed.push(passed[i]! + stays(sineAt(hourAt(i + 0.5))));
+    const sine = sineAt(hourAt(i + 0.5));
+    const isDay = smoothstep(DUSK.dark, DUSK.light, sine);
+    const { night, dark, light, day, longer } = TWILIGHT;
+    const isTwilight = smoothstep(night, dark, sine) * smoothstep(day, light, sine);
+    passed.push(passed[i]! + lerp(NIGHT, 1, isDay) + longer * isTwilight);
   }
   const whole = passed[STEPS]!;
   return (share) => {

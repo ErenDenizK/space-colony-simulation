@@ -1,12 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { inBedOn, SICK_HEALTH, tradeOn } from '../../src/core/colony/colony.ts';
-import { runColony } from '../../src/core/colony/engine.ts';
 import { crewOn } from '../../src/core/colony/sites.ts';
 import { stonesOf } from '../../src/core/colony/stones.ts';
 import { quarrelOf, tiesOf } from '../../src/core/colony/ties.ts';
 import type { ColonyState } from '../../src/core/colony/types.ts';
-import { createExperiment } from '../../src/core/experiment.ts';
-import { PRESETS } from '../../src/core/planet/presets.ts';
 import { sittersOn } from '../../src/view/bench.ts';
 import {
   ABOARD,
@@ -21,12 +18,13 @@ import { FOUNDING_REHEARSAL, SharedLife, withWorkUnderWay } from '../../src/core
 import { shipAwayOn, touchdownsOf } from '../../src/view/pad.ts';
 import { inGroups } from '../../src/view/together.ts';
 import { statusAt } from '../../src/view/windows.ts';
+import { storedTown } from './stored.ts';
 
 const YEAR = 365;
 /** Morning, noon, afternoon, evening, late evening, and a place without days. */
 const HOURS = [0.33, 0.5, 0.6, 0.78, 0.86, null];
 
-const mars = runColony(createExperiment(PRESETS[0]!, 2, {}, 45)).state;
+const mars = storedTown('mars', 2, 45);
 const record = new ErrandRecord(mars, stonesOf(mars));
 const days = Array.from({ length: 44 }, (_, i) => Math.round((i + 0.7) * YEAR));
 
