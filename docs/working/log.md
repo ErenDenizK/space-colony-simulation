@@ -676,6 +676,11 @@ An entry is a few lines: what happened, why, and what it cost or saved. Name the
 - **Ask how many bytes a number needs before making a picture smaller.** The weather map was over the limit of memory, and the plan was a map with fewer texels. One byte for each number instead of two saved the same 45 MB, and the picture stayed.
 - **The tool that compiles all shaders says nothing about how long a visitor waits.** The same program took 60 ms or 700, and other ones the next time, because the Mac keeps what it has compiled.
 
+## 2027-01-02: What the night of the water taught
+
+- **`DRAW=here` still fetched the 4 GB of old pictures.** `drawAway` asks whether the Mac is open before it draws here, only to say so, and that question fetches `claude/workshop-results`. In a fresh clone it ran for minutes and filled the disk with 5 GB. Without the variable `CLAUDECODE`, `shoot.ts` asks nobody: `env -u CLAUDECODE node tools/shoot.ts ...`. The tool itself is not repaired yet.
+- **Four drawings at once on four cores took as long as all of them one after the other, and one browser was killed for memory.** One lock for each worktree did better than one for all, because whoever waits at a lock is not served in order.
+- **A rule that compares with the shower that is shown jumps when another one is shown.** See `eaves` in `rainfall.ts`. Whatever fades has to go by its own number.
 ## 2026-12-28: Places that the program proposes
 
 - **The highest line of a rim shows no crater.** Rims are round, so whoever stands on top sees only the ground at their feet. A place on an edge has to be tested by a look from it, and not by its height.

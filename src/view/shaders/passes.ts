@@ -8,6 +8,7 @@ import { CLOUD_DECK } from './cloud-deck.ts';
 import { FRONT_BODY, FRONT_SHADE_OF_AIR } from './dust-front.ts';
 import { RAINED } from './rained.ts';
 import { GLINT, TREMBLE } from './wet.ts';
+import { ifAnswers } from '../wet-switch.ts';
 
 export const SCREEN_VERTEX = /* glsl */ `
 precision highp float;
@@ -1851,6 +1852,42 @@ void shorten(inout vec3 light, inout vec3 kept, float far, float near) {
 }
 `;
 
+/**
+ * In the rain, a skin of water follows each grain and each plank below it, so what it mirrors is drawn
+ * out from the foot of a house to one's own feet. Only where water stands does it show an image.
+ */
+const DRAWN_OUT = /* glsl */ `  rough = max(rough, mix(0.13, 0.1, smoothstep(0.05, 0.75, share)) * (1.0 - still) * smoothstep(0.0, 0.5, uRain.x));
+`;
+
+/** Needs `RAINED`, and the veil of the rain. */
+const LAMPS_MIRRORED = /* glsl */ `/**
+ * At its edge, a pixel holds something wet and something dry, and the mean of their last numbers would
+ * pass for clear ice. Then one beside it has the mark of water.
+ */
+bool isEdgeOfWet() {
+  ivec2 at = ivec2(gl_FragCoord.xy);
+  ivec2 last = textureSize(uScene, 0) - 1;
+  float most = 0.0;
+  for (int i = 0; i < 4; i++) {
+    ivec2 off = i < 2 ? ivec2(2 * i - 1, 0) : ivec2(0, 2 * i - 5);
+    most = max(most, texelFetch(uScene, clamp(at + off, ivec2(0), last), 0).a);
+  }
+  return most > WATER_MARK;
+}
+/**
+ * Light as a wet place mirrors it. A lit window is drawn hardly brighter than white paper, or one would
+ * see nothing in it, while by night it outshines a wet floor a thousand times. So its image gets \`more\`
+ * light (invented, by eye). Only what far outshines the sky is a lamp, so by day nothing changes.
+ */
+vec3 lampsOf(vec3 light, float more) {
+  const vec3 GRAY = vec3(0.25, 0.6, 0.15);
+  float sky = dot(uRainVeil, GRAY);
+  if (sky <= 0.0) return light;
+  float shines = dot(light, GRAY);
+  return light * (1.0 + more * smoothstep(4.0, 30.0, shines / sky) * smoothstep(0.1, 0.5, shines * uExposure));
+}
+`;
+
 /** Joins the scene and the air. */
 export const COMPOSE_FRAGMENT = /* glsl */ `
 precision highp float;
@@ -2074,7 +2111,7 @@ vec2 metAlong(vec3 p, vec3 way, float stride) {
   }
   return at.xy;
 }
-/**
+${ifAnswers(LAMPS_MIRRORED)}/**
  * Adds what water on the ground mirrors, whoever has brought it, see WATER_MARK. Standing water shows an
  * image, and ground that is full of water a soft one, drawn out toward the eye. \`share\` is how much
  * of the pixel mirrors at all. The less of it does, the more grains reach out of the water, and the
@@ -2098,34 +2135,40 @@ vec3 waterMirror(vec3 light, float share, vec3 ray, float away) {
   vec3 calm = normalize(up + vec3(tilt.x, 0.0, tilt.y));
   float still = smoothstep(0.86, 0.99, share);
   float rough = mix(mix(0.05, 0.014, smoothstep(0.05, 0.75, share)), 0.0015, still);
-  // Far out, a pixel holds many small waves, and shows a little of what each of them does.
+${ifAnswers(DRAWN_OUT)}  // Far out, a pixel holds many small waves, and shows a little of what each of them does.
   rough = max(rough, max(0.02 * beaten * reached, 0.008 * smoothstep(0.02, 0.12, long_)));
-  float fresnel = mirrorOf(WATER_LEAST, clamp(dot(-ray, calm), 0.0, 1.0), 2.0 * rough);
+  float fresnel = mirrorOf(WATER_LEAST, clamp(dot(-ray, calm), 0.0, 1.0), ${ifAnswers('min(2.0 * rough, 0.1)', '2.0 * rough')});
   vec3 ahead = normalize(ray - up * dot(ray, up));
   // Each look finds where the picture holds what it meets, and all that lies between two of them is
   // mirrored as well. So a lamp becomes a streak, and not a row of dots.
   // Where one looks down into it, water mirrors a fiftieth of the light, and nobody sees more than one look.
-  int looks = rough < 0.003 || fresnel * share < 0.015 ? 1 : 3;
-  float chance = looks == 1 ? 0.5 : textureLod(uNoise, vec3(p.xz * vec2(4.7, 6.1), 0.2), log2(max(long_ * 300.0, 1.0))).b;
+  int looks = rough < 0.003 || fresnel * share < ${ifAnswers('(rough > 0.05 ? 0.006 : 0.015)', '0.015')} ? 1 : ${ifAnswers('rough > 0.05 ? 5 : 3', '3')};
+${ifAnswers('  float reach = 0.65 * max(0.5 * float(looks - 1), 1.0); // looks for each step of the lean\n')}  float chance = looks == 1 ? 0.5 : textureLod(uNoise, vec3(p.xz * vec2(4.7, 6.1), 0.2), log2(max(long_ * 300.0, 1.0))).b;
   vec3 image = vec3(0.0);
   float sum = 0.0;
   vec2 before = vec2(0.0);
   float climbed = 0.0;
   for (int i = 0; i < looks; i++) {
-    float lean = looks == 1 ? 0.0 : (float(i) - 1.0) / 0.65;
+    float lean = looks == 1 ? 0.0 : ${ifAnswers('(float(i) - 0.5 * float(looks - 1)) / reach', '(float(i) - 1.0) / 0.65')};
     vec3 way = reflect(ray, normalize(calm - ahead * lean * rough));
     // Light that would come up through the water comes over the next wave instead.
     float climb = dot(way, up);
     way = normalize(way + up * (max(climb, 0.0) + 0.003 - climb));
-    vec2 met = metAlong(p, way, looks == 1 ? 0.16 : 0.3);
+    vec2 met = metAlong(p, way, looks == 1 ? 0.16 : ${ifAnswers('looks == 5 ? 0.5 : 0.3', '0.3')});
     climb = dot(way, up);
-    if (looks == 1) return light + picturedPast(met, climb, 0, 6) * fresnel * share;
+    if (looks == 1) return light + ${ifAnswers('lampsOf(')}picturedPast(met, climb, 0, 6)${ifAnswers(', 2.5)')} * fresnel * share;
     if (i > 0)
-      for (int k = 0; k < 4; k++) {
+${ifAnswers(
+  `      // Five soft looks may cost no more than three sharp ones. So each takes longer steps, and half as many spots.
+      for (int k = 0; k < (looks == 5 ? 2 : 4); k++) {
+        float at = (float(k) + chance) / (looks == 5 ? 2.0 : 4.0);
+`,
+  `      for (int k = 0; k < 4; k++) {
         float at = (float(k) + chance) / 4.0;
-        float leans = lean - (1.0 - at) / 0.65;
+`,
+)}        float leans = lean - (1.0 - at) / ${ifAnswers('reach', '0.65')};
         float weight = exp(-0.5 * leans * leans);
-        image += weight * picturedPast(mix(before, met, at), mix(climbed, climb, at), (4 * i + k) * 5, 2);
+        image += weight * ${ifAnswers('lampsOf(')}picturedPast(mix(before, met, at), mix(climbed, climb, at), (4 * i + k) * 5, 2)${ifAnswers(', 10.0)')};
         sum += weight;
       }
     before = met;
@@ -2245,7 +2288,7 @@ void main() {
     // Between water and something before it, a pixel holds both. Then the number says less.
     float share = scene.a < WATER_MARK + 1.0 ? 0.3 * (scene.a - WATER_MARK) : scene.a - WATER_MARK - 1.0;
     if (share > 0.004) scene.rgb = waterMirror(scene.rgb, min(share, 1.0), ray, lies);
-  } else if (scene.a > 1.004 && depth < 1.0 && own < 1500.0) scene.rgb = mirrored(scene.rgb, min(scene.a - 1.0, 1.0), ray, lies);
+  } else if (scene.a > 1.004 && depth < 1.0 && own < 1500.0${ifAnswers(' && !isEdgeOfWet()')}) scene.rgb = mirrored(scene.rgb, min(scene.a - 1.0, 1.0), ray, lies);
   vec3 color = scene.rgb * mix(skyKept, solidKept, solid);
   color += solidLight * solid + skyLight.rgb * (1.0 - solid);
   // How clearly the eye sees what is here. Light spreads where the air is thick. The sky gets a minus,

@@ -199,6 +199,7 @@ import { RIM_SPRAY_VERTEX } from './shaders/rim-spray.ts';
 import { SPRAY_FRAGMENT, SPRAY_VERTEX } from './shaders/spray.ts';
 import { SHORE_STONES, pickStones } from './shore-stones.ts';
 import { sprayPlaces } from './spray.ts';
+import { nothingStands } from './sea-standing.ts';
 import { hoodOf, suitDyes, type SuitedModel } from './suits.ts';
 import { Water } from './water.ts';
 import {
@@ -214,6 +215,7 @@ import {
   type FrontMoment,
   type FrontNumbers,
 } from './dust-front.ts';
+import { WATER_ANSWERS } from './wet-switch.ts';
 import { airIn, hazeIn, stormCover, wetStorm, type StormAir } from './weather.ts';
 import { WeatherMap, type Drawing, type WeatherMoment } from './weather-map.ts';
 import type { Work } from './work.ts';
@@ -858,6 +860,8 @@ export class Stage {
   private readonly shades = new Map<Town, CloudShade>();
   /** The map of the land around the settlement. */
   private layTexture: Texture | null = null;
+  /** For a sea in which nothing stands. */
+  private readonly emptyWater: Texture = nothingStands();
   private readonly barScene = new Scene();
   private readonly solids = new Group();
   private readonly depths = new Group();
@@ -1146,6 +1150,7 @@ export class Stage {
       uShell: value(new Float32Array(4)),
       uStone: value(new Float32Array(SHORE_STONES * 4)),
       uStones: value(0),
+      ...(WATER_ANSWERS ? { uStanding: value<Texture>(this.emptyWater) } : {}),
       uSeaWind: value(new Float32Array(2)),
       uFoamDrift: value(new Float32Array(2)),
       uSwallow: value(new Float32Array(3)),
@@ -4205,8 +4210,9 @@ export class Stage {
       ? shower.shown * bandAt(shower.part) * (1 - (this.shared.uFar!.value as number))
       : 0;
     this.shared.uCloses!.value = closes;
-    // Only water on the ground asks for this light.
-    const isWet = this.world!.bed || this.world!.surface.footing.wet > 0;
+    // Only water on the ground asks for this light, and water that the sea leaves on beaches and decks.
+    const isWet =
+      this.world!.bed || this.world!.surface.footing.wet > 0 || (WATER_ANSWERS && this.world!.sea);
     (this.shared.uRainVeil!.value as Vector3).copy(
       shower || isWet ? this.skyNow(closes, this.letBy(shower)) : new Vector3(),
     );
@@ -4263,6 +4269,13 @@ export class Stage {
     uStones!.value = near
       ? pickStones(town.shoreStones(lay), from, uStone!.value as Float32Array)
       : 0;
+  }
+
+  /** Gives the sea the map of whatever stands in it. */
+  private findStanding(town: Town): void {
+    const map = (this.world?.sea ? town.standing(this.world) : null) ?? this.emptyWater;
+    this.shared.uStanding!.value = map;
+    this.renderer.initTexture(map);
   }
 
   /** Height of the ground below a place near the settlement, or of its middle farther out. */
@@ -4557,6 +4570,7 @@ export class Stage {
         if (this.world?.sea) this.mirroredSky.prepare(renderer);
         this.float(town);
         this.findShoreStones(town, eye);
+        if (WATER_ANSWERS) this.findStanding(town);
         this.shadeDeck(town, eye);
         this.shadeUnder(town);
         step(town);

@@ -31,11 +31,14 @@ export interface LiquidFacts {
   /** Share of the light that it mirrors where one looks straight down, and how strongly it bends light. */
   mirrors: number;
   refraction: number;
+  /** How slowly it seeps, in pascal seconds. */
+  viscosity: number;
 }
 
 /**
  * Water at 0.01 °C and about 15 °C, methane at its triple point and about 94 K (all from memory of
- * tables, rounded). How methane bends light is from an excerpt: about 1.286 at 111 K.
+ * tables, rounded). How methane bends light is from an excerpt: about 1.286 at 111 K. Water flows as at
+ * 20 °C, and methane as at 94 K.
  */
 export const LIQUIDS: Record<Liquid, LiquidFacts> = {
   water: {
@@ -46,6 +49,7 @@ export const LIQUIDS: Record<Liquid, LiquidFacts> = {
     tension: 0.073,
     mirrors: 0.02,
     refraction: 1.333,
+    viscosity: 1e-3,
   },
   methane: {
     kilogramsPerCubicMeter: 447,
@@ -55,6 +59,7 @@ export const LIQUIDS: Record<Liquid, LiquidFacts> = {
     tension: 0.017,
     mirrors: 0.0155,
     refraction: 1.286,
+    viscosity: 1.9e-4,
   },
 };
 
@@ -153,8 +158,9 @@ export function standingWater(
   hours: number,
   rate: number,
   dryingPerHour: number,
+  seeps = SEEPS,
 ): number {
-  const gains = rate - dryingPerHour - SEEPS;
+  const gains = rate - dryingPerHour - seeps;
   // Above the brim, it goes on until as much runs off as falls.
   const rests = HOLDS + gains / RUNS_OFF;
   let water = before;
@@ -169,6 +175,120 @@ export function standingWater(
   const full = (HOLDS - water) / gains;
   if (full >= left) return water + gains * left;
   return rests + (HOLDS - rests) * exp(-RUNS_OFF * (left - full));
+}
+
+/** Water that the uppermost grains of soil hold once nothing stands on it any more, in millimeters (estimate). */
+export const SKIN = 1.2;
+/** With less than that, the way through the dry grains on top slows the rest down (estimate). */
+export const SLOWS = 0.7;
+/** Millimeters that the soil below draws out of that skin in an hour, also where the air takes none (estimate). */
+const SINKS = 0.01;
+/** Share of the wind at a height of 10 m that carries vapor away from rough, open ground (estimate). */
+const CARRIES = 0.003;
+/** How much air that lies still because it is colder below holds that back (after Louis 1979). */
+const LIES_STILL = { first: 15, then: 5 };
+
+/** What dries the ground of a place. */
+export interface Drying {
+  /** Millimeters that leave wet ground in an hour. */
+  takes: number;
+  /** Millimeters that it lets through in an hour while water stands on it. */
+  seeps: number;
+}
+
+/** The air over a place, and the light that falls through it. */
+export interface DryingAir {
+  kelvin: number;
+  /** In kilograms per cubic meter. */
+  airDensity: number;
+  /** In grams per mole. */
+  molarMass: number;
+  windMetersPerSecond: number;
+  /** Mean light of the star, in watts per square meter. */
+  light: number;
+  gravity: number;
+}
+
+/**
+ * How fast ground dries (Penman 1948). Light brings the heat that turns liquid to vapor, and wind
+ * carries the vapor away, as long as the air is not full of it. Wet ground is colder than the air, so
+ * that air lies still over it unless the wind stirs it. In the faint wind of a cold world that is what
+ * keeps the ground wet for days, although the air there could hold a lot more.
+ */
+export function dryingIn(liquid: Liquid, air: DryingAir): Drying {
+  const { vaporHeat, gasConstant, kilogramsPerCubicMeter, viscosity } = LIQUIDS[liquid];
+  const { kelvin, airDensity, molarMass, windMetersPerSecond: wind, light, gravity } = air;
+  const pascals = (airDensity * 8314 * kelvin) / molarMass;
+  const heatOfAir = (3.5 * 8314) / molarMass;
+  const holds = vaporPascals(liquid, kelvin);
+  // How much more vapor air can hold for each kelvin, and how much its own heat counts against that.
+  const grows = (vaporHeat * holds) / (gasConstant * kelvin * kelvin);
+  const against = (heatOfAir * pascals * molarMass * gasConstant) / (vaporHeat * 8314);
+  const lacks = (1 - HUMID) * holds;
+  const colder = lacks / (grows + against);
+  // Vapor that is lighter than the air lifts it, and makes up for some of the cold.
+  const lifted = kelvin * (lacks / pascals) * (1 - 8314 / (gasConstant * molarMass));
+  const still = clamp(
+    ((gravity / kelvin) * Math.max(colder - lifted, 0) * 10) / Math.max(wind * wind, 0.01),
+    0,
+    1e3,
+  );
+  const stirs =
+    (CARRIES * wind) / (1 + LIES_STILL.first * still * Math.sqrt(1 + LIES_STILL.then * still));
+  const watts = light * DRYING * grows + airDensity * heatOfAir * lacks * stirs;
+  const kilograms = watts / (grows + against) / vaporHeat;
+  const flows = (one: Liquid, pull: number): number =>
+    (LIQUIDS[one].kilogramsPerCubicMeter * pull) / LIQUIDS[one].viscosity;
+  return {
+    takes: SINKS + (kilograms / kilogramsPerCubicMeter) * 3.6e6,
+    // The numbers of `SEEPS` are those of water on Earth.
+    seeps: (SEEPS * ((kilogramsPerCubicMeter * gravity) / viscosity)) / flows('water', 9.81),
+  };
+}
+
+/**
+ * Water on open ground and in its skin after some hours of even rain, in millimeters. Up to `SKIN`, the
+ * ground is only damp, and what is more stands on it. Damp soil dries in two stages: first as fast as
+ * the air takes the vapor, and below `SLOWS` slower and slower, because it has to find its way through
+ * dry grains.
+ */
+export function waterAfter(
+  before: number,
+  hours: number,
+  rate: number,
+  { takes, seeps }: Drying,
+): number {
+  const gains = rate - takes;
+  let water = before;
+  let left = hours;
+  if (water > SKIN || (water === SKIN && gains > seeps)) {
+    const stands = water - SKIN;
+    const until = emptyAfter(stands, seeps - gains);
+    if (until >= left) return SKIN + standingWater(stands, left, rate, takes, seeps);
+    water = SKIN;
+    left -= until;
+  }
+  // As much seeps away as is too much for the skin, and none of it stands.
+  if (water === SKIN && gains >= 0) return SKIN;
+  if (water < SLOWS || (water === SLOWS && gains < 0)) {
+    const rests = (rate * SLOWS) / takes;
+    const until =
+      rests <= SLOWS ? Infinity : (log((rests - water) / (rests - SLOWS)) * SLOWS) / takes;
+    if (until >= left) return rests + (water - rests) * exp((-takes * left) / SLOWS);
+    water = SLOWS;
+    left -= until;
+  }
+  if (gains === 0) return water;
+  const until = ((gains > 0 ? SKIN : SLOWS) - water) / gains;
+  if (until >= left) return water + gains * left;
+  return waterAfter(gains > 0 ? SKIN : SLOWS, left - until, rate, { takes, seeps });
+}
+
+/** Hours until nothing stands on the ground any more that loses so many millimeters in an hour. */
+function emptyAfter(stands: number, loses: number): number {
+  if (loses <= 0) return Infinity;
+  const over = Math.max(stands - HOLDS, 0);
+  return log(1 + (over * RUNS_OFF) / loses) / RUNS_OFF + Math.min(stands, HOLDS) / loses;
 }
 
 /** One shower. Times are hours of the colony since it was founded. */
@@ -202,7 +322,7 @@ export interface Wetness {
   part: number;
   /** Hours for which it falls. */
   hours: number;
-  /** Millimeters that stand on open ground. */
+  /** Millimeters that stand on open ground, or lie on it and in its skin, see `waterAfter`. */
   water: number;
   /** Millimeters that run off the roofs in an hour. */
   eaves: number;
@@ -275,11 +395,19 @@ export class Showers {
   readonly climate: ShowerClimate;
   private readonly seed: number;
   private readonly strengthAt: (day: number) => number;
+  private readonly drying: Drying | null;
   /** What lay on the ground and on the roofs when a span of time began, for the last few of them. */
   private readonly known = new Map<number, readonly [water: number, eaves: number]>();
 
-  constructor(climate: ShowerClimate, seed: number, strengthAt: (day: number) => number) {
+  /** With `drying`, the ground stays damp once its puddles are gone, and dries as the air there lets it. */
+  constructor(
+    climate: ShowerClimate,
+    seed: number,
+    strengthAt: (day: number) => number,
+    drying: Drying | null = null,
+  ) {
     this.climate = climate;
+    this.drying = drying;
     this.seed = seed;
     this.strengthAt = strengthAt;
   }
@@ -390,12 +518,14 @@ export class Showers {
     to: number,
     fall: Fall | null,
   ): readonly [number, number] {
-    const { drying } = this.climate;
+    const { drying } = this;
     let at = from;
     const pass = (until: number, rate: number): void => {
       const hours = until - at;
       if (hours <= 0) return;
-      water = standingWater(water, hours, rate, drying);
+      water = drying
+        ? waterAfter(water, hours, rate, drying)
+        : standingWater(water, hours, rate, this.climate.drying);
       eaves = rate + (eaves - rate) * exp(-hours / ROOF_HOURS);
       at = until;
     };

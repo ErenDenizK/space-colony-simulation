@@ -17,7 +17,9 @@ import { BEACH, BESIDE_SEA, STONES, SURF, SWELL, WATER } from './sea.ts';
 import { CLIMATE_ROW, ROCK_ROW, TABLE_SIZE } from '../ground-table.ts';
 import { BED, BED_LOOK } from './sea-bed.ts';
 import { SETTLED, SETTLED_MAP, SETTLED_VERTEX } from './settled.ts';
+import { STANDING } from './sea-standing.ts';
 import { WASH } from './wash.ts';
+import { ifAnswers } from '../wet-switch.ts';
 import { GLINT, WET } from './wet.ts';
 
 export const TERRAIN_VERTEX = /* glsl */ `
@@ -84,6 +86,75 @@ void main() {
   if (!isBlock) at.y -= sunken(position.xz);
   gl_Position = projectionMatrix * modelViewMatrix * vec4(at, 1.0);
 }
+`;
+
+/** How high rain stands above a place, as all of it was told at first. */
+const GATHERED = /* glsl */ `      // Rain that finds no way into the ground runs together, and stands level wherever the ground
+      // around it is higher. So the depth of a puddle is its level less the height of the ground, and
+      // clods, ruts, and prints draw its edge. All of these are meters.
+      // The ground drinks the first of it, so there is none to stand yet.
+      float stays = told * told / (told + 2.0);
+      float full = 1.0 - exp(-stays / 2.5);
+      vec2 wideX = vec2(max(1.1, wide), 0.0);
+      vec4 round_ = floorAt(at, wideX, wideX.yx);
+      rained = 0.085 * (round_.z - mix(0.62, 0.08, full)) - (here.x - round_.x) * 0.9;
+      // It runs off a mound and into what lies lower than the ground a few steps around it.
+      rained += 0.8 * clamp(hollow, -0.08, 0.03) - (lifted > 0.0 ? 0.9 : 0.5) * lifted;
+      // Trodden soil is never quite level. The same dents that gather water on the map, see FLOOR_FRAGMENT.
+      rained += 0.14 * (0.5 - textureLod(uNoise, cutAt(at / 13.0), 2.5).r) + 0.08 * (0.5 - textureLod(uNoise, cutAt(at / 5.3 + 2.0), 2.5).g);
+      rained -= 0.5 * max(length(tilted) - 0.02, 0.0);
+      // The first drops only wet the ground. Then the water rises in what is lowest.
+      rained -= 0.14 * exp(-stays / 0.6);
+`;
+/**
+ * The same where the ground holds the first of it as damp, see `waterAfter` in the core. What is more
+ * stands, and the more there is, the farther its level climbs out of the hollows.
+ */
+const GATHERS = /* glsl */ `      float stands_ = max(told - SKIN, 0.0);
+      float full = 1.0 - exp(-stands_ / 3.5);
+      rained = basin - 0.085 * mix(0.62, -0.08, full) - 0.14 * exp(-stands_ / 0.6);
+      // Down a slope it runs in threads a hand wide, which wind around clods.
+      vec2 bends = vec2(texture(uNoise, cutAt(at / 1.9 + 7.0)).r, texture(uNoise, cutAt(at / 1.9 + 21.0)).g) - 0.5;
+      float thread = smoothstep(0.05, 0.14, length(tilted)) * runnels(at * 11.0 + 9.0 * bends, -tilted);
+      // They end with the rain, or they would lie on the slope like worms.
+      rained = max(rained, 0.024 * thread * mix(0.3, 1.0, falls) - 0.012 - 0.03 * exp(-stands_ / 1.5));
+`;
+/** How much of the ground is dark with rain, as it was told at first. */
+const DRIED = /* glsl */ `    // Later, the highest places turn pale first, long before the puddles are gone.
+    float high = 14.0 * (here.x - around) * covered + 1.6 * (textureLod(uNoise, cutAt(at / 7.3 + 3.0), 1.5).g - 0.5) + 0.8 * (texture(uNoise, cutAt(at / 1.1 + 8.0)).r - 0.5);
+    float left = smoothstep(-0.7, 0.7, 0.55 * (told - 2.8) - 2.0 * high);
+    soak = mix(left, each, falls) * (1.0 - cover);
+`;
+/**
+ * Ground that dries. Wind and light take the water first from what rises out of the ground, and last
+ * from where it has gathered, from ruts and prints, and from the foot of a wall. The air dries the grains
+ * from above, and the border where they turn pale is as sharp as they are, so dry flakes grow and join.
+ */
+const DRIES = /* glsl */ `    vec2 broad_ = vec2(max(1.1, wide), 0.0);
+    round_ = floorAt(at, broad_, broad_.yx);
+    // The depth of a puddle is its level less the height of the ground, and clods, ruts, and prints draw
+    // its edge. All of these are meters. It runs off a mound, and into what lies lower than the ground a
+    // few steps around it. Trodden soil is never quite level either.
+    basin = 0.085 * round_.z - (here.x - round_.x) * 0.9;
+    basin += 0.8 * clamp(hollow, -0.08, 0.03) - (lifted > 0.0 ? 0.9 : 0.5) * lifted;
+    basin += 0.14 * (0.5 - textureLod(uNoise, cutAt(at / 13.0), 2.5).r) + 0.08 * (0.5 - textureLod(uNoise, cutAt(at / 5.3 + 2.0), 2.5).g);
+    basin -= 0.5 * max(length(tilted) - 0.02, 0.0);
+    if (falls < 1.0) {
+      // Its ragged edge is noise, and where it runs is the shape of the ground.
+      float flakes = 1.1 * (texture(uNoise, cutAt(at / 4.1 + 8.0)).r - 0.5) + 0.7 * (texture(uNoise, cutAt(at / 1.1 + 8.0)).r - 0.5) + 0.6 * (texture(uNoise, cutAt(at / 0.37 + 3.0)).g - 0.5);
+      flakes += 0.45 * (texture(uNoise, cutAt(at / 0.09 + 6.0)).b - 0.5) * (1.0 - smoothstep(0.01, 0.06, skin.foot));
+      float early = 0.5 + flakes - 11.0 * clamp(basin, -0.06, 0.06) + 13.0 * clamp(here.x - around, -0.04, 0.04) * covered;
+      early += 0.2 * worn - 0.5 * (1.0 - smoothstep(0.45, 0.95, unpressed));
+      // While the last puddles stand, what rises above them has long begun to dry.
+      float front = 1.6 * (1.0 - exp(-told / 1.6)) + 0.06 * told - 0.45;
+      float crisp = mix(0.07, 0.35, smoothstep(0.02, 0.3, skin.foot));
+      float damp_ = smoothstep(-crisp, crisp, front - early) * smoothstep(0.0, 0.15, told) * mix(0.62, 1.0, smoothstep(0.0, 0.5, front - early));
+      // Rain has washed the finest grains up, and they dry to a thin, pale crust.
+      color *= 1.0 + 0.16 * (1.0 - falls) * (1.0 - damp_) * smoothstep(0.0, 0.5, told) * (1.0 - cover);
+      // Below it the soil is still damp, and a little of that shows.
+      each = mix(max(damp_, 0.15 * smoothstep(0.0, SKIN, told)), each, falls);
+    }
+    soak = each * (1.0 - cover);
 `;
 
 /** Colors of open ground and rock. Objects banked with soil use the same function. */
@@ -467,17 +538,15 @@ Skin skinOf(vec3 p, vec3 up, vec3 land, float cover, float worn, float firm, flo
   // Where most go, grains are pressed into each other until the ground is smooth and pale again. What
   // feet and wheels have loosened there lies dark and rough along the sides, and ends in prints.
   float soak = 0.0;
-  if (told > 0.0) {
+${ifAnswers(`  float basin = 0.0; // meters by which this place lies lower than what water runs off from
+  vec4 round_ = vec4(0.0); // the floor a step around
+`)}  if (told > 0.0) {
     // The first drops leave dark spots, more and more of them, until they join.
     float wets = 1.0 - exp(-told / 0.5);
     float spots = texture(uNoise, cutAt(at / 0.19 + 5.0)).g * 0.65 + texture(uNoise, cutAt(at / 0.47 + 1.0)).r * 0.35;
     float each = smoothstep(0.7, 0.62, spots + 0.42 * wets);
     each = mix(1.0 - each, wets, max(smoothstep(0.004, 0.02, skin.foot), smoothstep(0.75, 1.0, wets)));
-    // Later, the highest places turn pale first, long before the puddles are gone.
-    float high = 14.0 * (here.x - around) * covered + 1.6 * (textureLod(uNoise, cutAt(at / 7.3 + 3.0), 1.5).g - 0.5) + 0.8 * (texture(uNoise, cutAt(at / 1.1 + 8.0)).r - 0.5);
-    float left = smoothstep(-0.7, 0.7, 0.55 * (told - 2.8) - 2.0 * high);
-    soak = mix(left, each, falls) * (1.0 - cover);
-  }
+${ifAnswers(DRIES, DRIED)}  }
   // Once all of it is wet, freshly trodden soil is hardly darker than the rest.
   float smooth_ = max(firm * mix(0.45, 0.2, cover), 0.55 * soak);
   // A pixel that holds many prints holds the light ground between them as well.
@@ -529,23 +598,7 @@ Skin skinOf(vec3 p, vec3 up, vec3 land, float cover, float worn, float firm, flo
     float rained = -1.0; // how high rain water stands above the ground, in meters
     float soft = within;
     if (told > 0.0) {
-      // Rain that finds no way into the ground runs together, and stands level wherever the ground
-      // around it is higher. So the depth of a puddle is its level less the height of the ground, and
-      // clods, ruts, and prints draw its edge. All of these are meters.
-      // The ground drinks the first of it, so there is none to stand yet.
-      float stays = told * told / (told + 2.0);
-      float full = 1.0 - exp(-stays / 2.5);
-      vec2 wideX = vec2(max(1.1, wide), 0.0);
-      vec4 round_ = floorAt(at, wideX, wideX.yx);
-      rained = 0.085 * (round_.z - mix(0.62, 0.08, full)) - (here.x - round_.x) * 0.9;
-      // It runs off a mound and into what lies lower than the ground a few steps around it.
-      rained += 0.8 * clamp(hollow, -0.08, 0.03) - (lifted > 0.0 ? 0.9 : 0.5) * lifted;
-      // Trodden soil is never quite level. The same dents that gather water on the map, see FLOOR_FRAGMENT.
-      rained += 0.14 * (0.5 - textureLod(uNoise, cutAt(at / 13.0), 2.5).r) + 0.08 * (0.5 - textureLod(uNoise, cutAt(at / 5.3 + 2.0), 2.5).g);
-      rained -= 0.5 * max(length(tilted) - 0.02, 0.0);
-      // The first drops only wet the ground. Then the water rises in what is lowest.
-      rained -= 0.14 * exp(-stays / 0.6);
-      soft += 0.012 * smoothstep(0.05, 0.5, wide);
+${ifAnswers(GATHERS, GATHERED)}      soft += 0.012 * smoothstep(0.05, 0.5, wide);
       // Clods break the skin of water between the puddles, so only their banks shine.
       // The same clods keep a skin of water in all that is lower than they are, and it runs off a slope
       // in streaks. Once the rain has stopped, that skin goes first.
@@ -553,7 +606,7 @@ Skin skinOf(vec3 p, vec3 up, vec3 land, float cover, float worn, float firm, flo
       float runs = smoothstep(0.03, 0.12, length(tilted)) * runnels(at * 4.0, -tilted);
       float speckled = texture(uNoise, cutAt(at / 0.13 + 2.0)).r;
       coats = soak * mix(1.0 - exp(-told / 3.0), 1.0, falls) * lies * min(0.06 + 0.7 * smoothstep(-0.25, 0.55, lower) + 0.6 * runs, 0.75) * mix(0.75, smoothstep(0.15, 0.6, speckled), 1.0 - smoothstep(0.004, 0.03, skin.foot));
-      // On a mound, water finds nothing to stand in. All that is left is a dark, even sheen.
+${ifAnswers('      // The ground between the puddles turns dull at once, so that one sees where each of them ends.\n      coats *= mix(0.4, 1.0, falls);\n')}      // On a mound, water finds nothing to stand in. All that is left is a dark, even sheen.
       coats *= 1.0 - 0.85 * max(smoothstep(0.05, 0.16, length(tilted)), smoothstep(0.02, 0.09, lifted));
       float close = lies * soak * (1.0 - cover) * (1.0 - stone) * (1.0 - smoothstep(0.003, 0.018, skin.foot));
       if (close > 0.0) {
@@ -582,7 +635,7 @@ Skin skinOf(vec3 p, vec3 up, vec3 land, float cover, float worn, float firm, flo
     if (tide.share > 0.0) {
       // Rain on the bed runs down into the same pools, and fills the troughs of the ripples. High sand lets it through.
       coats = 0.5 * soak * falls;
-      float level = tide.level + 0.0025 * told * exp(min(tide.level, 0.0) / 0.1);
+      float level = tide.level + 0.0025 * ${ifAnswers('max(told - SKIN, 0.0)', 'told')} * exp(min(tide.level, 0.0) / 0.1);
       // Sand is uneven by a centimeter or two, which frays the edge of water on so gentle a slope.
       level += 0.014 * (0.5 - texture(uNoise, cutAt(at / 3.1 + 1.0)).b) + 0.006 * (0.5 - texture(uNoise, cutAt(at / 0.8 + 3.0)).r);
       wetness = blended(wetness, wetAt(level - skin.relief, within + tide.hidden, tide.hidden, tide.climbs, tide.mud, 1.0, soak), tide.share);
@@ -917,7 +970,7 @@ ${CLOUDS}
 ${WATER}
 ${BEACH}
 ${WASH}
-#ifndef MILD
+${ifAnswers(STANDING)}#ifndef MILD
 ${ICE_LOOK}
 #endif
 #ifdef BARED
@@ -1422,7 +1475,7 @@ void main() {
       if (wetness.under > 0.01) level_ = calm;
       // Rain on mud stirs it up, so a puddle in a street hides its own ground until the mud has settled.
       // Whoever looks at it from far off sees that mud, and hardly his own image of the sky.
-      vec3 body = uPlain * mix(0.3, 0.5, smoothstep(0.12, 0.5, pixel));
+      vec3 body = uPlain * ${ifAnswers('mix(0.25, 0.46', 'mix(0.3, 0.5')}, smoothstep(0.12, 0.5, pixel));
       vec3 swallow = vec3(mix(9.0, 45.0, smoothstep(0.0, 1.5, told)));
 #ifdef BARED
       level_.beam *= mix(1.0, starFree(), bedShare(vPosition.xz));
@@ -1470,14 +1523,34 @@ void main() {
     }
 #endif
     // A film of water is left on the beach for a moment and shines.
-    if (soaked > 0.01) result += soaked * filmLight(vPosition, up, eye, calm);
-#endif
+${ifAnswers(
+  `    // Sand that is still full of water shines too, in patches, as long as waves come back to it. Near the
+    // eye, all of it shows the picture itself: sky, houses, lamps, and whoever walks there.
+    float shines = cover.damp * (1.0 - wet) * (1.0 - ice) * smoothstep(0.55, 0.88, cover.damp);
+    shines *= 0.5 * smoothstep(0.3, 0.62, textureLod(uNoise, cutAt(vPosition.xz / 7.3 + 3.0), log2(max(foot / 7.3 * 64.0, 1.0))).g);
+    float film = max(soaked, shines);
+    float imagedFilm = film * smoothstep(900.0, 500.0, away);
+    if (film > 0.01) {
+      result *= 1.0 - 0.5 * imagedFilm * mirrorShare(clamp(dot(up, eye), 0.02, 1.0), 0.05);
+      // The star is not in the picture, or too bright for it. So its own image stays.
+      vec3 whole = filmLight(vPosition, up, eye, calm);
+      float sine = dot(up, uStarDirection);
+      vec3 star = sine > 0.002 ? calm.star / max(sine, 0.004) * glitter(up, eye, uStarDirection, 0.0016, clamp(dot(up, eye), 0.02, 1.0)) : vec3(0.0);
+      result += film * mix(whole, star, smoothstep(900.0, 500.0, away));
+      mirrors = max(mirrors, imagedFilm);
+    }
+`,
+  `    if (soaked > 0.01) result += soaked * filmLight(vPosition, up, eye, calm);
+`,
+)}#endif
   }
 #ifdef SEA
   if (wet * (1.0 - ice) > 0.0) {
     // It adds foam to the shore, so it comes before the water. No deck floats where the bed shows.
-    float under = isOpen && uAfloat.z > 0.5 ? washed(vPosition.xz, vLift, foot, shore) : 1.0;
-    vec3 water = waterAt(vPosition, up, eye, away, mix(dry, uPlain, smoothstep(0.4, 1.5, shore.depth)) * 0.6, gustAt(vPosition.xz, planet, foot), calm, shore) * under;
+    float under = isOpen && uAfloat.z > 0.5 ? washed(vPosition.xz, vLift, foot, shore) : 1.0;${ifAnswers(`
+    float gusts = gustAt(vPosition.xz, planet, foot);
+    under *= aroundStanding(vPosition.xz, vLift, foot, shore, gusts);`)}
+    vec3 water = waterAt(vPosition, up, eye, away, mix(dry, uPlain, smoothstep(0.4, 1.5, shore.depth)) * 0.6, ${ifAnswers('gusts', 'gustAt(vPosition.xz, planet, foot)')}, calm, shore) * under;
     result = mix(result, water, wet * (1.0 - ice));
     imaged *= 1.0 - wet * (1.0 - ice);
     mirrors *= 1.0 - wet * (1.0 - ice);
