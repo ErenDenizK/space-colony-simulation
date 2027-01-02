@@ -183,6 +183,7 @@ A calibration factor multiplies a general relation so that a real planet comes o
 | Sight | Haze leaves 5% of what lies one sight away. Land counts less the farther away it is | Derived from the haze of the picture. The weight is invented |
 | A beautiful view | A sum of seven parts, listed in `bestOutlook` | Invented, and set by looking at pictures |
 | Height of the star at noon | For the middle between summer and winter | Derived |
+| Which three are shown | Farthest apart in sure power, warmth, and kind (`prospects.ts`) | The weights are invented |
 
 ### What stands in the wind, in the picture only
 
