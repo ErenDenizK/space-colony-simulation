@@ -5,7 +5,7 @@
 
 /** Milliseconds without a hand after which the pieces draw back. */
 const PATIENCE = 6000;
-const HANDS = ['pointermove', 'pointerdown', 'wheel', 'keydown'] as const;
+const HANDS = ['pointermove', 'pointerdown', 'wheel', 'gesturechange', 'keydown'] as const;
 
 export class Quiet {
   private touched = performance.now();

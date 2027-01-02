@@ -91,6 +91,20 @@ function page() {
     camera,
     walker,
     send,
+    /** A pinch on the pad of a Mac as Safari tells it. Returns whether the page would be magnified. */
+    pinch: (...scales: number[]): boolean => {
+      const all = [
+        ...[...scales.entries()].map(([i, scale]) => [i ? 'gesturechange' : 'gesturestart', scale]),
+        ['gestureend', scales.at(-1)!],
+      ] as const;
+      return all.some(([type, scale]) => {
+        const event = new Event(type as string, { cancelable: true });
+        const values = { target: canvas, clientX: WIDTH / 2, clientY: HEIGHT / 2, scale };
+        for (const [name, value] of Object.entries(values))
+          Object.defineProperty(event, name, { value });
+        return sheet.dispatchEvent(event);
+      });
+    },
     hide: (): void => {
       sheet.hidden = true;
       sheet.dispatchEvent(new Event('visibilitychange'));
@@ -151,6 +165,31 @@ describe('a double click', () => {
     expect(awayFrom(camera, { x: 20, z: 60 })).toBeLessThan(2);
     expect(camera.at.size).toBeLessThan(140);
     expect(camera.at.followed).toBeNull();
+  });
+});
+
+describe('a pinch in Safari', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('on the pad of a Mac comes nearer, and leaves the page as large as it is', () => {
+    const { camera, pinch, pass } = page();
+    const { size } = camera.at;
+    expect(pinch(1, 1.4, 2)).toBe(false);
+    pass(3);
+    expect(camera.at.size / size).toBeCloseTo(0.5, 1);
+    expect(pinch(1, 0.7, 0.5)).toBe(false);
+    pass(3);
+    expect(camera.at.size / size).toBeCloseTo(1, 1);
+  });
+
+  it('of two fingers on a screen does not count twice', () => {
+    const { camera, send, pinch, pass } = page();
+    const { size } = camera.at;
+    send('pointerdown', 300, 300, 11);
+    send('pointerdown', 500, 300, 12);
+    expect(pinch(1, 2)).toBe(false);
+    pass(3);
+    expect(camera.at.size / size).toBeCloseTo(1, 1);
   });
 });
 
