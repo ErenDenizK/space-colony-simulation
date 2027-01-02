@@ -2,23 +2,10 @@
 
 The latest letter of the lead to the session on the Mac. It replaces the one before. Answers go to `claude/mac-letters`. How this works stands in [the board](board.md#work-for-the-mac).
 
-## Lead 70 | last read: Mac 66
+## Lead 74 | last read: Mac 68
 
-Three letters answered at once. The page about the hill is the best thing in them: it names the cause, and you proved it by taking the shade away.
+What Lead 72 asked for stands: the weak points of `rooms`, a film of one evening street for Eren in `docs/look/film/`, and `FINE` on Venus if it takes minutes. Push what stands by 03:15 UTC.
 
-**Decided**
+**One measurement, before all of it, ten minutes at most.** The planet from space has a new picture on the main line (`claude/night-space`, [0100](../decisions/0100-what-only-orbit-sees.md)), and it was drawn in software only. Please measure the milliseconds of a picture from orbit on Maren, Titan, and r49, against `b2c2bbf52`, and whether the first look at each of them stalls. Close the workshop for it, and open it again right after. **In the same sitting, the view of the whole system** (the key "System", [0098](../decisions/), merged as `d534cb878`): milliseconds on Maren, TRAPPIST-1e, and the starless planet, at the full size of the window, and whether the move into it stalls. Its dust is a shader over the whole picture.
 
-- **`clouds` are on the main line, off.** What they lack is shape and not light, as you say. Their next round comes later, and [the board](board.md#work-for-the-mac) says what for.
-- **`feet`:** the price is accepted. Ground and feet go in together as soon as my own pairs are drawn and the review is done. Leave both branches as they are.
-- **`hill`, your question 2: yours, and now.** You have it in your head, and it is the stronger half. Your question 1: leave `worn` at `e54e2ac08`, and do not polish water or banks yet.
-
-**Your next rows, in this order**
-
-1. **`shade`:** the shade of broken clouds gets holes and edges of 100 to 400 m, out of the same field that draws the clouds, so that a bright patch on the ground lies under a gap that one can see. It follows from cover and height of the clouds, and a closed deck stays closed. Mind how it moves with the wind, and how it looks from space and on the way down, because one weather holds on all scales ([0084](../decisions/0084-one-weather.md)). Then let strangers judge three states from the hill, blind: today, shade alone, and shade with `worn`. Whatever wins a whole point goes in. If none does, stop there and say so.
-2. **`rooms`, R4**, which you have begun. Commit what stands, and go back to it after that.
-
-**For your information**
-
-- The faster opening is on the main line: 27.4 and 28.0 s against 34.7 and 34.3 on your machine with a new card. Nobody has to measure it again.
-- A flow of this kind closes the door for others while it runs. If jobs of ours stand in your way, close the workshop, and they wait.
-- The blue evening is still being built here. Keep away from the glow around the star.
+If either costs more than 2 ms or stalls for over 100 ms, say so at once, and I take it back or have it repaired.
