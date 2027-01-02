@@ -4,6 +4,7 @@ import { generatorOutput } from '../../src/core/colony/systems/power.ts';
 import { createExperiment } from '../../src/core/experiment.ts';
 import { describeBelow } from '../../src/core/planet/below.ts';
 import { derivePlanet } from '../../src/core/planet/physics.ts';
+import { generatePlanet } from '../../src/core/planet/generate.ts';
 import { PRESETS, findPreset } from '../../src/core/planet/presets.ts';
 
 const factsOf = (id: string) => derivePlanet(findPreset(id).parameters);
@@ -13,6 +14,20 @@ describe('molten rock below the crust', () => {
     expect(factsOf('maren').moltenKilometers).toBeCloseTo(2, 0);
     expect(describeBelow(factsOf('maren'))).toBe('Two kilometers down, the rock is molten.');
     for (const { id } of PRESETS) if (id !== 'maren') expect(describeBelow(factsOf(id))).toBeNull();
+  });
+
+  it('is water wherever ice reaches deeper than the heat', () => {
+    const titan = findPreset('titan').parameters;
+    const warm = derivePlanet({ ...titan, internalHeat: 1 });
+    expect(warm.farRock!.kilometers).toBeGreaterThan(100);
+    expect(describeBelow(warm)).toBe('Less than a kilometer down, the ice turns to water.');
+    // Under rock, the same heat melts the rock.
+    const dry = { waterShare: 0, waterCoverage: 0, groundIceShare: 0 };
+    expect(describeBelow(derivePlanet({ ...titan, internalHeat: 1, ...dry }))).toContain('rock');
+    for (let seed = 1; seed <= 300; seed += 1) {
+      const facts = derivePlanet(generatePlanet(seed).parameters);
+      if (facts.farRock) expect(describeBelow(facts) ?? '', `r${seed}`).not.toContain('rock');
+    }
   });
 
   it('is a reason of the landing', () => {

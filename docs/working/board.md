@@ -21,8 +21,10 @@ The measure for the picture: "Her açıdan, her uzaklıktan, her mesafeden her �
 
 | Session | Branch | Owns | Now |
 |---|---|---|---|
-| Lead | `claude/clever-keller-fah63r` | Everything but the files below | Works through [the roadmap](../plan.md#now) from the top |
-| Mac | `claude/mac` | `tools/film.ts`, `docs/look/film/`, and light, clouds, air, and exposure in `src/view`. | [Work for the Mac](#work-for-the-mac) |
+| Lead | `claude/clever-gates-t2r33z` | Everything but the files below | Works through [the roadmap](../plan.md#now) from the top |
+| Mac | `claude/mac-2-<row>` | `tools/film.ts`, `docs/look/film/`, and light, clouds, air, and exposure in `src/view`. | [Work for the Mac](#work-for-the-mac) |
+
+The sessions of the night to 2 January have ended, and so has the work of the Mac until a new letter comes. Their decisions have the numbers 0092 to 0109. All but `claude/night-objects` is merged.
 
 The objects, interface, and eyes sessions have ended. All of their work is merged: `claude/youthful-sagan-fspb3n` up to `6e3d56d`, `claude/interface` up to `a1d2a9a`, and `claude/eyes` up to `0708f8a`. What was left on branches that nobody could merge is listed in [kept work](kept-work.md).
 
@@ -32,21 +34,32 @@ This is row R1 of [the roadmap](../plan.md#now). One weather, the shore, people 
 
 | Branch | What it is | Before it goes in |
 |---|---|---|
-| `work/places` | Places that the program proposes | [The trap below](#the-trap-beside-proposed-places). Its decision becomes 0086, because 0083 is taken |
 | `claude/mac-small-planets`, `a2845132` | Small planets drawn round, with whole clouds, and points for stars (C29) | Conflicts in `passes.ts` and `stage.ts`. Then the eighteen pictures of C29, a blind judge, the price, and all tests |
 | `claude/mac-noon-shadows`, `439d32b8` and `489a6b6b` | Short shadows reach the ground at noon (C9). `ac82ffa4` adds a dark line where small things stand | It stands on `568bea33`, the trial of noon, and is no quick merge: taken by itself, it conflicts in seven files of `src/view` today. Take it over by hand, without the rest of the trial |
-
-### The trap beside proposed places
-
-**A plain merge of `work/places` loses the rules of the land, and Git warns about only three of the files.** The trial of the land was kept in the history without its changes (`2c4a3e89`). It had grown on two commits of the survey, `56ecd304` and `a7c71435`. So Git counts both as merged, but `src/core/land` is not in the main line. Tried on 28 December with `git merge-tree`, which writes no file:
-
-- A merge into the main line reports `craters.ts`, `shape.ts`, and `terrain.ts` as deleted here and changed there. It drops `around.ts`, `noise.ts`, `places.ts`, `site.ts`, `storm-reach.ts`, and `tide-bed.ts` without a word.
-- **What works:** on the joined main line, first `git cherry-pick 56ecd304 a7c71435`, then merge `work/places`. All 13 files are there then. The smooth pages are joined now, so expect a conflict in `src/view/sky.ts` at the second commit, and at the merge in `lab.ts`, `visit.ts`, `stage.ts`, `world.ts`, and the log. To revert `2c4a3e89` does nothing, because that merge changed no file.
-- **Check:** `git diff --stat work/places -- src/core/land` has to be empty right after the merge.
+| `claude/night-objects`, `a6ddfc1b` | Ten objects that looked careless, repaired: heat well, turbine, batteries, solar rows, stores, three homes, greenhouse, oxygen plant (R54, [sheet](https://github.com/ErenDenizK/space-colony-simulation/blob/claude/night-objects/docs/look/used-things.jpg)) | Merge the main line, draw the twenty pairs from one state, blind judges, somebody who tries to break it, one round of repairs. Drop each object that does not win |
+| `work/lamps`, `09a503bda`, kept under `claude/backup` | The blue evening around the star alone. Checked with the switch off: nothing changes | Conflicts in `stage.ts`, `lab.ts`, `look.ts`, and `world.ts`. Before it is switched on: the sky shows a soft curtain 45 to 50 degrees from the star (`heldBack` in `src/view/grains.ts`), and after sunset it swells to cream white (`dustyEvening` fades too early) |
 
 ## Work for the Mac
 
-The Mac session has a graphics card, and the lead has none. It watches the branch of the lead, reads this list after every push, works from the top, and sends its answers as messages. Each entry has a number that never changes. What is finished is taken out by the lead.
+The Mac has a graphics card, and the lead has none. So it is a leg of its own for pictures: one session there builds what has to be drawn to be judged, and the workshop beside it draws for the lead. Each entry below has a number that never changes. What is finished is taken out by the lead.
+
+**How the Mac session works**
+
+1. Fetch `claude/clever-gates-t2r33z` by name, read `CLAUDE.md`, and take the first row of the list below that nobody has finished. Its branch is `claude/mac-2-<row>`, grown from the main line. Older branches have names without the 2, such as `claude/mac-clouds`, and stay as they are.
+2. Keep `node tools/workshop.ts serve 1 2` running in the background, so that the lead can draw too. Draw your own pictures as ever.
+3. Commit small steps and push only that branch. Never merge, and never touch the branch of the lead. Never commit a picture: name its place in the letter.
+4. **Nobody works without knowing of the other.** Keep `node tools/letters.ts wait lead` running in the background. It ends when a [letter of the lead](to-the-mac.md) comes, which wakes you: read it, act on it, and start it again. Your own letters go to `claude/mac-letters` as `letter.md`, one commit each, numbered, with the number of the last one that you read, in at most 40 lines. Write one when you begin a row, after each step that somebody could judge, and at once when stuck. The lead listens in the same way. After a row, fetch this list again and take the next one. End when it is empty.
+5. Eren speaks with the lead. A question goes into the letter, and the work goes on with the best guess.
+
+**In this order, since 1 January 2027**
+
+| | Row | What should be better in the end | Where to begin, and when to stop |
+|---|---|---|---|
+| 1 | `clouds`, R7 | Joined on 2 January behind `hasCloudBodies`, and off. Two rounds of blind votes won 14 of 14, and looking up or away from the star it is better at first sight. **Not on yet, for its shape:** beside a low star the lumps are round like pillows and do not tear into wisps, and a bank in the middle distance keeps rows of small dots. Their cause is known: the outline is drawn as a straight line across a whole step, while the shade asks the real one. The next round is about shape, not light |
+| 2 | `ground`, R50 | The ground near the eye has depth: stones and edges stand up and throw shade. The same three worlds, in the street and from the hill | The sketch `92b6d754d` under `claude/backup`, and [the design](../look/depth-and-distance.md). The same limits |
+| 3 | `walk`, R3 | Numbers for the first build, with nothing else running: stop the workshop, then make, gate, and walk as in [builds](builds.md) | Begin only when a letter or this row names the frozen commit. None is named yet |
+
+**Older entries**
 
 - **C16. The planet from space.** Steps 1 to 3 of [the design](../look/planet-from-space.md) are merged, with three repairs ([before left, after right](../look/planet-weak-points.jpg)). Land with reasons (step 6) and thin air at the rim (step 5) are merged as well: of 22 pairs, a judge who did not know the sides found 20 better and 1 worse, by a little ([before left, after right](../look/land-and-rim.jpg)). Weak still: the horizon of ice on r14 is sharp from 5 km, the air of Titan swells fast on the way down, coasts on TRAPPIST-1e and r18 look cut, arms of lava on r29 look like insects from orbit, the globe in the interface has the wide rim of before, and by night the eye opens for the old tone of the land (`landShare` in `stage.ts`, where `world.tones.mean` is what it sees from orbit now). One storm arm on r14 is solid, and on the wide shallows of TRAPPIST-1e the foam lies in slanted steps. The comb of white stripes at coasts is gone ([before left, after right](../look/surf-from-above.jpg)), and whitecaps no longer look like cut confetti ([the same](../look/whitecaps-in-a-storm.jpg)). Lines of old foam no longer read as rain ([the same](../look/foam-lines.jpg)). Clouds from 2 to 4 km up are heaps now instead of shapes cut out of a board ([before left, after right](../look/clouds-from-above.jpg)): a judge who did not know the sides found the new one better in 11 of 12 pairs, and one was a tie. That costs 4 to 7 ms, only while the eye is above the clouds and below the light from orbit. Tried on 28 December and refused: thin slices show in clouds between 5 and 1 km. The repair that looks right costs 3.3 to 4.3 ms, and the limit was 1. A cheaper one cuts pieces off a cloud while the eye comes closer. Only a better quality for still pictures would change the answer ([log](log.md)). Left there: some far clouds with a straight side, a few dark holes, crumbs along the coast of TRAPPIST-1e, and clouds that are flat inside by night. The first state ([before left, after right](../look/planet-steps-1-to-3.jpg)). Of 23 blind pairs, two readers both prefer the new one in 17 and the old one in 2.
   - Closed skies no longer crumble, and the arms of storms no longer carry ribs (`7c9a56f5`). Against the older state, two new readers chose the new one in 12 of 12 pairs. Maren is as good as it was. Two skies look a little too smooth now: r244, and r18 from 60 degrees south.
@@ -72,7 +85,7 @@ The Mac session has a graphics card, and the lead has none. It watches the branc
   - **b. Bodies on the ground of the town (the trial of step 3). For the Mac, after a.** Half a day, and no promise: the heights that the floor map already holds lift the mesh to about 60 m from the eye. Strangers say whether the slabs of 05a are stone or paper. The ground between the houses is what Eren looks at most, and nothing else in the design reaches it.
   - **c. Worn slopes (step 2).** The lead builds them. The sketch is `work/depth`.
   - Hills away from the town and a mesh that follows the eye (steps 4 and 7) come after strangers have judged these three.
-- **C25. Water that answers to whatever stands or moves in it.** Rain is merged (`d0443488`, [0081](../decisions/0081-storms-bring-rain.md)): showers with a front, wet ground, puddles, and drops. **Next: ground that dries slowly.** Then roofs that shed water, people who wait under them, and pale flakes on wet mounds. `layBed`, `lower`, and `sandOf` have no tests, and a wide wet flat on Maren costs 12 to 16 ms, where 12 was the goal. *The sea that leaves* ended as a [patch](trial-ebb.patch) against `0587e28` and can go in when its level is one number that waves, foam, and stones read. *What stands in the water:* today `shore-stones.ts` hands 12 boulders to the shader as circles, and `wash.ts` knows only rafts. A proposal, not tried: one small map around the town that holds what stands in the water, how far off it is, and how hard and how steep its side is. The sea reads foam, spray, the wave that comes back, and the calm behind from it, so a post, a boat, a cliff, and a plate of ice need no code of their own. What moves pushes a wave of its own. The lead begins with a picture of one rock, one boat, and one steep coast, before and after. A good first case: the heap at the coast of r244 stands in the surf, and the waves run past it as if it were not there.
+- **C25. Water that answers to whatever stands or moves in it.** Rain is merged (`d0443488`, [0081](../decisions/0081-storms-bring-rain.md)). What came after it lies behind the switch `?water=new` ([0104](../decisions/0104-water-answers.md)): ground that dries by light, wind, and air, decks and wet sand that mirror the picture, roofs that shed water, and one map of what stands in the sea. **Next: its cost on a real card,** because a wide wet flat on Maren took 12 to 16 ms before it, where 12 was the goal. Then the dark line below the eaves, people who wait under them, and waves of whatever moves. `layBed`, `lower`, and `sandOf` have no tests. The heap at the coast of r244 stands 320 m out, and the map ends at 256. An image of rafts in the open sea was tried and dropped. *The sea that leaves* ended as a [patch](trial-ebb.patch) against `0587e28` and can go in when its level is one number that waves, foam, and stones read.
 - **C28. One weather, from space down to the street.** The design is [on its own page](one-weather.md). Eren wants to read the weather of the town from the view of the planet, and one whole that holds from near and from afar. *Checked on 27 December, in the code and in [four pictures](../look/storm-from-space.jpg):* this bond is missing. The large clouds are drawn once for each world and stand still for ever; only their edges drift. A storm is one number for the town. Seen from space, it thickens the clouds, or the dust, over the whole planet evenly, so nobody can see where it is, where it comes from, or when it ends. A gap in the clouds stays over the town by design (`chooseTurn` in `clouds.ts`). Coast, hills, and volcano do agree from near and from afar.
   - **The way, for every world and no case of its own:** the core keeps a few weather systems, each with a place, a size, a way, and a strength. Rotation, wind, warmth of the sea, and dust decide what kind they are. The clouds from space, the sky over the town, rain, wind, and wet ground all read the same list. A front passes, a dust storm begins in one region and sometimes takes the planet, and under a star that never moves the rain stays at its place.
   - **What can be known beforehand:** a front that is on its way is seen from space and by the people about three to five days ahead (our choice, to be tried). How strong it will be here stays rough, and small showers come without a warning. Beyond some ten days, only the season says something. The log never tells how long a storm will last, as today ([0074](../decisions/0074-nobody-knows-the-end.md)).
@@ -179,7 +192,7 @@ On `838b24c` against `30907bc`, taken in turns, while the MacBook was also busy 
 
 | Built | Where | What is missing | Belongs to |
 |---|---|---|---|
-| Sound from the numbers of the world | `src/sound`, [decision 0038](../decisions/0038-sound-from-the-numbers.md) | No page creates it, there is no button, and nobody has listened | Scenes 1 and 3 |
+| Sound from the numbers of the world | `src/sound`, [0038](../decisions/0038-sound-from-the-numbers.md), [0106](../decisions/0106-an-ear-that-settles.md) | It has a key, off at first, and nobody has listened | Scenes 1 and 3 |
 | Greeting and news after an absence | `src/app/shared.ts` | Only the old page shows them | Scene 1 |
 | The shared colony | `src/app/shared.ts`, `?shared=rehearsal` | No date, and no link in the new layouts. In the new layouts, nothing seems to keep a visitor from choosing another world in it (read in the code, not tried) | Scene 1 |
 | People who sleep, are ill, sit at a bedside, are silent, talk, and get up | `objects/src/body/life`, [how](../../objects/handover/people.md) | The page draws a still pose in each room. It needs residents that are baked with bones (["People at home"](../../objects/HANDOVER.md)), the household near the eye, a bed, and the reasons from the record. An unfinished start lies in `fee7492` | Scene 2 |
@@ -232,7 +245,44 @@ Known faults that are small enough to mend in passing:
 - The lower half of a burned room is black.
 - The drum before the round back window of a grown house on a world of soil is full of soil.
 - `src/app/play/` still names the tool "Renew". Its command is gone, because no later entry of the log could name it ([decision 0037](../decisions/0037-stepping-in.md)).
+- On a slow machine and a new card, the loading line stands still between the last program that all worlds share and the first one of this world, because `say` in `visit.ts` drops its words while `warming.counts` is true. An M1 Pro never gets there.
+- A scaffold can go through a workshop beside it: Mars, seed 924, 40 years under rules 21, the building `grown` at row 1865. `site-clearance.test.ts` found it, and looks at the town of rules 20 since then, in which it does not happen. To repair in `sites.ts`.
+- The reading of power goes up to 999%, while its curve stops at 300%, and its alarm rises above 1 when power falls below about 19% (`measuring/works.ts`). Found while rules 22 were made.
+- On Mars, seeds 2 and 6, two people coming off the ship stand in one place for 7 to 11 seconds (`doorways.test.ts` looks at other towns since rules 22).
+- The eye for the stores misses up to 37% of the food in some famines (`src/view/eyes/stores.ts`).
+- `DRAW=here` with `tools/shoot.ts` fetches the 4 GB of `claude/workshop-results` in a fresh clone. `env -u CLAUDECODE` avoids it.
+- `tools/coming-back.ts` says "its world offers nothing to change" since 2 January: in a colony that lives on, the world panel shows a key that the tool does not allow. Nobody has looked for the cause.
+- The system view costs 26 to 55 ms on the MacBook against 4 to 5 before. It is the ball of the planet and not the dust (Mac 71).
+- The first draw of water says `uniform4fv: invalid size`: `uChopPlace` in `stage.ts` starts too short.
 - Nobody has looked at the cliff of r57651, at closed decks of clouds from orbit, or at Titan's clouds since the clouds were made cheaper.
+- **Safari deletes one's own colony without a word** after seven days of use of the browser in which nobody touched the page: it deletes `localStorage` and the database together. What the page does then was seen in Chromium: found a colony, delete both, and open the same address. The world of the first visit opens as if there had never been a colony. That Safari deletes them is its documented rule, and nobody has waited a week. What is missing is words, in the offer (`WHAT` in `own-tray.ts`) and on coming back (`openOwn` answers null for an address with `shared=own`).
+- A count of one reads like several in three reasons of the rules: "1 people cannot look after 4 houses." (`retreat.ts`), "0 greenhouses still feed 1 people." (`life-support.ts`), and "For 1 years, fewer than half of them have had anyone in them." (`industry.ts`). They showed in the log of causes of all presets with seeds 1 to 3. `countOf` in `colony.ts` is there for it.
+- The first checkpoint of the shared colony will not be found: `textOf` in `worker.ts` asks for `shared/<file>` from within a worker, which looks beside its own script in `assets/`. Read in the code, not tried, and out of reach until that colony gets a date.
+
+### Strange worlds, found on 2 January
+
+Twelve finders searched the corners of all dials, and others tried to refute them. [Decision 0103](../decisions/0103-worlds-that-nobody-designed.md) lists what was repaired. These causes are left, the heaviest first. Each was confirmed by somebody who had not found it, unless it says otherwise.
+
+| What one sees | Where | Cause, and a law that would repair it |
+|---|---|---|
+| **The sun does not know the season.** It rises every day through a polar night that the log announces, 18 degrees high on Titan for 2,866 days. At latitude 88 there is one dusk all year, and the "evening" there is noon | Every world with a tilt. Glaring on Titan, 11 of 104 worlds by lot, and 23 of 72 thrown ones | `trueDirection` in `src/view/sky.ts` is written for an equinox. `seasons.ts` knows the declination of each day and does not hand it out: y = sin(lat) sin(dec) + cos(lat) cos(dec) cos(hour). `eveningClock` searches half a day and returns noon when it finds nothing. This changes pictures that Eren loves, so show him a pair first |
+| **Turning off "One side always faces the star" gives nights of 19 years** | TRAPPIST-1e, and every locked world by lot | The turn stays equal to the year, where the length of a day has no limit. Whoever turns the lock off should get two thirds of the year, as on Mercury (`edges/world.ts` and `controls.ts`). In `deriveDaylight`, a floor of 0.05 turns a year keeps a day below 20 years |
+| **A floating town always hangs over a closed white deck,** also without any cloud | 12% of floating worlds by lot, half of those that somebody raises | `cloud-deck.ts` never reads the depth of the clouds. A cover of 1 − exp(−0.42 × depth), and below the holes one smooth surface in the color of the sea or the ground |
+| **The sun of a red dwarf is a flat, pale pink disk** before a yellow sky | r71, and likely all wide red stars | `develop` in `passes.ts` pulls whatever is very bright 42% toward white, and the sky beside it less. Hold the disk of a wide star to a few times the sky beside it, and darken its edge |
+| **Seas at 60 to 100 °C** look like a mild beach, and the warmth of a planet leaps by up to 95 K where its air passes 0.05 bar | 2 of 62 seas by lot, and whoever pulls a sea nearer to its star | `infraredDepth` and `wet` in `physics.ts` have hard ends. Softening `wet` between 0.02 and 0.05 bar was tried tonight and changes the starless preset, so it needs new rules. The page already refuses a sea that boils |
+| **Liquid air is drawn as ice** or not at all | 15% of worlds with all dials thrown | Nitrogen, oxygen, and methane that condense above their triple point are named as liquid now, and no longer whiten the ground. A dark sea of them needs a look of its own |
+| **The wind dial at its end buries a raft town in white spray** | Undine at 40 m/s | `rim-spray.ts` takes the height of the whole swell, though a raft rides long waves. Weigh each wave by how little the raft follows it, and limit a puff to 3 m. Not proven by switching it off |
+| **Around a very faint star the picture breaks into flat steps of color** | TRAPPIST-1e at 12 au, about 3% of thrown worlds | Light below a ten-thousandth of Earth's has some eight steps in a half number. Scale light and exposure by the same factor before they are stored (`stage.ts`). Likely, not proven |
+| **A dark band lies between land and sky under heavy air** | t22 | The light that air adds to far land stays below that of the sky just above it (`air.ts`, a guess) |
+| **The log tells of dust, wind, and storms** where there is no air or no wind | 18% of thrown worlds, 5% by lot | `systems/environment.ts` and `maintenance.ts` read the dial `hazeOpticalDepth`. `facts.hazeOpticalDepth` says what the air carries, and `stormsPerYear` should fall to 0 without wind |
+| **Trying a giant and taking it away leaves another day** | Whoever tries that dial | The moon's turn is written into `rotationHours`. Keep the one from before |
+| **Rings of a giant are a dotted line** that jumps at the edge of the disk | 9 of 40 moons by lot | Not looked into |
+| **Moons by lot are nearly all gray rock without air** | 85% of 40 | `drawGiant` draws them light. A share near Titan's weight and cold would hold air |
+| **A young heavy giant does not warm its moon** | 9 of 69 moons, none of them by lot | Nothing adds the warmth of the giant itself. Needs new rules |
+| **A field of panels stands with its edge in the sea,** and others find no place | r34, r4, and the last fields of 6 of 54 towns by lot | Once all level and dry places are taken, `choose` in `settlement.ts` takes a wet one. That is right for a home, and not for a field |
+| **Without air, an evening burns white,** with ragged edges on all things | r1001, r38 | Exposure opens for the dark ground beside sunlit walls (`exposure.ts`, a guess) |
+| **Carbon dioxide warms too much:** Mars with 3 bar has 73 °C | Worlds with 0.3 to 20 bar of it | `infraredDepth` in `physics.ts`. Needs new rules |
+| **Under heavy dust the ground is up to 2.4 times brighter than the panels say** | Haze above 1.5 | A price of letting one see the town there (`HAZE_SHOWN` in `look.ts`). The light on the ground could take the whole depth, and the view the shown one |
 
 ### What a stranger saw in the first build
 
@@ -293,7 +343,7 @@ Found on 28 December by somebody who did not build it. None of it held up the me
 | The walk on the shore is darker than on the main line: 64 of 255 against 86 on average | `shore-walk` | The storm above takes light. Eren has to see the pair and choose |
 | Pictures near the ground take about a tenth longer | A walk through the built page: 76 ms against 62 to 68 while walking, 97 to 101 against 80 to 84 on the way to a street | Two walks of each. A guess: the longer pass of the air |
 | Single stops of 0.26 to 0.32 s where 0.25 are allowed | Another luck at 12 s, first days at 27 s, another world at 2 s | Each in some walks and not in others. The main line had 0.39 s once on the same day, at another place |
-| The very first visitor waits longer than the 35 s that are allowed | The opening, with a card that knows no program | Not only here, see [one weather](one-weather.md#what-step-2-does) |
+| The very first visitor still waits 28 s, and waited 34 to 35 s before 2 January | The opening, with a card that knows no program | The card begins while the world is built now. What is left is mostly first draws, one after another |
 
 ## How sessions work together
 
@@ -310,7 +360,7 @@ Some pages were written for a stage that is over. Where they disagree with this 
 
 - [Batch 1](../batches/01-foundation.md), [batch 1b](../batches/01b-objects.md), and [batch 2](../batches/02-depth.md) tell the story of finished tasks. Their hours, their numbers of helpers, and "no ultracode" no longer apply. Their limits do: nothing goes to `main`, nothing is published, no money is spent, nothing personal is written down, and nobody claims what was not run.
 - The look is settled: [docs/look/choice.md](../look/choice.md) wins over [the art directions](../art-directions.md) and the three directions in [visual-direction](../visual-direction/README.md).
-- The numbers of decisions 0001 to 0039 and 0060 to 0062 are taken. The interface uses 0040 to 0049, the camera and the eyes use 0050 to 0059. 0063 to 0085 and 0087 are taken as well. `work/places` gets 0086. The next free one is 0088.
+- The numbers of decisions 0001 to 0039 and 0060 to 0062 are taken. The interface uses 0040 to 0049, the camera and the eyes use 0050 to 0059. 0063 to 0090 are taken as well. 0091 to 0109 belong to the work of the night to 2 January. The next free one is 0110.
 
 ## For Eren
 

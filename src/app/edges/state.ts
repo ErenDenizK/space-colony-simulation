@@ -1,6 +1,7 @@
 /**
  * The upper left corner: the state of the world, as the clock and the charge stand in the corner of
- * a computer. The planet itself comes first, because everything else follows from it.
+ * a computer. The planet itself comes first, because everything else follows from it. The key of
+ * sound stands last, because what is heard is this world as well.
  */
 
 import type { Planet } from '../../core/planet/parameters.ts';
@@ -55,6 +56,7 @@ export class State {
     reach: Reach,
     openWorld: (key: HTMLElement) => void,
     makeRoom: () => void,
+    soundKey: HTMLElement,
   ) {
     this.globe = new Globe(18, work);
     this.all = all;
@@ -73,9 +75,11 @@ export class State {
       data: { open: 'readings' },
       act: (own) => this.toggleAll(own),
     });
+    // Both move together when a reading needs more room.
+    const behind = make('div', { class: 'behind-readings' }, this.allKey, soundKey);
     this.glance = new Glance(
       room,
-      this.allKey,
+      behind,
       (own) => this.toggle(own),
       () => this.fit(),
     );
@@ -86,7 +90,7 @@ export class State {
     });
     this.past.onClose = () => (this.open = null);
     this.detail.fit(DETAIL);
-    const row = make('div', { class: 'bar state' }, this.worldKey, this.glance.node, this.allKey);
+    const row = make('div', { class: 'bar state' }, this.worldKey, this.glance.node, behind);
     this.pane = room.pane('piece corner');
     this.pane.node.setAttribute('role', 'group');
     this.pane.node.setAttribute('aria-label', 'The state of the world');

@@ -168,7 +168,7 @@ export function dialsOf({ keys, holds }: Group, visit: Visit): Dial[] {
     };
   });
   const more = holds === 'gases' ? gases(visit, change) : holds === 'crew' ? crew(visit) : [];
-  return [...own, ...more].map((value) => new Dial(value));
+  return [...own, ...more].map((value) => new Dial(value, () => visit.shared !== null));
 }
 
 function gases(
@@ -200,7 +200,13 @@ function gases(
       before ??= visit.planet.parameters.air;
       const isFirst = value === shareOf(visit.base.parameters.air, gas);
       change(
-        { air: isFirst ? visit.base.parameters.air : withShare(before, gas, value / 100) },
+        {
+          air: isFirst
+            ? visit.base.parameters.air
+            : value === shareOf(before, gas)
+              ? before
+              : withShare(before, gas, value / 100),
+        },
         isResting,
       );
       if (isResting) before = null;
@@ -227,7 +233,8 @@ function crew(visit: Visit): Value[] {
     source: (place) => tellSource(place, 'invented'),
     change: (next, isResting) => {
       pulled = isResting ? null : { label: look.label, value: next };
-      if (isResting) keep(next);
+      // A hand that comes back to where it was has changed nothing, and the town stays.
+      if (isResting && next !== now()) keep(next);
     },
   });
   const firstCrew = (): ColonyParameters => defaultColony(visit.base, visit.seed);
@@ -248,7 +255,12 @@ function crew(visit: Visit): Value[] {
         (next) => visit.changeColony({ ...visit.colony, [key]: next / whole }, visit.seed),
       );
     }),
-    { ...luck, source: () => undefined },
+    {
+      ...luck,
+      source: () => undefined,
+      // Nobody can have the luck of a living colony a second time, so its number says nothing.
+      isAbsent: () => visit.shared !== null,
+    },
   ];
 }
 

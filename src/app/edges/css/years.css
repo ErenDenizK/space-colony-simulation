@@ -60,13 +60,14 @@
   display: none;
 }
 
-.years:not(.playing, .at-end) .play > svg:nth-of-type(1),
+.years:not(.playing, .at-end, .before-today) .play > svg:nth-of-type(1),
 .playing .play > svg:nth-of-type(2),
-.at-end .play > svg:nth-of-type(3) {
+.at-end .play > svg:nth-of-type(3),
+.before-today .play > svg:nth-of-type(4) {
   display: block;
 }
 
-.play > svg:nth-of-type(1) {
+.play > svg:is(:nth-of-type(1), :nth-of-type(4)) {
   fill: currentColor;
 }
 
@@ -174,7 +175,7 @@
 }
 
 /* On the short line, the moments would only be thorns. They come with the lights. */
-.strip :is(.marks, .fork) {
+.strip :is(.marks, .fork, .earlier) {
   opacity: var(--bloom);
 }
 
@@ -188,6 +189,10 @@
 
 .strip :is(.lived, .marks, .point) {
   fill: #fff;
+}
+
+.strip .earlier {
+  fill: rgb(255 255 255 / 0.5);
 }
 
 .strip .aim {

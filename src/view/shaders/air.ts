@@ -14,6 +14,7 @@ import {
   UNEVEN_STEEPER,
 } from '../clouds.ts';
 import { DEEPENING, DEEPENS } from '../storm-light.ts';
+import { FRONT_SHADE } from './dust-front.ts';
 import { BY_NIGHT, NIGHT, NIGHT_SHADOW } from './night-light.ts';
 import { DEEP_REACH } from './weather-map.ts';
 
@@ -151,7 +152,7 @@ uniform vec3 uNight;
 uniform vec3 uNightSide; // toward the side of the night sky that is brighter than the rest, and shorter than 1 where no side is
 uniform vec4 uNightTo; // direction to what throws the shadows of the night, and the sine of half its width
 uniform vec4 uNightBeam; // its light on a surface that faces it, and share of its shadows that the maps know, or 0 while they are those of the star
-uniform vec4 uNightFrom; // 2 where it is always night, share of the night's light that still comes from everywhere, 1 where the lamp is the band of stars, and how silver the light of the sky is on land
+uniform vec4 uNightFrom; // 2 where it is always night, and else the share of the star's light on level ground that lit land sends on into a shade, share of the night's light that still comes from everywhere, 1 where the lamp is the band of stars, and how silver the light of the sky is on land
 uniform sampler2D uAirTables; // see AIR_TABLES
 uniform highp sampler3D uNoise;
 uniform vec3 uDrift;
@@ -162,7 +163,7 @@ uniform float uFar; // 0 near the ground, and 1 for an eye that sees all of the 
 uniform vec4 uSkyHalo; // glow around the star, as a share of its beam, and how many times as much again film takes from the sky, see \`GLOW_ON_FILM\`
 uniform vec4 uSkyFaces; // light of the clear sky on an upright face that looks toward the star, away from it, and neither, as shares of that on level ground; and how much of everything that stands outside hides under dust, which has no place of its own left in the programs for things
 uniform vec4 uDusk; // color of the band above a star that has set, and its share of the light
-uniform vec2 uFair; // share of the ground near the town that small clouds shade, on a fair day, and how much is left of them for an eye high above, where they would lie in the gap as a round patch
+uniform vec4 uFair; // share of the ground near the town that small clouds shade, on a fair day, and how much is left of them for an eye high above, where they would lie in the gap as a round patch; and the red and the green that the deck of a gray day leaves on the ground, against its blue
 uniform vec3 uTurn[3]; // the planet's own axes, so that patterns stay with the planet
 
 const float PI = 3.14159265;
@@ -517,6 +518,7 @@ vec3 fromShade(vec2 uv) {
 /** Light on its way to a place, before anything there turns it back. Needs `AIR`. */
 export const WEATHER = /* glsl */ `
 ${SHADE_MAP}
+${FRONT_SHADE}
 uniform sampler2D uCloudShade; // cover of the clouds, the same times their height, and the veil far above them
 /**
  * Light that arrives at a place, before anything there turns it back. It changes over hundreds of
@@ -551,7 +553,7 @@ vec3 meanShade(vec3 out_, float reach, float depth) {
 Weather shutBy(Weather weather, float shut, vec3 through, vec3 p) {
   // The star is hidden before the sky closes, so its shade does not wait for that and has no edge.
   float hides = starShut(p);
-  return Weather(weather.direct * (1.0 - hides), mix(weather.sky, through, shut), mix(weather.overcast, 1.0, shut));
+  return Weather(weather.direct * (1.0 - hides) * pastFront(p), mix(weather.sky, through, shut), mix(weather.overcast, 1.0, shut));
 }
 /** \`sine\` is that of the star above the horizon there. */
 Weather weatherAt(vec3 p, float sine) {
@@ -614,7 +616,7 @@ Weather weatherAt(vec3 p, float sine) {
   vec3 above = starlightAt(uCloud.w, sine) * max(sine, 0.0) + weather.sky;
   // The cloud of a storm is many times as deep as any other, and its gaps are few.
   float stormy = mix(uShower.w, 1.0, uFar);
-  weather.sky = mix(weather.sky, above * 0.45 * (0.5 + 1.15 * thin) * stormy, weather.overcast);
+  weather.sky = mix(weather.sky, above * 0.45 * (0.5 + 1.15 * thin) * stormy * vec3(uFair.zw, 1.0), weather.overcast);
   return shutBy(weather, shut, through, p);
 }
 
@@ -659,7 +661,7 @@ uniform vec4 uShadowTexel; // size of one shadow texel in meters, per map
 /** The same as a share of a map. Four of them share the picture. */
 float shadowStep() { return 2.0 / float(textureSize(uShadow, 0).x); }
 uniform sampler2D uPools;
-uniform vec4 uPoolArea; // center x, center z, half width, unused
+uniform vec4 uPoolArea; // center x, center z, half width, and how far the light of lamps comes from a side, see lampSide
 uniform vec3 uWindowLight; // light that a lit window gives off
 uniform vec4 uLampPosition; // xyz, strength
 uniform mat4 uLampMatrix;
@@ -672,11 +674,22 @@ float aboveGround(vec3 p) {
   return uLayHalf > 0.0 ? max(p.y - max(layAt(p.xz, p.y), uDecks.x - uDecks.y * dot(p.xz, p.xz)), 0.0) : p.y < -30.0 ? 60.0 : max(p.y, 0.0);
 }
 
+/** Across the triangle that is drawn, where a program knows it. No map holds the bumps of its skin. */
+vec3 facet = vec3(0.0);
+/**
+ * Set for what people built. The mesh that throws its shadow is coarser than the one that is seen, and
+ * may lie almost a texel outside of it. The ground is closer to what throws its shadow, except in tracks.
+ */
+bool isThing = false;
 /**
  * The mean of nine taps in a square, one texel apart. The card mixes four texels in each tap, so
- * four taps between the right ones give the same sum of the sixteen texels as nine would.
+ * four taps between the right ones give the same sum of the sixteen texels as nine would. Each asks at
+ * the depth that the surface's own plane has there, by its slope in the map. So the surface can lie
+ * close to what shades it, and short shadows begin at the wall. Grooves of a wall are finer than texels,
+ * so the plane of one side of a groove says nothing about the next texel. There, no tap asks deeper than
+ * at the surface itself, or the wall would shade itself in specks.
  */
-float tap(int map, vec3 at, float texel) {
+float tapPlane(int map, vec3 at, float texel, vec2 slope) {
   vec2 on = at.xy / texel - 0.5;
   vec2 f = fract(on);
   vec2 low = 2.0 - f;
@@ -684,14 +697,26 @@ float tap(int map, vec3 at, float texel) {
   // Along each axis, four texels count 1 - f, 1, 1, and f.
   vec2 a = (floor(on) - 0.5 + 1.0 / low) * texel;
   vec2 b = (floor(on) + 1.5 + f / high) * texel;
-  return (low.y * (low.x * starTap(map, a, at.z) + high.x * starTap(map, vec2(b.x, a.y), at.z))
-    + high.y * (low.x * starTap(map, vec2(a.x, b.y), at.z) + high.x * starTap(map, b, at.z))) / 9.0;
+  vec2 da = (a - at.xy) * slope;
+  vec2 db = (b - at.xy) * slope;
+  vec4 depth = vec4(da.x + da.y, db.x + da.y, da.x + db.y, db.x + db.y);
+  depth = at.z + (isThing ? min(depth, 0.0) : depth);
+  return (low.y * (low.x * starTap(map, a, depth.x) + high.x * starTap(map, vec2(b.x, a.y), depth.y))
+    + high.y * (low.x * starTap(map, vec2(a.x, b.y), depth.z) + high.x * starTap(map, b, depth.w))) / 9.0;
+}
+/** How the depth of a plane with this normal changes across a map, per share of its width and height. */
+vec2 slopeIn(mat4 m, vec3 n) {
+  vec3 x = vec3(m[0].x, m[1].x, m[2].x);
+  vec3 y = vec3(m[0].y, m[1].y, m[2].y);
+  vec3 z = vec3(m[0].z, m[1].z, m[2].z);
+  float down = min(dot(n, z), -0.2 * length(z));
+  return -vec2(dot(n, x) / dot(x, x), dot(n, y) / dot(y, y)) * dot(z, z) / down;
 }
 
 /**
- * The same over a wider area, for the map that the eye comes closest to. Most places lie wholly in
- * the light or wholly in a shadow. Nine taps find that out, because each of them mixes four texels
- * and no gap is left between them. Only at an edge the other sixteen follow.
+ * The same over a wider area and at one depth, for the map that the eye comes closest to. Most places
+ * lie wholly in the light or wholly in a shadow. Nine taps find that out, because each of them mixes
+ * four texels and no gap is left between them. Only at an edge the other sixteen follow.
  */
 float tapWide(int map, vec3 at, float texel) {
   float sum = 0.0;
@@ -709,6 +734,9 @@ float tapWide(int map, vec3 at, float texel) {
 float lampTap(float side, vec2 at, float depth) {
   return texture(uLampShadow, vec3((clamp(at.x, 0.001, 0.999) + side) * 0.5, at.y, depth));
 }
+
+/** Share of the star's light that far hills leave, where no map of shadows reaches. The ground knows it. */
+float farLit = 1.0;
 
 /** From a place in a crater up to where the ground was before. The widest map knows no craters. */
 vec3 filled = vec3(0.0);
@@ -728,28 +756,39 @@ float mapShadow(vec3 p, vec3 n, vec3 from) {
   float open = 1.0;
   float facing = clamp(dot(n, from), 0.0, 1.0);
   float slant = sqrt(1.0 - facing * facing);
-  // From close up a texel is wider than a pixel. Where the map has grown with the picture, it is not.
-  bool isClose = uShadowTexel[0] < 31.0 * shadowStep();
+  vec3 plane = dot(facet, facet) > 0.0 ? normalize(facet) : n;
+  if (dot(plane, n) < 0.0) plane = -plane;
+  // From close up, a texel of the finest map is wider than a pixel. Where the map has grown with the
+  // picture, it is not. In between, one filter goes over into the other, so that no edge jumps.
+  float close = 1.0 - smoothstep(31.0, 60.0, uShadowTexel[0] / shadowStep());
   for (int i = 0; i < 4; i++) {
     float size = uShadowTexel[i];
-    // Lifted so far that no tap of the filter can reach the ground's own depth.
-    vec3 q = p + n * size * (0.6 + (i == 0 && isClose ? 3.1 : 1.9) * slant);
-    if (i == 3) q += filled;
-    vec3 at = (uShadowMatrix[i] * vec4(q, 1.0)).xyz;
+    float wide = i == 0 ? close : 0.0;
+    vec3 base = i == 3 ? p + filled : p;
+    // Lifted so far that no tap of the filter can reach the surface's own depth.
+    vec3 at = (uShadowMatrix[i] * vec4(base + n * size * (isThing ? 1.4 + 1.2 * slant : 1.0 + 0.8 * slant), 1.0)).xyz;
     vec2 border = abs(at.xy - 0.5) * 2.0;
     float inside = 1.0 - smoothstep(0.82, 0.97, max(border.x, border.y));
     if (inside <= 0.0 || at.z <= 0.0 || at.z >= 1.0) continue;
-    lit += (i == 0 && isClose ? tapWide(i, at, shadowStep()) : tap(i, at, shadowStep())) * inside * open;
+    float got = 0.0;
+    // The filter is far wider than the soft edge that a star gives, so most of that is taken back.
+    if (wide < 1.0) got = smoothstep(0.2, 0.8, tapPlane(i, at, shadowStep(), slopeIn(uShadowMatrix[i], plane)));
+    if (wide > 0.0) {
+      vec3 far = (uShadowMatrix[i] * vec4(base + n * size * (0.6 + 3.1 * slant), 1.0)).xyz;
+      got = mix(got, tapWide(i, far, shadowStep()), wide);
+    }
+    lit += got * inside * open;
     open *= 1.0 - inside;
     if (open < 0.01) break;
   }
-  // Beyond all maps, nothing is known to stand in the way.
-  return lit + open;
+  // Beyond all maps, only the ground itself knows what stands in the way.
+  return lit + open * farLit;
 }
 
 /** Share of direct starlight at a point. Deep in the night the maps serve another lamp. */
 float starShadow(vec3 p, vec3 n) {
-  return uShadowOn < 0.5 || uNightBeam.w > 0.0 ? 1.0 : mapShadow(p, n, uStarDirection);
+  if (uNightBeam.w > 0.0) return 1.0;
+  return uShadowOn < 0.5 ? farLit : mapShadow(p, n, uStarDirection);
 }
 ${NIGHT_SHADOW}
 
@@ -816,6 +855,41 @@ vec3 reflected(vec3 color, Light light) {
 }
 
 ${BY_NIGHT}
+/**
+ * How much more a slope gets of a pool of light than level ground, because the light comes from its lamp. The
+ * picture of the pools only says how much light arrives, but it grows toward the lamp, and the farther away
+ * that is, the slower. So its slope tells the way to the lamp, and how low above the ground it stands. Where
+ * two lamps reach a place alike, neither side wins.
+ */
+float lampSide(vec2 at, float pool, vec3 n, float upward) {
+  const float STRIDE = 0.9;
+  vec2 o = vec2(STRIDE / (2.0 * uPoolArea.z), 0.0);
+  vec2 uv = at * 0.5 + 0.5;
+  const vec3 GRAY = vec3(0.3, 0.55, 0.15);
+  vec2 more = vec2(
+    dot(textureLod(uPools, uv + o.xy, 0.0).rgb - textureLod(uPools, uv - o.xy, 0.0).rgb, GRAY),
+    dot(textureLod(uPools, uv + o.yx, 0.0).rgb - textureLod(uPools, uv - o.yx, 0.0).rgb, GRAY)
+  ) / (2.0 * STRIDE * max(pool, 1e-7));
+  float steep = length(more);
+  // With a lamp at a usual height, light grows by 3 d / (d * d + h * h) per meter at the distance d. Where it
+  // grows slower than it ever could that way, the lamp is far, or else right above, which is where it is bright.
+  const float LAMP_HIGH = 2.2;
+  float reach = 1.5 / max(steep, 1e-4);
+  float far = reach + sqrt(max(reach * reach - LAMP_HIGH * LAMP_HIGH, 0.0));
+  float high = max(mix(LAMP_HIGH / sqrt(far * far + LAMP_HIGH * LAMP_HIGH), 0.95, smoothstep(0.08, 0.5, pool)), 0.2);
+  // Right below a window its light still grows away from the wall, and steeper than any lamp could do it.
+  float sure = smoothstep(0.008, 0.03, steep) * (1.0 - smoothstep(0.65, 1.0, steep));
+  vec3 to = vec3(more / max(steep, 1e-6) * sqrt(1.0 - high * high), high).xzy;
+  // Level ground keeps its light. A ball of light and lit walls around it still reach into what turns away.
+  float gets = 0.16 + 0.84 * max(dot(n, to), 0.0) / high;
+  return mix(1.0, min(gets, mix(1.7, 3.5, max(upward, 0.0))), sure);
+}
+/**
+ * How much farther a lamp is seen to carry than the picture of the pools has it. An eye sees light by powers,
+ * and a screen does not. An eye for the night also lets a lamp dazzle. So all of its light is more, and far
+ * out the last of it still touches ridges.
+ */
+float lampCarries(float pool) { return 2.4 * clamp(pow(0.06 / max(pool, 1e-6), 0.45), 1.0, 9.0); }
 /** Light from the windows and lamps of the colony. */
 vec3 colonyAt(vec3 p, vec3 n, float upward) {
   vec3 light = vec3(0.0);
@@ -824,8 +898,10 @@ vec3 colonyAt(vec3 p, vec3 n, float upward) {
     vec4 pool = texture(uPools, at * 0.5 + 0.5);
     float low = exp(-aboveGround(p) * 0.45);
     light = uWindowLight * pool.rgb * low * max(0.45 + 0.55 * upward, 0.0);
+    if (uPoolArea.w > 0.0 && pool.g > 1e-6) light *= uPoolArea.w * lampCarries(dot(pool.rgb, vec3(0.3, 0.55, 0.15))) + 1.0 - uPoolArea.w;
+    if (uPoolArea.w > 0.0 && pool.g > 1e-6) light *= mix(1.0, lampSide(at, dot(pool.rgb, vec3(0.3, 0.55, 0.15)), n, upward), uPoolArea.w);
   }
-  return light + uWindowLight * (LAMP_ON_GROUND * lampReach(p, n) * uLampPosition.w);
+  return light + uWindowLight * (LAMP_ON_GROUND * (1.0 + 1.2 * uPoolArea.w) * lampReach(p, n) * uLampPosition.w);
 }
 
 /** What a surface gets of the light that arrives. \`open\` is how much of the sky the point sees. */
@@ -864,6 +940,9 @@ Light lightIn(Weather weather, vec3 p, vec3 n, float open, vec3 ground) {
   // Snow and pale dust send some of the night back up.
   light.night += (light.level + nightSky() * PI * evenShare() * key.night) * ground * (0.4 - 0.4 * upward) * open;
   light.sky = uStarLight * (sky * skyOver(n, up, sine, weather.overcast) + bounce * 0.8) * open + light.night;
+  // Slopes and walls face a low star, so they still send something. It comes from all sides.
+  if (uNightFrom.x > 0.0 && uNightFrom.x < 1.0)
+    light.sky += uStarLight * weather.direct * ground * (uNightFrom.x * max(sine, 0.12 * smoothstep(-0.02, 0.05, sine)) * open);
   if (uFlashLight.g > 0.0) {
     // One part comes straight from the bright place in the cloud, and the other from all of the cloud.
     vec3 way;

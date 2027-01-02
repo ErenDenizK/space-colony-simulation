@@ -134,6 +134,29 @@ function runJob(job: Job): RunSummary {
   };
 }
 
+/** All jobs, and the number of the next one that nobody has taken. */
+interface Share {
+  jobs: readonly Job[];
+  next: Int32Array;
+}
+
+function runShare({ jobs, next }: Share): RunSummary[] {
+  const runs: RunSummary[] = [];
+  for (let job = jobs[Atomics.add(next, 0, 1)]; job; job = jobs[Atomics.add(next, 0, 1)])
+    runs.push(runJob(job));
+  return runs;
+}
+
+/** The two years in which most runs ended, and how many of them. Many mean that a clock ended them. */
+function densest(years: readonly number[]): { from: number; count: number } {
+  let best = { from: 0, count: 0 };
+  for (const from of years) {
+    const count = years.filter((year) => year >= from && year < from + 2).length;
+    if (count > best.count) best = { from, count };
+  }
+  return best;
+}
+
 function option(name: string, fallback: number): number {
   const index = process.argv.indexOf(`--${name}`);
   return index < 0 ? fallback : Number(process.argv[index + 1]);
@@ -187,6 +210,11 @@ function printTable(runs: readonly RunSummary[], planetIds: readonly string[]): 
     `\n${all} runs: alive ${Math.round((100 * count('alive')) / all)}%, died out ${Math.round((100 * count('died-out')) / all)}%, ` +
       `abandoned ${Math.round((100 * count('abandoned')) / all)}%. Median run ${Math.round(median(runs.map((run) => run.milliseconds)))} ms.`,
   );
+  const ends = runs.filter((run) => run.outcome !== 'alive').map((run) => run.years);
+  const { from, count: together } = densest(ends);
+  console.log(
+    `${together} of ${ends.length} endings fall into the two years from ${from.toFixed(1)}.`,
+  );
   console.log(`Deaths: ${top(sumCounts(runs.map((run) => run.deaths)), 13)}`);
   console.log(
     `Roots of endings:\n  ${top(sumCounts(runs.filter((run) => run.outcome !== 'alive').map((run) => ({ [run.root]: 1 }))), 16).replaceAll('%, ', '%\n  ')}`,
@@ -223,13 +251,16 @@ async function main(): Promise<void> {
     Array.from({ length: seeds }, (_, index) => ({ planetId, seed: index + 1, years, colony })),
   );
   const threads = Math.min(option('threads', availableParallelism()), jobs.length);
+  // Large towns take a hundred times as long as small ones, so each thread takes the next job when
+  // it is done with one.
+  const next = new Int32Array(new SharedArrayBuffer(4));
   const parts = await Promise.all(
     Array.from(
       { length: threads },
-      (_, thread) =>
+      () =>
         new Promise<RunSummary[]>((resolve, reject) => {
           const worker = new Worker(new URL(import.meta.url), {
-            workerData: jobs.filter((_, index) => index % threads === thread),
+            workerData: { jobs, next } satisfies Share,
           });
           worker.once('message', resolve);
           worker.once('error', reject);
@@ -237,6 +268,8 @@ async function main(): Promise<void> {
     ),
   );
   const runs = parts.flat();
+  const place = (run: RunSummary): number => ids.indexOf(run.planetId) * seeds + run.seed;
+  runs.sort((a, b) => place(a) - place(b));
   mkdirSync('output', { recursive: true });
   const at = process.argv.indexOf('--name');
   const name = at < 0 ? 'sweep' : process.argv[at + 1];
@@ -245,4 +278,4 @@ async function main(): Promise<void> {
 }
 
 if (isMainThread) await main();
-else parentPort?.postMessage((workerData as Job[]).map(runJob));
+else parentPort?.postMessage(runShare(workerData as Share));

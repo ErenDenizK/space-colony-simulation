@@ -192,6 +192,16 @@
   opacity: 0.4;
 }
 
+/* In a living colony, a line can be read and not pulled. */
+.dial.fixed .dial-hand,
+.dial-choice.fixed {
+  cursor: default;
+}
+
+.dial.fixed .dial-hand:hover .needle {
+  transform: none;
+}
+
 /* The keyboard and a screen reader move this one. A hand pulls the line itself. */
 .dial input {
   position: absolute;
@@ -300,4 +310,11 @@
 
 .fingers :is(.dial-hand, .dial-choice) {
   height: 44px;
+}
+
+/* What can be done with all of it stands in one row, whoever's it is. */
+.world .foot {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 4px;
 }

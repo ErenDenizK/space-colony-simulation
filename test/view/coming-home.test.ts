@@ -3,10 +3,8 @@
 import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { answerTo } from '../../src/app/answers.ts';
-import { runColony } from '../../src/core/colony/engine.ts';
 import { stonesOf } from '../../src/core/colony/stones.ts';
 import { DAYS_PER_YEAR } from '../../src/core/colony/types.ts';
-import { createExperiment } from '../../src/core/experiment.ts';
 import { findPreset, PRESETS } from '../../src/core/planet/presets.ts';
 import type { BenchVisit } from '../../src/view/bench-visit.ts';
 import { passageOf } from '../../src/view/doors.ts';
@@ -15,9 +13,10 @@ import { MAX_LAMPS } from '../../src/view/objects/model.ts';
 import type { Outsider } from '../../src/view/traffic.ts';
 import { awakeAtHome, statusAt } from '../../src/view/windows.ts';
 import { Living, PICTURE_SECONDS, placeOn } from './living.ts';
+import { storedTown } from './stored.ts';
 
 const planet = PRESETS[0]!;
-const { state } = runColony(createExperiment(planet, 3, {}, 12));
+const state = storedTown('mars', 3, 12);
 const place = placeOn(planet);
 const record = new ErrandRecord(state, stonesOf(state));
 const START = 4080;
@@ -272,7 +271,7 @@ describe('an evening that does not end', () => {
 
   it('has nobody come home twice where no star tells the hour', () => {
     const dark = findPreset('starless');
-    const { state: town } = runColony(createExperiment(dark, 5, {}, 15));
+    const town = storedTown('starless', 5, 15);
     // The pace of the shared page. A turn of a third of a day is over after 130 seconds.
     const pace = 30 / 86_400;
     let came = 0;

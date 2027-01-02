@@ -178,7 +178,7 @@ export function mainLoss(state: ColonyState, withinDays: number, smallestShare =
   const years = Math.round(withinDays / DAYS_PER_YEAR);
   return [
     {
-      fact: `In ${years} years, ${worst.count} people died of old age, and only ${countOf(born, 'child', 'children')} ${born === 1 ? 'was' : 'were'} born.`,
+      fact: `In ${years} years, ${countOf(worst.count, 'person', 'people')} died of old age, and only ${countOf(born, 'child', 'children')} ${born === 1 ? 'was' : 'were'} born.`,
     },
   ];
 }

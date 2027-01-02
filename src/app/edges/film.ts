@@ -23,7 +23,7 @@ import type { Visit } from '../visit.ts';
 import { HandOnStrip } from './hand-on-strip.ts';
 import { knownOf, yearOf } from './meaning.ts';
 import { key } from './parts.ts';
-import { BAR, type Room, edge, isNarrow, LONGER } from './room.ts';
+import { BAR, type Room, edge, isSlim, LONGER } from './room.ts';
 import { Sentence } from './sentence.ts';
 import { Strip, between, type Frame, type Meant } from './strip.ts';
 
@@ -91,6 +91,8 @@ export class Film {
   private since = 0;
   /** Until when the way out can be seen. */
   private attendedUntil = 0;
+  /** Whether only the last days of a living colony pass, and the film ends with them. */
+  private recalls = false;
   /** Whether the years wait for the end of the passage. */
   private waits = false;
   /** The moment that is told, and since when. */
@@ -141,10 +143,16 @@ export class Film {
     else this.start();
   }
 
-  start(): void {
+  /** Shows the last days of a living colony once more, and comes back to today by itself. */
+  recall(): void {
+    this.start(true);
+  }
+
+  start(recalls = false): void {
     const { visit, play, way } = this;
     if (this.isOn || !visit.run) return;
     this.isOn = true;
+    this.recalls = recalls;
     // Whatever is in the hand would keep the years waiting.
     play.hold(null);
     play.letGo();
@@ -168,6 +176,8 @@ export class Film {
     this.isOn = false;
     this.descent = null;
     this.waits = false;
+    if (this.recalls) this.visit.endRecall();
+    this.recalls = false;
     this.hand.leave();
     this.sentence.stop();
     this.reminding.go();
@@ -192,21 +202,33 @@ export class Film {
     const { visit, play } = this;
     const { scale } = play.eye;
     this.waits = false;
-    if (scale === 'planet' || scale === 'system') {
+    const isFar = scale === 'planet' || scale === 'system';
+    if (this.recalls && isFar) {
+      // What has changed in a few days can only be seen from the town.
+      this.descent = null;
+      visit.goTo('town');
+      this.waits = true;
+      return;
+    }
+    if (isFar) {
       this.descent = 'on the way';
       visit.goTo('window');
       return;
     }
     this.descent = null;
     visit.view.camera.release();
-    this.waits = !visit.playing;
+    this.waits = this.recalls || !visit.playing;
   }
 
   private flyOn(now: number): void {
     const { visit } = this;
+    if (this.recalls) {
+      this.goThrough();
+      return;
+    }
     if (this.waits && this.way.value > YEARS_PASS) {
       this.waits = false;
-      if (!visit.playing) visit.togglePlay();
+      visit.goOn();
     }
     if (this.descent === 'on the way' && !visit.isTravelling) {
       this.descent = 'there';
@@ -214,7 +236,23 @@ export class Film {
     } else if (this.descent === 'there' && now - this.since > AT_THE_WINDOW) {
       this.descent = null;
       visit.goTo('town');
-      if (!visit.playing) visit.togglePlay();
+      visit.goOn();
+    }
+  }
+
+  /** The last days begin once the eye is there, and the film ends as they do. */
+  private goThrough(): void {
+    const { visit } = this;
+    if (this.waits) {
+      if (this.way.value <= YEARS_PASS || visit.isTravelling) return;
+      this.waits = false;
+      visit.recallToday();
+      this.told = null;
+      this.tellsFrom = visit.day;
+    } else if (!visit.isRecalling) {
+      // A hand that has gone to another day stays in the film, and with that day.
+      this.recalls = false;
+      if (visit.day >= visit.lastDay) this.leave();
     }
   }
 
@@ -353,7 +391,7 @@ export class Film {
     // go together.
     const x = Math.min(yearInRow(), frame.first);
     const share = clamp((yearInRow() - x) / (yearInRow() - sideOf()), 0, 1);
-    const y = lerp(words(), isNarrow() ? NARROW_WORDS : words(), share);
+    const y = lerp(words(), isSlim() ? NARROW_WORDS : words(), share);
     sentence.year.style.transform = `translate(${x.toFixed(1)}px, ${(-y).toFixed(1)}px) translateY(50%) scale(${lerp(SIZE_IN_ROW, 1, share).toFixed(4)})`;
     sentence.words.style.transform = `translateX(${(x - sideOf()).toFixed(1)}px)`;
   }
@@ -364,13 +402,13 @@ export class Film {
   }
 }
 
-const sideOf = (): number => (isNarrow() ? NARROW_SIDE : SIDE);
+const sideOf = (): number => (isSlim() ? NARROW_SIDE : SIDE);
 
 /** Where the line lies in the film. */
 const wide = (): Frame => ({
   first: sideOf(),
   last: innerWidth - sideOf(),
-  line: isNarrow() ? NARROW_LINE : LINE,
+  line: isSlim() ? NARROW_LINE : LINE,
 });
 
 const capital = (words: string): string => words.charAt(0).toUpperCase() + words.slice(1);

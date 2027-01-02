@@ -52,6 +52,19 @@ Eren's measure for light is a night drive in GTA 6. The session on the Mac read 
 
 The strongest frames show a dark shape before lit ground, and not a bright lamp. Fog and wet ground did not occur, so it says nothing about our haze and our rain.
 
+## One system for light and eye
+
+Eren doubted on 29 December that repairing one disliked picture after another leads anywhere, and asked whether the whole should be put in order first. The code says that he is right. The function that decides how bright a picture is (`adapt` in `src/view/stage.ts`) holds 78 numbers set by hand, and 67 commits touched it or its forerunners in four days, merges counted. Each came for one case: a low star, smog, a storm, a wall before the star. They act on each other. When the one weather came in, the eye closed twice for the same star, and two loved pictures went dark. The repair for those was one more case.
+
+So row R2 of the [roadmap](../plan.md#now) goes in this order:
+
+1. **Know the target.** Measure the pictures that Eren loved and those he refused in the same way: how much is black, how far the brightest thing stands above the rest, and how much light arrives beside it. What parts the two groups becomes the target. If nothing parts them, say so, and stop here.
+2. **One list of lights.** Star, gap in the clouds, lamp, lava, giant, and lightning each have a place, a color, and a strength. Ground, walls, sea, cloud, and people take their light from this list only.
+3. **One rule for the eye.** It gets what arrives from that list and the target, and no names of cases. It still never reads the finished picture, because that would flicker.
+4. **One pass over everything.** All loved pictures and the [48 views drawn by lot](lots-1226.md), old beside new. What is still wrong shows what the rule misses. It changes the rule and not the picture.
+
+The old way stays switched on until the new one wins that comparison. The danger is real: a rule for all can take the edge off a loved picture. That is why those are looked at first.
+
 ## 1. What made the storm so good
 
 1. One strong light fell off over the whole picture, and most of the picture was quiet.
@@ -94,7 +107,8 @@ The strongest frames show a dark shape before lit ground, and not a bright lamp.
 ## 3. Three decisions that lift every minute
 
 **A. Each world has its own hour, and light never stands still.**
-- *What:* today one number (`SETTLED_SINE`) rules all worlds. It becomes a law from air, clouds, and giant:
+- *Built on 2 January 2027:* [decision 0092](../decisions/0092-every-world-has-its-own-hour.md) says what came of it, and where it differs from the lines below.
+- *What:* one number ruled all worlds. It becomes a law from air, clouds, and giant:
   - dusty air: star 2 to 4 degrees up. Clean air: 4 to 6 below.
   - no air: between 2 above and 1 below. Closed sky: when a gap lies low.
   - a giant overhead: the eclipse may be the first hour.
@@ -156,6 +170,7 @@ The strongest frames show a dark shape before lit ground, and not a bright lamp.
 - *Cause:* no air, no dusk. A summit of 400 m stays lit until the star is 1.0 degree down, about 14 minutes on a median world [M]. The crown is the star's own outer light, which air drowns (from memory; to be checked in step 2).
 - *There already:* hard shadow, stars, giants as lamps (on 36 % of these worlds). The crown is missing.
 - *Directions:* **Last summit. Long shadows:** star 1 to 2 degrees up, each mast draws a line 30 to 60 times its height toward the eye. **The crown.**
+- *Sketched on 2 January 2027:* three ways to look at such a day, each behind a switch ([0101](../decisions/0101-a-black-sky-to-choose-from.md)). The crown is one part of the second. The last summit waits for the hour at which a world opens.
 - *Who gets it:* 27 of the 70 worlds have a star that never moves. Of the 43 that turn, 15 have a summit of 400 m in sight, and 12 have nothing above 100 m [M]. So the last summit belongs to about 5 % of worlds, and the crown or the long shadow has to carry the others.
 - *The picture is wrong here, and not in the way one expects.* It sinks a star 2.4 times too fast, but its planet is about 90 times too small. So a drawn summit of 400 m goes dark at 3.7 degrees and not at 1.0. **Taking the hurry away would make it 9.2.** Without air, the star has to sink about 9.5 times faster in the picture, by the root of real over drawn radius [M]. Not tried in a picture.
 - *Risk:* too much black. No picture that you loved comes from a world without air, and of the Moon at noon you said that none was good [M]. So "high" was only a hope. Long shadows may show the steps of our shadow map.

@@ -12,5 +12,6 @@ export default defineConfig({
   test: {
     include: ['test/**/*.test.ts', 'tools/**/*.test.ts'],
     testTimeout: 60_000,
+    globalSetup: './tools/quiet-machine.ts',
   },
 } as Parameters<typeof defineConfig>[0]);

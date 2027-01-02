@@ -85,7 +85,8 @@ export interface PlanetParameters {
   siteAltitudeKilometers: number;
   /**
    * Degrees from the equator. On a tidally locked planet, degrees from the
-   * point directly under the star, so 90 is the ring of permanent twilight.
+   * point directly under the star, so 90 is the ring of permanent twilight. Below 0 is south of the
+   * equator. Only a chosen place is there.
    */
   siteAngleDegrees: number;
 
@@ -121,6 +122,20 @@ export interface Companion {
   phase: number;
 }
 
+/** A place on a planet, in degrees north and east. See `land/point.ts`. */
+export interface Point {
+  latitude: number;
+  longitude: number;
+}
+
+/** Where somebody has chosen to land. The parameters of the planet are then those of that place. */
+export interface Landing {
+  point: Point;
+  /** What `siteAngleDegrees` and `siteTurnDegrees` were before. */
+  angleDegrees: number;
+  turnDegrees: number;
+}
+
 export interface Planet {
   id: string;
   name: string;
@@ -133,6 +148,8 @@ export interface Planet {
   mission?: { crew: number; cargoTonnes: number };
   /** The other planets of its star. The home of the settlers is not among them. */
   companions?: readonly Companion[];
+  /** Left out where the program looks for a place by itself, at the angle that the parameters name. */
+  landing?: Landing;
 }
 
 export type NumericParameterKey = {
@@ -162,7 +179,7 @@ export const PARAMETER_DEFINITIONS: readonly ParameterDefinition[] = [
     unit: 'solar masses',
     minimum: 0,
     maximum: 1.6,
-    effect: 'Brightness, color, and flares. Zero removes the star.',
+    effect: 'Brightness, color, and flares. Below 0.075, there is no star.',
     group: 'star',
   },
   {

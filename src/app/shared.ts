@@ -35,7 +35,7 @@ import {
   type Greeting,
   type Visit,
 } from './visit-words.ts';
-import type { SharedSource } from './worker.ts';
+import type { Packed, SharedSource } from './worker.ts';
 
 /** Where a browser keeps the last visit. */
 const VISIT_KEY = 'shared-visit';
@@ -62,12 +62,45 @@ export interface Remembered extends Visit {
 export interface LivedSoFar {
   state: ColonyState;
   report: Report;
+  /** A colony of one's own as the browser has to keep it. */
+  kept?: Packed | undefined;
 }
+
+/** One's own colony after a part of a long absence. Whoever asks again gets the next part. */
+export interface OnItsWay {
+  isOnItsWay: true;
+  kept: Packed;
+}
+
+/**
+ * Why a page cannot go on with a colony: newer code has taken over, nothing is published, somebody
+ * has let it go in another window, or these rules cannot go on with it.
+ */
+export type Halt = 'changed' | 'missing' | 'gone' | 'stuck';
+
+/** What a colony of one's own needs beside that, because the browser keeps it. */
+export interface Own {
+  source: () => Promise<SharedSource | Halt>;
+  /** The day that has been lived and kept already, also by a visitor who did not wait for the end. */
+  reached: number;
+  /** Keeps what has been lived, or says why nobody may see it. */
+  keep: (kept: Packed) => Promise<Halt | null>;
+  /** What there is to say about how it is kept, or null. */
+  note: () => string | null;
+}
+
+const HALTED: Record<Halt, string> = {
+  changed: 'This page has changed since you opened it. Load it again to see what happens next.',
+  missing: 'The page cannot find them now. Try again in a while.',
+  gone: 'This colony has been let go in another window.',
+  stuck:
+    'The rules of this page have changed, and your colony cannot live on by them. It is kept as you left it.',
+};
 
 /** What the shared colony needs from the page around it. */
 export interface Means {
   /** The colony on a day, or null if somebody asked again in the meantime. */
-  live: (source: SharedSource, day: number) => Promise<LivedSoFar | null>;
+  live: (source: SharedSource, day: number) => Promise<LivedSoFar | OnItsWay | 'stuck' | null>;
   /** What is published beside the page now, or null if there is nothing. */
   readIndex: () => Promise<SharedIndex | null>;
   now: () => number;
@@ -75,6 +108,8 @@ export interface Means {
   storage: Pick<Storage, 'getItem' | 'setItem'> | null;
   /** The commit that this page was built from. */
   commit: string;
+  /** Only for a colony of one's own. */
+  own?: Own;
 }
 
 /**
@@ -127,6 +162,8 @@ export class SharedColony {
   person: number | null = null;
   /** What the page says on top. It is another object whenever the words have changed. */
   greeting: Greeting;
+  /** Hears that the greeting says something else, although nothing else is to be shown yet. */
+  onWay: () => void = () => {};
   /** The last day that can be looked at: today, as of the shown state, even if nobody is left. */
   lastDay = 0;
   /** Whether a question to the worker is open. */
@@ -149,7 +186,7 @@ export class SharedColony {
   /** What is told of the people. A word about the page itself may stand below it. */
   private told: Greeting;
   /** Why this page cannot go on, or null while it can. */
-  private halt: 'changed' | 'missing' | null = null;
+  private halt: Halt | null = null;
   /** Questions in a row that nobody has answered, and when to ask again. */
   private failures = 0;
   private askAgainAt = 0;
@@ -167,7 +204,7 @@ export class SharedColony {
     }
     this.before = lastVisit(kept, plan.begins, this.day);
     this.told = this.hasLanded
-      ? catchingUp(this.day - (this.before?.day ?? 0))
+      ? catchingUp(this.day - Math.max(this.before?.day ?? 0, means.own?.reached ?? 0))
       : greetBeforeLanding(this.world, plan, plan.daysPerDay);
     this.greeting = this.told;
   }
@@ -191,9 +228,19 @@ export class SharedColony {
     return this.latest;
   }
 
+  /** The day of the visit that the news are told against, or null on a first visit. */
+  get since(): number | null {
+    return this.before?.day ?? null;
+  }
+
   /** The day there at this moment, with its fraction. */
   get day(): number {
     return sharedDay(this.plan, this.now, this.plan.daysPerDay);
+  }
+
+  /** The plan of a colony that belongs to whoever looks at it, or null for any other. */
+  get ownPlan(): SharedPlan | null {
+    return this.means.own ? this.plan : null;
   }
 
   get hasLanded(): boolean {
@@ -269,11 +316,10 @@ export class SharedColony {
   private async ask(): Promise<void> {
     this.isBusy = true;
     try {
-      const { plan, means } = this;
-      const index = plan.rehearsal === undefined ? await means.readIndex() : null;
-      const source = sourceOf(plan, index, means.commit);
-      if (source === 'changed' || source === 'missing') this.stop(source);
-      else this.news = (await means.live(source, this.day)) ?? this.news;
+      const { means } = this;
+      const source = await (means.own ? means.own.source() : this.published());
+      if (typeof source === 'string') this.stop(source);
+      else while (await this.liveOn(source));
       this.failures = 0;
     } catch (error) {
       if (this.failures === 0) console.error(error);
@@ -286,8 +332,33 @@ export class SharedColony {
     this.speak();
   }
 
+  /** Asks for one answer, and returns whether the colony is still on its way to today. */
+  private async liveOn(source: SharedSource): Promise<boolean> {
+    const { means } = this;
+    const lived = await means.live(source, this.day);
+    const kept = lived === 'stuck' ? null : lived?.kept;
+    const halt = lived === 'stuck' ? lived : kept && (await means.own?.keep(kept));
+    if (halt) this.stop(halt);
+    if (halt || !lived || lived === 'stuck') return false;
+    if (!('isOnItsWay' in lived)) {
+      this.news = lived;
+      return false;
+    }
+    if (!this.state) {
+      this.greeting = this.told = catchingUp(this.day - lived.kept.day);
+      this.onWay();
+    }
+    return true;
+  }
+
+  private async published(): Promise<SharedSource | Halt> {
+    const { plan, means } = this;
+    const index = plan.rehearsal === undefined ? await means.readIndex() : null;
+    return sourceOf(plan, index, means.commit);
+  }
+
   /** This page cannot know what has happened since, so it only says when the visitor was here. */
-  private stop(halt: 'changed' | 'missing'): void {
+  private stop(halt: Halt): void {
     this.halt = halt;
     const { plan, daysPerDay } = this;
     const last = this.hasLeft ? this.seen : (this.before?.day ?? null);
@@ -306,16 +377,13 @@ export class SharedColony {
     const { halt, failures, state, told } = this;
     // A computer that wakes up may need a moment to find its network.
     const isLost = failures > (state ? 1 : 0);
-    const note =
-      halt === 'changed'
-        ? 'This page has changed since you opened it. Load it again to see what happens next.'
-        : halt === 'missing'
-          ? 'The page cannot find them now. Try again in a while.'
-          : isLost
-            ? 'The page cannot reach them now. It goes on trying.'
-            : null;
+    const note = halt
+      ? HALTED[halt]
+      : isLost
+        ? 'The page cannot reach them now. It goes on trying.'
+        : (this.means.own?.note() ?? null);
     const words = !state && isLost ? NOTHING : told;
-    this.greeting = note ? { ...words, lines: [...words.lines, note] } : told;
+    this.greeting = note ? { ...words, lines: [...words.lines, note], note } : told;
   }
 
   /**
@@ -387,7 +455,8 @@ async function readIndex(): Promise<SharedIndex | null> {
  */
 export function openShared(options: URLSearchParams, live: Means['live']): SharedColony | null {
   const wish = options.get('shared') ?? (options.get('ui') === 'window' ? 'trial' : null);
-  if (wish === null) return null;
+  // One's own colony is opened by `own.ts`, and where there is none, nobody meant this one.
+  if (wish === null || wish === 'own') return null;
   const { begins, ...place } = file as Planned;
   const means: Means = {
     live,

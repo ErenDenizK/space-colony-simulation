@@ -57,6 +57,12 @@ export interface SharedPlan extends Landing {
   rehearsal?: number;
   /** Days of the colony in one real day. Without it, `COLONY_DAYS_PER_DAY`. */
   daysPerDay?: number;
+  /**
+   * Everything that a colony of one's own begins with, its planet and its luck among it. It stands
+   * in place of the preset and of the luck of the date, so that no later change of a preset reaches
+   * a colony that lives already. See `own.ts`.
+   */
+  experiment?: Experiment;
 }
 
 /** A rehearsal landed 200 real days before its rules were written, so that there is a past. */
@@ -156,6 +162,7 @@ export function lastStepDay(day: number): number {
 
 /** The experiment behind a plan. The date is the luck: nobody picks a colony that turns out well. */
 export function sharedExperiment(plan: SharedPlan): Experiment {
+  if (plan.experiment) return plan.experiment;
   const seed =
     plan.rehearsal === undefined
       ? hashKey('shared', plan.begins)
@@ -362,14 +369,17 @@ export class SharedLife {
         : () => foundShared(source);
   }
 
-  /** The colony after the last step that is over on a day. */
-  on(day: number): ColonyContext {
+  /**
+   * The colony after the last step that is over on a day, or after an earlier one if `isEnough` says
+   * so in between. The same question then goes on from there.
+   */
+  on(day: number, isEnough?: () => boolean): ColonyContext {
     if (!Number.isFinite(day)) throw new Error(`"${day}" is not a day.`);
     if (this.context && this.context.state.clock.day > day) this.context = null;
     const context = this.context ?? this.begin();
     // A step that fails leaves half a state behind, and nobody may go on from that.
     this.context = null;
-    livingUntil(context, day);
+    livingUntil(context, day, isEnough);
     this.context = context;
     return context;
   }

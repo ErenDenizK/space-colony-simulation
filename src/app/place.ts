@@ -40,10 +40,14 @@ export function notedPlace(notes: Notes, options: URLSearchParams): Place | null
   }
 }
 
-/** Whether this page was here before and was loaded anew, by a hand or by the browser itself. */
+/**
+ * Whether this page was here before and was loaded anew, by a hand or by the browser itself. Safari comes
+ * back to a page that it has thrown away as if by its own way back.
+ */
 function isLoadedAnew(): boolean {
   const [entry] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[];
-  return entry?.type === 'reload' || (document as { wasDiscarded?: boolean }).wasDiscarded === true;
+  const isBack = entry?.type === 'reload' || entry?.type === 'back_forward';
+  return isBack || (document as { wasDiscarded?: boolean }).wasDiscarded === true;
 }
 
 /**
@@ -75,4 +79,18 @@ export function keepPlace(where: () => Place | null): void {
       // The next page then begins as the address says.
     }
   }, EVERY);
+}
+
+/** Milliseconds after which Safari takes new addresses again. It refuses more than a hundred in ten seconds. */
+const REFUSES_FOR = 10_000;
+let later: ReturnType<typeof setTimeout> | undefined;
+
+/** Puts another address over the page. A refused one waits, because whatever called this has to go on. */
+export function writeAddress(address: URL): void {
+  clearTimeout(later);
+  try {
+    window.history.replaceState(null, '', address);
+  } catch {
+    later = setTimeout(() => writeAddress(address), REFUSES_FOR);
+  }
 }

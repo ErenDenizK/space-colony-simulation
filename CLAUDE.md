@@ -32,9 +32,9 @@ Unsure which it is? If he would notice the difference on the page and could love
 
 ## How work goes
 
-1. **Merge before you begin.** While two finished pieces wait beside the main line, no new one starts. At most three run at once, and on the Mac two.
+1. **Merge before you begin.** While two finished pieces wait beside the main line, no new one starts. At most three run at once on one machine, and on the Mac two. More than that only in cloud sessions with a machine of their own, each on files that nobody else touches, and only as many as the lead can still merge.
 2. **Say first what should be better in the end:** one picture, film, minute, or number, with the same one from before, and the number that would stop the work.
-3. **Try it small.** One world and one evening. Only what survives gets built in full.
+3. **Try it small.** For a picture, first tell [the scene](docs/look/vibes.md) and talk about it with Eren, and then make a sketch that only has to show it. No slogans. One world and one evening. Only what survives gets built in full.
 4. **Somebody who did not build it judges it,** early and at the end, and tries to break it.
 5. **A round has to win a whole point.** Two rounds with less: stop, or change the direction. Repair what is plainly wrong without asking.
 6. **It is finished** when it is merged, stands on the normal page, all checks passed, and Eren has seen the pair.
@@ -49,7 +49,7 @@ Unsure which it is? If he would notice the difference on the page and could love
 
 ## Branches
 
-- `claude/clever-keller-fah63r` is the main line until Eren approves the first pull request. Start from it, merge it in, and never rebase.
+- `claude/clever-gates-t2r33z` is the main line since 1 January 2027, and holds all of the earlier one, `claude/clever-keller-fah63r`. Start from it, merge it in, and never rebase. Fetch branches by name: `claude/workshop-results` alone holds over 4 GB of old pictures.
 - One worktree, one branch, one builder. Only the lead merges, one branch at a time.
 - `node tools/backup.ts` copies the commits and changed files of every worktree to `claude/backup`, which is public. New files are left out until `git add`. The lead runs it at every handover and before every break.
 - No new pull request unless Eren asks for one.

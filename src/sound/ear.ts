@@ -9,8 +9,11 @@
 
 import { clamp, lerp, smoothstep } from '../core/math.ts';
 
-/** Decibels of a scene, and how loud it is played: 0 is the loudest that a speaker can do. */
-const LOUD = { scene: 85, played: -15 };
+/**
+ * Decibels of a scene, and how loud it is played: 0 is the loudest that a speaker can do. Radio and
+ * television stay near -23 as well (EBU R 128), so that a door can still be louder than a storm.
+ */
+const LOUD = { scene: 85, played: -27 };
 /**
  * Decibels played for each one of a scene. An ear gets used to almost everything, but only down to
  * a quiet room. What is quieter stays quiet, or nobody would notice that a hum has stopped.
@@ -21,6 +24,8 @@ const QUIET = { scene: 24, slope: 0.9 };
 const WITHIN_SCENE = 0.75;
 /** Share of its depth by which a deep sound is played louder than it seems (invented). */
 const DEEP = 0.5;
+/** Decibels by which something sudden may be louder than after an ear got used to it (invented). */
+const SUDDEN = 9;
 /** Below the first level nobody hears anything, and above the second one all of it (invented). */
 const FADES = [-18, 4] as const;
 /** Seconds in which an ear takes on a louder scene, and in which it opens again to a quiet one. */
@@ -53,16 +58,31 @@ export function together(levels: Iterable<number>): number {
   return sum > 0 ? 10 * Math.log10(sum) : -Infinity;
 }
 
+/** What is clearly above the threshold of hearing may stand out of a silence by so much (invented). */
+const PLAINLY = { from: 10, to: 40, decibels: 14 };
+
+/** How loud something of this level may be played next to a silence, as a factor. */
+export const alone = (decibels: number, loud = decibels): number =>
+  10 **
+    ((playedAt(lerp(loud, decibels, DEEP)) +
+      PLAINLY.decibels * smoothstep(PLAINLY.from, PLAINLY.to, loud)) /
+      20) *
+  smoothstep(FADES[0], FADES[1], loud);
+
 /** An ear that gets used to what it hears. */
 export class Adapting {
   private level: number | null = null;
+  /** Decibels of the scene that no ear gets used to. */
+  private raised = 0;
 
-  /** Takes in a scene for some seconds. */
-  take(decibels: number, seconds: number): void {
+  /** Takes in a scene for some seconds. So many decibels of it are more than the ear will take on. */
+  take(decibels: number, seconds: number, raised = 0): void {
     const scene = clamp(decibels, 0, 100);
     if (this.level === null) this.level = scene;
     const slow = scene > this.level ? CLOSES_SECONDS : OPENS_SECONDS;
-    this.level += (scene - this.level) * (1 - Math.exp(-seconds / slow));
+    const share = 1 - Math.exp(-seconds / slow);
+    this.level += (scene - this.level) * share;
+    this.raised += (raised - this.raised) * share;
   }
 
   /**
@@ -74,7 +94,10 @@ export class Adapting {
     const level = this.level ?? 0;
     // What is far louder than all the rest is not played as if the ear had never heard it.
     const seems = lerp(loud, decibels, DEEP);
-    const played = Math.min(playedAt(level) + WITHIN_SCENE * (seems - level), playedAt(seems) + 3);
+    const played = Math.min(
+      playedAt(level) + WITHIN_SCENE * (seems - level + this.raised),
+      playedAt(seems) + SUDDEN,
+    );
     return 10 ** (played / 20) * smoothstep(FADES[0], FADES[1], loud);
   }
 }

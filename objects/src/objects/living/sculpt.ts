@@ -33,8 +33,8 @@ import {
   type Skeleton,
 } from '../../body/life/figure.ts';
 import { into, rotate, type V3 } from '../../body/life/math.ts';
-import { PALETTE, shade } from '../../kit/palette';
-import { gridSurface, lerp, type Paint, PartBin, place, smoothstep } from '../../kit/shapes';
+import { blend, PALETTE, shade } from '../../kit/palette';
+import { gridSurface, lerp, type Paint, PartBin, place, rope, smoothstep } from '../../kit/shapes';
 import { faceOf, sitterOf } from './figures';
 import { type Shares, weightsFor } from './weights';
 
@@ -305,8 +305,38 @@ function addTea(bin: LivingBin, frame: Matrix4): void {
   bin.add('things', tea.applyMatrix4(frame), shade(PALETTE.woodDark, 0.6), only('part'));
 }
 
-/** Corners of page and tea, which the sculpted figure does not have. They come last in `things`. */
-export const LOOSE_CORNERS: Partial<Record<string, number>> = { book: 10, mug: 30 };
+/** How far the water goes forward and falls, in meters. Plants on a sill catch it there. */
+const WATER = { far: 0.1, falls: 0.3, jets: 5, rows: 7, sides: 5 };
+
+/**
+ * Water from the rose of the can: a fan of thin jets. Its bend is the same on every planet, for the
+ * weight that pulls it down has also driven it out.
+ */
+function addWater(bin: LivingBin, frame: Matrix4): void {
+  const rose = new Vector3(0, -0.045, 0.27).applyMatrix4(frame);
+  const ahead = new Vector3(0, 0, 1).transformDirection(frame).setY(0).normalize();
+  const aside = new Vector3(ahead.z, 0, -ahead.x);
+  const { far, falls, jets, rows, sides } = WATER;
+  for (let jet = 0; jet < jets; jet += 1) {
+    const out = (2 * jet) / (jets - 1) - 1;
+    const path = Array.from({ length: rows }, (_, i) => {
+      const t = i / (rows - 1);
+      return rose
+        .clone()
+        .addScaledVector(ahead, far * t * (1 - 0.18 * out * out))
+        .addScaledVector(aside, out * (0.01 + 0.035 * t))
+        .add(new Vector3(0, -falls * t * t, 0));
+    });
+    const jetOf = rope(path, (t) => lerp(0.0042, 0.0028, t), sides);
+    bin.add('things', jetOf, blend(PALETTE.linen, PALETTE.steel, 0.15), only('part'));
+  }
+}
+
+/**
+ * Corners of page, tea, and water, which the sculpted figure does not have. They come last in
+ * `things`.
+ */
+export const LOOSE_CORNERS: Partial<Record<string, number>> = { book: 10, mug: 30, can: 175 };
 
 /** Arms for the sculptor, from a pose of the skeleton. */
 const armsOf = ({ hands, poles }: LifePose): Record<Side, ArmPose> => {
@@ -369,6 +399,7 @@ export function sculptLiving(version: number): Map<string, BufferGeometry> {
     parts.done();
     if (thing === 'book') addPage(bin, frame);
     if (thing === 'mug') addTea(bin, frame);
+    if (thing === 'can') addWater(bin, frame);
   });
   return bin.merged();
 }

@@ -1,5 +1,6 @@
 /** Everything that people built, with one shader for outside and inside. */
 
+import { SKIN } from '../../core/planet/showers.ts';
 import { DUG_EDGE } from '../lookout.ts';
 import { FLOOR_LEFT, LAST_UNWALLED, MARK_CHOICES, MARK_PLACES, TONE_ROOM } from '../marks.ts';
 import { BED_STEPS, BED_UNIT, WRECK_STEPS } from '../neglect.ts';
@@ -19,6 +20,7 @@ import { ROCK } from './rock.ts';
 import { DECK } from './deck.ts';
 import { BLACKENED, CRACK_LINE, SETTLED_MAP } from './settled.ts';
 import { GROUND } from './terrain.ts';
+import { ifAnswers } from '../wet-switch.ts';
 
 /** Reads the packed number of `src/view/neglect.ts`, and lets wrecks give way. */
 const WEAR = /* glsl */ `
@@ -137,9 +139,9 @@ vec3 goingUp(vec3 p, float flatness, bool isSoil, float built) {
  * there needs that contrast. A window has enough of its own, and would burn out to one white.
  */
 const SEEN = /* glsl */ `
-uniform vec2 uLampSeen; // light that contrast leaves as it is, and how much of the rest to take back
+uniform vec3 uLampSeen; // light that contrast leaves as it is, how much of the rest to take back, and the share of it that a pane shows on a dull day
 /** Share that is left of light from a lamp, by how strong it is in units of \`uWindowLight\`. */
-float lampSeen(float light) { return min(1.0, pow(uLampSeen.x / max(light, 1e-4), uLampSeen.y)); }
+float lampSeen(float light) { return min(1.0, pow(uLampSeen.x / max(light, 1e-4), uLampSeen.y)) * uLampSeen.z; }
 `;
 
 const LAMPS = /* glsl */ `
@@ -192,6 +194,9 @@ vec3 dyeOf(int part, float packed) {
 /** The gloss by which the fragments of a wall of earth know it. Nothing else has just this one. */
 const EARTHEN = 'const float EARTHEN = 0.0305;';
 
+/** Gloss of the dyed cloth of people, as that of any other cloth that was designed. */
+const CLOTH_GLOSS = '0.096';
+
 export const OBJECT_VERTEX = /* glsl */ `
 ${BARS}
 precision highp float;
@@ -226,7 +231,7 @@ uniform float uPixelsPerRadian;
 uniform vec3 uLens;
 uniform vec3 uPlain;
 uniform float uOutside; // room of the lamps outside, or -1
-uniform float uSuited; // 1 for people in suits
+uniform float uSuited; // 1 for people in suits, and 2 for those of a look whose colors are their own
 uniform vec2 uHood; // number of the joint that carries the hood, and where it begins on who sits
 uniform vec3 uDyes[2]; // of the suits here: the usual one, and the other
 ${WEAR}
@@ -235,22 +240,24 @@ ${GOING_UP}
 ${LAY}
 ${MOTION}
 ${RIDING}
-#ifdef HOSTED
 ${DYE}
-#endif
 #if !defined(BAR) && !defined(FILM) && !defined(HOSTED)
 #define SOILED
 ${SETTLED_MAP}
 #endif
+/** The dye of a household. One in four prefers the other one, and its suits are faded alike. */
+vec3 dyeFor(float luck) {
+  float faded = fract(luck * 7.0);
+  return mix(luck > 0.75 ? uDyes[1] : uDyes[0], vec3(0.6, 0.5, 0.36), 0.05 + 0.2 * faded);
+}
 /**
  * The cloth of a suit in its dye. Canvas is the only thing on it that is light and a little yellow.
- * \`luck\` tells who wears it: one household in four prefers the other dye, and its suits are faded alike.
+ * \`luck\` tells who wears it.
  */
 vec3 dyed(vec3 paint, float luck) {
   float yellow = paint.b / max(paint.r, 1e-3);
   float cloth = smoothstep(0.1, 0.22, paint.r) * smoothstep(0.36, 0.46, yellow) * smoothstep(0.84, 0.74, yellow);
-  float faded = fract(luck * 7.0);
-  vec3 dye = mix(luck > 0.75 ? uDyes[1] : uDyes[0], vec3(0.6, 0.5, 0.36), 0.05 + 0.2 * faded);
+  vec3 dye = dyeFor(luck);
   // Folds and seams keep the shade that the design gave them.
   return mix(paint, dye * paint.r / 0.81, cloth);
 }
@@ -356,12 +363,33 @@ void main() {
     finish = ${FINISH.room};
   }
 #endif
+  float worn = 0.0;
+  bool isCloth = false;
+#ifndef HOSTED
+  if (uSuited > 1.5 && finish >= ${FINISH.skin}) {
+    // The cloth of the household, or the color that somebody brings along. Skin and hair are behind a
+    // pane, so they are lit like a room.
+    int part = finish - ${FINISH.skin};
+    vec3 dye = part == 2 ? dyeFor(fract(state.z)) : dyeOf(min(part, 2), floor(state.z));
+    // The colors of clothes were mixed for the bright lamps of a room. By day they would all be brown.
+    if (part == 3) dye = max(mix(vec3(dot(dye, vec3(0.3333))), dye, 1.12) * 1.4, vec3(0.01));
+    vColor *= dye;
+    isCloth = part > 1;
+    finish = part < 2 ? ${FINISH.room} : ${FINISH.solid};
+    // The lamp of the helmet shines down on it.
+    vec3 toLamp = uLamps[0].xyz - at;
+    if (part > 1 && uOutside >= 0.0)
+      worn = 0.2 * max(dot(n, normalize(toLamp)), 0.0) / (dot(toLamp, toLamp) + 0.06);
+  }
+#endif
   // The hood keeps the color of its canvas, so that a head can be told from a back.
-  if (uSuited > 0.5 && finish == 0 && abs(joint.x - uHood.x) > 0.5 && position.y < uHood.y) vColor = dyed(vColor, state.z);
+  if (uSuited > 0.5 && uSuited < 1.5 && finish == 0 && abs(joint.x - uHood.x) > 0.5 && position.y < uHood.y) vColor = dyed(vColor, state.z);
   vKind = vec3(float(finish), room, finish == 3 || finish == 4 || finish == 6 ? roomLevel(int(room + 0.5), int(state.x + 0.5)) : 0.0);
   float spill = finish == 0 || finish == 1 ? trait.y * trait.y * ${SPILL_MOST}.0 : 0.0;
   vTrait = vec4(trait.x, trait.z * ${SOILED_MOST}, max(normal.w, 0.0),
-    spill > 0.0 && uOutside >= 0.0 ? spill * roomLevel(int(uOutside + 0.5), int(state.x + 0.5)) : 0.0);
+    spill + worn > 0.0 && uOutside >= 0.0 ? (spill + worn) * roomLevel(int(uOutside + 0.5), int(state.x + 0.5)) : 0.0);
+  // For what is indoors, this says how free it stands. Outside, it would make cloth shine.
+  if (isCloth) vTrait.x = ${CLOTH_GLOSS};
   if (deck) vKind.x = ${DECK_FINISH}.0;
   if (earth) {
     // Whoever built this wall took the soil that lay here.
@@ -372,7 +400,7 @@ void main() {
   if (finish == 1 && toneOf(state.w) > 1.5) vTrait.x = 1.0;
   vState = state;
   // Below 0 on people, who brush off the dust that stays on homes. Their suits tell them apart.
-  if (uSuited > 0.5) vState.z = -state.z - 0.001;
+  if (uSuited > 0.5) vState.z = -fract(state.z) - 0.001;
 #ifdef HOSTED
   // People bear no marks, and their colors are done.
   vState.w = 1.0;
@@ -382,6 +410,97 @@ void main() {
   gl_Position = projectionMatrix * modelViewMatrix * world;
 }
 `;
+
+/** What `OBJECT_FRAGMENT` needs to let water run over things and lie on them. See `wet-switch.ts`. */
+const RUNNING = /* glsl */ `
+float imaged = 0.0; // share of this pixel whose mirror image the picture itself adds, see WATER_MARK
+#ifndef BAR
+uniform vec4 uRain; // see \`RAINED\`
+/**
+ * Water on its way down a roof or a wall, which gathers into threads. Each of them wanders, some join,
+ * and fresh water comes down in surges with a thick head. Tells how steeply a thread bulges to the side,
+ * how much of the pixel it takes, and how much of that is a surge. \`steep\` is the sine of the slope,
+ * \`much\` the share of the most that runs off, and \`foot\` how wide a pixel is there, in meters.
+ */
+vec3 threads(vec3 n, float steep, float much, float foot) {
+  // Each tile lies a little differently, so a thread follows the axes of the building and not the tile.
+  vec3 from = vLocal * length(vPlace[0]);
+  vec3 falls_ = n * mat3(vPlace);
+  bool byX = abs(falls_.x) > abs(falls_.z);
+  float along = byX ? from.z : from.x;
+  float down = 0.8 * (byX ? sign(falls_.x) * from.x : sign(falls_.z) * from.z) - 0.6 * from.y;
+  // A thread runs at about half a meter per second down a steep roof on Earth. The seconds of \`uRain\`
+  // pass faster where weight is greater, as they do for small waves.
+  float speed = 0.9 * sqrt(steep);
+  vec3 sum = vec3(0.0);
+  for (int k = 0; k < 2; k++) {
+    float wide = k == 0 ? 0.36 : 0.17;
+    float bends = textureLod(uNoise, vec3(along / 2.9, down / 4.3, 0.37 + 0.4 * float(k)), 0.0).r
+      + 0.4 * textureLod(uNoise, vec3(along / 0.9, down / 1.1, 0.71), 0.0).g - 0.7;
+    float at = along / wide + 2.6 * bends;
+    float lane = floor(at);
+    vec4 lot = fract(sin(vec4(1.0, 2.0, 3.0, 4.0) * (lane * 12.99 + 31.7 * float(k)) + vState.z * 40.0) * 4375.85);
+    if (lot.x > 0.3 + 0.5 * much) continue;
+    float off = (at - lane - 0.5 - 0.4 * (lot.y - 0.5)) * wide;
+    float since = fract(uRain.z * speed * (0.7 + 0.6 * lot.z) / 1.9 - down / 1.9 + lot.w * 9.0);
+    float surge = smoothstep(0.0, 0.05, since) * exp(-3.5 * since);
+    float half_ = wide * (0.05 + 0.07 * lot.y + 0.09 * surge) * (0.6 + 0.4 * much);
+    float soft = max(0.5 * foot, 0.3 * half_);
+    float takes = smoothstep(half_ + soft, half_ - soft, abs(off)) * min(1.0, 2.0 * half_ / foot);
+    takes *= (0.45 + 0.55 * surge) * smoothstep(0.0, 0.3, much);
+    if (takes > sum.y) sum = vec3(clamp(off / half_, -1.0, 1.0) * takes, takes, surge);
+  }
+  return sum;
+}
+/** How deep water stands on a level thing where it lies, from 0 to 1. No deck and no roof is quite even. */
+float shallowsAt(vec3 p, float full) {
+  // The noise repeats like tiles, but a cut through it at a slant does not.
+  vec3 at = vec3(p.x, p.y + 0.618 * p.x - 0.414 * p.z, p.z);
+  float low = 0.55 * texture(uNoise, at / 7.9).r + 0.3 * texture(uNoise, at.zyx / 2.7).g + 0.15 * texture(uNoise, at / 0.83).b;
+  return smoothstep(0.6, 0.67, low + 0.17 * full);
+}
+#endif
+`;
+/** The way that rain comes from is longer than 1 by how much runs off the roofs, see `Rainfall.hold`. */
+const ROOFS = /* glsl */ `  float runsOff = length(uRainUp.xyz) - 1.0;
+  vec3 rainUp = uRainUp.xyz / (1.0 + runsOff);
+  // The first of it lies in the soil, see \`waterAfter\`. Roofs and decks hold nothing in themselves.
+  if (finish != 1) lain = max(lain - ${SKIN.toFixed(1)}, 0.0);
+  // Whatever slopes is dry again long before the ground.
+  if (finish != 1) lain *= mix(1.0, mix(0.25, 1.0, smoothstep(0.0, 0.2, runsOff)), smoothstep(0.995, 0.94, level));
+`;
+const SHEDS = /* glsl */ `#ifndef BAR
+    float steep = sqrt(max(1.0 - level * level, 0.0));
+    // The sides of a raft and its kerb get water from all of the deck, and no threads.
+    if (runsOff > 0.01 && steep > 0.1 && level > -0.05 && away < 90.0 && finish != 3 && finish != 4
+      && (uAfloat.z < 0.5 || aboveGround(vPosition) > 0.6)) {
+      vec3 runs_ = threads(n, steep, runsOff, away / uPixelsPerRadian);
+      // Little of it reaches a wall, and nothing what stands below a roof.
+      runs_.yz *= smoothstep(0.35, 0.7, vTrait.z) * mix(0.55, 1.0, smoothstep(0.1, 0.4, level));
+      // Water that runs is rough and catches light from all sides.
+      color = mix(color * (1.0 - 0.25 * runs_.y), vec3(0.6, 0.62, 0.63), runs_.y * (0.12 + 0.5 * runs_.z));
+      gloss = max(gloss, runs_.y);
+      n = normalize(n + vec3(-n.z, 0.0, n.x) / max(length(n.xz), 1e-4) * 0.55 * runs_.x);
+    }
+#endif
+`;
+const MIRRORS = /* glsl */ `#ifndef BAR
+  // What lies level holds water: a skin of it where it runs off, and more in the lowest places.
+  // \`COMPOSE_FRAGMENT\` adds what it mirrors, out of the picture itself.
+  if (level > 0.995 && finish != 1 && finish != 5 && (lain > 0.0 || soaks > 0.0)) {
+    float full = smoothstep(0.3, 5.0, lain);
+    float stands = shallowsAt(vPosition, max(full, 0.8 * soaks));
+    float open_ = max(smoothstep(0.42, 0.75, vTrait.z) * (1.0 - exp(-lain / 0.5)), soaks);
+    // While it rains, the skin covers nearly all of it, and only what stands out of the grain breaks it.
+    float skin_ = mix(0.3, 0.72, max(full, smoothstep(0.0, 0.3, runsOff))) * (0.75 + 0.5 * texture(uNoise, vPosition / 0.43).g);
+    skin_ = min(skin_, 0.8);
+    imaged = smoothstep(0.995, 0.999, level) * open_ * max(skin_, 0.97 * stands);
+    color *= 1.0 - 0.3 * open_ * stands;
+  }
+#endif
+`;
+const MARKED = `
+  if (imaged > 0.01) outColor.a = 1.0 + WATER_MARK + min(imaged, 1.0);`;
 
 export const OBJECT_FRAGMENT = /* glsl */ `
 // Heaped soil is wet as the ground is.
@@ -689,7 +808,9 @@ vec3 coursed(vec3 color, float pixel) {
 }
 #endif
 
-vec3 shaded() {
+${ifAnswers(RUNNING)}vec3 shaded() {
+  isThing = true;
+  facet = cross(dFdx(vPosition), dFdy(vPosition));
   int finish = int(vKind.x + 0.5);
   bool deck = finish == ${DECK_FINISH};
   float age = 0.0;
@@ -744,7 +865,7 @@ vec3 shaded() {
   float closes = floor(uRainUp.w * 0.001) / 63.0;
   vec3 up = normalize(vPosition - uCenter);
   float level = dot(n, up);
-  float gloss = finish == 4 ? 0.1 : finish == 1 ? 0.0 : vTrait.x;
+${ifAnswers(ROOFS)}  float gloss = finish == 4 ? 0.1 : finish == 1 ? 0.0 : vTrait.x;
   vec3 color = vColor;
   float base = vLocal.y + standsAt();
   float soilOpen = 1.0;
@@ -943,11 +1064,11 @@ vec3 shaded() {
     float left = 1.0 - exp(-lain / 1.2);
     vec4 spots = texture(uNoise, vPosition / 1.7);
     // Rain wets what looks toward it.
-    float wet = 1.0 - exp(-6.0 * left * max(dot(n, uRainUp.xyz), 0.0) * smoothstep(0.42, 0.75, vTrait.z));
+    float wet = 1.0 - exp(-6.0 * left * max(dot(n, ${ifAnswers('rainUp', 'uRainUp.xyz')}), 0.0) * smoothstep(0.42, 0.75, vTrait.z));
     // On a wall it runs down in streaks, most of all where the wind drives it on. They join as more comes.
     float full = smoothstep(1.0, 8.0, lain);
     float upright = 1.0 - smoothstep(0.2, 0.6, abs(level));
-    float driven = 0.65 + 0.35 * smoothstep(-0.2, 0.5, dot(n.xz, uRainUp.xz) * 3.0);
+    float driven = 0.65 + 0.35 * smoothstep(-0.2, 0.5, dot(n.xz, ${ifAnswers('rainUp.xz', 'uRainUp.xz')}) * 3.0);
     float runs = texture(uNoise, vPosition * vec3(0.83, 0.045, 0.83)).r * 0.6 + texture(uNoise, vPosition * vec3(2.9, 0.11, 2.9)).g * 0.4;
     wet = max(wet, upright * driven * left * smoothstep(0.62 + 0.3 * full, 0.4 + 0.3 * full, runs) * smoothstep(0.25, 0.6, vTrait.z));
     // Drops that hit the ground throw water about half a meter up at whatever stands there.
@@ -956,8 +1077,8 @@ vec3 shaded() {
     wet *= smoothstep(0.0, 0.25, wet - 0.3 * (1.0 - closes) * spots.g);
     color *= 1.0 - 0.52 * wet * (1.0 - gloss);
     gloss = max(gloss, 0.8 * wet);
-  }
-
+${ifAnswers(SHEDS)}  }
+${ifAnswers(MIRRORS)}
   // Which part of the view its own object takes is known for each corner. Heaped soil lies in the open.
   float open = finish == 1 ? standingShade(vPosition) * soilOpen : vTrait.z;
   // Houses stand on a deck as they do on the ground, and take some of its sky away.
@@ -984,7 +1105,7 @@ vec3 shaded() {
     float shine = pow(max(dot(normalize(eye + key.to), n), 0.0), power) * (power + 8.0) / 25.0 * nightSharp();
     float facing = max(dot(n, key.to), 0.0);
     vec3 star = facing > 0.0 ? light.star / max(facing, 0.05) * 0.04 * shine : vec3(0.0);
-    result += gloss * (fresnel * sky * open + star);
+    result += gloss * (fresnel * sky * open${ifAnswers(' * (1.0 - imaged)')} + star);
   }
 
   result += color * uWindowLight * vTrait.w * 0.04;
@@ -1032,6 +1153,8 @@ vec3 throughAir(vec3 color, vec3 ray) {
 #ifdef FILM
 /** Clear film and glass: what they mirror, what dust on them scatters, and nothing else. */
 vec4 filmed() {
+  isThing = true;
+  facet = cross(dFdx(vPosition), dFdy(vPosition));
   vec3 n = unit(vNormal);
   vec3 eye = normalize(seenFrom(vPlace[3].xz, cameraPosition) - vPosition);
   if (dot(n, eye) < 0.0) n = -n;
@@ -1107,7 +1230,7 @@ void main() {
   outColor = filmed();
 #elif !defined(BAR)
   // Slivers of a mesh can give a pixel no direction at all. The lens would spread it as a black spot.
-  outColor = vec4(clamp(shaded(), 0.0, 6e4), 1.0);
+  outColor = vec4(clamp(shaded(), 0.0, 6e4), 1.0);${ifAnswers(MARKED)}
 #elif BAR == NEAR
   if (vBar.w < 1.0) discard;
   outColor = vec4(shaded(), 1.0);

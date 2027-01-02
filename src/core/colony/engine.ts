@@ -22,6 +22,7 @@ import {
 } from './colony.ts';
 import { FOOD_USE, OXYGEN_USE, STRUCTURE_TYPES } from './content.ts';
 import { describeLanding, packAgain, whoLands } from './founding.ts';
+import { FIRST_VOTE_DAY } from './seat.ts';
 import { landFamilies, partyOf } from './settlers.ts';
 import { afloatSystem } from './systems/afloat.ts';
 import { chronicleSystem, takeSample } from './systems/chronicle.ts';
@@ -46,6 +47,7 @@ import { powerSystem, sharePower } from './systems/power.ts';
 import { noteShipDay, shipSystem } from './systems/ship.ts';
 import { societySystem } from './systems/society.ts';
 import { retreatSystem } from './systems/retreat.ts';
+import { seatSystem } from './systems/seat.ts';
 import { rulesSystem } from './systems/rules.ts';
 import { tiesSystem } from './systems/ties.ts';
 import { landedShare, supplySystem } from './systems/supply.ts';
@@ -62,7 +64,7 @@ import {
 } from './types.ts';
 
 /** The rules of this version. Raise it when old experiments no longer replay. */
-export const RULES_VERSION = 20;
+export const RULES_VERSION = 22;
 
 /** Every system, in the order in which it runs. A new system is one more line. */
 export const SYSTEMS: readonly ColonySystem[] = [
@@ -88,6 +90,7 @@ export const SYSTEMS: readonly ColonySystem[] = [
   tiesSystem,
   societySystem,
   councilSystem,
+  seatSystem,
   rulesSystem,
   retreatSystem,
   chronicleSystem,
@@ -153,7 +156,7 @@ function blankState(experiment: Experiment): ColonyState {
     },
     metal: null,
     afloat: null,
-    power: { generation: 0, demand: 0, lifeSupport: 1, farming: 1, industry: 1 },
+    power: { generation: 0, demand: 0, lifeSupport: 1, farming: 1, industry: 1, digging: 1 },
     labor: {
       capacity: even(0),
       demand: even(0),
@@ -172,7 +175,10 @@ function blankState(experiment: Experiment): ColonyState {
         leader: null,
         caution: colony.caution,
         ambition: colony.ambition,
-        nextVoteDay: 5 * DAYS_PER_YEAR,
+        nextVoteDay: FIRST_VOTE_DAY,
+        matters: [],
+        marks: [],
+        heard: 0,
       },
       caution: colony.caution,
       technology: 0.12 + 0.2 * colony.training,
@@ -452,8 +458,15 @@ export function runColonyUntil(experiment: Experiment, day: number): ColonyConte
  * Lets a colony live on to the last step that does not go past a day, or to its end. A day that
  * lies behind it changes nothing. The context itself moves on, and nothing is copied.
  */
-export function livingUntil(context: ColonyContext, day: number): ColonyContext {
-  while (!context.state.outcome && context.state.clock.day + STEP_DAYS <= day) stepColony(context);
+export function livingUntil(
+  context: ColonyContext,
+  day: number,
+  isEnough: () => boolean = () => false,
+): ColonyContext {
+  while (!context.state.outcome && context.state.clock.day + STEP_DAYS <= day) {
+    stepColony(context);
+    if (isEnough()) break;
+  }
   return context;
 }
 

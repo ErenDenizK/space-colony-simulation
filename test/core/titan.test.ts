@@ -112,7 +112,7 @@ describe('the last reactor', () => {
     const { parameters } = experiment.planet;
     const alone = {
       ...experiment,
-      years: 15,
+      years: 30,
       // Without thick air no kite flies, and without ships no fuel comes.
       planet: {
         ...experiment.planet,

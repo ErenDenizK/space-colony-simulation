@@ -12,6 +12,7 @@
 
 import { clamp } from '../core/math.ts';
 import { RandomStream } from '../core/random.ts';
+import { figureAt } from './figures.ts';
 import { figureFor, growthOf, isChild, type Appearance } from './appearance.ts';
 import { apartInLine, apartOnTheWay, STRANGERS, type BondOf } from './stance.ts';
 import { placeFor, seatsOf, standsFor } from './arriving.ts';
@@ -32,7 +33,7 @@ import {
 import type { Movement } from './objects/motions.ts';
 import type { Playing } from './play.ts';
 import type { Placement, SettlementPlan } from './settlement.ts';
-import { restOf, type HeightProbe, type Place, type Places } from './places.ts';
+import type { HeightProbe, Place, Places } from './places.ts';
 import { Rovers } from './rovers.ts';
 import {
   BEND,
@@ -125,6 +126,8 @@ export interface Outsider extends Placement {
   homeward: boolean;
   /** The place at which they stand, by its key, or null on the way. */
   there: string | null;
+  /** The places between which they are, by their keys. Someone who stands has come to the second. */
+  leg?: { readonly from: string; readonly to: string };
 }
 
 /** What somebody has left home for, and whether they are on the way back. */
@@ -167,6 +170,10 @@ export interface Foreman {
   /** Carts, as a few places in a row each. Others go around them as they do around people. */
   readonly bodies: readonly { puller: number | null; x: number; z: number; heading: number }[];
 }
+
+/** Whether somebody whose errand is over is gone once they are in there. A hold leads into its ship. */
+const staysIn = ({ to, home }: Walk): boolean =>
+  !!to.passage && (!to.isHold || structureOf(home) === ABOARD);
 
 /** Keeps the figures outside one town. */
 export class Traffic {
@@ -331,6 +338,33 @@ export class Traffic {
     return true;
   }
 
+  /** Whether somebody is on the ramp of a ship or in its hold, where one can see them. */
+  isSeenInHold(seconds: number): boolean {
+    return this.walks.some(({ trip, from, to, began }) => {
+      const { atMeters, hidden } = momentOf(trip, seconds - began);
+      const isIn = !!to.isHold && atMeters > trip.outMeters + trip.wayMeters;
+      return !hidden && (isIn || (!!from.isHold && atMeters < trip.outMeters));
+    });
+  }
+
+  /** Leads everybody to another place in the hold who is not on the ramp, as something is gone there. */
+  moveHold(): void {
+    const hold = this.places.of({ place: 'hold' }, 0);
+    if (!hold?.isHold) return;
+    for (const walk of this.walks) {
+      if (walk.fetches?.isHold) walk.fetches = hold;
+      if (!walk.to.isHold) continue;
+      const { trip, line } = walk;
+      const front = trip.outMeters + trip.wayMeters;
+      const corners = line.along.findLastIndex((at) => at < front - 1e-3) + 1;
+      const before = line.points.slice(0, 3 * corners);
+      const inside = hold.passage!.points;
+      walk.to = hold;
+      walk.line = measured(Float32Array.from([...before, ...inside.flat()]));
+      walk.trip = { ...trip, inMeters: lengthOf(walk.line) - front };
+    }
+  }
+
   /** Whom the figures stand for, by person. */
   get people(): ReadonlySet<number> {
     return new Set(this.walks.flatMap(({ figures }) => figures.map(({ person }) => person)));
@@ -365,7 +399,7 @@ export class Traffic {
   ): void {
     let to = goal;
     const lead = (): void => {
-      const corners = here?.cornersTo(to) ?? this.places.between(from.path, to.path, this.stands);
+      const corners = here?.cornersTo(to) ?? this.places.wayTo(from, to, this.stands);
       walk.line = this.lineBetween(corners, here ? null : from, to);
     };
     walk.from = from;
@@ -428,6 +462,20 @@ export class Traffic {
           ? [{ x: to.path[0]!, z: to.path[1]!, heading: to.heading }]
           : standsFor(walk, to, this.bondOf);
     walk.began = seconds;
+  }
+
+  /** A pallet for what somebody carries out of a hold, which nobody else uses. */
+  private palletFor({ from, to, people }: Errand, asked: readonly Wanted[]): Place | null {
+    if (!from || !('place' in from) || from.place !== 'hold' || !('place' in to)) return null;
+    const pallets =
+      to.place === 'yard' || to.place === 'shelves' ? this.places.unloading[to.place] : [];
+    const own = this.walks.find(({ figures }) => figures.some((one) => one.person === people[0]));
+    const taken = new Set([
+      ...asked.map(({ goal }) => goal.key),
+      ...this.walks.filter((walk) => walk !== own).map(({ goal }) => goal.key),
+    ]);
+    const isFree = ({ key }: Place): boolean => !taken.has(key);
+    return pallets.find(({ key }) => key === own?.goal.key) ?? pallets.find(isFree) ?? null;
   }
 
   /** Whether somebody is told what to do as soon as they come to a site. */
@@ -500,6 +548,7 @@ export class Traffic {
       if (inside !== null && kind !== 'repair' && !isUsed(inside)) continue;
       const home = this.places.of({ structure: house }, people[0]!);
       const found =
+        this.palletFor(errand, asked) ??
         this.places.of(to, people[0]!, kind === 'repair', people) ??
         this.foreman?.placeOf(to) ??
         null;
@@ -1079,6 +1128,10 @@ export class Traffic {
       walk.isOver = true;
       return true;
     }
+    if (stage === 'inside' && walk.to.isHold && !staysIn(walk)) {
+      walk.isOver = true;
+      return true;
+    }
     if (stage === 'waiting' || (stage === 'inside' && !isGuest)) return false;
     const people = walk.figures.map(({ person }) => person);
     const usable = (house: number | null | undefined): house is number =>
@@ -1148,7 +1201,7 @@ export class Traffic {
     const cornersFrom = (atX: number, atZ: number, goal = to): number[] =>
       closesUp
         ? [atX, atZ, goal.path[0]!, goal.path[1]!]
-        : this.places.between(restOf(from.path, atX, atZ), goal.path, this.stands);
+        : this.places.wayTo(from, goal, this.stands, [atX, atZ]);
     if (pace * walk.pace < MOVES) {
       const here = { cornersTo: (goal: Place) => cornersFrom(x, z, goal), moving: false };
       this.setOut(walk, from, to, seconds, { here, stood });
@@ -1162,7 +1215,8 @@ export class Traffic {
     const corners = cornersFrom(x + dx, z + dz);
     const [cx = x, cz = z] = corners.slice(2);
     const isBack = (cx - x - dx) * dx + (cz - z - dz) * dz < 0;
-    if (isBack && walk.figures.length > 1) walk.turn = { from, to };
+    // A bend needs room, and there is none where things stand close around a place.
+    if (isBack && (walk.figures.length > 1 || from.lane)) walk.turn = { from, to };
     else
       this.setOut(walk, from, to, seconds, {
         here: {
@@ -1179,6 +1233,8 @@ export class Traffic {
     // Whoever comes out of a door is led on as soon as everybody is there.
     if (isComingOut(walk, seconds)) return;
     walk.isOutdated = false;
+    // Nobody builds on a way of a surveyed town, and around a site these know more than the town does.
+    if (from.lane || to.lane) return;
     // Those who turn back, or have not set out from where they are, ask for the way anew.
     if (turn || stage === 'door' || stage === 'there' || stage === 'inside') return;
     const { atMeters, pace } = momentOf(trip, seconds - began);
@@ -1289,7 +1345,7 @@ export class Traffic {
       const at = walk.began + tripSeconds(walk.trip);
       if (seconds < at) return true;
       const isHome = walk.to.key === walk.home.key;
-      if (walk.isOver && (isHome || walk.to.passage)) return false;
+      if (walk.isOver && (isHome || staysIn(walk))) return false;
       this.smoothly(walk, at, () => {
         const { to, goal, home, fetches, isOver } = walk;
         const stood = to.passage ? null : spotsOf(walk, at);
@@ -1340,7 +1396,9 @@ export class Traffic {
 
   /** Lets nobody come out of a door that somebody else needs, and those inside for good be gone. */
   private keepDoors(seconds: number): void {
-    this.walks = this.walks.filter((walk) => !walk.isOver || stageOf(walk, seconds) !== 'inside');
+    this.walks = this.walks.filter(
+      (walk) => !walk.isOver || !staysIn(walk) || stageOf(walk, seconds) !== 'inside',
+    );
     for (const walk of this.walks) {
       const isAboutTo = walk.trip.outMeters > 0 && Math.abs(seconds - walk.began) < LONGEST_STEP;
       if (!isAboutTo || walk.began < this.roomMade) continue;
@@ -1407,7 +1465,12 @@ export class Traffic {
     const byWalk = new Map<Walk, Advice[]>();
     bodies.forEach(({ walk, figure, right, speed }, i) => {
       byWalk.set(walk, [...(byWalk.get(walk) ?? []), advice[i]!]);
-      const room = this.foreman?.roomBeside(bodies[i]!) ?? { left: Infinity, right: Infinity };
+      const site = this.foreman?.roomBeside(bodies[i]!) ?? { left: Infinity, right: Infinity };
+      const pallet = this.places.roomBeside(bodies[i]!);
+      const room = {
+        left: Math.min(site.left, pallet.left),
+        right: Math.min(site.right, pallet.right),
+      };
       stepAside(figure, advice[i]!, { right, speed, passed, room });
     });
     for (const walk of this.walks) {
@@ -1441,7 +1504,8 @@ export class Traffic {
         growTo(figure, hidden || isNew ? Infinity : GROWTH * passed, walked);
         if (hidden) return;
         // A child has a figure of its own, with a large head and short legs.
-        const { variant, size } = figureFor(figure.growth, figure.height);
+        const { variant: byHeight, size } = figureFor(figure.growth, figure.height);
+        const variant = figureAt(byHeight, figure.wanted.ageYears);
         seen.push({
           ...{ structure: null, variant, shade: figure.shade },
           ...{ kind: 'walker', x, y: y ?? this.height(x, z), z, heading, scale: size },
@@ -1451,6 +1515,7 @@ export class Traffic {
           errand: walk.errand,
           homeward: walk.to.key === walk.home.key,
           there: stage === 'there' ? walk.to.key : null,
+          leg: { from: walk.from.key, to: walk.to.key },
         });
       });
     }

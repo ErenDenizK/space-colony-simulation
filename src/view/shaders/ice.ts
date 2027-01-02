@@ -28,6 +28,35 @@
 
 import { CUT } from './cut.ts';
 
+/** How ice begins: the ledge on the beach, and how much is heaped up where the water is shallow. Needs `at`, `sea`, and `step`. */
+const RIM = /* glsl */ `  Ice ice = Ice(0.05, vec2(0.0), 0.0, 0.0, 0.0, 1e3, Plate(1e3, vec2(1.0, 0.0), 0.0, 0.0, 1e3, 0.0, 1e3, 0.0, vec2(1.0, 0.0), 1e3, 0.0, 0.0, 0.0));
+  if (uIce.x <= 0.0) return ice;
+  at += uShell.zw;
+  float depth = max(-sea, 0.0);
+  float wander = wanderAt(at);
+  float way = -sea / max(uRun.w, 0.012);
+  float ends = 6.0 + 3.0 * wander + 0.9 * sin(at.x * 0.23 + 2.0 * sin(at.y * 0.19)) + 0.25 * sin(at.x * 1.1 - at.y * 0.8);
+  ice.ledge = smoothstep(ends + max(0.8, step), ends, way);
+  ice.crack = abs(way - ends - 1.9 - 0.6 * sin(at.x * 0.17 + at.y * 0.13 + 1.5 * sin(at.x * 0.05)));
+  // Where nothing lifts and lowers the sheet, it has grown onto the beach without a step.
+  float foot = mix(0.08, 0.22 + 0.24 * uIce.y, uShell.y);
+  ice.ledge *= 1.0 - uSheet.y;
+  ice.lift = mix(0.05, foot, ice.ledge);
+  ice.crack += 1e3 * uSheet.y;
+
+  float bend = depth * (1.0 + 0.24 * wander);
+  float first = (bend - 1.25) / 0.45;
+  float second = (bend - 4.6) / 1.0;
+  float heap = exp(-first * first) * (0.62 + 0.38 * wanderAt(at.yx * 0.7 + 90.0))
+    + exp(-second * second) * smoothstep(-0.15, 0.6, wanderAt(at * 0.6 + 200.0));
+  if (uSheet.y > 0.0) {
+    // No tide has worn this rim, so it lies against the land itself.
+    float rim = (way - 5.0 - 2.5 * wander) / (3.6 + 1.4 * wanderAt(at.yx * 0.9 + 40.0));
+    heap = mix(heap, exp(-rim * rim) * smoothstep(-1.5, 1.5, way), uSheet.y);
+    ice.lift += uSheet.y * uIce.y * 0.3 * exp(-max(way, 0.0) / 14.0) * smoothstep(0.0, 3.0, way);
+  }
+`;
+
 /** Its shape. Needs `SURF`. */
 export const ICE = /* glsl */ `
 uniform vec4 uIce; // 1 where the sea at the town is frozen, height of the heaps in meters, how far cracks open in meters, time as a share of their breath
@@ -206,33 +235,7 @@ vec4 heapedAt(vec2 at, float heap, float size, float seed) {
 
 /** The ice over water of some depth. \`step\` is the size of the triangle or the pixel that asks. */
 Ice iceAt(vec2 at, float sea, float step) {
-  Ice ice = Ice(0.05, vec2(0.0), 0.0, 0.0, 0.0, 1e3, Plate(1e3, vec2(1.0, 0.0), 0.0, 0.0, 1e3, 0.0, 1e3, 0.0, vec2(1.0, 0.0), 1e3, 0.0, 0.0, 0.0));
-  if (uIce.x <= 0.0) return ice;
-  at += uShell.zw;
-  float depth = max(-sea, 0.0);
-  float wander = wanderAt(at);
-  float way = -sea / max(uRun.w, 0.012);
-  float ends = 6.0 + 3.0 * wander + 0.9 * sin(at.x * 0.23 + 2.0 * sin(at.y * 0.19)) + 0.25 * sin(at.x * 1.1 - at.y * 0.8);
-  ice.ledge = smoothstep(ends + max(0.8, step), ends, way);
-  ice.crack = abs(way - ends - 1.9 - 0.6 * sin(at.x * 0.17 + at.y * 0.13 + 1.5 * sin(at.x * 0.05)));
-  // Where nothing lifts and lowers the sheet, it has grown onto the beach without a step.
-  float foot = mix(0.08, 0.22 + 0.24 * uIce.y, uShell.y);
-  ice.ledge *= 1.0 - uSheet.y;
-  ice.lift = mix(0.05, foot, ice.ledge);
-  ice.crack += 1e3 * uSheet.y;
-
-  float bend = depth * (1.0 + 0.24 * wander);
-  float first = (bend - 1.25) / 0.45;
-  float second = (bend - 4.6) / 1.0;
-  float heap = exp(-first * first) * (0.62 + 0.38 * wanderAt(at.yx * 0.7 + 90.0))
-    + exp(-second * second) * smoothstep(-0.15, 0.6, wanderAt(at * 0.6 + 200.0));
-  if (uSheet.y > 0.0) {
-    // No tide has worn this rim, so it lies against the land itself.
-    float rim = (way - 5.0 - 2.5 * wander) / (3.6 + 1.4 * wanderAt(at.yx * 0.9 + 40.0));
-    heap = mix(heap, exp(-rim * rim) * smoothstep(-1.5, 1.5, way), uSheet.y);
-    ice.lift += uSheet.y * uIce.y * 0.3 * exp(-max(way, 0.0) / 14.0) * smoothstep(0.0, 3.0, way);
-  }
-  if (uSheet.y < 0.5) {
+${RIM}  if (uSheet.y < 0.5) {
     ice.plate = platesAt(at);
     // Of two neighbors, one floats a little higher.
     float middle = 0.5 * (ice.plate.own + ice.plate.other);
@@ -275,6 +278,25 @@ Ice iceAt(vec2 at, float sea, float step) {
 /** Its color. Needs `ICE` and everything that the ground has. */
 export const ICE_LOOK = /* glsl */ `
 ${CUT}
+// Whether anything smaller than some meters can be seen. Where the answer stands in the text, the card
+// leaves out what depends on it, and that makes every pixel faster.
+#ifdef ALL_AFAR
+const bool CLOSE_BY = false;
+#else
+const bool CLOSE_BY = true;
+#endif
+
+/**
+ * The same ice for an eye in orbit. There, a pixel holds dozens of plates and hundreds of blocks. Asked for
+ * one of them, each pixel would show another by lot, and the card would pay for all of them.
+ */
+Ice iceInOrbit(vec2 at, float sea, float step) {
+${RIM}  heap = min(heap * (1.0 - ice.ledge), 1.0);
+  ice.lift += uIce.y * heap * 0.32;
+  ice.heap = 0.7 * heap;
+  return ice;
+}
+
 float lumpsAt(vec2 at, float foot) {
   return noiseAt(cutAt(at / 2.9), foot / 2.9).r * 0.6 + noiseAt(cutAt(at / 0.9 + 7.0), foot / 0.9).a * 0.4;
 }
@@ -482,7 +504,7 @@ IceTop iceLook(vec3 p, vec3 planet, vec2 fall, Ice ice, float away, vec3 up, Set
   if (uSheet.y > 0.0) {
     vec2 slope = -ice.fall - torn.rises;
     float young = 0.0;
-    if (foot < 1.2) {
+    if (CLOSE_BY && foot < 1.2) {
       vec4 cracks = cracksAt(at, foot);
       slope -= cracks.yz * (1.0 - ice.heap);
       // One in a few has opened lately. Dust has not covered it yet.
@@ -517,9 +539,9 @@ IceTop iceLook(vec3 p, vec3 planet, vec2 fall, Ice ice, float away, vec3 up, Set
   float near = smoothstep(0.9, 0.3, foot);
   // Drifts are longer along the wind that has laid them. Where none blows, no direction is special.
   vec4 broad = noiseAt(cutAt(lee / mix(vec2(75.0), vec2(310.0, 95.0), blown)), foot / 75.0);
-  vec4 drift = foot < 6.0 ? noiseAt(cutAt(lee / mix(vec2(17.0), vec2(38.0, 11.0), blown) + 5.0), foot / 11.0) : vec4(0.5);
+  vec4 drift = CLOSE_BY && foot < 6.0 ? noiseAt(cutAt(lee / mix(vec2(17.0), vec2(38.0, 11.0), blown) + 5.0), foot / 11.0) : vec4(0.5);
 
-  vec4 crumbs = noiseAt(cutAt(at / 7.0), foot / 7.0);
+  vec4 crumbs = CLOSE_BY ? noiseAt(cutAt(at / 7.0), foot / 7.0) : vec4(0.5);
   float ragged = crumbs.a - 0.5;
 
   // How deep the snow lies, in meters. Wind takes it from one place to the next, and on level ice there
@@ -556,7 +578,7 @@ IceTop iceLook(vec3 p, vec3 planet, vec2 fall, Ice ice, float away, vec3 up, Set
   float top = 0.0;
   float lit = 1.0;
   vec2 rises = vec2(0.0);
-  if (near > 0.0) {
+  if (CLOSE_BY && near > 0.0) {
     top = snowTop(lee, foot, blown, worn) * near;
     float right = snowTop(lee + e * vec2(uWind.x, -uWind.y), foot, blown, worn) * near;
     float ahead = snowTop(lee + e * uWind.yx, foot, blown, worn) * near;
@@ -574,7 +596,7 @@ IceTop iceLook(vec3 p, vec3 planet, vec2 fall, Ice ice, float away, vec3 up, Set
   }
   float level = length(key.to.xz);
   float toward = dot(plate.toRidge, key.to.xz) / max(level, 1e-3);
-  if (toward > 0.05 && plate.ridge < 14.0) {
+  if (CLOSE_BY && toward > 0.05 && plate.ridge < 14.0) {
     // So does a ridge, from the uneven line of its highest blocks.
     float along = plate.ridge / toward;
     vec2 foot_ = p.xz + plate.toRidge * plate.ridge;
@@ -613,8 +635,8 @@ IceTop iceLook(vec3 p, vec3 planet, vec2 fall, Ice ice, float away, vec3 up, Set
   float eaten = mix(0.25, 1.0, blown) * (1.0 - inside) * (1.0 - 0.6 * uShell.x);
   float close = smoothstep(0.07, 0.014, foot);
   vec2 cups = vec2(0.0);
-  if (close > 0.0 && snow < 0.98) cups = hollowsAt(at + 0.08 * (crumbs.rg - 0.5)) * eaten * close * (0.5 + crumbs.b);
-  if (foot < 0.16 && snow < 0.98) {
+  if (CLOSE_BY && close > 0.0 && snow < 0.98) cups = hollowsAt(at + 0.08 * (crumbs.rg - 0.5)) * eaten * close * (0.5 + crumbs.b);
+  if (CLOSE_BY && foot < 0.16 && snow < 0.98) {
     // One looks into it. Old cracks stand in the clear ice as pale sheets, and the deeper ones move
     // against the upper ones when the eye moves.
     vec3 eye = normalize(cameraPosition - p);
@@ -633,7 +655,7 @@ IceTop iceLook(vec3 p, vec3 planet, vec2 fall, Ice ice, float away, vec3 up, Set
     }
   }
   // The foot is spray that froze where it fell: lumpy, gray, and full of the sand of the beach.
-  float lumps = ice.ledge > 0.0 ? lumpsAt(at, foot) : 0.0;
+  float lumps = CLOSE_BY && ice.ledge > 0.0 ? lumpsAt(at, foot) : 0.0;
   bare = mix(bare, mix(uIceColor * 0.8, uPlain, 0.15 + 0.5 * smoothstep(0.45, 0.7, lumps)), 0.8 * ice.ledge);
   // Soaked snow is gray, and light goes deep into it.
   // Frost is never of one tone: where it lies loose, light sinks into it.
@@ -659,7 +681,7 @@ IceTop iceLook(vec3 p, vec3 planet, vec2 fall, Ice ice, float away, vec3 up, Set
   bends += leans + torn.rises;
   vec3 bentUp = up - vec3(bends.x, 0.0, bends.y) - vec3(landward.x, 0.0, landward.y) * 1.3 * face;
   n = normalize(bentUp);
-  if (ice.ledge > 0.0) {
+  if (CLOSE_BY && ice.ledge > 0.0) {
     vec2 climbs = vec2(lumpsAt(at + vec2(e, 0.0), foot), lumpsAt(at + vec2(0.0, e), foot)) - lumps;
     n = normalize(n - vec3(climbs.x, 0.0, climbs.y) / e * 0.16 * ice.ledge * (1.0 - snow));
   }
@@ -693,6 +715,8 @@ IceTop iceLook(vec3 p, vec3 planet, vec2 fall, Ice ice, float away, vec3 up, Set
   seen.rough = 0.0015 + 0.02 * eaten * eaten * (1.0 - close * close);
   // From orbit, ice has the color that the look of the world gives it.
   seen.color = mix(color, uIceColor * snowed * mix(0.8, 1.06, snow), smoothstep(4000.0, 40000.0, away));
+  float afar = seaAfar(away);
+  if (afar > 0.0) seen.color = mix(seen.color, iceAfar(p, uIceColor * mix(0.8, 1.06, snow), uPlain, uSeaColor * 1.6, 1.0 - uShell.x, uShell.y, away / uPixelsPerRadian), afar);
   return seen;
 }
 `;
