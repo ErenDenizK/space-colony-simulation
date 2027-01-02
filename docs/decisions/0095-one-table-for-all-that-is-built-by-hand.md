@@ -33,11 +33,11 @@ The same greenhouse on day 216 [before](../look/founding/greenhouse-before.jpg) 
 
 | World | Before | After |
 |---|---|---|
-| Maren, known | 129 (5,320) | 17 (462) |
-| Lot 1, drawn | 130 (1,419) | 14 (14) |
+| Maren, known | 129 (5,320) | 16 (437) |
+| Lot 1, drawn | 130 (1,419) | 11 (11) |
 | Lot 2, drawn | not counted | 13 (375) |
 
-What is left after are shelves, hold, and racks of the yard that change while nobody stands right beside them, and somebody in a rack once, which was repaired after that count. The watch learned in between that what lies low around a building is not there before its scaffold is gone, that crates stand on pallets, and that people go into the hold.
+What is left are shelves, the hold, and racks of the yard and the stakes of one house that change with nobody within two meters of them. The watch learned in between that what lies low around a building is not there before its scaffold is gone, that crates stand on pallets, and that people go into the hold.
 
 ## What was tried
 
