@@ -107,7 +107,8 @@ The old way stays switched on until the new one wins that comparison. The danger
 ## 3. Three decisions that lift every minute
 
 **A. Each world has its own hour, and light never stands still.**
-- *What:* today one number (`SETTLED_SINE`) rules all worlds. It becomes a law from air, clouds, and giant:
+- *Built on 2 January 2027:* [decision 0092](../decisions/0092-every-world-has-its-own-hour.md) says what came of it, and where it differs from the lines below.
+- *What:* one number ruled all worlds. It becomes a law from air, clouds, and giant:
   - dusty air: star 2 to 4 degrees up. Clean air: 4 to 6 below.
   - no air: between 2 above and 1 below. Closed sky: when a gap lies low.
   - a giant overhead: the eclipse may be the first hour.
