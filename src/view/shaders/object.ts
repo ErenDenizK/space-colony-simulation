@@ -965,6 +965,7 @@ vec3 shaded() {
   // Houses stand on a deck as they do on the ground, and take some of its sky away.
   if (uAfloat.z > 0.5 && n.y > 0.6 && aboveGround(vPosition) < 0.2) open *= standingShade(vPosition);
   if (finish != 1) starFrom = 0.0;
+  viewer = eye;
   Light light = lightAt(vPosition, n, open, uPlain);
 #ifndef BAR
   if (finish == 1)
@@ -1062,6 +1063,7 @@ vec4 filmed() {
   vec3 mirrored = reflect(-eye, n);
   float fresnel = 0.04 + 0.96 * pow(clamp(1.0 - dot(n, eye), 0.0, 1.0), 5.0);
   starFrom = 0.0;
+  viewer = eye;
   Light light = lightAt(vPosition, n, 1.0, uPlain);
   vec3 above = uStarLight * skyAt(height, sine) / PI + uNight;
   vec3 below = uPlain * (above + uStarLight * starlightAt(0.0, sine) * max(sine, 0.0) / PI);

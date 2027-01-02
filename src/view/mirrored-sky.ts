@@ -27,6 +27,7 @@ const CAUSES = [
   'uHaze',
   'uHazeAlbedo',
   'uHazeForward',
+  'uHazeBent',
   'uStarLight',
   'uNight',
   'uCloud',

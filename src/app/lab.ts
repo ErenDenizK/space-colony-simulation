@@ -12,7 +12,6 @@ import { derivePlanet } from '../core/planet/physics.ts';
 import { deriveUnseen } from '../core/planet/unseen.ts';
 import { PRESETS } from '../core/planet/presets.ts';
 import type { CameraTarget } from '../view/camera/camera.ts';
-import type { BlackSky } from '../view/black-sky.ts';
 import type { ErrandKind } from '../view/errands.ts';
 import type { Placement } from '../view/settlement.ts';
 import type { Staged } from '../view/shown.ts';
@@ -52,6 +51,8 @@ interface LabRequest {
   crew?: number;
   /** How far the tide has fallen, from 0 to 1. Left out, the sea has no bed. A trial. */
   fallen?: number;
+  /** Fine dust bends blue light toward the eye, so a low star shines blue behind it. With 'arrives', that blue also lights the land. A trial. */
+  blueEvenings?: boolean | 'arrives';
   quality?: Quality['name'];
   /** Whether the skin of the land is kept in pages, which is usual, or worked out for each pixel. */
   land?: 'pages' | 'pixels';
@@ -107,8 +108,6 @@ export interface LabShot {
   grayDay?: boolean;
   /** Clouds are bodies for an eye below them. Without it, the picture as before. A trial. */
   cloudBodies?: boolean;
-  /** How one looks at the day of a world without air. Left out, as the page does today. */
-  blackSky?: BlackSky;
   /** Without it, the finest map of shadows lies where it did before it reached toward the eye. */
   nearShadows?: boolean;
   /** Rain that falls, or that has fallen. A trial. */
@@ -301,11 +300,10 @@ export const lab = {
       ? life.experiment.planet
       : { ...base, parameters: settle({ ...base.parameters, ...request.changes }) };
     const t0 = performance.now();
-    const world = buildWorld(
-      planet,
-      quality.terrainSegments,
-      request.fallen === undefined ? {} : { tide: { fallen: request.fallen } },
-    );
+    const world = buildWorld(planet, quality.terrainSegments, {
+      ...(request.fallen !== undefined && { tide: { fallen: request.fallen } }),
+      trials: { blueEvenings: request.blueEvenings ?? false },
+    });
     const t1 = performance.now();
     const changes = request.crew === undefined ? {} : { crew: request.crew };
     const state = life
@@ -421,7 +419,6 @@ export const lab = {
         : clockOf(shot, planet);
     const t0 = performance.now();
     if (view.camera.isFree) view.camera.leave();
-    view.stage.blackSky = shot.blackSky ?? null;
     view.stage.hasGrayDays = shot.grayDay ?? true;
     view.livesAt = shot.paced && shot.day !== undefined ? () => shot.day! : null;
     // From orbit, the eye is at its next place at once instead of walking there.
