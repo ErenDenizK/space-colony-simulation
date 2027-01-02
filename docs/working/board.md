@@ -255,6 +255,8 @@ Known faults that are small enough to mend in passing:
 - The drum before the round back window of a grown house on a world of soil is full of soil.
 - `src/app/play/` still names the tool "Renew". Its command is gone, because no later entry of the log could name it ([decision 0037](../decisions/0037-stepping-in.md)).
 - On a slow machine and a new card, the loading line stands still between the last program that all worlds share and the first one of this world, because `say` in `visit.ts` drops its words while `warming.counts` is true. An M1 Pro never gets there.
+- A scaffold can go through a workshop beside it: Mars, seed 924, 40 years under rules 21, the building `grown` at row 1865. `site-clearance.test.ts` found it, and looks at the town of rules 20 since then, in which it does not happen. To repair in `sites.ts`, after `claude/night-founding` is merged.
+- The eye for the stores misses up to 37% of the food in some famines (`src/view/eyes/stores.ts`).
 - The first draw of water says `uniform4fv: invalid size`: `uChopPlace` in `stage.ts` starts too short.
 - Nobody has looked at the cliff of r57651, at closed decks of clouds from orbit, or at Titan's clouds since the clouds were made cheaper.
 

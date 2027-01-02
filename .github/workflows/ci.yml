@@ -5,7 +5,7 @@ on:
   # The whole check runs here and not on the machine where people and helpers work. Started there
   # beside other work, it took 36 minutes for a sixth of the tests, and failed by running out of time.
   push:
-    branches: [main, claude/clever-gates-t2r33z]
+    branches: [main, claude/clever-gates-t2r33z, 'claude/night-*']
     paths-ignore: ['docs/**']
 
 # One check runs to its end, and only the newest state waits behind it.

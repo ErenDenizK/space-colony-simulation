@@ -59,7 +59,7 @@ A new lead read the code with four readers and a doubter ([0088](decisions/0088-
 3. **Shadows that reach the ground** (R10), for worlds without cloud, where step 2 does not help. Then lamps and lava that light the ground by night (R53).
 4. **One rough sketch each on three worlds** of clouds with volume (R7) and depth of the ground (R50). Only what leaps is built.
 5. **Coming back** (R6). First the account of what happened in the new interface, with the trial colony. Then a colony of one's own, kept in the browser, without deeds at first.
-6. **People** (R8). Three people whose news one hears, without a change of rules. Then a named leader and a named opponent from the landing on. The second round in the laboratory is dropped: the engine itself answers in seconds.
+6. **People** (R8). Three people whose news one hears, without a change of rules. The named leader and the named opponent are merged, as rules 21 ([0091](decisions/0091-who-leads-and-who-disagrees.md)). The second round in the laboratory is dropped: the engine itself answers in seconds.
 7. **The new interface opens by itself** (R42), once it shows all that the old page can. Then the old page goes.
 
 Small planets (R1) wait, because nobody would see a difference yet.
