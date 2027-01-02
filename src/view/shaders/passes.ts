@@ -1582,6 +1582,8 @@ void main() {
   // What clouds leave of a light behind them. The march below forgets where they were.
   vec4 hang = vec4(first.at, first.kept, second.at, second.kept);
   float before = 0.0;
+  float pastHere = 1.0;
+  float pastNext = 1.0;
   vec3 along[STEPS + 1];
   along[0] = kept;
   for (int i = 0; i < steps; i++) {
@@ -1666,7 +1668,16 @@ void main() {
       grays = roofed * smoothstep(-0.06, 0.2, cloudWeather(p, 700.0).x - 1.0 + uCloud.x);
       dims *= mix(1.0, uShower.w, grays);
     }
-    float past = pastFront(site);
+    float past = 1.0;
+    if (uFront.w > 0.0) {
+      // Its shade is wide and soft, so a look at every fourth step says enough.
+      if (i % 4 == 0) {
+        pastHere = i == 0 ? pastFront(from + ray * t0 + uCenter) : pastNext;
+        float ahead = pow(min(float(i + 4) / float(steps), 1.0), crowd);
+        pastNext = pastFront(from + ray * (t0 + (t1 - t0) * ahead) + uCenter);
+      }
+      past = mix(pastHere, pastNext, (float(i % 4) + 0.5) / 4.0);
+    }
     // So large a body takes half of the sky as well.
     dims *= mix(0.5, 1.0, past);
     vec3 direct = starlightAt(height, sine) * farShadow(site) * (1.0 - hides) * past;
