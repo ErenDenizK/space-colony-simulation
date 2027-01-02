@@ -139,7 +139,10 @@ export function checkPlanet(
   }
 
   for (const gas of GAS_NAMES) {
-    if (facts.air[gas] < 0.01 || facts.surfacePressureBar < 1e-6) continue;
+    // A trace that is left alone in the sky after all else has frozen was never the air.
+    const all = facts.surfacePressureBar + facts.frostBar;
+    const own = facts.air[gas] * facts.surfacePressureBar + facts.frozenBar[gas];
+    if (facts.air[gas] < 0.01 || own < 0.01 * all || facts.surfacePressureBar < 1e-6) continue;
     if (gasRetention(gas, facts) < 5) {
       issues.push({
         severity: 'impossible',

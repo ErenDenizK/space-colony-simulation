@@ -104,3 +104,12 @@ describe('a sea', () => {
         expect(notes).not.toContain('The seas would boil away.');
   });
 });
+
+describe('a trace of hydrogen', () => {
+  it('does not make a world impossible once all other air has frozen', () => {
+    const titan = findPreset('titan').parameters;
+    expect(impossible({ ...titan, starMassSolar: 0 })).toEqual([]);
+    const light = { ...titan, air: { co2: 0, n2: 0, o2: 0, h2: 1, ch4: 0 }, massEarth: 0.005 };
+    expect(impossible(light).join()).toContain('hold hydrogen');
+  });
+});
