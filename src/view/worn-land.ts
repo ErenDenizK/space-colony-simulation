@@ -65,7 +65,7 @@ const LAY = { broad: 700, from: 1_600, to: 3_400 };
 /** Hills begin where the level ground of a town has run out, in meters. */
 const HILLY = { from: 900, to: 2_200 };
 /** Heights above the sea between which the coast goes over into land that is worn in full, in meters. */
-const INLAND = { from: 3, to: 45 };
+const INLAND = { from: 3, to: 28 };
 /** From here to there, in radii of a volcano that is alive, its summit goes over into worn land. */
 const YOUNG = { from: 0.16, to: 0.34 };
 /** Distance from one of the low hills to the next, in meters. */
@@ -96,7 +96,7 @@ export function wearOf(look: Look): Ages {
     creep: clamp(lerp(0.9, lerp(0.24, 0.2, wet), air) + 0.35 * frost, 0, 1),
     fills: lerp(0.5, 0.7, wet) * air,
     rises: lerp(0.15, 0.1, thick * (1 - wet)),
-    hills: lerp(55, 24, wet) * (1 - 0.6 * shell),
+    hills: lerp(60, 48, wet) * (1 - 0.6 * shell),
   };
 }
 
@@ -200,15 +200,40 @@ interface Worked {
  * Takes away what water has changed of the broad lay of the land near a town, and leaves every valley. Without
  * this, the town would stand on a base or in a pit, because its own ground stays.
  */
-function keepLay(lift: Float32Array, half: number): void {
+function keepLay(
+  { lift, above, half }: Worked,
+  hill: (x: number, z: number, above: number) => number,
+): void {
   const wide = (2 * half) / CELLS;
-  const broad = blurred(blurred(lift, Math.round(LAY.broad / wide)), Math.round(LAY.broad / wide));
+  const middle = (i: number): number => (i + 0.5) * wide - half;
+  // The low hills are meant to stand there.
+  const changed = lift.map((meters, at) =>
+    above[at]! < 0
+      ? 0
+      : meters - hill(middle(at % CELLS), middle(Math.floor(at / CELLS)), above[at]!),
+  );
+  const reach = Math.round(LAY.broad / wide);
+  const broad = blurred(blurred(changed, reach), reach);
   for (let row = 0; row < CELLS; row += 1)
     for (let i = 0; i < CELLS; i += 1) {
       const at = row * CELLS + i;
-      const away = Math.hypot((i + 0.5) * wide - half, (row + 0.5) * wide - half);
+      const away = Math.hypot(middle(i), middle(row));
       lift[at] = lift[at]! - broad[at]! * smoothstep(LAY.to, LAY.from, away);
     }
+}
+
+/** How much of the low hills a place has: none in a town or at the coast. */
+function openAt(x: number, z: number, above: number): number {
+  return (
+    smoothstep(HILLY.from, HILLY.to, Math.hypot(x, z)) * smoothstep(INLAND.from, INLAND.to, above)
+  );
+}
+
+/** Height of the low hills at a place before any water runs, where a usual one is 1. */
+function hillAt(noise: Noise, x: number, z: number, above: number): number {
+  const wave = (length: number, shift: number): number =>
+    noise.value(x / length + shift, 3.3 * shift, z / length);
+  return openAt(x, z, above) * (1.6 * wave(HILL_APART[0], 1) + wave(HILL_APART[1], 2));
 }
 
 /** Works out how the land around a town has worn, or null where there is none. */
@@ -239,14 +264,10 @@ export function wearLand(terrain: Terrain, frame: SiteFrame): WornLand | null {
             continue;
           }
           const [x, z] = [(i + 0.5) * wide - half, (row + 0.5) * wide - half];
-          const open =
-            smoothstep(HILLY.from, HILLY.to, Math.hypot(x, z)) *
-            smoothstep(INLAND.from, INLAND.to, dry[at]!);
           const wave = (length: number, shift: number): number =>
             noise.value(x / length + shift, 3.3 * shift, z / length);
-          start[at]! += coarser
-            ? smoothAt(coarser, x, z)
-            : open * hills * (1.6 * wave(HILL_APART[0], 1) + wave(HILL_APART[1], 2));
+          const open = openAt(x, z, dry[at]!);
+          start[at]! += coarser ? smoothAt(coarser, x, z) : hills * hillAt(noise, x, z, dry[at]!);
           // Only these cells can show so small a dip, and water has to begin somewhere.
           start[at]! += open * wide * (0.09 * wave(wide * 7, 5) + 0.05 * wave(wide * 3.1, 7));
         }
@@ -257,9 +278,10 @@ export function wearLand(terrain: Terrain, frame: SiteFrame): WornLand | null {
     }
     sheets.push({ lift: coarser!.map, began, above, half });
   }
-  keepLay(sheets.at(-1)!.lift, sheets.at(-1)!.half);
-  for (const [order, { lift, began, above, half }] of sheets.entries()) {
-    settleLift(lift, above, half, order === 0, noise);
+  keepLay(sheets.at(-1)!, (x, z, above) => hills * hillAt(noise, x, z, above));
+  for (const [order, sheet] of sheets.entries()) {
+    const { lift, began, half } = sheet;
+    settleLift(sheet, order === 0, noise);
     spareVents(lift, terrain, frame, half);
     const place = MAPS.length - 1 - order;
     writeMap(
@@ -284,13 +306,7 @@ function spared(noise: Noise, x: number, z: number): number {
 }
 
 /** Leaves the town and the coast as they are, and lets the widest map run out at its border. */
-function settleLift(
-  lift: Float32Array,
-  above: Float32Array,
-  half: number,
-  isLast: boolean,
-  noise: Noise,
-): void {
+function settleLift({ lift, above, half }: Worked, isLast: boolean, noise: Noise): void {
   const wide = (2 * half) / CELLS;
   for (let row = 0; row < CELLS; row += 1)
     for (let i = 0; i < CELLS; i += 1) {

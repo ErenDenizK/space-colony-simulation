@@ -10,7 +10,7 @@ import { LEVELED } from './pages.ts';
 export const WORN_MAPS = 3;
 
 /** How much steeper worn land is drawn for an eye far above it. */
-const FAR_STEEPER = 1.7;
+const FAR_STEEPER = 1.45;
 /** Share of the steepening halfway down that worn land does without, because it has hills of its own. */
 export const WORN_KEEPS = 0.25;
 
@@ -73,12 +73,11 @@ vec3 wornNormal(vec3 n, vec3 up, WornAt worn) {
 }
 
 /**
- * The same for an eye far above. From there the hills of a small planet are too gentle to read, so they are
- * drawn steeper, as on a map.
+ * From far above, the hills of a small planet are too gentle to read, so the light draws them steeper, as on a map.
+ * What lies on them follows their true slope, or rock would cover all of the land.
  */
 vec3 wornFar(vec3 n, vec3 up, WornAt worn) {
-  worn.rises *= ${FAR_STEEPER.toFixed(2)};
-  return wornNormal(n, up, worn);
+  return normalize(n - unleveled(vec3(worn.rises.x, 0.0, worn.rises.y), up) * (worn.share * ${(FAR_STEEPER - 1).toFixed(2)} * max(dot(n, up), 0.2)));
 }
 
 /**

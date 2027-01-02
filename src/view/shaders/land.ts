@@ -137,7 +137,7 @@ void main() {
 
   vec3 color = page.color * grainsAt(at, skin.foot, skin.snow);
   if (afar > 0.0) {
-    Afar land = landAfar(planet, up, wornFar(normalize(vNormal), up, aged), vGround, vCover.w, away / uPixelsPerRadian, afar);
+    Afar land = landAfar(planet, up, broad, vGround, vCover.w, away / uPixelsPerRadian, afar);
 #ifdef CRATERS
     float thrown = 0.8;
 #ifdef VENTS
@@ -147,7 +147,7 @@ void main() {
     if (uRays[0].w > 0.0) land.color = mix(land.color, min(land.color * 1.3 + 0.1, 0.72), thrown * raysAfar(planet, away / uPixelsPerRadian));
 #endif
     color = mix(color, wornTone(land.color, aged), afar);
-    n = normalize(mix(n, land.n, afar));
+    n = normalize(mix(n, wornFar(land.n, up, aged), afar));
     seenAfar(skin, land, afar);
   }
 #ifdef DRY

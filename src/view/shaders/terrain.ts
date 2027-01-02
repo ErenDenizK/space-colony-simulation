@@ -1274,9 +1274,9 @@ void main() {
   }
 #ifndef PAGE
   if (!floats && afar > 0.0) {
-    Afar land = landAfar(planet, up, wornFar(normalize(vNormal), up, aged), vGround, vCover.w, pixel, afar);
+    Afar land = landAfar(planet, up, broad, vGround, vCover.w, pixel, afar);
     color = mix(color, blackened(wornTone(land.color, aged), settled.dark), afar);
-    n = normalize(mix(n, land.n, afar));
+    n = normalize(mix(n, wornFar(land.n, up, aged), afar));
     seenAfar(skin, land, afar);
     cover.damp *= 1.0 - afar;
     ruled *= 1.0 - afar;
