@@ -7,7 +7,6 @@
  */
 
 import { asin, atan2, clamp, cos, exp, hypot, PI, power, sin, smoothstep } from '../math.ts';
-import type { PlanetParameters } from '../planet/parameters.ts';
 import type { PlanetFacts } from '../planet/physics.ts';
 import type { LandShape } from './shape.ts';
 import { frameAt, type Terrain, type Vector } from './terrain.ts';
@@ -65,13 +64,29 @@ export function metersBetween(a: Vector, b: Vector, radius: number): number {
 }
 
 /**
+ * Optical depth overhead as the picture shows it. Beyond about one, a sky is pale all over, and more
+ * of it hardly changes that. But the air of the picture is a tenth as high as real air, so a level
+ * look crosses ten times too much of it, and a town 200 m away would drown in 20 bar or in heavy
+ * dust. In nature one sees for kilometers there.
+ */
+function skyDepth(real: number, { clear, most }: { clear: number; most: number }): number {
+  return real <= clear ? real : most - (most - clear) * exp((clear - real) / (most - clear));
+}
+/** The same for gas. Titan, with the densest clear air of the presets, has 1.15 in green. */
+export const shownGas = (real: number): number => skyDepth(real, { clear: 1.2, most: 2.2 });
+/** The same for dust and mist. The dustiest calm air among the presets has 0.6. */
+export const shownHaze = (real: number): number => skyDepth(real, { clear: 0.8, most: 1.7 });
+
+/**
  * Distance at which haze leaves a twentieth of what one could see, in meters of the picture. Its air
  * is as shallow as its planet is small, and `look.ts` lays the depth that the parameters name into it.
  */
-export function sightMeters(parameters: PlanetParameters, facts: PlanetFacts): number {
+export function sightMeters(facts: PlanetFacts): number {
   const height = clamp(560 + 29 * facts.scaleHeightKilometers, 600, 1500);
-  const haze = 0.62 * parameters.hazeOpticalDepth + facts.site.smogAbove;
-  return 3 / Math.max((0.9 * haze) / height + facts.rayleighOpticalDepth[1] / height, 1e-5);
+  const haze = 0.62 * shownHaze(facts.hazeOpticalDepth) + facts.site.smogAbove;
+  return (
+    3 / Math.max((0.9 * haze) / height + shownGas(facts.rayleighOpticalDepth[1]) / height, 1e-5)
+  );
 }
 
 /** How somebody looks around. */

@@ -260,7 +260,6 @@ export class Sheet implements Face {
       button.setAttribute('aria-current', String(id === base.id));
     this.another.setAttribute('aria-current', String(!this.choices.has(base.id)));
     this.planetName.textContent = shared ? shared.experiment.colony.name : base.name;
-    this.about.textContent = base.summary;
     this.showSummary();
     this.showFacts();
     this.showControls();
@@ -269,7 +268,8 @@ export class Sheet implements Face {
   }
 
   showFacts(): void {
-    const { planet, facts } = this.visit;
+    const { planet, facts, worldLine } = this.visit;
+    this.about.textContent = worldLine;
     this.factList.replaceChildren(
       ...factRows(planet.parameters, facts).map(([label, value]) =>
         make('div', {}, make('dt', { text: label }), make('dd', { text: value })),

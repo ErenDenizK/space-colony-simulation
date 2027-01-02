@@ -144,7 +144,7 @@ class Scout {
     this.facts = facts;
     this.look = landShape(planet, facts);
     this.terrain = new Terrain(this.look).leaveWild();
-    this.sight = sightMeters(planet.parameters, facts);
+    this.sight = sightMeters(facts);
   }
 
   private get lowest(): number {

@@ -122,6 +122,9 @@ A calibration factor multiplies a general relation so that a real planet comes o
 | Local warmth | The mean temperature shifts with the star's height, by up to 25% (rotating) or 55% (locked) in thin air and 10% in thick air. Air heavier than Earth's evens it out further, `planet/evenness.ts`, and also softens nights and seasons | Invented | |
 | Frozen air | Each gas is capped at its vapor pressure over ice | Carbon dioxide: theoretical fit from [James et al., quoted here][james]. Others: our estimates | Methane ice lies up to 5 K warmer than nitrogen ice in very thin air, fitted to the [0.3% of methane][pluto-air] over Pluto. On a locked planet the coldest place of the night side sets the cap, so thin air can freeze out there altogether. Elsewhere frost is spread evenly, without polar caps |
 | Pressure and temperature with height | Dry adiabat, eased by moisture | Derived; the heat capacities are approximate | Too warm at 52 km on Venus if the Venera 4 value holds |
+| What hangs in the air | Dust and clouds need a ten-thousandth of Earth's air to hang as the parameters say. With less, they thin out to nothing | Estimated: Pluto keeps haze at a hundred-thousandth, and Mars thin clouds at 6 millibars | A cloud in thin air could hold more ice than there is vapor |
+| Air far above the ground | It cools by the adiabat until it glows as much as the planet, and keeps that warmth above. Its pressure falls accordingly | Theoretical, after Eddington. On Mars it gives 176 K, and landers met about 140 to 180 (from memory) | No ozone, and no heat from dust or smog |
+| Frozen air at a place | It lies where the gas above it is dense enough to keep it, and below its triple point | Theoretical. Triple points are textbook values | What is liquid is named and not drawn |
 | Light through haze and cloud | Clouds only scatter, by Eddington's two-stream solution. Dust also absorbs. Low light takes a longer way. Upright panels on a locked planet get the beam and half of the bright sky | Theoretical form. The dust term is fitted, from memory, to what Opportunity's panels got in 2018 | 3% of the light at the Mars site arrives at τ = 10.8. The angle is one value for the whole year |
 | Color of the sky | Rayleigh depth scaled from [Earth][rayleigh] by the amount and kind of gas | Theoretical; ratios from [measured cross sections][cross-sections], except oxygen and methane, which are ours | Argon isn't a gas here; Mars counts it as nitrogen, so its 4.7% is two measured shares added up |
 | Day and night | From rotation and orbit. A tilt above 90° means backward spin. Winds of 250 km/h carry a floating settlement around its planet if that is faster than the day | Derived. The wind is that of [Venus at 54 km, 69 m/s][vega], and gives 6.3 days there | The same wind blows on every planet. On a locked planet, a floating settlement stands still |
@@ -259,6 +262,8 @@ Two presets are more imagined than measured:
 - **Dust:** the air holds dust where gusts, taken as three times the mean wind, push harder than about 1.8 Pa for each m/s² of gravity. Elsewhere it is clear. The threshold is our rounding of what lifts sand on Earth and Mars. Smog is never drawn, because it follows from the gases.
 - **Drowned land:** a planet keeps dry land up to about 0.2% of water in its mass, whatever it weighs, as [Cowan and Abbot 2014][drowned] found for moving plates (excerpt). `planet/water.ts` turns that into one share from 0.1 to 0.3%, and the width is invented. Where an open sea leaves no land, the town stands on rafts. Of 1,000 drawn worlds, 138 have an open sea, and 38 of those have no land. Under ice it doesn't matter, because people can stand on it.
 - **Lost seas:** a sea boils away above 1.06 times Earth's light, 0.92 times under a red star, and 1.6 times on a locked planet that clouds shade. The values are rounded from memory after Kopparapu et al. 2013 and Yang et al. 2013. A lost sea can leave oxygen behind.
+- **Seas that boil:** `check.ts` refuses a sea whose steam would press harder than all the air (`steamBar` in `planet/water.ts`, after Buck 1996, from memory), and any sea above 390 K. The steam itself is not added to the air, so a sea at 90 °C still lies under a clear sky.
+- **Air that fell out of the sky:** `planet/frost.ts` calls it liquid above the triple point of its gas. The picture and the colony still treat all of it as ice.
 - **Tides:** where the kind asks for kneaded ground, the orbit is close and slightly out of round, and the heat follows from it. A neighbor then circles in step, at 3:2 or 2:1, because only that keeps an orbit out of round. Everywhere else, tides have rounded the orbit until at most 0.2 W/m² are left (invented).
 
 `planet/check.ts` rejects draws that break a rule:
@@ -700,7 +705,8 @@ We checked each item against the code.
 | `ships.test.ts` | That a cut never calls back a ship that has left |
 | `rays.test.ts` | One shelter for steady rays and flares, and who is hurt |
 | `water.test.ts` | When a sea drowns all land, and how many drawn worlds it drowns |
-| `below.test.ts` | How deep the rock is molten, and what a well gains from it |
+| `below.test.ts` | How deep the rock is molten, where ice turns to water first, and what a well gains from it |
+| `summary.test.ts` | That summaries and notes of 500 worlds agree with their numbers: fallen air, the color of the star, winters, and seas that boil |
 | `changes.test.ts` | Changes to a planet in a link |
 | `nitrogen.test.ts` | Where nitrogen comes from, the leak against the space station, warnings before the shortage, what a council closes, and fires |
 | `math.test.ts` | Accuracy and exact bits of the math; the random numbers |

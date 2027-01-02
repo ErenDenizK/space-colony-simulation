@@ -6,15 +6,17 @@
  * a meter.
  */
 
-import { clamp, exp, lerp, power, smoothstep } from '../math.ts';
+import { clamp, exp, lerp, log, power, smoothstep } from '../math.ts';
 import { deriveFooting, type Footing } from '../planet/footing.ts';
 import type { Planet } from '../planet/parameters.ts';
 import {
   derivePlanet,
+  frostCoverAt,
   frostPressureBar,
   groundKelvinAt,
   type PlanetFacts,
 } from '../planet/physics.ts';
+import { isAllIce } from '../planet/water.ts';
 import { homeOf } from './point.ts';
 import { stormReach } from './storm-reach.ts';
 
@@ -26,8 +28,12 @@ export interface Landforms {
   plates: number;
   /** Mountain ranges, pushed up from below and cut by weather. */
   ranges: number;
+  /** Rims of old basins and steps of faults, which need no air: tall, round, and under dust. */
+  massifs: number;
   /** Broad volcanoes with a sunken top. */
   volcanoes: number;
+  /** How rough the planet is as a whole: 0 is a plain, and from `ROUGH_FROM` on it is 1. */
+  rugged: number;
   /** Width of walls, basins, and ranges, where 1 is usual. */
   span: number;
 }
@@ -118,7 +124,6 @@ function climateOf(planet: Planet, facts: PlanetFacts): Climate {
   const moving =
     clamp(parameters.waterCoverage * 8 + parameters.groundIceShare * 1.6, 0, 1) *
     smoothstep(0.0003, 0.004, bar);
-  const everywhere = smoothstep(0.0002, 0.05, facts.frostBar);
   const snow: number[] = [];
   const ice: number[] = [];
   for (let i = 0; i < CLIMATE_STEPS; i += 1) {
@@ -128,7 +133,7 @@ function climateOf(planet: Planet, facts: PlanetFacts): Climate {
     const cold = smoothstep(268, 240, kelvin);
     const trap =
       smoothstep(0.915, 0.845, kelvin / facts.surfaceKelvin) * smoothstep(262, 230, kelvin);
-    let air = everywhere;
+    let air = frostCoverAt(facts, kelvin);
     for (const gas of ['co2', 'n2', 'ch4'] as const) {
       const partial = facts.air[gas] * bar;
       const settles = smoothstep(0.75, 1.5, partial / frostPressureBar(gas, kelvin));
@@ -140,21 +145,48 @@ function climateOf(planet: Planet, facts: PlanetFacts): Climate {
   return { snow, ice };
 }
 
+/**
+ * Kilometers of relief below which a planet begins to turn into a plain, and the least that the dial
+ * knows. Of real worlds with solid ground, hardly one is smoother than the first (Titan, Europa).
+ */
+const ROUGH_FROM = 1.5;
+const LEAST_RELIEF = 0.2;
+/** What is left of `LandShape.relief` on a plain, in meters. */
+const PLAIN_RELIEF = 60;
+
+/**
+ * Share of its craters that a surface still shows. Io gives off about 2.5 W/m2 and has not one known
+ * crater, because lava buries each faster than the next one comes. Where the burying begins is a guess.
+ */
+function unburiedBy(heatFromBelow: number): number {
+  return 1 - 0.97 * smoothstep(0.3, 1.5, heatFromBelow);
+}
+
+/** Decides from heat, water, and air which shapes the ground takes. */
 function landformsOf(planet: Planet, facts: PlanetFacts): Landforms {
   const { parameters } = planet;
   const bar = facts.surfacePressureBar;
   const heat = facts.heatFromBelow;
-  const shell =
-    smoothstep(195, 120, facts.surfaceKelvin) *
-    smoothstep(0.15, 0.6, Math.max(parameters.waterCoverage, parameters.groundIceShare));
+  const shell = isAllIce(facts.water, parameters.waterCoverage)
+    ? 1
+    : smoothstep(195, 120, facts.surfaceKelvin) *
+      smoothstep(0.15, 0.6, Math.max(parameters.waterCoverage, parameters.groundIceShare));
   const weather = smoothstep(0.0008, 0.005, bar);
-  const ranges = smoothstep(0.05, 0.2, heat) * (1 - shell) * smoothstep(0.004, 0.2, bar);
+  const rugged = smoothstep(
+    log(LEAST_RELIEF),
+    log(ROUGH_FROM),
+    log(Math.max(parameters.reliefKilometers, 1e-3)),
+  );
+  const ranges = smoothstep(0.05, 0.2, heat) * (1 - shell) * smoothstep(0.004, 0.2, bar) * rugged;
   // Water lays down rock in layers. Wind alone does it too, though less.
   const layers = lerp(0.4, 1, waterPast(planet));
   return {
-    mesas: weather * layers * (1 - 0.45 * shell) * (1 - 0.7 * ranges),
+    mesas: weather * layers * (1 - 0.45 * shell) * (1 - 0.7 * ranges) * rugged,
     plates: shell * lerp(0.4, 1, smoothstep(0.02, 0.2, heat)),
     ranges,
+    // Impacts and faults raise mountains everywhere. Weather turns them into the other kinds.
+    massifs: (1 - weather) * (1 - 0.6 * shell) * rugged,
+    rugged,
     volcanoes: smoothstep(0.08, 0.6, heat) * (1 - 0.8 * shell),
     // Weak gravity lets the same rock stand farther apart and higher.
     span: clamp(power(6 / facts.gravity, 0.45), 0.65, 1.5),
@@ -189,6 +221,12 @@ function methaneRuns({ surfaceKelvin, surfacePressureBar, air }: PlanetFacts): b
 }
 
 /**
+ * Largest share of a planet under methane. Starlight takes it apart within millions of years, so
+ * there is never enough of it to drown all land, and a town always finds a shore (invented).
+ */
+const MOST_METHANE = 0.75;
+
+/**
  * The ground of a planet belongs to all who land there, so it follows from the angle at which the planet
  * was described and not from the place that somebody has chosen since.
  */
@@ -203,16 +241,21 @@ export function landShape(landed: Planet, landedFacts: PlanetFacts): LandShape {
   const landforms = landformsOf(planet, facts);
   const climate = climateOf(planet, facts);
   const hasSea =
-    !floating && parameters.waterCoverage > 0.12 && kelvin < 390 && (kelvin <= 268 || bar > 0.01);
+    !floating &&
+    !isAllIce(facts.water, parameters.waterCoverage) &&
+    parameters.waterCoverage > 0.12 &&
+    kelvin < 390 &&
+    (kelvin <= 268 || bar > 0.01);
   // Where it rains methane, it gathers in the basins that water ice would fill elsewhere.
   const methane = !floating && parameters.waterCoverage > 0.12 && methaneRuns(facts);
   const kind = methane ? 'methane' : hasSea ? 'water' : 'none';
   const footing = deriveFooting(parameters, facts);
   const sand = floating ? 0 : dry * longDunesOf(footing, facts.site.pressureBar);
   const relief =
-    (190 + 330 * Math.sqrt(parameters.reliefKilometers / 30)) *
+    lerp(PLAIN_RELIEF, 190 + 330 * Math.sqrt(parameters.reliefKilometers / 30), landforms.rugged) *
     // Strong gravity keeps rock low.
     clamp(power(9.8 / facts.gravity, 0.2), 0.7, 1.35);
+  const unburied = unburiedBy(facts.heatFromBelow);
   return {
     key: planet.id,
     // The picture planet is small, but a larger world still looks larger.
@@ -224,7 +267,11 @@ export function landShape(landed: Planet, landedFacts: PlanetFacts): LandShape {
     floatHeight: floating ? 900 : 0,
     sea: {
       kind,
-      coverage: methane || hasSea ? parameters.waterCoverage : 0,
+      coverage: methane
+        ? Math.min(parameters.waterCoverage, MOST_METHANE)
+        : hasSea
+          ? parameters.waterCoverage
+          : 0,
       stormReach: stormReach(kind, facts),
     },
     climate: methane ? { ...climate, ice: climate.ice.map(() => 0) } : climate,
@@ -233,12 +280,14 @@ export function landShape(landed: Planet, landedFacts: PlanetFacts): LandShape {
       : dry * smoothstep(0.001, 0.01, bar) * smoothstep(1, 7, parameters.windMetersPerSecond),
     // Half a dune is only a bump, so there are rows or there are none.
     longDunes: sand < 0.15 ? 0 : sand,
-    grain: { pits: smoothstep(0.012, 0.0008, bar) },
+    grain: { pits: smoothstep(0.012, 0.0008, bar) * unburied },
     ground: {
       lava: floating ? 0 : smoothstep(0.7, 1.8, facts.heatFromBelow) * (1 - landforms.plates),
     },
     surfaceBar: bar,
-    craters: floating ? 0 : clamp(exp(-facts.columnGrams / 120) * (1 - 0.6 * (1 - dry)), 0, 1),
+    craters: floating
+      ? 0
+      : clamp(exp(-facts.columnGrams / 120) * (1 - 0.6 * (1 - dry)), 0, 1) * unburied,
     smallestCrater: 0.1 * facts.columnGrams,
     gravity: facts.gravity,
   };

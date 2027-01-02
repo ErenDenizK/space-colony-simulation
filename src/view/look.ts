@@ -8,6 +8,7 @@
  */
 
 import { clamp, exp, lerp, power, smoothstep } from '../core/math.ts';
+import { shownGas, shownHaze } from '../core/land/outlook.ts';
 import {
   climateAt,
   highestReach,
@@ -19,6 +20,7 @@ import {
 } from '../core/land/shape.ts';
 import { deriveFooting, type Footing } from '../core/planet/footing.ts';
 import type { Planet } from '../core/planet/parameters.ts';
+import { isAllIce } from '../core/planet/water.ts';
 import { RandomStream } from '../core/random.ts';
 import { blackBodyColor, type PlanetFacts } from '../core/planet/physics.ts';
 import { dropletMicrometers } from './cloud-deck.ts';
@@ -290,10 +292,14 @@ export function createLook(planet: Planet, facts: PlanetFacts): Look {
   );
   const gasHeight = clamp(560 + 29 * facts.scaleHeightKilometers, 600, 1_500) * dense;
 
-  // Gas scatters blue light most. Its optical depth is the planet's own.
+  // Gas scatters blue light most. Its optical depth is the planet's own, as far as a sky can show it.
+  const overhead = facts.rayleighOpticalDepth[1];
   const gas: Medium = {
     scaleHeight: gasHeight,
-    extinction: scale(facts.rayleighOpticalDepth, 1 / gasHeight),
+    extinction: scale(
+      facts.rayleighOpticalDepth,
+      (floating ? 1 : shownGas(overhead) / Math.max(overhead, 1e-9)) / gasHeight,
+    ),
     albedo: [1, 1, 1],
     forward: [0, 0, 0],
   };
@@ -349,8 +355,8 @@ export function createLook(planet: Planet, facts: PlanetFacts): Look {
     ])[0];
   // Level sight lines cross far more haze here than on a real planet for the same depth
   // overhead, because the picture's air is so shallow. A share of it is left out for that.
-  const overhead = floating ? 0.45 : 0.62;
-  const hazeDepth = parameters.hazeOpticalDepth * overhead;
+  const shown = floating ? 0.45 : 0.62;
+  const hazeDepth = shownHaze(facts.hazeOpticalDepth) * shown;
   const haze = withSmog(
     {
       scaleHeight: hazeHeight,
@@ -362,7 +368,7 @@ export function createLook(planet: Planet, facts: PlanetFacts): Look {
     gasHeight,
   );
 
-  const coverage = floating ? 0 : clamp(1 - exp(-parameters.cloudOpticalDepth * 0.42), 0, 1);
+  const coverage = floating ? 0 : clamp(1 - exp(-facts.cloudOpticalDepth * 0.42), 0, 1);
   const cloudColor = blendWeighted([
     [[0.985, 0.988, 0.995], 1],
     [[0.98, 0.93, 0.78], acid * 4],
@@ -375,12 +381,12 @@ export function createLook(planet: Planet, facts: PlanetFacts): Look {
       ? 0
       : smoothstep(0.08, 0.45, coverage) * (1 - smoothstep(0.75, 0.95, coverage)),
     // From a depth of about 16 on, a cloud looks the same, and only its edges get harder.
-    opticalDepth: coverage > 0 ? Math.min(16, parameters.cloudOpticalDepth) / coverage : 0,
+    opticalDepth: coverage > 0 ? Math.min(16, facts.cloudOpticalDepth) / coverage : 0,
     base: cloudBase,
     top:
       cloudBase +
       gasHeight *
-        (0.35 + 0.35 * smoothstep(1, 12, parameters.cloudOpticalDepth)) *
+        (0.35 + 0.35 * smoothstep(1, 12, facts.cloudOpticalDepth)) *
         (1 + 0.7 * smoothstep(0.4, 0.8, coverage)),
     color: cloudColor,
   };
@@ -422,7 +428,7 @@ export function createLook(planet: Planet, facts: PlanetFacts): Look {
     scaleHeightKilometers: facts.scaleHeightKilometers,
     radiusKilometers: facts.radiusKilometers,
     smog: 1 - exp(-facts.site.smogAbove),
-    storm: scale(hazeSlope, overhead / haze.scaleHeight),
+    storm: scale(hazeSlope, shown / haze.scaleHeight),
     // `isDusty` in the colony's environment draws the same line.
     stormFog:
       floating || parameters.waterCoverage < 0.3
@@ -581,7 +587,7 @@ function bedsOf(
   facts: PlanetFacts,
   { bedrock, rust, dry }: { bedrock: Rgb; rust: number; dry: number },
 ): [Rgb, number][] {
-  const { groundIceShare } = planet.parameters;
+  const { groundIceShare, waterCoverage } = planet.parameters;
   const { heatFromBelow } = facts;
   const water = waterPast(planet);
   const oxygen = smoothstep(0.01, 0.12, facts.air.o2);
@@ -594,7 +600,8 @@ function bedsOf(
     [[0.5, 0.485, 0.45], 0.45 * water * dry], // Salt of a sea that dried out.
     [[0.4, 0.135, 0.07], 1.5 * rusted], // Sand that rusted.
     [[0.21, 0.26, 0.255], 0.9 * water * (1 - rusted)], // Clay that never met oxygen.
-    [[0.38, 0.46, 0.53], 1.5 * cold * groundIceShare], // Buried ice.
+    // Buried ice, or nothing but ice.
+    [[0.38, 0.46, 0.53], isAllIce(facts.water, waterCoverage) ? 12 : 1.5 * cold * groundIceShare],
     [SULFUR, 1.2 * smoothstep(0.5, 1.8, heatFromBelow)],
   ];
 }
@@ -611,7 +618,8 @@ function groundLook(
   const { ironShare } = planet.parameters;
   const { heatFromBelow } = facts;
   // Iron rusts where there was water or oxygen and some air, and shows where it is dry.
-  const airy = smoothstep(0.0005, 0.004, bar) * smoothstep(420, 330, kelvin);
+  // What froze out was air when the rust came, and the rust has stayed.
+  const airy = smoothstep(0.0005, 0.004, bar + facts.frostBar) * smoothstep(420, 330, kelvin);
   const past = clamp(facts.air.co2 * 0.8 * waterPast(planet) + facts.air.o2 * 3, 0, 1);
   const rust = past * dry * airy;
   const olive = dry * airy * (1 - past) * 0.9;
@@ -621,7 +629,11 @@ function groundLook(
   const loam = (1 - dry) * smoothstep(250, 275, kelvin) * 1.4;
   const tar = smoothstep(0.005, 0.05, facts.air.ch4) * 1.6;
   const sulfur = smoothstep(0.5, 1.8, heatFromBelow) * 1.5;
-  const ice = smoothstep(190, 70, kelvin) * 1.6;
+  const isSheet = isAllIce(facts.water, planet.parameters.waterCoverage);
+  const { waterCoverage, waterShare } = planet.parameters;
+  // Cold ground is ice only where the planet has water for it. What lies buried does not show.
+  const watery = Math.max(waterCoverage, smoothstep(0.0005, 0.05, waterShare));
+  const ice = isSheet ? 3 : smoothstep(190, 70, kelvin) * smoothstep(0.05, 0.3, watery) * 1.6;
   const materials: [Rgb, number][] = [
     [RUST, rust * 2],
     [SAND, sand * 0.8],

@@ -297,7 +297,7 @@ export class Edges extends PlayFace {
     state.showWorld(planet, facts, clock, run ? '' : base.name);
     const impossible = this.issues.find(({ severity }) => severity === 'impossible');
     state.welcomeTo(
-      base.summary,
+      visit.worldLine,
       shared
         ? this.failure || [shared.greeting.opening, ...shared.greeting.lines].join(' ')
         : (impossible?.message ?? this.invitation),
