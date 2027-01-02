@@ -204,7 +204,8 @@ function coatCarried(cut: Cut): WeightsAt {
 function coatSheet(cut: Cut, lift = 0, folds = 1): Sheet {
   const [wide, deep, ahead] = [curve(cut.wide), curve(cut.deep), curve(cut.ahead)];
   return (u, v) => {
-    const down = Math.pow(v, 0.95);
+    // A slope at the collar is taken from a little above it, where a power of `v` is no number.
+    const down = v > 0 ? v ** 0.95 : v;
     const [from, upper] = edgesOf(cut, down);
     const to = Math.PI * 2 + upper;
     const angle = lerp(from, to, u);
@@ -324,22 +325,16 @@ export function addSleeves({ bin, rest, age }: Sculpt): void {
     const cuff = 0.91;
     // A shawl hides the shoulder, and a sleeve under it would only come through.
     const first = age === 'old' ? 0.3 : 0;
-    const turned = sign > 0;
     bin.add(
       'cloth',
-      sheetOf(tube, pieces(age, 14), pieces(age, 12), { down: [first, cuff], turned }),
+      sheetOf(tube, pieces(age, 14), pieces(age, 12), { down: [first, cuff] }),
       shade,
       carried,
     );
-    bin.add(
-      'canvas',
-      sheetOf(tube, pieces(age, 14), 1, { down: [cuff, 1], turned }),
-      CREAM,
-      carried,
-    );
+    bin.add('canvas', sheetOf(tube, pieces(age, 14), 1, { down: [cuff, 1] }), CREAM, carried);
     const inside: Sheet = (u, v) =>
       tube(u, 1).lerp(wrist.clone().lerp(elbow, 0.25 * v), 0.12 + 0.7 * v);
-    bin.add('canvas', sheetOf(inside, pieces(age, 14), 1, { turned }), INK, `fore${side}`);
+    bin.add('canvas', sheetOf(inside, pieces(age, 14), 1), INK, `fore${side}`);
   }
 }
 
@@ -405,7 +400,7 @@ export function addScarf({ bin, rest, age }: Sculpt): void {
     [1, 0.066],
   ]);
   const tail = tubeAlong(line, (t) => [wide(t) * big, t > 0.97 ? 0.004 : 0.011], at(1, 0, 0.35));
-  bin.add('own', sheetOf(tail, 6, pieces(age, 14), { turned: true }), warm, tailCarried(rest));
+  bin.add('own', sheetOf(tail, 6, pieces(age, 14)), warm, tailCarried(rest));
 }
 
 /** The broad shawl of the old, over shoulders and a round back. Behind, it ends in a point. */

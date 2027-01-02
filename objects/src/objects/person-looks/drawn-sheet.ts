@@ -58,6 +58,9 @@ export function sheetOf(
       const below = sheet(u, near + STEP).sub(sheet(u, near - STEP));
       below.cross(right).normalize();
       if (turned) below.negate();
+      // The tools that make plainer meshes take a part with such a corner for a rope.
+      if (!Number.isFinite(below.x + below.y + below.z))
+        throw new Error(`A sheet has no slope at ${u}, ${v}.`);
       below.toArray(normal, i * 3);
       if (row === rows || column === columns) continue;
       const [a, b, c, d] = [i, i + 1, i + wide, i + wide + 1];

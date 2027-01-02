@@ -55,11 +55,12 @@ export function addLegs({ bin, rest, age }: Sculpt): void {
       ankle,
     ]);
     const leg = tubeAlong(line, (t) => [LEG(t) * stout, LEG(t) * 1.08 * stout], at(1, 0, 0));
+    // Dyed cloth takes no dust, and pale legs would look bare under the dark coat.
     const paint = (p: Vector3): Color =>
-      between(LEGGING, LEGGING.clone().multiplyScalar(1.4), smoothstep(0.25, 0.5, p.y));
+      between(new Color(0.07, 0.065, 0.07), new Color(0.15, 0.13, 0.13), smoothstep(0.2, 0.6, p.y));
     bin.add(
-      'canvas',
-      sheetOf(leg, pieces(age, 12), pieces(age, 12), { turned: true }),
+      'cloth',
+      sheetOf(leg, pieces(age, 12), pieces(age, 12)),
       paint,
       carriedBy(rest, [`thigh${side}`, `shin${side}`], 0.07),
     );

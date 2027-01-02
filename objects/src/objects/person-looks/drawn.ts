@@ -42,7 +42,7 @@ function addBottle({ bin, age }: Sculpt): void {
     () => [0.011, 0.011],
     at(1, 0, 0),
   );
-  bin.addTo('chest', 'canvas', sheetOf(hose, 5, 7, { turned: true }), INK);
+  bin.addTo('chest', 'canvas', sheetOf(hose, 5, 7), INK);
 }
 
 function sculpt(on: Sculpt): void {

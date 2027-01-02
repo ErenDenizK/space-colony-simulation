@@ -106,12 +106,7 @@ function addHood({ bin, rest, age }: Sculpt): void {
     () => [0.0135, 0.0125],
     at(0, 0, 1),
   );
-  bin.addTo(
-    'head',
-    'canvas',
-    sheetOf(roll, pieces(age, 7), pieces(age, 32), { turned: true }),
-    CREAM,
-  );
+  bin.addTo('head', 'canvas', sheetOf(roll, pieces(age, 7), pieces(age, 32)), CREAM);
   // The lining: one deep bowl behind the face, warm where the lamp falls on it.
   const bowl: Sheet = (u, v) => {
     const p = edge(u * Math.PI * 2, 1, -0.004);
@@ -127,7 +122,7 @@ function addHood({ bin, rest, age }: Sculpt): void {
     const near = Math.sqrt(Math.max(0, 1 - v * v));
     return at(p.x * v, middle + (p.y - middle) * v, 0.128 * near + p.z * (1 - near) + 0.02 * near);
   };
-  bin.addTo('head', 'glass', sheetOf(pane, 20, 3), new Color(1, 1, 1));
+  bin.addTo('head', 'glass', sheetOf(pane, 20, 3, { turned: true }), new Color(1, 1, 1));
   // The lamp: a thin arc of light under the upper edge.
   const arc = tubeAlong(
     (t) => edge((t - 0.5) * 1.9, 0.93, -0.016),
@@ -137,7 +132,7 @@ function addHood({ bin, rest, age }: Sculpt): void {
     },
     at(0, 0, 1),
   );
-  bin.addTo('head', 'glow', sheetOf(arc, 4, 8, { turned: true }), new Color(1, 1, 1));
+  bin.addTo('head', 'glow', sheetOf(arc, 4, 8), new Color(1, 1, 1));
 }
 
 /** Everything below is in the space of the skull, whose middle lies a little above its joint. */
@@ -176,7 +171,7 @@ function addSpot(
     },
     lift,
   );
-  bin.addTo('skull', group, sheetOf(spot, 12, 1), color);
+  bin.addTo('skull', group, sheetOf(spot, 10, 1, { turned: true }), color);
 }
 
 function addFace({ bin, rest, age }: Sculpt): void {
@@ -212,24 +207,16 @@ function addFace({ bin, rest, age }: Sculpt): void {
   );
   for (const sign of [-1, 1]) {
     const x = sign * apart;
-    addSpot(bin, 'inside', face, [x, UP + 0.004, 0.0085 * eye, 0.0135 * eye], 0.0012, INK);
-    addSpot(
-      bin,
-      'inside',
-      face,
-      [x + 0.003 * eye, UP + 0.004 + 0.005 * eye, 0.0027 * eye, 0.0034 * eye],
-      0.0024,
-      new Color(1, 1, 1),
-    );
-    addSpot(
-      bin,
-      'hair',
-      face,
-      [x * 1.06, UP + brow, isOld ? 0.02 : 0.0165, isOld ? 0.0075 : 0.0046],
-      0.0016,
-      isOld ? new Color(1, 1, 1) : new Color(0.7, 0.7, 0.7),
-      0.006,
-    );
+    const white = isOld ? new Color(0.62, 0.58, 0.52) : new Color(0.8, 0.77, 0.7);
+    const dot = new Color(1, 1, 1);
+    const [low, glint] = [UP + 0.004, 0.005 * eye];
+    addSpot(bin, 'inside', face, [x, low, 0.0132 * eye, 0.0142 * eye], 0.0009, white);
+    addSpot(bin, 'inside', face, [x, low, 0.0098 * eye, 0.0138 * eye], 0.0018, INK);
+    addSpot(bin, 'inside', face, [x + 0.003, low + glint, 0.0028 * eye, 0.0034 * eye], 0.003, dot);
+    // Dark and bold, so that a mood reads from some steps away.
+    const hue = isOld ? new Color(1, 1, 1) : new Color(0.3, 0.3, 0.3);
+    const tall = isOld ? 0.0078 : 0.0058;
+    addSpot(bin, 'hair', face, [x * 1.06, UP + brow + 0.001, 0.0195, tall], 0.0018, hue, 0.007);
   }
   const lips = new Color(0.52, 0.2, 0.18);
   addSpot(bin, 'skin', face, [0.002, UP - 0.047, 0.0155, 0.003], 0.0012, lips, isOld ? 0 : -0.004);
