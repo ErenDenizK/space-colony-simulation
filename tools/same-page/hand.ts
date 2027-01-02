@@ -275,7 +275,7 @@ export class Hand {
   async zoom(at: Point, isCloser: boolean): Promise<void> {
     if (this.kind === 'mouse') {
       await this.page.mouse.move(at.x, at.y);
-      for (let i = 0; i < 8; i += 1) await this.page.mouse.wheel(0, isCloser ? -240 : 240);
+      for (let i = 0; i < 4; i += 1) await this.page.mouse.wheel(0, isCloser ? -240 : 240);
     } else {
       const apart = (share: number): Point[] => [
         { x: at.x - 20 - 100 * share, y: at.y },

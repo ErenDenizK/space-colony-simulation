@@ -15,6 +15,7 @@ import {
   edgesFacts,
   findInLand,
   hinder,
+  comeCloser,
   isReady,
   mustRead,
   oldFacts,
@@ -27,6 +28,7 @@ import {
   shut,
   strip,
   toEnd,
+  toTown,
   unfold,
   until,
   worldTab,
@@ -90,25 +92,23 @@ async function readsWarning(hand: Hand): Promise<void> {
   await mustRead(hand, words);
 }
 
-/** Moments that lie on the line of the years, with the words that no other place says by now. */
-async function pointsAtMark(hand: Hand, selector: string): Promise<void> {
-  const marks = await hand.page.evaluate((marked) => {
+/** Comes to the marks on the line of the years until one of them says more than how many live there. */
+async function pointsAtMark(hand: Hand, marked: string, words: string): Promise<void> {
+  const marks = await hand.page.evaluate((selector) => {
     const { visit } = window.page;
-    return [...document.querySelectorAll(marked)]
+    const seen = visit.telling.beats.filter(({ day }) => day > 0 && day <= visit.day).length;
+    return [...document.querySelectorAll(selector)]
       .map((one) => one.getBoundingClientRect())
       .filter(({ width, left }) => width > 0 && left > 0)
       .map(({ left, width, top, height }) => ({ x: left + width / 2, y: top + height / 2 }))
-      .slice(0, visit.telling.beats.filter(({ day }) => day <= visit.day).length);
-  }, selector);
+      .slice(0, Math.max(1, seen));
+  }, marked);
   if (marks.length === 0) hinder('nothing is marked on the line');
-  const beats = await evaluate(hand, () =>
-    window.page.visit.telling.beats.filter(({ day }) => day > 0).map(({ text }) => text),
-  );
-  const unread: string[] = [];
-  for (const text of beats) if (!(await hand.canRead(text))) unread.push(text);
-  for (const mark of marks.slice(0, 5)) {
+  for (const mark of marks.slice(0, 6)) {
     await hand.pointAt(mark);
-    for (const text of unread) if (await hand.canRead(text)) return;
+    const said = (await hand.page.locator(words).first().innerText()).trim();
+    if (said && !/^(Nobody|[\d,]+ (people|person))/.test(said) && (await hand.canRead(said)))
+      return;
   }
   hinder('no mark says what happened there');
 }
@@ -191,7 +191,8 @@ const pullsHour =
     await hand.reach(control);
     await hand.slideTo(control, 0.35);
   };
-const HOUR = '.hour input[type=range]';
+const OLD_HOUR = '.hour input[type=range]';
+const HOUR = '.hour .dial-hand';
 
 const comparison: (isOld: boolean) => Deed = (isOld) => async (hand) => {
   await toEnd(hand, isOld);
@@ -215,6 +216,7 @@ const pullsBorder: Deed = async (hand) => {
 const pointsAt =
   (kind: 'walker' | 'structure', isOld: boolean): Deed =>
   async (hand) => {
+    await toTown(hand, isOld);
     await hand.pressAt(await findInLand(hand, kind));
     if (isOld) {
       const said = await evaluate(hand, () => window.page.visit.answer?.text ?? '');
@@ -225,6 +227,13 @@ const pointsAt =
     }
   };
 
+const pressesTwice =
+  (isOld: boolean): Deed =>
+  async (hand) => {
+    await toTown(hand, isOld);
+    await hand.pressTwice(await findInLand(hand, 'walker'));
+  };
+
 const goesAlong = {
   reads: () => window.page.view.camera.at.followed !== null,
   holds: becomes(true),
@@ -233,6 +242,8 @@ const goesAlong = {
 
 /** The town of a young Mars, with people outside. */
 const TOWN_ON_MARS = 'planet=mars&seed=3&settle&still=25';
+/** A colony whose end stays on the line of the years after a change. */
+const THAT_ENDS = 'planet=venus&seed=4&settle&still=25';
 
 export const SCENES: readonly Scene[] = [
   {
@@ -320,7 +331,7 @@ export const SCENES: readonly Scene[] = [
       },
       {
         name: 'choose the hour before a landing',
-        old: pullsHour(HOUR),
+        old: pullsHour(OLD_HOUR),
         edges: async (hand) => {
           await open(hand, 'world');
           await pullsHour(HOUR)(hand);
@@ -441,6 +452,14 @@ export const SCENES: readonly Scene[] = [
         holds: becomes(9),
       },
       {
+        name: 'the key Space lets the years pass',
+        byKeys: true,
+        old: null,
+        edges: (hand) => hand.page.keyboard.press('Space'),
+        reads: () => window.page.visit.playing,
+        holds: isOther,
+      },
+      {
         name: 'go to a year on the line',
         old: (hand) => oldYear(hand, 0.1),
         edges: (hand) => strip(hand, 0.1),
@@ -456,10 +475,10 @@ export const SCENES: readonly Scene[] = [
       },
       {
         name: 'read what a mark on the line stands for',
-        old: (hand) => pointsAtMark(hand, '.timeline-picture .turn'),
+        old: (hand) => pointsAtMark(hand, '.timeline-picture .turn', '.timeline-people'),
         edges: async (hand) => {
           await unfold(hand);
-          await pointsAtMark(hand, '.strip .marks rect');
+          await pointsAtMark(hand, '.strip .marks rect', '.years p.told');
         },
       },
       {
@@ -475,14 +494,6 @@ export const SCENES: readonly Scene[] = [
         },
         reads: () => window.page.visit.day,
         holds: isEarlier,
-      },
-      {
-        name: 'the key Space lets the years pass',
-        byKeys: true,
-        old: null,
-        edges: (hand) => hand.page.keyboard.press('Space'),
-        reads: () => window.page.visit.playing,
-        holds: isOther,
       },
       {
         name: 'give the whole window to the land',
@@ -531,6 +542,26 @@ export const SCENES: readonly Scene[] = [
         edges: (hand) => edgesFacts(hand, 'mars'),
       },
       {
+        name: 'hear when the next ship lands',
+        old: (hand) => mustRead(hand, 'Ship in '),
+        edges: async (hand) => {
+          await open(hand, 'readings');
+          const tabs = await hand.page.locator('.reading-tabs button').count();
+          for (let i = 1; i <= tabs; i += 1) {
+            await hand.press(`.reading-tabs button:nth-child(${i})`);
+            if (await hand.canRead('Ship lands in')) return;
+          }
+          hinder('no reading says when a ship lands');
+        },
+      },
+      {
+        name: 'go to a moment from the story',
+        old: pressEarly(true, OLDEST),
+        edges: pressEarly(false, OLDEST),
+        reads: () => window.page.visit.day,
+        holds: isOther,
+      },
+      {
         name: 'read the told moments',
         old: async (hand) => {
           await oldTab(hand, 'Story');
@@ -556,13 +587,6 @@ export const SCENES: readonly Scene[] = [
         holds: isOther,
       },
       {
-        name: 'go to a moment from the story',
-        old: pressEarly(true, OLDEST),
-        edges: pressEarly(false, OLDEST),
-        reads: () => window.page.visit.day,
-        holds: isOther,
-      },
-      {
         name: 'find somebody by letters',
         old: null,
         edges: async (hand) => {
@@ -578,6 +602,15 @@ export const SCENES: readonly Scene[] = [
         },
       },
       {
+        name: 'the key / opens the search',
+        byKeys: true,
+        old: null,
+        edges: async (hand) => {
+          await hand.page.keyboard.press('/');
+          await hand.reach('.find-page input');
+        },
+      },
+      {
         name: 'copy a link while the colony lives',
         old: null,
         edges: async (hand) => {
@@ -588,7 +621,7 @@ export const SCENES: readonly Scene[] = [
       },
       {
         name: 'choose the hour over a town',
-        old: pullsHour(HOUR),
+        old: pullsHour(OLD_HOUR),
         edges: async (hand) => {
           await open(hand, 'eyes');
           await pullsHour(HOUR)(hand);
@@ -601,6 +634,13 @@ export const SCENES: readonly Scene[] = [
     name: 'the land',
     query: TOWN_ON_MARS,
     abilities: [
+      {
+        name: 'come closer to the land by hand',
+        old: (hand) => comeCloser(hand, true),
+        edges: (hand) => comeCloser(hand, false),
+        reads: () => window.page.view.position,
+        holds: (before: number, now: number) => now > before + 0.05,
+      },
       {
         name: 'point at a house and read about it',
         old: pointsAt('structure', true),
@@ -622,16 +662,9 @@ export const SCENES: readonly Scene[] = [
       },
       {
         name: 'go along with somebody',
-        old: async (hand) => hand.pressTwice(await findInLand(hand, 'walker')),
-        edges: async (hand) => hand.pressTwice(await findInLand(hand, 'walker')),
+        old: pressesTwice(true),
+        edges: pressesTwice(false),
         ...goesAlong,
-      },
-      {
-        name: 'come closer to the land by hand',
-        old: async (hand) => hand.zoom(await findInLand(hand, 'structure'), true),
-        edges: async (hand) => hand.zoom(await findInLand(hand, 'structure'), true),
-        reads: () => window.page.view.camera.at.size,
-        holds: (before: number, now: number) => now < before * 0.9,
       },
       {
         name: 'go down to a window',
@@ -655,7 +688,7 @@ export const SCENES: readonly Scene[] = [
         edges: async (hand) => {
           await mustRead(hand, await evaluate(hand, () => window.page.visit.resident!.name));
           await hand.press('.beside-eye button.who');
-          await hand.reach('.about.is-card .said');
+          await hand.reach('.about.is-card .state-words');
         },
       },
       {
@@ -695,8 +728,18 @@ export const SCENES: readonly Scene[] = [
       },
       {
         name: 'back to space',
-        old: (hand) => oldOffer(hand, /^(Back to space|Ship)/),
-        edges: press(scale('planet')),
+        old: async (hand) => {
+          if (await evaluate(hand, () => window.page.visit.isDown))
+            await hand.press({ at: oldMain, words: 'Back to space' }, FLIGHT);
+          else {
+            await toTown(hand, true);
+            await oldOffer(hand, /^(Back to space|Ship)/);
+          }
+        },
+        edges: async (hand) => {
+          if (!(await evaluate(hand, () => window.page.visit.isDown))) await toTown(hand, false);
+          await hand.press(scale('planet'), FLIGHT);
+        },
         reads: () => window.page.visit.isInOrbit || window.page.visit.isOutside,
         holds: becomes(true),
         patience: FLIGHT,
@@ -823,7 +866,7 @@ export const SCENES: readonly Scene[] = [
   },
   {
     name: 'a change',
-    query: TOWN_ON_MARS,
+    query: THAT_ENDS,
     abilities: [
       {
         name: 'change a value under a town',
@@ -1060,7 +1103,7 @@ export const SCENES: readonly Scene[] = [
     abilities: [
       {
         name: 'choose a day in the sky',
-        old: pullsHour(HOUR),
+        old: pullsHour(OLD_HOUR),
         edges: async (hand) => {
           await open(hand, 'eyes');
           await pullsHour(HOUR)(hand);

@@ -35,7 +35,7 @@ const HOME = 'output/same-page';
 const BUILD = `${HOME}/build`;
 const NOTES = `${HOME}/notes.json`;
 /** Milliseconds after which nothing new begins, and after which the tool has to answer. */
-const LAST_BEGIN = 150_000;
+const LAST_BEGIN = 180_000;
 const LAST_ANSWER = 225_000;
 const NOT_YET = 75;
 const OPENS = 120_000;
@@ -119,6 +119,7 @@ class Walk {
   private context: BrowserContext | null = null;
   private column: Column | null = null;
   private hand: Hand | null = null;
+  private isOver = false;
   /** What the open page shows, and whether the next chain can go on with it. */
   private shows = '';
 
@@ -153,7 +154,13 @@ class Walk {
     return context;
   }
 
-  async leave(): Promise<void> {
+  /** What is said after this is only about a page that was taken away. */
+  async end(): Promise<void> {
+    this.isOver = true;
+    await this.leave();
+  }
+
+  private async leave(): Promise<void> {
     await this.context?.close();
     this.context = null;
   }
@@ -178,6 +185,14 @@ class Walk {
         'drawArraysInstanced',
       ])
         proto[name] = () => {};
+      // Nobody sees what the programs would draw, and to make them takes more than a minute for a town.
+      const gl = WebGL2RenderingContext.prototype;
+      const write = gl.shaderSource;
+      gl.shaderSource = function (shader) {
+        const isVertex = this.getShaderParameter(shader, this.SHADER_TYPE) === this.VERTEX_SHADER;
+        const does = isVertex ? 'gl_Position = vec4(0.0);' : '';
+        write.call(this, shader, `#version 300 es\nvoid main() { ${does} }`);
+      };
       // The browser stands in for a tablet with a single finger, and no tablet feels only one.
       if (isFinger) Object.defineProperty(navigator, 'maxTouchPoints', { get: () => 5 });
     }, isHeld);
@@ -226,6 +241,7 @@ class Walk {
       } catch (error) {
         why = `the walk broke: ${String(error).split('\n')[0]}`;
       }
+      if (this.isOver) return;
       this.note({ ability: name, column, outcome: why ? 'fails' : 'works', ...(why && { why }) });
       if (hand) await this.look(hand, column, scene, name);
       if (!why) continue;
@@ -317,7 +333,7 @@ async function walkAll(notes: Notes, chains: readonly Chain[]): Promise<Chain[]>
     }
   } finally {
     // A walk that is late may still wait for its page.
-    await walk.leave().catch(() => undefined);
+    await walk.end().catch(() => undefined);
     served.close();
   }
   return left;

@@ -114,13 +114,16 @@ export async function strip(hand: Hand, share: number): Promise<void> {
 
 /** Lets the line of the years rise. A finger has to touch it, and a mouse only comes to it. */
 export async function unfold(hand: Hand): Promise<void> {
-  const { x, y } = await onStrip(hand, 0.5);
-  const lies = await hand.page.evaluate(
-    (at) => document.elementFromPoint(at.x, at.y)?.closest('.years') !== null,
-    { x, y },
-  );
-  if (!lies) hinder('the line of the years lies under something');
-  if (!(await hand.isThere('.years.open'))) await hand.pointAt({ x, y });
+  // The line may still be on its way back into its row.
+  let at: Point = { x: 0, y: 0 };
+  await until(hand, 'the line of the years lies under something', async () => {
+    at = await onStrip(hand, 0.5);
+    return hand.page.evaluate(
+      ({ x, y }) => Boolean(document.elementFromPoint(x, y)?.closest('.years')),
+      at,
+    );
+  });
+  if (!(await hand.isThere('.years.open'))) await hand.pointAt(at);
   await until(hand, 'the years do not unfold', () => hand.isThere('.years.open'));
   await hand.rest();
 }
@@ -143,7 +146,8 @@ async function onStrip(hand: Hand, share: number): Promise<Point> {
 export async function toEnd(hand: Hand, isOld: boolean): Promise<void> {
   if (await hand.page.evaluate(() => window.page.visit.isOver)) return;
   if (isOld) await oldYear(hand, 0.999);
-  else await strip(hand, 0.995);
+  // Whoever goes past the end of the line means its last day.
+  else await strip(hand, 1.01);
   await until(hand, 'nobody can go to the last year', () =>
     hand.page.evaluate(() => window.page.visit.isOver),
   );
@@ -167,6 +171,45 @@ export async function tidy(hand: Hand, isOld: boolean): Promise<void> {
 
 // ---------------------------------------------------------------------------
 // The land
+
+/** Where the town lies in the picture, or a free place a little over the middle of the land. */
+async function townIn(hand: Hand, isOld: boolean): Promise<Point> {
+  const { width, height } = hand.page.viewportSize()!;
+  const at = await hand.page.evaluate(() => {
+    const { view, canvas } = window.page.visit;
+    const houses = view.thingsOf(0).filter(({ asked }) => asked.kind === 'structure');
+    if (houses.length === 0) return null;
+    const { camera } = view.stage;
+    const middle = camera.position.clone();
+    const mean = (key: 'x' | 'y' | 'z'): number =>
+      houses.reduce((sum, house) => sum + house[key], 0) / houses.length;
+    middle.set(mean('x'), mean('y'), mean('z')).project(camera);
+    const [x, y] = [((middle.x + 1) / 2) * innerWidth, ((1 - middle.y) / 2) * innerHeight];
+    const isFree = middle.z < 1 && document.elementFromPoint(x, y) === canvas;
+    return isFree ? { x, y } : null;
+  });
+  return at ?? { x: width * (isOld ? 0.63 : 0.5), y: height * 0.45 };
+}
+
+const isAtTown = (hand: Hand): Promise<boolean> =>
+  hand.page.evaluate(() => {
+    // From here on, people can be told apart and answer. See `ASKS_FROM` in src/view/view.ts.
+    const { position } = window.page.visit.view;
+    return position > 0.43 && position < 0.9;
+  });
+
+/** Comes closer to the land with the wheel or two fingers. */
+export const comeCloser = async (hand: Hand, isOld: boolean): Promise<void> =>
+  hand.zoom(await townIn(hand, isOld), true);
+
+/** Goes to where people can be seen. A town that stands in the address is first seen from space. */
+export async function toTown(hand: Hand, isOld: boolean): Promise<void> {
+  if (!isOld) {
+    if (!(await isAtTown(hand))) await hand.press('button[data-scale="town"]');
+  } else for (let i = 0; i < 12 && !(await isAtTown(hand)); i += 1) await comeCloser(hand, isOld);
+  await until(hand, 'the eye does not come to the town', () => isAtTown(hand), FLIGHT);
+  await hand.rest(800);
+}
 
 /** Finds a place at which the picture shows somebody, or a building, and nothing lies over it. */
 export async function findInLand(hand: Hand, kind: 'walker' | 'structure'): Promise<Point> {
