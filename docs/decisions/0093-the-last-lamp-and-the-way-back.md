@@ -32,16 +32,16 @@ An ended town said "Nobody knows yet why Perch ended." and offered a search. Who
 
 ## What was measured
 
-Five judges without context for each page, models that read only its words. "Today" is the old page with its question already asked, so it is the strongest form of it. 21 and 20 towns make 105 and 100 answers.
+Five judges without context for each page, models that read only its words. "Today" is the old page with its question already asked, so it is the strongest form of it. 20 towns make 100 answers, and 22 make 110.
 
 | | Person right | Turn right | **Both right** |
 |---|---|---|---|
 | Rules 20, today | 70 of 100 | 75 | 55 |
 | Rules 20, the last lamp | 100 of 100 | 95 | **95** |
-| Rules 21, today | 70 of 105 | 85 | 55 |
-| Rules 21, the last lamp | 105 of 105 | 95 | **95**, which is 9 of 10 |
+| Rules 21, today | 70 of 110 | 90 | 55 |
+| Rules 21, the last lamp | 110 of 110 | 100 | **100**, which is 9 of 10 |
 
-- **Rules 21 came in the middle of the work,** and planet 9 no longer ends. Planet 6 took its place by the same rule, and Mars and TRAPPIST-1e with luck 2 joined the known worlds. Titan 2 is not among the 21, because its separate search was not over. That of planet 12 was cut off after 15 minutes, with its event settled.
+- **Rules 21 came in the middle of the work,** and planet 9 no longer ends. Planet 6 took its place by the same rule, and Mars and TRAPPIST-1e with luck 2 joined the known worlds. The separate search of planet 12 was cut off after 15 minutes, with its event settled.
 - **The judges hardly differ,** because they read the same words. So the numbers say how often the page is right, and less how well people understand it.
 - **One rule changed after the first look at the answers:** the way back passes by an event without which fewer than half of such towns live on. Without that change, the first result would be 90 of 100. On nine towns that nobody had looked at before (drawn worlds, luck 2), the turn of the page was then confirmed nine times.
 - **It is wrong where a town is lost little by little.** On Undine 2 the page says year 57, and the separate search says 60 to 74. On planet 4 it says year 42, and the search says the landing. There, 20 pairs of lives are few.
