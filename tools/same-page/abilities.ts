@@ -961,7 +961,7 @@ export const SCENES: readonly Scene[] = [
         },
         edges: async (hand) => {
           await toEnd(hand, false);
-          await hand.reach('.news .ended .moment');
+          await hand.reach('.news .ended :is(.last-lamp .headline, .moment)');
         },
       },
       {
@@ -972,7 +972,7 @@ export const SCENES: readonly Scene[] = [
           await hand.reach('.story .report.open .chain button.link');
         },
         edges: async (hand) => {
-          await hand.press({ at: '.news .ended .deeds .key', words: /Why|Find out/ });
+          await hand.press({ at: '.news .ended .deeds .key', words: /Why|Find out|The story/ });
           await hand.reach('.story .report.open .chain button.link');
         },
       },
@@ -1149,7 +1149,9 @@ export const SCENES: readonly Scene[] = [
 
 async function readsSystem(hand: Hand): Promise<void> {
   await until(hand, 'no name stands beside a planet', () => hand.isThere('.far-name.open'), FLIGHT);
-  const lines = await hand.page.locator('.far-words p:visible').allTextContents();
+  const lines = await hand.page
+    .locator(':is(.far-words p, .outside .why):visible')
+    .allTextContents();
   for (const line of lines) if (await hand.canRead(line)) return;
   hinder('no sentence stands over the system');
 }
