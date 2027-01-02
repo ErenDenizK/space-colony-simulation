@@ -26,6 +26,9 @@ The measure for the picture: "Her açıdan, her uzaklıktan, her mesafeden her �
 | Orbit | `claude/day-orbit` | Mesh and land as seen from orbit and in the system: `shaders/terrain.ts`, `afar`, patches | Speed from orbit |
 | Arrival | `claude/day-arrival` | `src/app/arrival`, `src/app/edges`, and the opening eye | R42, the first half minute |
 | Light | `claude/day-light` | `grains.ts`, `air.ts`, and the worn land (`worn*`) | R2 and R50: blue evening, worn land |
+| Land | `claude/day-land` | `src/core`, and the landing in the edges | R14 and R15: a rule that reads the land, rules 23 |
+| Clouds | `claude/day-clouds` | Everything about clouds in `src/view` | R7, the shape of clouds with volume |
+| Smooth | `claude/day-smooth` | Loading and preparing in `visit.ts`, `stage.ts`, and the object library | R3, a first visit without a freeze |
 
 The sessions of the night to 2 January have ended, and so has the work of the Mac until a new letter comes. Their decisions have the numbers 0092 to 0109. All but `claude/night-objects` is merged. Their branches, and `claude/mac-2-clouds`, `-orbit`, and `-rooms`, can be deleted: a cloud session is not allowed to (403), so this waits for the Mac.
 
@@ -364,7 +367,7 @@ Some pages were written for a stage that is over. Where they disagree with this 
 
 - [Batch 1](../batches/01-foundation.md), [batch 1b](../batches/01b-objects.md), and [batch 2](../batches/02-depth.md) tell the story of finished tasks. Their hours, their numbers of helpers, and "no ultracode" no longer apply. Their limits do: nothing goes to `main`, nothing is published, no money is spent, nothing personal is written down, and nobody claims what was not run.
 - The look is settled: [docs/look/choice.md](../look/choice.md) wins over [the art directions](../art-directions.md) and the three directions in [visual-direction](../visual-direction/README.md).
-- The numbers of decisions 0001 to 0039 and 0060 to 0062 are taken. The interface uses 0040 to 0049, the camera and the eyes use 0050 to 0059. 0063 to 0090 are taken as well. 0091 to 0109 belong to the work of the night to 2 January. The next free one is 0110.
+- The numbers of decisions 0001 to 0039 and 0060 to 0062 are taken. The interface uses 0040 to 0049, the camera and the eyes use 0050 to 0059. 0063 to 0090 are taken as well. 0091 to 0109 belong to the work of the night to 2 January. 0110 to 0116 belong to the work of 2 and 3 January. The next free one is 0117.
 
 ## For Eren
 

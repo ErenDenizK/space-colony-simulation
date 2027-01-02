@@ -52,7 +52,7 @@ The direction is a colony of one's own that lives on while its owner is away ([d
 
 ### The pause of 2 January 2027
 
-Everything stopped on 2 January at 04:00 UTC and went on at 11:30 UTC, after Eren had spoken. Three rows are in work, until 4 January: speed from orbit, the first half minute, and the light that waited. The order:
+Everything stopped on 2 January at 04:00 UTC and went on at 11:30 UTC, after Eren had spoken. Until 4 January, six rows are in work on machines of their own, and no two touch the same files: speed from orbit, the first half minute, the light that waited, a rule that reads the land, the shape of clouds, and a first visit without a freeze. After their merge come the near ground with cheaper crumbs, the look of people, and the ten objects. The order:
 
 1. **He chooses** from [what waits for him](working/agreed.md#waits-for-eren). Much was built in one night, and most of it is switched off until he has seen it.
 2. **First of all, speed in orbit.** The newest planet costs 22 ms on Maren and up to 101 ms on a big world on the MacBook, because each pixel is worked out several times. A coarser mesh, then cheaper light on the land.
