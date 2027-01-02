@@ -16,6 +16,7 @@ import type { Pane } from '../frost/pane.ts';
 import { inNumbers, type Story } from '../story.ts';
 import { isHere, known } from '../known.ts';
 import type { Thing } from '../play/things.ts';
+import { threeSince } from '../three-words.ts';
 import type { Moment } from '../visit-words.ts';
 import type { LastLamp, Stop } from '../last-lamp.ts';
 import type { Lived, Said, Visit } from '../visit.ts';
@@ -183,11 +184,16 @@ export class News {
     const account =
       tells === 'note' ? onlyNote(note) : accountOf(greeting, run.state, run.report.chain);
     const hasChanged = account.outcome !== null && visit.lastDay > 0 && !visit.isOver;
-    const node = whileAway(account, {
-      goTo: ways.goToMoment,
-      recall: hasChanged ? ways.recall : null,
-      close: () => this.closeAccount(),
-    });
+    const three = tells === 'note' ? null : threeSince(run.state, since);
+    const node = whileAway(
+      account,
+      {
+        goTo: ways.goToMoment,
+        recall: hasChanged ? ways.recall : null,
+        close: () => this.closeAccount(),
+      },
+      three,
+    );
     this.account = { node, greeting, tells };
   }
 

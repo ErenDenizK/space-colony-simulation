@@ -93,7 +93,7 @@ describe('what a town has lived through', () => {
   });
 
   it('sets out as many chairs as people died in an empty house, and nobody lives there', () => {
-    const states = [12, 16].map(
+    const states = [3, 7].map(
       (number) => runColony(createExperiment(generatePlanet(number), 1, {}, 60)).state,
     );
     let found = 0;
