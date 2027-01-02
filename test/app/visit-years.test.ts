@@ -116,3 +116,16 @@ it('asks what if about a colony in which everything else stays as it was', async
   expect(shown.supply.nextShipDay).toBeNull();
   expect(address().get('did')).toBe('2000_noships');
 });
+
+it('keeps the town where a hand on a line comes back to the value that it took hold of', async () => {
+  const { visit, landed } = visitAt('planet=mars&seed=3&settle=yes');
+  visit.open();
+  await landed();
+  const { run, planet } = visit;
+  Object.assign(visit, { standing: planet });
+  const { parameters } = planet;
+  visit.changeParameters({ ...parameters, systemAgeGigayears: 5 }, false);
+  visit.changeParameters({ ...parameters }, true);
+  expect(visit.run).toBe(run);
+  expect(visit.planet).toBe(planet);
+});

@@ -320,6 +320,8 @@ export class Visit {
   private runTicket = 0;
   /** Counts the landings. All lives of one landing share the ground that they stand on. */
   private landed = 0;
+  /** The planet whose land is in the picture, or on its way there. */
+  private standing: Planet | null = null;
   /** Whether all that the address asks for has been shown once. */
   private hasArrived = false;
   private town: { state: ColonyState; landed: number } | null = null;
@@ -995,6 +997,15 @@ export class Visit {
   }
 
   changeParameters(parameters: PlanetParameters, resting: boolean): void {
+    const { standing } = this;
+    if (resting && standing && JSON.stringify(parameters) === JSON.stringify(standing.parameters)) {
+      // A hand has come back to where it was, so the land and the town on it can stay.
+      this.planet = standing;
+      this.facts = derivePlanet(parameters);
+      this.face.showFacts();
+      if (!this.worldReady) void this.loadWorld(false);
+      return;
+    }
     this.planet = { ...this.planet, parameters };
     this.facts = derivePlanet(parameters);
     this.face.showFacts();
@@ -1332,6 +1343,7 @@ export class Visit {
   }
 
   private loadWorld(chosen: boolean): Promise<void> {
+    this.standing = this.planet;
     let placed!: () => void;
     this.landPlaced = new Promise((done) => (placed = done));
     this.landRaised = this.raiseLand(chosen, placed).finally(placed);
