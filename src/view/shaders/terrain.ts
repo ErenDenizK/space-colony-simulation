@@ -1169,7 +1169,12 @@ void main() {
 #ifdef MILD
   sea = shore.sea;
 #else
-  Ice frozen = iceAt(vPosition.xz, sea, max(length(dFdx(vPosition.xz)), length(dFdy(vPosition.xz))));
+  float stride = max(length(dFdx(vPosition.xz)), length(dFdy(vPosition.xz)));
+#ifdef ALL_AFAR
+  Ice frozen = iceInOrbit(vPosition.xz, sea, stride);
+#else
+  Ice frozen = iceAt(vPosition.xz, sea, stride);
+#endif
   sea = mix(shore.sea, sea - uIce.x * frozen.lift, ice);
 #endif
   float wet = smoothstep(edge, -edge, sea);
