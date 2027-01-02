@@ -198,8 +198,6 @@ export interface Look {
   belts: { count: number; contrast: number };
   gas: Medium;
   haze: Medium;
-  /** Whether a blue glow around a low star lights the land more than it really would. A trial. */
-  glowArrives: boolean;
   /** Height of the same haze for an eye in space, as a share of its height near the ground. */
   hazeInSpace: number;
   low: LowHaze;
@@ -324,11 +322,8 @@ function choosePattern(planet: Planet, facts: PlanetFacts): Pattern {
 
 /** What is tried out before every world gets it. Left out, each look is as before. */
 export interface Trials {
-  /**
-   * Light bends around fine dust, see `grains.ts`. With 'arrives', the blue glow also lights the land, walls,
-   * and people that face it, more than it really would, see `glowArriving`.
-   */
-  blueEvenings?: boolean | 'arrives';
+  /** Light bends around fine dust, so a low star stands in a blue heart, see `grains.ts`. */
+  blueEvenings?: boolean;
 }
 
 export function createLook(planet: Planet, facts: PlanetFacts, trials: Trials = {}): Look {
@@ -482,7 +477,6 @@ export function createLook(planet: Planet, facts: PlanetFacts, trials: Trials = 
     },
     gas: floating ? thinForFloating(gas, facts) : gas,
     haze,
-    glowArrives: trials.blueEvenings === 'arrives',
     hazeInSpace: lerp(1, 1 / mixed, dusty),
     low: { ...lowHaze(footing, facts, ground, dustColor), spray: hasSea ? sprayOver(facts) : 0 },
     // Sunlight breaks up gas high above the haze, where it gathers in sheets. Thick smog has more.

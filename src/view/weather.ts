@@ -26,6 +26,8 @@ export type StormAir = readonly AirTables[];
  */
 const STORM_SHARE = 0.45;
 const STORM_FORWARD = 0.1;
+/** Depth of a storm in which nothing is left of a blue heart around a low star (chosen). */
+const DROWNS = 0.9;
 /** How much higher than calm haze the dust of a great storm rises. */
 const STORM_LOFT = 0.6;
 /** Storms lift coarse grains too. They swallow more light, blue above all: the day turns brown. */
@@ -40,6 +42,8 @@ export function wetStorm(look: Look, depth: number): number {
 export function hazeIn(look: Look, depth: number): Medium {
   const { haze, storm, stormFog } = look;
   const channels = [0, 1, 2] as const;
+  // What a storm adds turns light aside so often that nothing is left of any heart, and its star drowns.
+  const bent = bentLeft(haze.bent, smoothstep(DROWNS, 0, depth));
   if (stormFog > 0) {
     // Drops are heavy. Fog lies low, so hills rise out of it, and light passes on through it.
     const wet = wetStorm(look, depth);
@@ -50,7 +54,7 @@ export function hazeIn(look: Look, depth: number): Medium {
       extinction: extinction as unknown as Rgb,
       albedo: channels.map((c) => lerp(haze.albedo[c], 0.99, share[c]!)) as unknown as Rgb,
       forward: channels.map((c) => lerp(haze.forward[c], 0.72, share[c]!)) as unknown as Rgb,
-      bent: bentLeft(haze.bent, 1 - share[1]!),
+      bent,
     };
   }
   const strength = smoothstep(0, 4, depth);
@@ -70,12 +74,7 @@ export function hazeIn(look: Look, depth: number): Medium {
       Math.pow(haze.albedo[c], lerp(1, STORM_GRAIN[c], strength)),
     ) as unknown as Rgb,
     forward: forward as unknown as Rgb,
-    // Only the dust of calm days bends light where one can see it. What a storm adds turns light aside so
-    // often that nothing is left of any heart, and so its star drowns.
-    bent: bentLeft(
-      haze.bent,
-      (haze.extinction[1] / Math.max(extinction[1]!, 1e-12)) * (1 - strength),
-    ),
+    bent,
   };
 }
 

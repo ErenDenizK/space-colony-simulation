@@ -5,8 +5,9 @@
  * blue heart, and the rest of the sky keeps the color of the dust. How wide that heart is follows from the
  * size of the grains, and that from how fast they fall on this world.
  */
-import { lerp } from '../core/math.ts';
+import { lerp, smoothstep } from '../core/math.ts';
 import type { PlanetFacts } from '../core/planet/physics.ts';
+import { weigh } from './develop.ts';
 import type { Medium, Rgb } from './look.ts';
 
 /**
@@ -30,8 +31,15 @@ const AROUND = 0.5;
  * white. Chosen so that hardly any halo is less blue than it was.
  */
 const FINEST = 3.5;
-/** What each color has of the `share` of blue. */
-export const BENDS = WAVES.map((wave) => (WAVES[2] / wave) ** FINEST) as unknown as Rgb;
+const BENDS = WAVES.map((wave) => (WAVES[2] / wave) ** FINEST) as unknown as Rgb;
+/**
+ * Cosines of the angles from the star between which its heart begins and is whole: 50 and 20 degrees. Everything
+ * outside is the picture as it is without dust that bends light, and the land and the sky there stay as loved.
+ */
+const HEART = { from: Math.cos((50 * Math.PI) / 180), to: Math.cos((20 * Math.PI) / 180) };
+
+/** How strongly the eye holds back what is too bright there. At 0.5, all of it would be equally bright (chosen). */
+const HOLDS = 0.28;
 
 /** Radius of a grain that falls so slowly, in micrometers (Stokes, with Cunningham's slip for thin air). */
 export function grainMicrometers({
@@ -58,60 +66,73 @@ export function grainMicrometers({
 export interface Bent {
   /** How strongly it goes straight on, from 0 to 1. The shorter the wave, the more. */
   forward: Rgb;
-  /** Its share of the blue light that is lost, and the other colors have less of it, see `BENDS`. */
-  share: number;
+  /** Share of fine dust in the haze, from 0 to 1. Only that bends light where one can see it. */
+  dust: number;
 }
 
-/** `dust` is the share of dust in the haze. A lobe is as high in its middle as that of a disc of this size. */
+/** A lobe is as high in its middle as that of a disc of this size. */
 export function bentAround(micrometers: number, dust: number): Bent {
   const forward = WAVES.map((wave) => {
     const round = ((2 * Math.PI * micrometers) / wave) ** 2;
     return 1 - (Math.sqrt(1 + 8 * round) - 1) / (2 * round);
   }) as unknown as Rgb;
-  return { forward, share: AROUND * dust };
+  return { forward, dust };
 }
 
 /** Share of light that turns by an angle of this cosine, per steradian (Henyey and Greenstein). */
 export const lobe = (g: number, cosine: number): number =>
   (1 - g * g) / (4 * Math.PI * Math.pow(1 + g * g - 2 * g * cosine, 1.5));
 
-/** Of the light that haze scatters, how much has only bent around a grain. */
-const aroundIn = (albedo: Rgb, { share }: Bent, channel: number): number =>
-  (share * BENDS[channel]!) / Math.max(albedo[channel]!, share);
+/** How much a direction belongs to the heart around a star, by the cosine of the angle between them. */
+export const heartAt = (cosine: number): number => smoothstep(HEART.from, HEART.to, cosine);
 
-/** Mean cosine of the angle by which light turns that goes through a grain, as a share of its `forward`. */
-export const THROUGH = 0.75;
+/** How haze turns light aside in one channel, by the cosine of the angle, as it does at every hour. */
+export const hazePhase = (forward: number, cosine: number): number =>
+  0.82 * lobe(forward, cosine) + 0.18 * lobe(-0.25, cosine);
 
-/** How haze turns light aside in one channel, by the cosine of the angle. The shaders use the same mix. */
-export function hazePhase(
+/**
+ * The same on an evening that belongs to fine dust by this share, see `dustyEvening`. Only in the heart around
+ * the star, the part of the light is told apart that bends around grains.
+ */
+export function eveningPhase(
   { albedo, forward, bent }: Medium,
   channel: number,
   cosine: number,
+  evening: number,
 ): number {
-  const through = 0.82 * lobe(forward[channel]!, cosine) + 0.18 * lobe(-0.25, cosine);
-  if (!bent || bent.share <= 0) return through;
-  const around = aroundIn(albedo, bent, channel);
-  return lerp(through, lobe(bent.forward[channel]!, cosine), around);
+  const usual = hazePhase(forward[channel]!, cosine);
+  if (!bent || evening <= 0) return usual;
+  const around = (AROUND * BENDS[channel]!) / Math.max(albedo[channel]!, AROUND);
+  return lerp(usual, lobe(bent.forward[channel]!, cosine), around * evening * heartAt(cosine));
 }
 
-/** The part of it that only bends around grains. Its lobe is narrow, so whoever adds up a sky asks for it apart. */
-export function bentPhase({ albedo, bent }: Medium, channel: number, cosine: number): number {
-  if (!bent || bent.share <= 0) return 0;
-  const around = aroundIn(albedo, bent, channel);
-  return around * lobe(bent.forward[channel]!, cosine);
-}
-
-/** Share of the scattered light that goes straight on, as if nothing had met it. */
-export function straightOn({ albedo, forward, bent }: Medium, channel: number): number {
-  const through = THROUGH * forward[channel]!;
-  if (!bent || bent.share <= 0) return through;
-  const around = aroundIn(albedo, bent, channel);
-  return lerp(through, bent.forward[channel]!, around);
-}
-
-/** What of it is left where something else than dust joins the haze. `share` is that of the old haze. */
+/** What of it is left where something else joins the haze. `share` is that of the old haze. */
 export const bentLeft = (bent: Bent | undefined, share: number): Bent | undefined =>
-  bent && { ...bent, share: bent.share * share };
+  bent && { ...bent, dust: bent.dust * share };
 
-/** Share of fine dust in a haze, from 0 to 1. */
-export const dustIn = ({ bent }: Medium): number => (bent?.share ?? 0) / AROUND;
+/**
+ * Light of the sky around a star as an eye sees it, which closes there for a glow brighter than `limit`. So the
+ * glow keeps its color, which would else burn out to white. `heart` is how far it belongs to an open heart. The eye
+ * is ahead of it, or the glow of a heart that only begins to open would outshine a red star.
+ */
+export function heldBack(light: Rgb, heart: number, limit: number): Rgb {
+  const held = (1 + (weigh(...light) / limit) ** 2) ** -HOLDS;
+  return light.map((c) => c * lerp(1, held, 1 - (1 - heart) ** 3)) as unknown as Rgb;
+}
+
+/** `eveningPhase` for a program that walks through the air, and how the eye holds back what it sees there. */
+export const HEART_PROGRAM = /* glsl */ `
+uniform vec4 uHazeBent; // how strongly light goes straight on that bends around grains, and how far a blue heart opens
+uniform float uHeartLimit; // brightness from which on the eye holds light back around the star
+float heartAt(float cosine) { return uHazeBent.w <= 0.0 ? 0.0 : uHazeBent.w * smoothstep(${HEART.from.toFixed(5)}, ${HEART.to.toFixed(5)}, cosine); }
+vec3 eveningPhase(vec3 usual, float cosine, float heart) {
+  if (heart <= 0.0) return usual;
+  vec3 around = vec3(${BENDS.map((part) => (AROUND * part).toFixed(4)).join(', ')}) / max(uHazeAlbedo, vec3(${AROUND.toFixed(2)}));
+  return mix(usual, vec3(lobe(uHazeBent.r, cosine), lobe(uHazeBent.g, cosine), lobe(uHazeBent.b, cosine)), around * heart);
+}
+vec3 heldBack(vec3 light, float heart) {
+  if (heart <= 0.0) return light;
+  float over = dot(light, vec3(0.25, 0.6, 0.15)) / uHeartLimit;
+  return light * mix(1.0, pow(1.0 + over * over, -${HOLDS.toFixed(3)}), 1.0 - pow(1.0 - heart, 3.0));
+}
+`;

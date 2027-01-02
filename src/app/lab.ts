@@ -51,8 +51,8 @@ interface LabRequest {
   crew?: number;
   /** How far the tide has fallen, from 0 to 1. Left out, the sea has no bed. A trial. */
   fallen?: number;
-  /** Fine dust bends blue light toward the eye, so a low star shines blue behind it. With 'arrives', that blue also lights the land. A trial. */
-  blueEvenings?: boolean | 'arrives';
+  /** Fine dust bends blue light toward the eye, so a low star stands in a blue heart. A trial. */
+  blueEvenings?: boolean;
   quality?: Quality['name'];
   /** Whether the skin of the land is kept in pages, which is usual, or worked out for each pixel. */
   land?: 'pages' | 'pixels';

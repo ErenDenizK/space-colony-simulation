@@ -1,8 +1,9 @@
 /** Full-screen passes: air, composition, glow, and the final image. */
 
 import { TEAR } from '../../core/planet/weather-systems.ts';
+import { HEART_PROGRAM } from '../grains.ts';
 import { GRAZED, SHEET_BELOW } from '../rim.ts';
-import { AIR, CLOUDS, HAZE, LAY, SKY_SIDE, STAR_SHADOW } from './air.ts';
+import { AIR, CLOUDS, LAY, SKY_SIDE, STAR_SHADOW } from './air.ts';
 import { CLOUD_BODY } from './cloud-body.ts';
 import { CLOUD_DECK } from './cloud-deck.ts';
 import { RAINED } from './rained.ts';
@@ -98,7 +99,7 @@ precision highp float;
 precision highp sampler2DShadow;
 uniform vec3 uLots; // where this world begins in the block of noise, in widths of it
 ${AIR}
-${HAZE}
+${HEART_PROGRAM}
 ${CLOUDS}
 ${SKY_SIDE}
 ${RAY}
@@ -1389,7 +1390,8 @@ void main() {
   if (t1 <= t0) return;
 
   float cosine = dot(ray, uStarDirection);
-  vec3 phaseHaze = hazePhase(cosine);
+  float heart = heartAt(cosine);
+  vec3 phaseHaze = eveningPhase(hazePhase(cosine), cosine, heart);
   float phaseGas = 3.0 / (16.0 * PI) * (1.0 + cosine * cosine);
 
   // The ray can cross the cloud layer twice: near the eye and again beyond the horizon.
@@ -1645,7 +1647,7 @@ void main() {
     vec3 many = scatteredAt(height, sine, bright) * filtered * dims;
     many = mix(many, vec3(dot(many, vec3(0.33, 0.45, 0.22))), 0.8 * grays);
     // What haze throws straight on is neither scattered nor lost.
-    vec3 straight = dust * hazeStraight();
+    vec3 straight = dust * 0.75 * uHazeForward;
     vec3 source = uStarLight * (direct * (gas * phaseGas + dust * phaseHaze)
       + many * (1.0 - roofs) * (1.0 - shut) * (gas + dust - straight) / max(lost - straight, vec3(1e-12)) * lost);
     source += underDeck * roofs * (1.0 - shut) * (gas + dust);
@@ -1706,6 +1708,8 @@ void main() {
     }
     along[i + 1] = kept;
   }
+  // Only light of the sky and the haze is held back around a low star. The star itself and the land stay.
+  light = heldBack(light, heart);
 
   if (uStroke.x > 0.0) {
     vec2 toward = normalize(uFlash.xz - airEye.xz);
