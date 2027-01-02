@@ -40,6 +40,8 @@ const HEART = { from: Math.cos((50 * Math.PI) / 180), to: Math.cos((20 * Math.PI
 
 /** How strongly the eye holds back what is too bright there. At 0.5, all of it would be equally bright (chosen). */
 const HOLDS = 0.28;
+/** How much stronger colors get where it does. A darker sky would else look dull, rust and blue alike (chosen). */
+const DEEPENS = 0.3;
 
 /** Radius of a grain that falls so slowly, in micrometers (Stokes, with Cunningham's slip for thin air). */
 export function grainMicrometers({
@@ -116,8 +118,12 @@ export const bentLeft = (bent: Bent | undefined, share: number): Bent | undefine
  * is ahead of it, or the glow of a heart that only begins to open would outshine a red star.
  */
 export function heldBack(light: Rgb, heart: number, limit: number): Rgb {
-  const held = (1 + (weigh(...light) / limit) ** 2) ** -HOLDS;
-  return light.map((c) => c * lerp(1, held, 1 - (1 - heart) ** 3)) as unknown as Rgb;
+  const gray = weigh(...light);
+  const holds = 1 - (1 - heart) ** 3;
+  const held = lerp(1, (1 + (gray / limit) ** 2) ** -HOLDS, holds);
+  return light.map(
+    (c) => held * Math.max(gray + (c - gray) * (1 + DEEPENS * holds), 0.5 * c),
+  ) as unknown as Rgb;
 }
 
 /** `eveningPhase` for a program that walks through the air, and how the eye holds back what it sees there. */
@@ -132,8 +138,11 @@ vec3 eveningPhase(vec3 usual, float cosine, float heart) {
 }
 vec3 heldBack(vec3 light, float heart) {
   if (heart <= 0.0) return light;
-  float over = dot(light, vec3(0.25, 0.6, 0.15)) / uHeartLimit;
+  float gray = dot(light, vec3(0.25, 0.6, 0.15));
+  float over = gray / uHeartLimit;
   float rest = 1.0 - heart;
-  return light * mix(1.0, pow(1.0 + over * over, -${HOLDS.toFixed(3)}), 1.0 - rest * rest * rest);
+  float holds = 1.0 - rest * rest * rest;
+  vec3 deeper = max(mix(vec3(gray), light, 1.0 + ${DEEPENS.toFixed(2)} * holds), 0.5 * light);
+  return deeper * mix(1.0, pow(1.0 + over * over, -${HOLDS.toFixed(3)}), holds);
 }
 `;
