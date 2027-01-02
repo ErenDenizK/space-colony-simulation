@@ -114,7 +114,7 @@ async function pointsAtMark(hand: Hand, marked: string, words: string): Promise<
     await hand.pointAt(mark);
     await hand.rest(700);
     const said = (await hand.page.locator(words).first().innerText()).trim();
-    if (said && !/^(Nobody|[\d,]+ (people|person))/.test(said) && (await hand.canRead(said)))
+    if (said && !/^(Nobody|[\d,|\s]+(people|person)$)/.test(said) && (await hand.canRead(said)))
       return;
   }
   hinder('no mark says what happened there');
