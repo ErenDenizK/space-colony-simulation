@@ -1,6 +1,6 @@
 # 0100: What only an eye in orbit sees
 
-- **Status:** draft, blind judges have not seen it yet
+- **Status:** built on `claude/night-space`, waits for the lead and for Eren. Three judges who knew neither side saw ten worlds, five known ones and five by lot ([before left, after right](../look/orbit-0102.jpg)). All three chose the new one on seven. On one, it got one vote and two ties, two were ties, and none was lost: 1.2 points more on average. The goal was eight of ten and one point. All was drawn without a graphics card
 - **Date:** 2027-01-02
 - **Belongs to:** step 7 and the two skies of [the planet from space](../look/planet-from-space.md), C16
 
@@ -23,6 +23,7 @@ Clouds, air, and the night side were good already. What lay below them was of on
 
 - Noise of a few kilometers in the sea and in the haze: grains on one, marbled paper on the other. What one sees from orbit has to be as wide as a tenth of the disc.
 - Regions with the same strength and sharper borders on a world without air: a camouflage pattern.
+- Open cracks in thin ice, as many as in thick ice: scratches beside the edge of the night. In a first vote TRAPPIST-1e lost by them, and eight other worlds won.
 - Cracks bent by the same noise as the ice: scribble. They need swells far wider than the distance between them.
 
 ## What it costs
