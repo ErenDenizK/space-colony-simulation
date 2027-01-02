@@ -22,6 +22,7 @@ const TOWNS = [
   ...['undine-3-20', 'mars-2-45', 'mars-3-12', 'mars-3-40', 'mars-3-60', 'mars-3-100'],
   ...['starless-3-60', 'starless-5-15', 'starless-5-60'],
   ...['trappist-1e-1-60', 'trappist-1e-3-40', 'trappist-1e-3-60'],
+  ...['mars-924-40', 'maren-924-100', 'trappist-1e-3-100', 'undine-5-100', 'venus-7-60'],
 ];
 const folder = new URL('../test/fixtures/towns/', import.meta.url);
 mkdirSync(folder, { recursive: true });
