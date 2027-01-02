@@ -225,7 +225,7 @@
     --around: calc(var(--edge-top, 14px) + var(--edge-bottom, 14px) + var(--bar) + 6px);
   }
 
-  .fingers .tray-list {
+  .tray-list {
     max-height: calc(
       100dvh - var(--edge-top, 14px) - var(--edge-bottom, 14px) - 3 * var(--bar) - 18px
     );
@@ -262,7 +262,7 @@
   }
 
   /* What goes on below fades out, and the last line has room to come out of it. */
-  .fingers .tray-list {
+  .tray-list {
     padding-bottom: 24px;
     mask: linear-gradient(#000 calc(100% - 26px), transparent);
   }
