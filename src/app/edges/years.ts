@@ -390,6 +390,11 @@ export class Years {
       if (slider.matches(':focus-visible')) mean();
     });
     slider.addEventListener('blur', () => this.mean(null));
+    // Home and End, and whoever moves it through a screen reader.
+    slider.addEventListener('input', () => {
+      visit.pullTo(Number(slider.value) * DAYS_PER_YEAR);
+      mean();
+    });
     slider.addEventListener('keydown', (event) => {
       const years = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[event.key];
       const way = years ?? { PageDown: -10, PageUp: 10 }[event.key];
