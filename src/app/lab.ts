@@ -2,6 +2,7 @@
 
 import sheet from '../../shared/founding-trial.json';
 import { runColony } from '../core/colony/engine.ts';
+import { directionOf, landedAt, readPoint } from '../core/land/point.ts';
 import { createExperiment } from '../core/experiment.ts';
 import { FOUNDING_REHEARSAL, lastStepDay, SharedLife, withWorkUnderWay } from '../core/shared.ts';
 import { generatePlanet } from '../core/planet/generate.ts';
@@ -25,6 +26,7 @@ import { rainFactsOf } from '../view/rains.ts';
 import type { Survey } from '../view/survey/survey.ts';
 import type { Tripod } from '../view/tripod.ts';
 import { ColonyView, type Wanted } from '../view/view.ts';
+import type { DustKind } from '../view/dust-front.ts';
 import { buildStormAir } from '../view/weather.ts';
 import { buildWorld } from '../view/world.ts';
 import { Vector3, type WebGLRenderer } from 'three';
@@ -46,6 +48,12 @@ interface LabRequest {
   /** A planet that is neither a preset nor drawn at random. It takes the place of `planet`. */
   custom?: Planet;
   changes?: Partial<PlanetParameters>;
+  /** Where to land, as in the address: degrees north and east, such as `-12.4_133.1`. */
+  at?: string;
+  /** Leaves the ground there as it is, without a town. */
+  isWild?: boolean;
+  /** Places that get a small light on the globe. */
+  marks?: string[];
   seed?: number;
   years?: number;
   crew?: number;
@@ -87,6 +95,11 @@ export interface LabShot {
   s?: number;
   /** Stands where the eye rests on its way. */
   rest?: boolean;
+  /**
+   * On the day on which the page shows this world to somebody who comes for the first time, and at the hour
+   * too unless `clock` or `sine` says another one.
+   */
+  opens?: boolean;
   year?: number;
   /**
    * Instead of a year, a moment in the life of the colony: its day with its fraction. The hour of that
@@ -100,6 +113,11 @@ export interface LabShot {
   sine?: number;
   /** Optical depth of a storm, whatever the weather of that day was. */
   storm?: number;
+  /**
+   * The front of a storm of dust, in one of its three directions, so many hours after its nose reached the
+   * town, or before it with a number below 0.
+   */
+  front?: { kind: DustKind; hours: number; strength?: number };
   /** From here on, pictures have this share of the size, where the call of the planet had one too. */
   scale?: number;
   /** False takes away the lamps of dull days and the dark lid of a closed deck, to compare. */
@@ -184,8 +202,17 @@ export interface LabShot {
   /** Another way of seeing the scene, and how far it has opened, from 0 to 1. */
   sight?: EyeKind;
   opened?: number;
+  /** Outside, every distance stays true, as before the system was drawn together. To compare. */
+  apart?: boolean;
+  /** Seconds that the world has turned on under an eye outside. */
+  lingers?: number;
   /** A free eye drawn by lot. See `tools/lots.ts`. */
   look?: Look;
+  /**
+   * An eye over the very place of the landing: meters above the ground, where it looks as on a compass,
+   * and how far below the horizon, both in degrees.
+   */
+  here?: { above: number; heading: number; down?: number; fov?: number };
   /** An eye in space, placed by the star, so that every planet shows the same phase of light. */
   space?: {
     /** Distance from the settlement, in radii of the planet. */
@@ -260,6 +287,26 @@ function poseInSpace(space: NonNullable<LabShot['space']>, star: Vector3): EyePo
   };
 }
 
+function poseHere({ above, heading, down = 0, fov = 44 }: NonNullable<LabShot['here']>): EyePose {
+  const [turn, fall] = [(heading * Math.PI) / 180, (down * Math.PI) / 180];
+  const position = new Vector3(0, above, 0);
+  const toward = new Vector3(
+    Math.sin(turn) * Math.cos(fall),
+    -Math.sin(fall),
+    -Math.cos(turn) * Math.cos(fall),
+  );
+  return {
+    position,
+    target: position.clone().addScaledVector(toward, 100),
+    up: new Vector3(0, 1, 0),
+    fieldOfView: fov,
+    shift: [0, 0],
+    clearance: Math.max(1.4, 0.5 * above),
+    focus: 400,
+    height: 0,
+  };
+}
+
 /** How many different colors a small copy of the picture has. Call it in the task that drew it. */
 function shadesOf(picture: HTMLCanvasElement): number {
   const [width, height] = [64, 40];
@@ -298,16 +345,22 @@ export const lab = {
       ? life.experiment.planet
       : { ...base, parameters: settle({ ...base.parameters, ...request.changes }) };
     const t0 = performance.now();
-    const world = buildWorld(
-      planet,
-      quality.terrainSegments,
-      request.fallen === undefined ? {} : { tide: { fallen: request.fallen } },
-    );
+    const point = readPoint(request.at ?? '');
+    if (request.at !== undefined && !point) throw new Error(`"${request.at}" is no place.`);
+    if (point) planet = landedAt(planet, point);
+    const isWild = request.isWild ?? false;
+    const world = buildWorld(planet, quality.terrainSegments, {
+      isWild,
+      ...(request.fallen !== undefined && { tide: { fallen: request.fallen } }),
+    });
     const t1 = performance.now();
     const changes = request.crew === undefined ? {} : { crew: request.crew };
-    const state = life
-      ? withWorkUnderWay(life)
-      : runColony(createExperiment(planet, request.seed ?? 1, changes, request.years ?? 40)).state;
+    const state = isWild
+      ? null
+      : life
+        ? withWorkUnderWay(life)
+        : runColony(createExperiment(planet, request.seed ?? 1, changes, request.years ?? 40))
+            .state;
     const t2 = performance.now();
     view ??= new ColonyView(canvas, quality);
     view.stage.onRefusal = (reason) =>
@@ -324,16 +377,19 @@ export const lab = {
     view.setWorld(planet, world, drawn);
     view.setStormAir(planet, buildStormAir(world.look));
     view.seed = life ? life.experiment.seed : (request.seed ?? 1);
-    if (life) view.grow(state);
-    else if (!request.empty) view.setRun(state);
+    view.stage.setMarks(
+      (request.marks ?? []).map((text) => directionOf(readPoint(text)!)),
+      world.frame,
+    );
+    if (state && life) view.grow(state);
+    else if (state && !request.empty) view.setRun(state);
     if (request.aim) view.setMoment((request.aim.year ?? 20) * 365, clockOf(request.aim, planet));
     return {
       name: planet.name,
       ...(world.bed && { tide: world.bed.tide, ebb: world.bed.ebb }),
       worldMs: Math.round(t1 - t0),
       runMs: Math.round(t2 - t1),
-      outcome: state.outcome,
-      structures: state.structures.length,
+      ...(state && { outcome: state.outcome, structures: state.structures.length }),
       ...(request.tells && {
         stands: view.site?.standing.map((one) => JSON.stringify(one).slice(0, 220)),
       }),
@@ -411,18 +467,21 @@ export const lab = {
   shoot(shot: LabShot): Record<string, unknown> {
     if (!view || !planet) throw new Error('Load a planet first.');
     const facts = derivePlanet(planet.parameters);
+    const opensOn = shot.opens ? view.clearDayFrom(0, 6) : undefined;
+    const isAsked = shot.clock !== undefined || shot.sine !== undefined;
+    const opening = shot.opens && !isAsked ? view.openingClock() : null;
     const clock = shot.lives
       ? moment.clock
       : shot.day !== undefined && shot.clock === undefined && shot.sine === undefined
         ? clockThere(planet, shot.day)
-        : clockOf(shot, planet);
+        : clockOf(opening === null ? shot : { clock: opening }, planet);
     const t0 = performance.now();
     if (view.camera.isFree) view.camera.leave();
     view.stage.hasGrayDays = shot.grayDay ?? true;
     view.livesAt = shot.paced && shot.day !== undefined ? () => shot.day! : null;
     // From orbit, the eye is at its next place at once instead of walking there.
     if (!shot.lives) view.position = 0;
-    const day = founded ?? shot.day ?? (shot.year ?? 20) * 365;
+    const day = founded ?? shot.day ?? opensOn ?? (shot.year ?? 20) * 365;
     const near = shot.near && { ...shot.near, ...(shot.near.now && { day }) };
     const host = near && view.placeOf(near);
     const { x = 0, z = 0, heading = 0 } = host ?? {};
@@ -474,6 +533,8 @@ export const lab = {
       view.camera.goTo(shot.goes);
       for (let passed = 0; passed < 15; passed += 0.05) view.camera.advance(0.05);
     }
+    if (shot.apart) view.showTrueDistances();
+    for (let passed = 0; passed < (shot.lingers ?? 0); passed += 0.1) view.advance(0.1);
     view.weather(1);
     view.stage.unseen = shot.unseen ? deriveUnseen(planet.parameters, facts) : null;
     view.setEye(null, true);
@@ -489,6 +550,10 @@ export const lab = {
     view.stage.hasCloudBodies = shot.cloudBodies ?? false;
     view.stage.hasNearShadows = shot.nearShadows ?? true;
     if (shot.storm !== undefined) view.stage.setStorm(view.stage.town, shot.storm);
+    const law = shot.front && view.stage.frontLaw(shot.front.kind);
+    if (shot.front && !law) throw new Error('No storm carries dust here.');
+    const { hours = 0, strength = 1 } = shot.front ?? {};
+    view.stage.setDustFront(view.stage.town, law ? { law, hours, strength } : null);
     const { liquid } = wind.footing;
     // Long enough for the picture to have gone over from the weather of the one before.
     if (shot.day !== undefined && !shot.rain) view.letRain(10);
@@ -558,6 +623,8 @@ export const lab = {
       const own = view.pose(aspect)!;
       pose = { ...own, ...lensOver(shot.first) };
     }
+
+    if (shot.here) pose = poseHere(shot.here);
     if (shot.space) pose = poseInSpace(shot.space, starDirection(planet.parameters, facts, clock));
     if (shot.scale) view.stage.setScale(shot.scale, true);
     view.render(aspect, pose);
@@ -586,10 +653,12 @@ export const lab = {
       ...(found && { found, above: Math.round(eyeAbove(pose ?? own) * 10) / 10 }),
       star: Math.round(starDirection(planet.parameters, facts, clock).y * 100) / 100,
       ...(shot.grayDay !== false && { gray: view.stage.darkness }),
-      ...(shot.day !== undefined && {
+      ...(opensOn !== undefined && { day: opensOn }),
+      ...((shot.day !== undefined || shot.opens) && {
         clock: Math.round(clock * 1000) / 1000,
         rain: Math.round(view.stage.rainOver(view.stage.town) * 10) / 10,
       }),
+      ...(law && { front: { way: law.way, height: law.height, sight: law.sight } }),
       error: gl.getError(),
       triangles: view.stage.renderer.info.render.triangles,
       calls: view.stage.renderer.info.render.calls,

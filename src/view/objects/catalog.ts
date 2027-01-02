@@ -47,7 +47,6 @@ import { RESIDENTS } from './people.ts';
 import { LOAD_VARIANTS, loosePiece, panelStack, stakedPlots, stakes } from './plots.ts';
 import { pulpit } from './pulpit.ts';
 import { beside, BESIDE_VARIANTS } from './beside.ts';
-import { REMAINS_VARIANTS, remains } from './remains.ts';
 import { boulder, BOULDER_VARIANTS } from './rocks.ts';
 import * as ropes from './ropes.ts';
 import { modelOf, type StandIn } from './stand-in.ts';
@@ -78,7 +77,6 @@ export type SceneryKind =
   | 'pennant'
   | 'grown'
   | 'beside'
-  | 'remains'
   | 'stores-rack'
   | 'raft-link'
   | 'watch-spar'
@@ -168,8 +166,6 @@ export const CATALOG: Record<ObjectKind, CatalogEntry> = {
   grown: designed(...GROWN_IDS),
   // What stands outside a home whose shell cannot grow. `src/view/beside.ts` chooses.
   beside: { variants: BESIDE_VARIANTS, create: beside },
-  // What people did about a blow and have left. `src/view/remains.ts` chooses.
-  remains: { variants: REMAINS_VARIANTS, create: remains },
   greenhouse: designed('greenhouse-0', 'greenhouse-1'),
   // One row in seven is half rolled up.
   'solar-field': designed(LONG, SHORT, LONG, REEFED, LONG, SHORT, LONG),

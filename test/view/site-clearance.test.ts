@@ -356,8 +356,6 @@ describe.each([
         if (!other || i === row || i === own.on) return false;
         // What a household keeps outside comes years after the scaffold of its house has gone.
         if (other.at.kind === 'beside' && other.at.on === row) return false;
-        // What a blow has left beside a finished building never meets its scaffold.
-        if (other.at.kind === 'remains' && other.at.from! > comes(row)) return false;
         const away = Math.hypot(other.at.x - own.x, other.at.z - own.z);
         return away > 0.5 && away < body.reach + other.reach + 4;
       });

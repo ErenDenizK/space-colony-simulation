@@ -346,8 +346,6 @@ export function answerTo(state: ColonyState, asked: Asked, day: number): Reply |
       return { text: words.sitters(asked.people), person: asked.people[0]! };
     case 'stone':
       return { text: words.stone(asked.person), person: asked.person };
-    case 'remain':
-      return { text: state.log[asked.event]!.text, person: null };
     case 'structure':
       return { text: words.structure(state.structures[asked.structure]!), person: null };
   }

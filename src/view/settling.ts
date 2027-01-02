@@ -148,7 +148,6 @@ const PASSING = new Set<ObjectKind>([
   'grown',
   // Its feet stand in the ground that is there.
   'beside',
-  'remains',
   'walker',
   'rover',
   'sitter',
@@ -416,7 +415,7 @@ export function settlingOf(
     // At a door, everybody takes several steps on the same spot, and the house keeps off the wind.
     if (door) doorsteps.push({ ...door, used, worn: left.bowl * trampled(8 * walks) });
     const foot = measured === undefined ? guessedFoot(model) : measured;
-    if (p.kind === 'beside' || p.kind === 'remains') sills.push(clearedAround(p, model, used));
+    if (p.kind === 'beside') sills.push(clearedAround(p, model, used));
     if (PASSING.has(p.kind)) return;
     const grown = driftAfter(years, footing) * risen;
     const contact = isStone ? null : contactOf(model);

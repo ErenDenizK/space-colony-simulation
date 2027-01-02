@@ -68,10 +68,6 @@ export interface Placement {
   since?: number;
   /** Row of the house whose lamps light it, for people indoors. */
   host?: number;
-  /** For what a blow has left in the town: the number of the line in the log that tells of it. */
-  tells?: number;
-  /** The same: the number of the structure at whose wall it stands. */
-  atWallOf?: number;
   /** For what moves outside: whether its lamps are off, and how neglected it looks, packed. */
   dark?: boolean;
   neglect?: number;

@@ -26,7 +26,6 @@ import {
 } from './household.ts';
 import { BELLY, DECK, DECK_TOP, blockedBy, inFrame, levelAt } from './aloft.ts';
 import { bendAround, type Bend } from './descent.ts';
-import { remainKind } from './objects/remains.ts';
 import { standAmong } from './graves.ts';
 import { castUnderCover, risenAt, SINKING_DAYS } from './afloat.ts';
 import type { Appearance } from './appearance.ts';
@@ -2388,16 +2387,12 @@ export class ShownColony {
       const isStone = placement.kind === 'stone' || placement.kind === 'name-plate';
       const stone = isStone ? this.reading.stones[(stones += 1) - 1] : undefined;
       const structure = this.ownerOf(placement);
-      const { tells } = placement;
-      const isNothing = structure === null && !stone && tells === undefined;
-      if (isNothing || this.growthOf(row) < 1) continue;
+      if ((structure === null && !stone) || this.growthOf(row) < 1) continue;
       if (placement.until !== undefined && placement.until <= day) continue;
       const asked: Asked =
-        tells !== undefined
-          ? { kind: 'remain', event: tells, of: remainKind(placement.variant) }
-          : structure === null
-            ? { kind: 'stone', person: stone!.person }
-            : { kind: 'structure', structure };
+        structure === null
+          ? { kind: 'stone', person: stone!.person }
+          : { kind: 'structure', structure };
       const size = box(placement, this.isTakenApart(structure) ? FLOOR_HEIGHT : undefined);
       things.push({ ...placeOf(placement), asked, size });
     }

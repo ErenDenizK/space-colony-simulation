@@ -296,6 +296,13 @@ function infraredDepth(
   return co2 + vapor + hydrogen + methane;
 }
 
+/** Between which temperatures a sea stays open, and the least air that keeps it from boiling away. */
+const SEA = { fromKelvin: 268, toKelvin: 390, leastBar: 0.01 };
+
+/** Whether a sea would stay open in this climate, if there were one. */
+export const isOpenSea = (surfaceKelvin: number, pressureBar: number): boolean =>
+  surfaceKelvin > SEA.fromKelvin && surfaceKelvin < SEA.toKelvin && pressureBar > SEA.leastBar;
+
 function deriveWaterState(
   parameters: PlanetParameters,
   surfaceKelvin: number,
@@ -305,8 +312,8 @@ function deriveWaterState(
     return parameters.cloudOpticalDepth > 0.5 ? 'cloud-droplets' : 'scarce';
   }
   if (parameters.waterCoverage > SHEET_FROM) {
-    if (surfaceKelvin > 268 && surfaceKelvin < 390 && pressureBar > 0.01) return 'sea';
-    if (surfaceKelvin <= 268) return 'ice';
+    if (isOpenSea(surfaceKelvin, pressureBar)) return 'sea';
+    if (surfaceKelvin <= SEA.fromKelvin) return 'ice';
   }
   if (isIceBedrock(parameters, surfaceKelvin)) return 'ice';
   if (parameters.groundIceShare > 0.02 && surfaceKelvin < 300) return 'ground-ice';
@@ -823,7 +830,7 @@ function deriveDaylight(
   const latitude = parameters.siteAngleDegrees * DEGREES;
   // Half of every cycle is dark at an equinox; tilt makes winter nights longer.
   const lean = leanDegrees(parameters);
-  const winter = clamp((lean * parameters.siteAngleDegrees) / (45 * 90), 0, 0.9);
+  const winter = clamp((lean * Math.abs(parameters.siteAngleDegrees)) / (45 * 90), 0, 0.9);
   const meanSine = Math.max(0.05, (cos(latitude * 0.6) / PI) * 1.08);
   const starSine = 0.25 + 0.4 * cos(latitude);
   return { dayHours, nightHours: dayHours * (0.5 + 0.35 * winter), starSine, meanSine };

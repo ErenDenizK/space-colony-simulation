@@ -62,7 +62,7 @@ Another intervention, `undo`, takes one event out of the past. `undoingOf(state,
 
 Three files find what decided an end. `Past` in `second-lives.ts` lives one life for each errand: from a day, with a luck, with or without one event, up to a goal. `Inquiry` in `inquiry.ts` lives nothing itself. `wanted()` names the next group of errands for the open search, `wantedFor(event)` those for one event, and `learn()` takes the lives. It decides only between two groups, so the answer does not depend on how many cores live them. `causes.ts` reads the lives, and `cause-words.ts` says what they mean in counted towns.
 
-On the page, `Search` in `src/app/search.ts` hands the errands to workers. Two cores stay free for the picture, there are never more than six workers, and all of them go while nobody can see the story. `Why` in `why.ts` draws the questions and the answers that grow. A tool or a test calls `lookInto()`, which does the same on one core.
+On the page, `Search` in `src/app/search.ts` hands the errands to workers. Two cores stay free for the picture, there are never more than six workers, and all of them go while nobody can see the story. `Why` in `why.ts` draws the questions and the answers that grow. In the new interface, the note at the end asks by itself and reads the same search (`last-lamp.ts`), so its turning point and the story never differ. `SecondLives` in `without.ts` lives one town once more without one event and with the same luck, a year at a time, in a worker of its own. A tool or a test calls `lookInto()`, which does the same on one core.
 
 **`node tools/causes.ts kinds`** says over many worlds which kinds of events ever decide anything. Run it before and after a rule is added or changed. **`node tools/causes.ts ends`** says what decided each end. See [decision 0085](decisions/0085-causes-that-are-tried.md).
 
@@ -215,6 +215,8 @@ Where clouds are, one map around the whole planet says (`uCloudMap`). `buildClou
 
 After sunset, most of the light that is left comes from a wide, low band above the star (`duskOver` in `shaders/air.ts`, `Stage.sideTheSky`). Slopes that face it glow and the others go blue, so the land keeps its shape without shadows. Level ground is meant to stay as bright as without the band.
 
+`own-hour.ts` chooses the hour at which a world opens, from its air, its dust, its giant, and the hills that take the last light (`last-light.ts`). `going-on.ts` in `src/app` then lets the light go on by itself, and the calendar does not follow it ([0092](decisions/0092-every-world-has-its-own-hour.md)).
+
 `Stage.adapt` sets the exposure from the light at the settlement and the height of the eye, never from the image. Nothing in the picture can therefore make it flicker. For an eye in orbit, `exposure.ts` opens it for the brightest large thing on that planet, which then looks nearly white. It closes further for a planet that is bright all over, as under snow, because craters and clouds could not be told from the ground otherwise. Where the star stands low in the middle of the view, it opens again, by half a stop at most, so the edge of the night stays darker than the day.
 
 From orbit, clouds are lit in another way than from the ground. The simulation knows one optical depth for the whole sky, and `cloudGrowth` turns it into thin edges and thick cores that send back the same light together. `marchCloud` then takes the light of each place from its depth, with the formula by which the simulation lights the solar panels, and the shade below follows the same depth. A side of a cloud that faces a low star gets its light as a wall does (`litShare`). Only long waves bend the pattern of the clouds for a ray that looks down on them (`SMOOTH_BEND`), because short ones fold it into closed loops. Such rays also see its heaps. That depends on the ray (`lookingDown`) and not on the height of the eye, or clouds would change their shape on the way down. The air over open sea reads a table of its own (`scatterOverDark`), because dark water sends nearly nothing up into it. The sea marks its pixels for that (`SEA_MARK`). `uFar` blends from one way to the other, between 0.6 and 3 times the height of the air, so nothing changes at once on the way down and nothing at all near the ground.
@@ -340,15 +342,6 @@ Fires, quakes, and impacts leave something on the ground where they struck. `tra
 
 The traces are drawn into the map of the ground (`ground-map.ts`) by the program that draws drifts, so they cost no texture and no program. The channel for damp ground says below 0 how black it is. A crack on a wall and the one in the ground follow one function, `crackLine`.
 
-### What people leave behind
-
-`marks.ts` and `traces.ts` show what a blow does to walls and ground. `remains.ts` shows what people do about it: props before a wall that a quake cracked, beds under an awning, tools that were thrown down, the chairs of a household that died. `toldBy` reads from the log which blows leave something, and for how long. `remainsOf` finds a place for each at the wall of a building that was hit, clear of ways, doors, and other things, or leaves it out. The shapes are made on the page, in `objects/remains/`.
-
-- **Nothing stands there that the log does not know.** Each thing carries the number of its line (`Placement.tells`). Whoever points at it reads that line, and if the visitor did it, that too (`src/app/play/remain-words.ts`).
-- **Numbers are true.** Before an empty house stand as many chairs as people of its last household died there, and small ones for children.
-- **Not each blow forever.** `STAYS` says how long each kind stays and how many there are at once. A prop stays for as long as its wall.
-- **Only on solid ground.** A town at sea or in the clouds has none of it yet.
-
 ### What feet and weight do to the ground
 
 `ways.ts` lays the net of ways and counts who uses each of them. `prints.ts` turns the last walks into single prints and wheel tracks, which go into the tiles of `floor.ts`. It keeps them by fixed squares of the ground (`Tracks`), so a town at rest looks for none, and a tile that follows the eye only for those in the squares it had not come to yet. A page has them looked for between pictures (`work.ts`), and the old ones stay until the new ones are all there. `settling.ts` answers how deep a way, a bowl before a step, and the foot of a building lie on this world (`treadOf`), and what is left of them after some years without anybody (`tracesAfter`). `contact.ts` measures where each mesh touches the ground, so that banks follow the real wall and not its box. The tools do that when they make an object, and the page only measures what it builds itself, such as scaffolds. A town asks for the outlines of its whole plan at the start, because ground that changes after something stands would be seen to jump. `sills.ts` keeps the ground below every window sill and below every floor. All of it lands in the map of the ground, which the mesh, the light, and the bodies of walkers read ([decision 0034](decisions/0034-where-people-tread.md)).
@@ -364,6 +357,8 @@ A world without land has no ground to stand on, so other files lay out its town.
 ### Storms
 
 A storm is a depth of dust or cloud over the town on a day. `weather.ts` works out the light of the planet's air ahead of time for a few depths and mixes the nearest two, so a storm can rise and settle within days without a new computation. Each town has its own weather, because two futures may differ in it.
+
+The front of a storm of dust is a body, and a trial that is off ([0096](decisions/0096-a-wall-of-dust.md)). `dust-front.ts` says where it is and how large, and `marchFront` in `shaders/dust-front.ts` marches through it in the pass for the air. Ground and things only ask how much of the star it takes (`pastFront`). Their programs have no uniform left, so those numbers lie in the unused alpha of the first texels of the air tables. Its dust over the town is added to the depth of the storm.
 
 Where storms are cloud and something liquid can fall, a storm brings showers. `src/core/planet/showers.ts` works out how much one holds, how long it lasts, and how far they lie apart from the heat, the air, and the sunlight of the planet and from the liquid. The seed and the day then decide by lot, so everybody sees the same shower at the same moment, and nothing about it is stored. A cloud takes the strength that the storm has when it gathers, so it never tells when the storm ends. `rains.ts` follows these showers on the page. While years pass, it shows how wet the ground is and no single shower. The cloud of a shower is a band that the wind carries over the land: `SHOWER` in `shaders/air.ts` knows for each place how much of it has passed there, and `underShower` in `passes.ts` draws it ([decision 0081](decisions/0081-storms-bring-rain.md)). `rain.ts` turns a rate into drops, and `rainfall.ts` draws them: each has a place in a box that repeats all over the world, and the eye only chooses which box it sees. A map from above, along the way of the rain, says what stays dry and where water leaves the roofs.
 
@@ -438,6 +433,8 @@ A real sky would whirl while years go by. The bodies wait at their places instea
 ### The way out
 
 `outwardPose` goes on where `descentPose` begins. `view.position` runs from 1 at the window through 0 in orbit to −1, where the star, the orbits, and home are in view. The eye turns around the world, then around its giant, and at last around the star. A test walks the way for all known worlds and for 50 drawn ones, and checks that the world stays in the picture. When the world is only a few pixels wide, one of the bodies replaces it, and ground, town, and air are not drawn any more.
+
+That is the way with true distances. The page takes another one: `closerPose`, while `drawnTogether` brings the star, the orbits, and a giant nearer around a world that keeps its size. `Surroundings` holds both, and `causes.ts` draws the light and the shadows between them ([0098](decisions/0098-a-system-drawn-together.md)). `test/view/closer.test.ts` walks it for all known worlds and 40 drawn ones, on four shapes of screen.
 
 The way has one strong picture in the middle, and which one depends on the world.
 

@@ -344,15 +344,7 @@ export class CardPage {
 }
 
 /** Tells the names in a card apart. */
-const idOf = (thing: Thing): string => {
-  switch (thing.kind) {
-    case 'sky':
-      return 'sky';
-    case 'remain':
-      return `${thing.of} ${thing.event}`;
-    case 'structure':
-      return `structure ${thing.structure}`;
-    default:
-      return `${thing.kind} ${thing.person}`;
-  }
-};
+const idOf = (thing: Thing): string =>
+  thing.kind === 'sky'
+    ? 'sky'
+    : `${thing.kind} ${thing.kind === 'structure' ? thing.structure : thing.person}`;
