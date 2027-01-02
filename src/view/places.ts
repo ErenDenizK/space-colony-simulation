@@ -4,6 +4,7 @@ import type { Stone } from '../core/colony/stones.ts';
 import { clamp } from '../core/math.ts';
 import { RandomStream } from '../core/random.ts';
 import type { AtRail } from './deck-ways.ts';
+import { isAmongCarts } from './carts.ts';
 import type { Circle } from './circles.ts';
 import { passageOf, type Passage } from './doors.ts';
 import { ABOARD, type Goal } from './errands.ts';
@@ -234,9 +235,10 @@ export class Places {
     return this.free.hasPlayground(school);
   }
 
-  /** Whether a place belongs to a building, or to a scaffold around one. */
+  /** Whether a place belongs to a building, to a scaffold around one, or to the carts of the yard. */
   isTaken(at: Spot): boolean {
-    return this.yards?.holds(at) ?? false;
+    const { gate } = this.plan;
+    return (this.yards?.holds(at) ?? false) || (!!gate && isAmongCarts(gate, at));
   }
 
   /** Every place at which somebody of a circle stands on this day, whether they are there or not. */
