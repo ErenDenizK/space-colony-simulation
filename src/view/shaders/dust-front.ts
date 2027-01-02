@@ -136,9 +136,9 @@ vec4 riverDust(vec3 at, float pixel) {
   float low = size * (0.3 + 0.16 * bends) * head;
   // Above the streams hangs what is finer than sand: a long, low bank that one sees from far away.
   float swells = textureLod(uNoise, vec3(q.x / 420.0, at.y / (300.0 * size), at.z / (60.0 * size)), 0.0).r;
-  float aloft = 0.16 * smoothstep(-20.0, 90.0, at.x / size) * (1.0 - smoothstep(0.9, 1.0, at.x / uFrontSize.y));
+  float aloft = 0.5 * smoothstep(-9.0, 10.0, at.x / size + 14.0 * (streams - 0.5)) * (1.0 - smoothstep(-10.0, 9.0, (at.x - uFrontSize.y) / size + 14.0 * (fine - 0.5)));
   aloft *= (1.0 - smoothstep(0.75, 1.0, abs(at.y) / uFrontSize.z)) * uFront.w * (0.5 + swells);
-  return vec4(thick * 2.6, low, aloft, size * (1.6 + 4.0 * swells * swells));
+  return vec4(thick * 2.6, low, aloft, size * (0.9 + 2.4 * swells * swells));
 }
 
 /** Mean of a layer over a step that leads from one height to another. */
@@ -232,7 +232,7 @@ Cloud marchFront(vec3 from, vec3 ray, float t0, float t1, float cosine) {
         vec3 blows = vec3(at.x + 2.6 * uFront.z, at.y, at.z) / (size * vec3(1.5, 0.75, 0.5));
         gusts = textureLod(uNoise, blows, log2(max(pixel * 64.0 / size, 1.0))).g;
         // Whoever stands in it sees into its gaps, and some lamps come through there.
-        lost *= mix(1.0, 0.16 + 1.1 * smoothstep(0.25, 0.85, gusts), uFrontTint.a);
+        lost *= mix(1.0, 0.34 + 1.0 * smoothstep(0.25, 0.85, gusts), uFrontTint.a);
         gusts = mix(0.72 + 0.56 * gusts, 0.3 + 1.4 * gusts, uFrontTint.a);
       }
       float keeps = exp(-lost * stride);
