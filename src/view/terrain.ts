@@ -12,6 +12,7 @@ import { Craters } from './craters.ts';
 import { climateAt, highestReach, safeHeight, type Look } from './look.ts';
 import { Noise } from './noise.ts';
 import { bedAt, type SeaBed } from './sea-bed.ts';
+import { wornLift, type WornLand } from './worn-land.ts';
 
 export type Vector = readonly [number, number, number];
 
@@ -228,6 +229,8 @@ export class Terrain {
   private frame: SiteFrame | null = null;
   /** What the tide bares in front of the town, and how far it has fallen now. */
   bed: { map: SeaBed; frame: SiteFrame } | null = null;
+  /** How wind, water, and slides have worn the land around the town, or null for the land as it began. */
+  worn: { map: WornLand; frame: SiteFrame } | null = null;
   private buttes: readonly Butte[] = [];
   /** Meters from the lowest wall to the last place that was asked for, below 0 before its foot. */
   private outside = -Infinity;
@@ -1096,6 +1099,7 @@ export class Terrain {
     let height = this.gradedHeight(d, spacing, rough);
     let { rock, deep, coarse } = this;
     const { fall, raised } = this;
+    if (this.worn) height += wornLift(this.worn.map, this.worn.frame, R, d, spacing);
     const basin = this.basin;
     let dune = Math.max(this.dune, this.seam * this.look.landforms.plates);
     const pad = this.pad;

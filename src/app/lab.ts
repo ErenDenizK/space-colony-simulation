@@ -52,6 +52,8 @@ interface LabRequest {
   /** How far the tide has fallen, from 0 to 1. Left out, the sea has no bed. A trial. */
   fallen?: number;
   quality?: Quality['name'];
+  /** Whether wind, water, and slides have worn the land away from the town. */
+  worn?: boolean;
   /** Whether the skin of the land is kept in pages, which is usual, or worked out for each pixel. */
   land?: 'pages' | 'pixels';
   /**
@@ -298,11 +300,10 @@ export const lab = {
       ? life.experiment.planet
       : { ...base, parameters: settle({ ...base.parameters, ...request.changes }) };
     const t0 = performance.now();
-    const world = buildWorld(
-      planet,
-      quality.terrainSegments,
-      request.fallen === undefined ? {} : { tide: { fallen: request.fallen } },
-    );
+    const world = buildWorld(planet, quality.terrainSegments, {
+      ...(request.fallen === undefined ? {} : { tide: { fallen: request.fallen } }),
+      ...(request.worn === undefined ? {} : { wears: request.worn }),
+    });
     const t1 = performance.now();
     const changes = request.crew === undefined ? {} : { crew: request.crew };
     const state = life

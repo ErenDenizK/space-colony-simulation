@@ -26,6 +26,7 @@ import { chooseSite, type Site } from './site.ts';
 import { giantBearing, starDirection } from './sky.ts';
 import { bedAt, bedHalf, layBed, lower, type SeaBed } from './sea-bed.ts';
 import { surfaceOf, type Surface } from './surface.ts';
+import { wearLand, type WornLand } from './worn-land.ts';
 import { tideAtSite } from '../core/planet/tide-at.ts';
 import {
   LAVA_LAKE,
@@ -39,6 +40,9 @@ import {
 
 /** Radius of the level ground under a settlement, and where it runs out, in meters. */
 const PAD = { inner: 190, outer: 430 };
+
+/** Whether the land away from the town is worn. Off, every picture is as before. */
+export const WEARS_LAND = false;
 
 /** Meshes with at least so many segments get smaller triangles in the surf. */
 export const FINE_SEGMENTS = 500;
@@ -89,6 +93,8 @@ export interface WorldData {
   lay: Lay | null;
   /** The values of that land in the half numbers that the graphics card wants. */
   layHalves: Uint16Array<ArrayBuffer> | null;
+  /** The land as wind, water, and slides have worn it, or null where it is not. See `worn-land.ts`. */
+  worn: WornLand | null;
   /** What the tide bares, or null. A trial. */
   bed: SeaBed | null;
   /** Share of the second kind of soil at the settlement, and how it changes per meter along x and z. */
@@ -107,7 +113,11 @@ export type WorldStep = 'place' | 'air' | 'site' | 'land' | 'surf' | 'clouds';
 export function buildWorld(
   planet: Planet,
   segments: number,
-  { tide, tell = () => {} }: { tide?: Tide; tell?: (step: WorldStep) => void } = {},
+  {
+    tide,
+    wears = WEARS_LAND,
+    tell = () => {},
+  }: { tide?: Tide; wears?: boolean; tell?: (step: WorldStep) => void } = {},
 ): WorldData {
   tell('place');
   const facts = derivePlanet(planet.parameters);
@@ -149,6 +159,8 @@ export function buildWorld(
       ? null
       : layAround(terrain, frame, sea);
   if (!look.cloudWorld) tell('land');
+  const worn = wears ? wearLand(terrain, frame) : null;
+  terrain.worn = worn && { map: worn, frame };
   // The picture draws clouds without a mesh. See `shaders/cloud-deck.ts`.
   const rings = buildTerrainMesh(terrain, frame, look.cloudWorld ? LEAST_SEGMENTS : segments);
   const breaks = sea !== null && lay !== null && segments >= FINE_SEGMENTS;
@@ -193,6 +205,7 @@ export function buildWorld(
     ice,
     seaRadius: look.radius + terrain.seaLevel - ebb,
     bed,
+    worn,
     front,
     against,
     soil: soilAround(terrain, frame),
@@ -373,6 +386,7 @@ export function terrainOf(world: WorldData): Terrain {
   if (!world.look.cloudWorld) terrain.prepare(world.frame.up, PAD.inner, PAD.outer);
   if (world.vents[0]) terrain.moveVolcano(world.vents[0]);
   if (world.bed) terrain.bed = { map: world.bed, frame: world.frame };
+  if (world.worn) terrain.worn = { map: world.worn, frame: world.frame };
   return terrain;
 }
 
