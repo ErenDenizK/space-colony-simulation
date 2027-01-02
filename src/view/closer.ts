@@ -56,6 +56,8 @@ export const TOWN_AT = (66 * Math.PI) / 180;
 const FIELD = 42;
 /** How far the picture leans on a narrow screen, so that the star stands over the world. */
 const LEANS = (62 * Math.PI) / 180;
+/** Highest place over the orbits, or under them, to which a hand can bring the eye. */
+const STEEPEST = (80 * Math.PI) / 180;
 /** Share of a moved star that the eye does not follow, so that one sees the world move. */
 const STAYS = 0.5;
 
@@ -86,7 +88,7 @@ function frameOf({ toStar, plane, pole, locked }: CloserPath): [Vector3, Vector3
   if (ahead.lengthSq() < 1e-6) ahead.set(up.y, up.z, up.x).addScaledVector(up, -ahead.dot(up));
   ahead.normalize();
   // Where the world turns, this is the side of its evening, so that a town wanders into its night.
-  const aside = plane.clone().cross(ahead).normalize();
+  const aside = (locked ? plane : up).clone().cross(ahead).normalize();
   if (locked) aside.multiplyScalar(sign(town.dot(aside)));
   return [ahead, aside, up];
 }
@@ -101,19 +103,32 @@ interface End {
   up: Vector3;
 }
 
+/**
+ * The same picture, as a hand has turned it. Eye, look, and upper edge turn together around the world,
+ * so it stays at its place on the screen from every side, and nothing tips over.
+ */
+function turnedBy({ position, look, up }: End, plane: Vector3, turned: CloserPath['turned']): End {
+  const north = plane.clone().multiplyScalar(up.dot(plane) < 0 ? -1 : 1);
+  const [from, side] = [position.clone().normalize(), north.clone().cross(position).normalize()];
+  const high = Math.asin(clamp(from.dot(north), -1, 1));
+  const over = clamp(high + turned.over, -STEEPEST, STEEPEST) - high;
+  const all = [position, look, up].map((one) =>
+    one.clone().applyAxisAngle(side, -over).applyAxisAngle(plane, turned.round),
+  ) as [Vector3, Vector3, Vector3];
+  return { position: all[0], look: all[1], up: all[2] };
+}
+
 /** Where the way ends, for a picture of these proportions. */
 function endOf(path: CloserPath, aspect: number): End {
-  const { star, giant, plane, turned, moved } = path;
+  const { star, giant, plane, moved } = path;
   const [ahead, aside, up] = frameOf(path);
   const at = (phase: number, away: number): Vector3 => {
-    const over = clamp(ABOVE + turned.over, -1.35, 1.35);
     return ahead
       .clone()
-      .multiplyScalar(Math.cos(phase) * Math.cos(over))
-      .addScaledVector(aside, Math.sin(phase) * Math.cos(over))
-      .addScaledVector(up, Math.sin(over))
-      .multiplyScalar(away)
-      .applyAxisAngle(plane, turned.round);
+      .multiplyScalar(Math.cos(phase) * Math.cos(ABOVE))
+      .addScaledVector(aside, Math.sin(phase) * Math.cos(ABOVE))
+      .addScaledVector(up, Math.sin(ABOVE))
+      .multiplyScalar(away);
   };
   // On a narrow screen, the same things need more room from side to side.
   const wider = aspect < 1.5 ? Math.pow(1.5 / aspect, 0.4) : 1;
@@ -161,16 +176,12 @@ function endOf(path: CloserPath, aspect: number): End {
   } else {
     // The world stands dark before the brightest part of the sky, a little beside the middle.
     const beside = path.galaxy.clone().cross(up).normalize();
-    const over = clamp(turned.over, -1.35, 1.35);
-    const eye = path.galaxy
+    position = path.galaxy
       .clone()
       .negate()
       .addScaledVector(beside, 0.3)
-      .addScaledVector(up, Math.sin(over));
-    position = eye
       .normalize()
-      .multiplyScalar(AWAY.lonely * wider)
-      .applyAxisAngle(plane, turned.round);
+      .multiplyScalar(AWAY.lonely * wider);
     const right = toward(position, new Vector3()).cross(up).normalize();
     look = toward(position, right.multiplyScalar(-0.9));
   }
@@ -181,7 +192,7 @@ function endOf(path: CloserPath, aspect: number): End {
     const isRight = star.clone().sub(position).dot(right) > 0;
     upright.applyAxisAngle(look, isRight ? lean : -lean);
   }
-  return { position, look, up: upright };
+  return turnedBy({ position, look, up: upright }, plane, path.turned);
 }
 
 /**

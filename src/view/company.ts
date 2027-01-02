@@ -250,6 +250,8 @@ export class Surroundings {
     seconds: number,
     { wait, follow, calm }: Record<'wait' | 'follow' | 'calm', boolean>,
   ): boolean {
+    // Whoever comes back later finds the picture as it was made, and not as a hand has left it.
+    if (!follow) Object.assign(this.turned, { round: 0, over: 0 });
     const turns = follow && !calm && this.linger(seconds);
     return this.moveOn(seconds, { wait, follow, calm }) || turns;
   }
@@ -266,8 +268,9 @@ export class Surroundings {
     this.landings = before.landings;
     this.isSettled = before.isSettled;
     this.hasEclipses = before.hasEclipses;
-    this.angles = before.angles;
-    this.settled = before.settled;
+    // Another orbit has other neighbors, and another place from which ships leave. So none is copied.
+    this.angles = anglesOn(this.system, before.day);
+    this.settled = true;
     this.day = before.day;
     this.clock = before.clock;
   }
@@ -354,7 +357,10 @@ export class Surroundings {
       if (this.isCloser) {
         // A moon is on its way toward the shadow of its giant then, and a town toward its evening.
         const place = giant ? giant.direction.clone().negate() : new Vector3(0, 1, 0);
-        const around = giant ? this.system.pole : planeOf(this.system, toStar, false);
+        const { pole } = this.system;
+        const around = giant ? pole : planeOf(this.system, toStar, false);
+        // A world that spins backward carries its town to the evening on the other side.
+        if (around.dot(pole) < 0) around.negate();
         const aside = around.clone().cross(toStar).normalize();
         const at = Math.atan2(place.dot(aside), place.dot(toStar));
         const miss = Math.abs(shortWay(giant ? MOON_AT : TOWN_AT, at));
@@ -568,10 +574,33 @@ export class Surroundings {
       ...body,
       position: (isOwnGiant
         ? this.system.giant!.direction.clone().multiplyScalar(giant.distance)
-        : nearPlace(this.system, closer, toStar, at)
+        : this.neighborPlace(closer, toStar, at, body.radius / radius)
       ).multiplyScalar(radius),
       radius: (isOwnGiant ? giant.radius : nearRadius(body.radius / radius, closer.share)) * radius,
     };
+  }
+
+  /**
+   * Where another planet is drawn. Two orbits that nearly touch would put one inside of the other here,
+   * because planets are drawn so large. So it keeps off, in the direction in which it is.
+   */
+  private neighborPlace(closer: Closer, toStar: Vector3, at: Vector3, radius: number): Vector3 {
+    const { system } = this;
+    const place = nearPlace(system, closer, toStar, at);
+    const own = nearRadius(radius, closer.share);
+    const keepOff = (from: Vector3, wide: number): void => {
+      const away = place.clone().sub(from);
+      const least = closer.share * (wide + own + 0.5);
+      const far = away.length();
+      if (far < least) place.addScaledVector(away, (least - far) / Math.max(far, 1e-6));
+    };
+    if (closer.giant)
+      keepOff(
+        system.giant!.direction.clone().multiplyScalar(closer.giant.distance),
+        closer.giant.radius,
+      );
+    keepOff(new Vector3(), 1);
+    return place;
   }
 
   private get ownGiant(): Vector3 | null {
@@ -610,7 +639,12 @@ export class Surroundings {
       ...(system.home ? [{ one: system.home, ahead: angles.home }] : []),
       ...system.neighbors.map((one, i) => ({ one, ahead: angles.neighbors[i]! })),
     ].map(({ one, ahead }) => {
-      const at = nearPlace(system, closer, toStar, onOrbit(system, bearings, one.orbit, ahead));
+      const at = this.neighborPlace(
+        closer,
+        toStar,
+        onOrbit(system, bearings, one.orbit, ahead),
+        one.radius,
+      );
       return {
         orbit: {
           radius: nearOrbit(system, closer, one.orbit),
@@ -884,7 +918,15 @@ export class Surroundings {
           };
         return {
           ...mark,
-          position: near(mark.position),
+          position:
+            mark.kind === 'ship'
+              ? near(mark.position)
+              : this.neighborPlace(
+                  closer,
+                  bearings.toStar,
+                  mark.position.clone().divideScalar(radius),
+                  mark.radius / radius,
+                ).multiplyScalar(radius),
           radius: nearRadius(mark.radius / radius, closer.share) * radius,
         };
       }),

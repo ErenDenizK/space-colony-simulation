@@ -18,6 +18,9 @@ export const inHours = (hours: number): string =>
       ? 'less than 1 hour'
       : `${Number(hours.toFixed(1))} hours`;
 
+/** Difference between a turn and a day, as a share, that nobody has to hear about. */
+const SAME = 0.1;
+
 /** Why the day there is as long as it is. */
 export function whyDay(parameters: PlanetParameters, { star, site, giant }: PlanetFacts): string {
   if (!star) return 'No star, so no day';
@@ -25,8 +28,13 @@ export function whyDay(parameters: PlanetParameters, { star, site, giant }: Plan
   if (site.dayHours <= 0) return 'No sun rises in this season';
   const long = inHours(site.dayHours);
   if (giant) return `Once around the giant is one day: ${long}`;
-  if (site.kind === 'floating') return `The wind carries the town around: one day is ${long}`;
-  return `Once around itself is one day: ${long}`;
+  const turns = parameters.rotationHours;
+  const isOwn = Math.abs(site.dayHours / turns - 1) < SAME;
+  if (site.kind === 'floating' && !isOwn)
+    return `The wind carries the town around: one day is ${long}`;
+  if (isOwn) return `Once around itself is one day: ${long}`;
+  // On a world that turns slowly, the star moves on meanwhile, and noon comes earlier or later.
+  return `Once around itself takes ${inHours(turns)}, but it also goes around its star: from noon to noon it is ${long}`;
 }
 
 /** How much light arrives, against what Earth gets. */

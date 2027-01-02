@@ -54,6 +54,10 @@
   opacity: 1;
 }
 
+.outside .twin {
+  color: var(--quiet);
+}
+
 .outside .belt {
   color: rgb(168 240 224);
 }
@@ -94,6 +98,13 @@
   color: var(--quiet);
   font-size: 11px;
   line-height: 14px;
+}
+
+/* On a phone, the planet needs the room more. */
+@media (width < 760px) {
+  .orbit-pane .fine {
+    display: none;
+  }
 }
 
 .orbit-pane .key {

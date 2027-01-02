@@ -25,6 +25,14 @@ describe('why a day is as long as it is', () => {
     expect(reasonOn('starless')).toBe('No star, so no day');
   });
 
+  it('tells a turn and a day apart where the world turns slowly', () => {
+    const { parameters } = findPreset('mars');
+    const slow = { ...parameters, rotationHours: 1408, orbitAu: 0.387 };
+    const words = whyDay(slow, derivePlanet(slow));
+    expect(words).toContain('Once around itself takes 2 months');
+    expect(words).toContain('from noon to noon it is 6 months');
+  });
+
   it('has words for every imagined world, and no number that means nothing', () => {
     const planets = [...PRESETS, ...Array.from({ length: 300 }, (_, i) => generatePlanet(i + 1))];
     for (const { parameters } of planets) {

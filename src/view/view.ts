@@ -1195,8 +1195,8 @@ export class ColonyView {
   turnOutside(round: number, over: number): void {
     const turned = this.around?.turned;
     if (!turned) return;
-    turned.round += round;
-    turned.over = clamp(turned.over + over, -1.5, 1.05);
+    turned.round = Math.atan2(Math.sin(turned.round + round), Math.cos(turned.round + round));
+    turned.over = clamp(turned.over + over, -1.8, 1.05);
   }
 
   /** Moves the planet before its land is made anew, so that a hand sees at once what it does. Returns whether anything has changed. */

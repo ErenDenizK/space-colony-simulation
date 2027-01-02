@@ -37,6 +37,8 @@ const PULLS = 1.5;
 /** Pixels that a hand may shake before it pulls, and radians that it turns the eye for each pixel. */
 const STILL = 3;
 const TURNS = 0.005;
+/** How much further apart two fingers have to go. */
+const PARTS = 1.25;
 /** What a wheel has to turn before the eye leaves one place for the other, in its own unit. */
 const WHEEL = 160;
 /** Places of the way at which the words begin to come, and are all there. */
@@ -46,7 +48,7 @@ const BESIDE = 14;
 
 type Row = 'Light' | 'Temperature' | 'Water' | 'Year';
 const ROWS: readonly Row[] = ['Light', 'Temperature', 'Water', 'Year'];
-type Word = 'day' | 'star' | 'belt' | 'shadow' | 'tide';
+type Word = 'day' | 'star' | 'belt' | 'shadow' | 'tide' | 'twin';
 
 /** What a pane of four rows says about a world. */
 function rowsOf(visit: Visit, parameters = visit.planet.parameters, facts = visit.facts) {
@@ -80,7 +82,10 @@ export class Outside {
   private written: unknown = null;
   private first: { of: unknown; facts: PlanetFacts } | null = null;
   private hand: { x: number; y: number; orbit: number; hasPulled: boolean } | null = null;
-  private turning: { x: number; y: number } | null = null;
+  /** The fingers on the system: one turns it, and two that part lead back to the planet. */
+  private readonly fingers = new Map<number, { x: number; y: number }>();
+  /** How far two of them were apart when the second one came down. */
+  private apart = 0;
   private wheeled = 0;
   /** Where the planet and its star stood in the last picture, in pixels. */
   private seen: { planet: OnCanvas & { radius: number }; star: OnCanvas } | null = null;
@@ -96,6 +101,7 @@ export class Outside {
       belt: word('belt'),
       shadow: word('shadow'),
       tide: word('tide'),
+      twin: word('twin'),
     };
     this.grip = make('div', {
       class: 'grip',
@@ -116,7 +122,8 @@ export class Outside {
     this.back = key({
       words: 'Put it back',
       name: 'Back to where the planet was',
-      act: () => this.dial.swingBack(),
+      // At once: whoever lands right after it would lose the landing to a planet that still moves.
+      act: () => this.dial.value.change(this.dial.value.first(), true),
     });
     this.pane = room.pane('piece orbit-pane');
     this.pane.node.setAttribute('role', 'group');
@@ -147,7 +154,7 @@ export class Outside {
   }
 
   private listen(): void {
-    const { grip, layer, visit } = this;
+    const { grip, layer, visit, play } = this;
     grip.addEventListener('pointerdown', (event) => {
       if (event.button !== 0 || !this.mayMove) return;
       event.stopPropagation();
@@ -168,20 +175,34 @@ export class Outside {
     layer.addEventListener('pointerdown', (event) => {
       if (event.button !== 0) return;
       layer.setPointerCapture(event.pointerId);
-      this.turning = { x: event.clientX, y: event.clientY };
+      if (this.fingers.size >= 2) return;
+      this.fingers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      this.apart = this.spread;
     });
-    layer.addEventListener('pointermove', ({ clientX, clientY }) => {
-      const { turning } = this;
-      if (!turning) return;
-      visit.view.turnOutside((turning.x - clientX) * TURNS, (clientY - turning.y) * TURNS);
-      this.turning = { x: clientX, y: clientY };
+    layer.addEventListener('pointermove', ({ pointerId, clientX: x, clientY: y }) => {
+      const before = this.fingers.get(pointerId);
+      if (!before) return;
+      this.fingers.set(pointerId, { x, y });
+      if (this.fingers.size === 2) {
+        if (this.spread > this.apart * PARTS) {
+          this.fingers.clear();
+          play.eye.goTo('planet');
+        }
+        return;
+      }
+      visit.view.turnOutside((before.x - x) * TURNS, (y - before.y) * TURNS);
       visit.redraw();
     });
     for (const end of ['pointerup', 'pointercancel'] as const)
-      layer.addEventListener(end, () => (this.turning = null));
+      layer.addEventListener(end, ({ pointerId }) => this.fingers.delete(pointerId));
     layer.addEventListener('wheel', (event) => this.wheel(event, -1), { passive: false });
     // A hand that goes on away from a planet that is small already wants to see its system.
     visit.canvas.addEventListener('wheel', (event) => this.wheel(event, 1), { passive: true });
+  }
+
+  private get spread(): number {
+    const [a, b] = this.fingers.values();
+    return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0;
   }
 
   /** `way` is 1 for a wheel that leads out into the system, and -1 for one that leads back. */
@@ -245,6 +266,7 @@ export class Outside {
     say(this.words.tide, facts.giant ? pull : '');
     const light = facts.star ? `Light: ${lightInWords(facts)}` : '';
     say(this.words.star, facts.giant ? light : `${light}\n${pull}`.trim());
+    say(this.words.twin, `The same ${facts.giant ? 'moon' : 'planet'}, earlier`);
     say(this.words.belt, 'Here, water would flow');
     say(this.words.shadow, eclipseInWords(facts) ?? '');
   }
@@ -260,8 +282,9 @@ export class Outside {
     const opens = shown > 0 && this.mayMove;
     this.over.isExplained = opens;
     if (opens !== pane.isOpen) this.openPane(opens);
-    if (shown <= 0) return;
+    // What swings back comes to its end, also when the eye has left.
     dial.advance(seconds);
+    if (shown <= 0) return;
     if (view.moveTo(visit.planet, visit.facts)) visit.redraw();
     this.update();
     const chart = view.chart(innerWidth / innerHeight);
@@ -280,8 +303,8 @@ export class Outside {
 
   /** The lower corner on the side of the star, or the upper edge of a narrow window. */
   private get place() {
-    if (isNarrow())
-      return { left: innerWidth / 2, top: innerHeight - aboveBottom() - GAP, x: 0.5, y: 1 };
+    // There, the planet stands low, and nothing may lie on what one is to pull.
+    if (isNarrow()) return { left: innerWidth / 2, top: inset.top() + GAP, x: 0.5, y: 0 };
     const isRight = (this.seen?.planet.x ?? innerWidth) < innerWidth / 2;
     return {
       left: isRight ? innerWidth - inset.right() - GAP : edge.left,
@@ -339,6 +362,9 @@ export class Outside {
         Math.abs(y - pane.y) > (pane.height ?? 0) / 2 + 20);
     this.put(words.belt, notesOf('belt').find(isFree));
     this.put(words.shadow, notesOf('shadow')[0]);
+    // The last one is where the world has just been.
+    const earlier = twins.at(-1);
+    this.put(words.twin, earlier && { x: earlier.x, y: earlier.y + planet.radius * 0.5 + BESIDE });
   }
 
   /** Words stay whole inside of the window, and go where there is no place for them. */

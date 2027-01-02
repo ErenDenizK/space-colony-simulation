@@ -28,6 +28,13 @@ export function takeHands(
   const { canvas, view } = visit;
   let lastHover = -Infinity;
   view.camera.onChange = () => visit.changeHands();
+  canvas.addEventListener(
+    'wheel',
+    ({ deltaY }) => {
+      if (view.isCloser && deltaY < 0 && !visit.isTravelling) visit.goTo('planet');
+    },
+    { passive: true },
+  );
   bindGestures(canvas, view.camera, {
     // Where the whole system is in view, the film has the eye, and no hand reaches the land.
     isReady: () => visit.worldReady && !view.isCloser,

@@ -173,7 +173,68 @@ describe('the way to the picture of the whole system', () => {
   });
 });
 
+describe('a hand that turns the system', () => {
+  it('keeps the world where it is on the screen, from every side, and never tips the picture', () => {
+    for (const planet of PLANETS)
+      for (const aspect of ASPECTS) {
+        const one = around(planet);
+        const center = new Vector3(0, -one.closerWay(new Vector3()).radius, 0);
+        const still = onScreen(eyeAt(one, 1, aspect), center, aspect)!;
+        let before: EyePose | null = null;
+        for (let degrees = -180; degrees <= 180; degrees += 3) {
+          Object.assign(one.turned, { round: degrees * (Math.PI / 180), over: degrees / 120 });
+          const eye = eyeAt(one, 1, aspect);
+          const seen = onScreen(eye, center, aspect)!;
+          expect(Math.hypot(seen[0] - still[0], seen[1] - still[1]), planet.name).toBeLessThan(
+            1e-6,
+          );
+          if (before) expect(eye.up.angleTo(before.up), planet.name).toBeLessThan(0.12);
+          before = eye;
+        }
+      }
+  });
+});
+
 describe('a planet whose orbit a hand has moved', () => {
+  it('has a place for every neighbor wherever it is pulled, and nothing inside of it', () => {
+    for (const planet of PLANETS) {
+      if (!around(planet).system.star) continue;
+      const first = planet.parameters.orbitAu;
+      const stops = [
+        ...[0.4, 0.97, 1.03, 2.5].map((more) => first * more),
+        ...(planet.companions ?? []).map(({ orbitAu }) => orbitAu * 1.01),
+        first,
+      ];
+      let before = around(planet);
+      before.way = 1;
+      for (const orbitAu of stops) {
+        const after = around(planet, orbitAu);
+        after.goOnFrom(before);
+        const { bodies, causes } = after.company(new Vector3(0, 1, 0));
+        const [own, ...others] = causes!.balls;
+        for (const [at, radius] of others) {
+          expect(Number.isFinite(at.length()), `${planet.name} at ${orbitAu}`).toBe(true);
+          expect(at.length(), `${planet.name} at ${orbitAu}`).toBeGreaterThan(own![1] + radius);
+        }
+        for (const { position } of bodies) expect(Number.isFinite(position.length())).toBe(true);
+        before = after;
+      }
+      // Back where it was, everything stands where it would have stood all the time.
+      const fresh = around(planet);
+      fresh.way = 1;
+      expect(before.chart().marks.length).toBe(fresh.chart().marks.length);
+    }
+  });
+
+  it('shows a town in its afternoon when the eye arrives, whichever way the world spins', () => {
+    for (const id of ['mars', 'venus', 'undine']) {
+      const one = around(PRESETS.find((planet) => planet.id === id)!);
+      one.way = 1;
+      expect(one.hour % 1, id).toBeGreaterThan(0.55);
+      expect(one.hour % 1, id).toBeLessThan(0.75);
+    }
+  });
+
   it('goes on with the same hour and the same neighbors, and the eye follows slowly', () => {
     const planet = PRESETS.find(({ id }) => id === 'mars')!;
     const before = around(planet);
