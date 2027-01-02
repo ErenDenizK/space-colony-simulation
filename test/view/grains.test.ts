@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { generatePlanet } from '../../src/core/planet/generate.ts';
 import { derivePlanet } from '../../src/core/planet/physics.ts';
 import { findPreset } from '../../src/core/planet/presets.ts';
 import { buildAirTables, skyAbove } from '../../src/view/air.ts';
 import { adaptedToDust, closedForGlow, dustyEvening, glowInSky } from '../../src/view/exposure.ts';
-import { bentAround, grainMicrometers, hazePhase, lobe } from '../../src/view/grains.ts';
+import { bentAround, dustIn, grainMicrometers, hazePhase, lobe } from '../../src/view/grains.ts';
 import { createLook } from '../../src/view/look.ts';
 
 const lookOf = (id: string, blueEvenings = true) => {
@@ -62,6 +63,25 @@ describe('light that bends around fine dust', () => {
     const look = lookOf(id);
     expect(dustyEvening(look, LOW)).toBe(0);
     if (look.haze.bent) expect(look.haze.bent.share).toBe(0);
+  });
+
+  it('leaves the eye alone where dust is nearly nothing, or far less than gas', () => {
+    let clean = 0;
+    let dusty = 0;
+    for (let seed = 1; seed <= 320; seed += 1) {
+      const planet = generatePlanet(seed);
+      const look = createLook(planet, derivePlanet(planet.parameters), { blueEvenings: true });
+      const { haze, gas } = look;
+      const dust = dustIn(haze) * haze.extinction[1] * haze.scaleHeight;
+      const evening = dustyEvening(look, LOW);
+      if (dust < 0.02 || gas.extinction[1] * gas.scaleHeight > 4 * dust) {
+        clean += 1;
+        expect(evening, `r${seed}`).toBe(0);
+      } else if (evening > 0.5) dusty += 1;
+    }
+    // Both kinds of worlds have to be there, or this says nothing.
+    expect(clean).toBeGreaterThan(50);
+    expect(dusty).toBeGreaterThan(20);
   });
 
   it('is off without its switch', () => {

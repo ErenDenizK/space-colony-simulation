@@ -99,3 +99,6 @@ export function straightOn({ albedo, forward, bent }: Medium, channel: number): 
 /** What of it is left where something else than dust joins the haze. `share` is that of the old haze. */
 export const bentLeft = (bent: Bent | undefined, share: number): Bent | undefined =>
   bent && { ...bent, share: bent.share * share };
+
+/** Share of fine dust in a haze, from 0 to 1. */
+export const dustIn = ({ bent }: Medium): number => (bent?.share ?? 0) / AROUND;

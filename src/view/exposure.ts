@@ -14,6 +14,7 @@ import { lightThrough } from '../core/planet/physics.ts';
 import { lightAtSite, sidesOf, skyAbove, type AirTables } from './air.ts';
 import { cloudGrowth, cloudDepthAt } from './clouds.ts';
 import { weigh } from './develop.ts';
+import { dustIn } from './grains.ts';
 import type { Look, Rgb } from './look.ts';
 
 /**
@@ -80,9 +81,27 @@ export function adaptedToLowStar(look: Look, tables: AirTables, sine: number): R
 /** Share of the tint of a dusty evening that an eye stops seeing (chosen by eye). */
 const DUST_FORGOTTEN = 0.6;
 
-/** How far an evening belongs to fine dust: all where the haze is nothing else, and none before the star is low. */
-export const dustyEvening = ({ haze }: Look, sine: number): number =>
-  haze.bent ? 2 * haze.bent.share * smoothstep(0.38, 0.12, sine) : 0;
+/** Depths of dust overhead between which it takes over an evening. Below the first, a sky is as good as clean. */
+const DUST_COUNTS = { from: 0.02, to: 0.08 };
+/** Shares of dust in all that turns light aside. Where gas lies four times as deep, it alone colors the evening. */
+const DUST_RULES = { from: 0.2, to: 0.5 };
+
+/**
+ * How far an evening belongs to fine dust, from 0 to 1. There has to be enough of it, more than a little beside
+ * the gas, and the star has to be low. The haze of a storm has none left, see `hazeIn`.
+ */
+export function dustyEvening({ haze, gas }: Pick<Look, 'haze' | 'gas'>, sine: number): number {
+  const share = dustIn(haze);
+  if (share <= 0) return 0;
+  const dust = share * haze.extinction[1] * haze.scaleHeight;
+  const clean = gas.extinction[1] * gas.scaleHeight;
+  return (
+    share *
+    smoothstep(DUST_COUNTS.from, DUST_COUNTS.to, dust) *
+    smoothstep(DUST_RULES.from, DUST_RULES.to, dust / (dust + clean)) *
+    smoothstep(0.38, 0.12, sine)
+  );
+}
 
 /**
  * By how much an eye strengthens each channel that the dust has taken out of the whole sky. That sky is the
