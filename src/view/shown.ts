@@ -86,6 +86,9 @@ import { isAtSite, Works, type SiteNow } from './works.ts';
 import { Walkers, type Rehearsal } from './walkers.ts';
 import { isExact } from './contact.ts';
 import { Rooms, type Inside } from './rooms.ts';
+import type { LifeRoom } from '../../objects/src/body/life/room.ts';
+import { celsiusAtHome } from '../../objects/src/body/life/temper.ts';
+import { Indoors, type Guest, type Home } from './indoors.ts';
 import {
   AT_ONCE,
   BUILDING_SECONDS,
@@ -173,6 +176,8 @@ const LIVED_IN: ReadonlySet<string> = new Set([
 const SIGHT = 100;
 /** Within this distance, families are drawn together, in meters. */
 const COMPANY_SIGHT = 45;
+/** Where somebody on the street stands who looks into a house, in the space of the house. */
+const STREET: LifeRoom['eye'] = [0, 1.6, 6];
 /** Seconds after the eye has come to a window within which somebody comes home there. */
 const COMES_WITHIN = [22, 55] as const;
 /** Whoever is outside and farther from home than this is not waited for, in seconds. */
@@ -377,6 +382,8 @@ export class ShownColony {
   private lights: Float32Array = new Float32Array(0);
   private due: Float32Array = new Float32Array(0);
   private readonly rooms = new Rooms();
+  /** Lets those in the rooms near the target move. */
+  private readonly indoors = new Indoors();
   /** Seconds for which somebody has been looking. */
   private passed = 0;
   private isPlaying = false;
@@ -1231,6 +1238,7 @@ export class ShownColony {
       ),
     );
     this.burnsNow = allLights;
+    this.liveIndoors(inside, firstInside, watch.walked);
     this.town.gloom = this.gloom;
     this.town.setLights(allLights, this.isBehind ? this.target : (this.leaving ?? this.target));
     this.sendOut(closeUp, watch);
@@ -1245,6 +1253,33 @@ export class ShownColony {
     }
     this.isTwice = !isRight && !this.isOutdated;
     this.move(watch.walked, true, !watch.playing);
+  }
+
+  /** Lets those who are drawn in the rooms live there, in the rows that begin with `first`. */
+  private liveIndoors(
+    inside: readonly (Inside & { row: number })[],
+    first: number,
+    walked: number,
+  ): void {
+    const { state, plan, day } = this;
+    const sample = state.history.findLast((line) => line.day <= day);
+    const power = sample ? sample.powerGeneration / Math.max(1, sample.powerDemand) : 1;
+    this.walkers.live(day, this.hour);
+    const homes = new Map<number, Home & { guests: Guest[] }>();
+    inside.forEach(({ person, house, placement, row }, i) => {
+      const building = plan.placements[row]!;
+      const world = this.walkers.worldIndoors(building.heading);
+      const room = { seed: house, world, celsius: celsiusAtHome(power), eye: STREET };
+      const guests: Guest[] = [];
+      const home = homes.get(house) ?? {
+        ...{ house, building, room, guests },
+        away: this.awayFrom(row),
+      };
+      homes.set(house, home);
+      const self = { ...this.walkers.selfOf(person), suitKilograms: 0 };
+      home.guests.push({ row: first + i, person, placement, self });
+    });
+    this.indoors.settle([...homes.values()], walked, this.isNewPicture);
   }
 
   /** Who lives behind which window, without those who have not gone in at their new door yet. */
@@ -1924,6 +1959,7 @@ export class ShownColony {
   /** Gives the live bodies back. Another colony may need them. */
   dispose(): void {
     this.walkers.dispose();
+    this.indoors.dispose();
   }
 
   /**
@@ -1971,7 +2007,14 @@ export class ShownColony {
     this.sendOut(this.watched.closeUp, { ...this.watched, walked, seen: true, exact: false });
     // Those who were outside when the eye last saw them have to leave, even if nobody follows.
     const { lookout, aloft } = this.plan;
-    if (!isOutdated && this.traffic.isEmpty && this.rotors.length === 0 && !lookout && !aloft)
+    if (
+      !isOutdated &&
+      this.traffic.isEmpty &&
+      this.rotors.length === 0 &&
+      !lookout &&
+      !aloft &&
+      this.indoors.isEmpty
+    )
       return isTrodden;
     this.move(walked, shadows || isOutdated, isOutdated);
     return true;
@@ -2144,6 +2187,7 @@ export class ShownColony {
       new Map([
         ...this.traffic.doorsAt(walked),
         ...turned(this.spinning.at(this.rotors, walked), walked),
+        ...this.indoors.at(walked),
       ]),
       shadows,
     );
@@ -2449,9 +2493,10 @@ export class ShownColony {
         host === null
           ? [owner.id, ...family]
           : withGuests({ host, guests: visits!.guests.get(house)! }, told ?? null, family);
-      const company = away < COMPANY_SIGHT ? all.slice(1) : [];
       const inCompany = new Set(host === null ? [] : [host, ...visits!.guests.get(house)!]);
       const { stands } = objectModel(building.kind, building.variant);
+      // Whoever finds no place is not seen, and nobody talks to somebody who is not seen.
+      const company = away < COMPANY_SIGHT ? all.slice(1, stands.length) : [];
       const sin = Math.sin(building.heading);
       const cos = Math.cos(building.heading);
       const taken: number[] = [];
@@ -2480,6 +2525,7 @@ export class ShownColony {
         const [dx, dy, dz] = stand.at;
         found.push({
           key: `person ${id}`,
+          person: id,
           house: building.structure!,
           placement: {
             kind: 'person',
