@@ -96,6 +96,9 @@ function standing(look: string): Stand[] {
   });
 }
 
+/** Lucks with which a town still lives after twenty years, so that its lamps burn. */
+const SEEDS: Readonly<Record<string, number>> = { mars: 3, maren: 1, r123: 4 };
+
 /** Day and lamps are hours as shares of the day. */
 const SHOTS: Readonly<Record<string, { away: number; fov: number; x: number; clock: number }>> = {
   'm4-day': { away: 4, fov: 42, x: 0.2, clock: 0.64 },
@@ -115,7 +118,7 @@ const jobs = worlds.split(',').flatMap((planet) =>
   looks.split(',').map((look) => {
     if (!FIGURE_LOOKS.some((one) => one === look)) throw new Error(`There is no look "${look}".`);
     return {
-      load: { planet, seed: 1, years: 21, width: 960, height: 600, people: look },
+      load: { planet, seed: SEEDS[planet] ?? 1, years: 21, width: 960, height: 600, people: look },
       shots: shots.split(',').map((name) => {
         const { away, fov, x, clock } = SHOTS[name]!;
         return {
