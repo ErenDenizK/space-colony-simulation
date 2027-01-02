@@ -134,14 +134,15 @@ const DRIES = /* glsl */ `    vec2 broad_ = vec2(max(1.1, wide), 0.0);
     basin += 0.14 * (0.5 - textureLod(uNoise, cutAt(at / 13.0), 2.5).r) + 0.08 * (0.5 - textureLod(uNoise, cutAt(at / 5.3 + 2.0), 2.5).g);
     basin -= 0.5 * max(length(tilted) - 0.02, 0.0);
     if (falls < 1.0) {
-      float flakes = 1.5 * (texture(uNoise, cutAt(at / 1.1 + 8.0)).r - 0.5) + 1.1 * (texture(uNoise, cutAt(at / 0.37 + 3.0)).g - 0.5);
-      flakes += 0.5 * (texture(uNoise, cutAt(at / 0.09 + 6.0)).b - 0.5) * (1.0 - smoothstep(0.01, 0.06, skin.foot));
-      float early = 0.5 + flakes - 7.0 * clamp(basin, -0.07, 0.07) + 9.0 * clamp(here.x - around, -0.05, 0.05) * covered;
+      // Its ragged edge is noise, and where it runs is the shape of the ground.
+      float flakes = 1.1 * (texture(uNoise, cutAt(at / 4.1 + 8.0)).r - 0.5) + 0.7 * (texture(uNoise, cutAt(at / 1.1 + 8.0)).r - 0.5) + 0.6 * (texture(uNoise, cutAt(at / 0.37 + 3.0)).g - 0.5);
+      flakes += 0.45 * (texture(uNoise, cutAt(at / 0.09 + 6.0)).b - 0.5) * (1.0 - smoothstep(0.01, 0.06, skin.foot));
+      float early = 0.5 + flakes - 11.0 * clamp(basin, -0.06, 0.06) + 13.0 * clamp(here.x - around, -0.04, 0.04) * covered;
       early += 0.2 * worn - 0.5 * (1.0 - smoothstep(0.45, 0.95, unpressed));
       // While the last puddles stand, what rises above them has long begun to dry.
       float front = 1.6 * (1.0 - exp(-told / 1.6)) + 0.06 * told - 0.45;
       float crisp = mix(0.07, 0.35, smoothstep(0.02, 0.3, skin.foot));
-      float damp_ = smoothstep(-crisp, crisp, front - early) * smoothstep(0.0, 0.15, told);
+      float damp_ = smoothstep(-crisp, crisp, front - early) * smoothstep(0.0, 0.15, told) * mix(0.62, 1.0, smoothstep(0.0, 0.5, front - early));
       // Rain has washed the finest grains up, and they dry to a thin, pale crust.
       color *= 1.0 + 0.16 * (1.0 - falls) * (1.0 - damp_) * smoothstep(0.0, 0.5, told) * (1.0 - cover);
       // Below it the soil is still damp, and a little of that shows.
@@ -1456,7 +1457,7 @@ void main() {
       if (wetness.under > 0.01) level_ = calm;
       // Rain on mud stirs it up, so a puddle in a street hides its own ground until the mud has settled.
       // Whoever looks at it from far off sees that mud, and hardly his own image of the sky.
-      vec3 body = uPlain * mix(0.3, 0.5, smoothstep(0.12, 0.5, pixel));
+      vec3 body = uPlain * ${ifAnswers('mix(0.17, 0.4', 'mix(0.3, 0.5')}, smoothstep(0.12, 0.5, pixel));
       vec3 swallow = vec3(mix(9.0, 45.0, smoothstep(0.0, 1.5, told)));
 #ifdef BARED
       level_.beam *= mix(1.0, starFree(), bedShare(vPosition.xz));
