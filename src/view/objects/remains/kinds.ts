@@ -27,5 +27,11 @@ export interface Extent {
   height: number;
 }
 
-export type Draw = (shape: Shape, random: RandomStream) => Extent;
-export type Drawings = Readonly<Record<RemainKind, Draw>>;
+/** The people of whom something tells. Most of it tells of a whole town, and then they do not matter. */
+export interface Who {
+  grown: number;
+  small: number;
+}
+
+/** Draws something around the middle of its ground, with its front toward +z. */
+export type Draw = (shape: Shape, random: RandomStream, who: Who) => Extent;

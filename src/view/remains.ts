@@ -16,7 +16,7 @@ import { solidsOf, type Solid } from './beside.ts';
 import { footOf, guessedFoot } from './foot.ts';
 import { cracksOf } from './marks.ts';
 import { objectModel } from './objects/catalog.ts';
-import type { RemainKind } from './objects/remains/kinds.ts';
+import type { RemainKind, Who } from './objects/remains/kinds.ts';
 import { remainVariant } from './objects/remains.ts';
 import type { Placement } from './settlement.ts';
 import type { Way } from './ways.ts';
@@ -31,6 +31,8 @@ export interface Told {
   until: number;
   /** Structures at which it happened. Empty if it came over the whole town. */
   at: readonly number[];
+  /** Those of whom something is left: whoever lived in the empty house, or died on that day. */
+  who?: Who;
 }
 
 /**
@@ -50,6 +52,8 @@ const STAYS: Readonly<Record<RemainKind, { after: number; years: number; most: n
   death: { after: 20, years: 60, most: 3 },
   'burned-stores': { after: 5, years: 60, most: 1 },
 };
+/** Whoever died no longer than this before the last one belonged to that household, in days (invented). */
+const HOUSEHOLD_DAYS = 2 * DAYS_PER_YEAR;
 /** A house in which nobody has lived for so long after a death stays as it is, in days (invented). */
 const LEFT_ALONE_DAYS = 200;
 /** Scenery is there 40 days before its own day. See `wantedOf` in `shown.ts`. */
@@ -58,11 +62,22 @@ const RISING_DAYS = 40;
 /** Deaths at work, or from a wall that gave way. Whoever is ill or old dies in bed. */
 const SUDDEN: ReadonlySet<string> = new Set(['accident', 'decompression', 'impact']);
 
+/** Younger than this, somebody has a small chair, in years (invented). */
+const SMALL_UNTIL = 12;
+
 type Past = Pick<ColonyState, 'log' | 'people' | 'structures' | 'clock'>;
 
 /** Where somebody lived on a day, or null. */
 function homeOn(person: ColonyState['people'][number], day: number): number | null {
   return person.homes.findLast((home) => home.day <= day)?.house ?? null;
+}
+
+/** How many grown people and children are among some who have died. */
+function whoOf(dead: readonly Pick<ColonyState['people'][number], 'bornDay' | 'end'>[]): Who {
+  const small = dead.filter(
+    ({ bornDay, end }) => (end!.day - bornDay) / DAYS_PER_YEAR < SMALL_UNTIL,
+  ).length;
+  return { grown: dead.length - small, small };
 }
 
 /** Everything that a town has lived through and that leaves something behind, the oldest first. */
@@ -134,14 +149,17 @@ export function toldBy(state: Past): Told[] {
         const sudden = event.people.filter((one) => SUDDEN.has(people[one]!.end?.cause ?? ''));
         const homes = sudden.flatMap((one) => homeOn(people[one]!, day) ?? []);
         if (homes.length > 0)
-          found.push({ kind: 'death', event: id, at: [...event.structures, ...homes] });
+          found.push({
+            ...{ kind: 'death', event: id, at: [...event.structures, ...homes] },
+            who: whoOf(sudden.map((one) => people[one]!)),
+          });
         break;
       }
       default:
     }
   }
-  for (const { house, event, until } of emptied(state)) {
-    found.push({ kind: 'emptied', event, at: [house] });
+  for (const { house, event, until, who } of emptied(state)) {
+    found.push({ kind: 'emptied', event, at: [house], who });
     ends.set(event, until);
   }
 
@@ -168,34 +186,44 @@ function emptied({ people, structures, clock }: Past): {
   house: number;
   event: number;
   until: number;
+  who: Who;
 }[] {
-  const stays = new Map<number, { from: number; to: number; event: number | null }[]>();
-  for (const { homes, end } of people)
-    homes.forEach(({ day, house }, i) => {
+  interface Stay {
+    person: ColonyState['people'][number];
+    from: number;
+    to: number;
+    /** The line that tells how they died here, or null for whoever moved out. */
+    event: number | null;
+  }
+  const stays = new Map<number, Stay[]>();
+  for (const person of people)
+    person.homes.forEach(({ day, house }, i) => {
       if (house === null) return;
-      const next = homes[i + 1]?.day ?? Infinity;
+      const { end } = person;
+      const next = person.homes[i + 1]?.day ?? Infinity;
       const last = end?.day ?? Infinity;
       if (day >= Math.min(next, last)) return;
       const event = last <= next && end?.kind === 'died' ? end.event : null;
       const all = stays.get(house) ?? [];
-      all.push({ from: day, to: Math.min(next, last), event });
+      all.push({ person, from: day, to: Math.min(next, last), event });
       stays.set(house, all);
     });
-  return [...stays]
-    .flatMap(([house, all]) => {
-      const ruin = structures[house]!.timeline.find(({ status }) => status === 'ruined');
-      return all.flatMap(({ to, event }) => {
-        if (event === null || all.some((other) => other.from <= to && other.to > to)) return [];
-        // Of several who died on one day, one line is enough.
-        if (all.find((other) => other.to === to && other.event !== null)!.event !== event)
-          return [];
-        const after = Math.min(...all.flatMap(({ from }) => (from > to ? [from] : [])));
-        const until = Math.min(after, ruin?.day ?? Infinity);
-        if (until - to < LEFT_ALONE_DAYS || clock.day - to < LEFT_ALONE_DAYS) return [];
-        return [{ house, event, until }];
-      });
-    })
-    .filter((one, i, all) => all.findIndex(({ event }) => event === one.event) === i);
+  return [...stays].flatMap(([house, all]) => {
+    const ruin = structures[house]!.timeline.find(({ status }) => status === 'ruined');
+    return [...new Set(all.map((stay) => stay.to))].flatMap((to) => {
+      const last = all.filter((stay) => stay.to === to);
+      const { event } = last[0]!;
+      if (event === null || last.some((stay) => stay.event === null)) return [];
+      if (all.some((stay) => stay.from <= to && stay.to > to)) return [];
+      const next = all.filter((stay) => stay.from > to).map((stay) => stay.from);
+      const until = Math.min(ruin?.day ?? Infinity, ...next);
+      if (Math.min(until, clock.day) - to < LEFT_ALONE_DAYS) return [];
+      const household = all.filter(
+        (stay) => stay.event !== null && stay.to <= to && stay.to > to - HOUSEHOLD_DAYS,
+      );
+      return [{ house, event, until, who: whoOf(household.map(({ person }) => person)) }];
+    });
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -275,7 +303,7 @@ export function* remainsOf(
   // What happened at one building has the least choice, so it comes first.
   const inTurn = told.toSorted((a, b) => Number(a.at.length === 0) - Number(b.at.length === 0));
   for (const one of inTurn) {
-    const variant = remainVariant(one.kind);
+    const variant = remainVariant(one.kind, one.who);
     const near = walled.filter(({ kind, structure }) =>
       one.at.length > 0 ? one.at.includes(structure!) : kind === 'house',
     );
