@@ -26,6 +26,8 @@ function startWorker(): Worker {
 class LatestOnly {
   private worker = this.start();
   private task: Task | null = null;
+  /** Whether the worker has failed. One whose script did not load never hears anything again. */
+  private isBroken = false;
   /** Hears what the worker does while somebody waits for its answer. */
   onStep: (step: WorldStep) => void = () => {};
 
@@ -44,6 +46,7 @@ class LatestOnly {
     worker.onerror = (event) => {
       const { task } = this;
       this.task = null;
+      this.isBroken = true;
       task?.reject(new Error(event.message || 'The worker did not start.'));
     };
     return worker;
@@ -52,6 +55,8 @@ class LatestOnly {
   /** The answer, or null if something newer was asked or the work was stopped. */
   ask(request: Request): Promise<Response | null> {
     this.stop();
+    // Only now, because without a connection the next one would fail as well, and again and again.
+    if (this.isBroken) this.replace();
     return new Promise((resolve, reject) => {
       this.task = { resolve, reject };
       this.worker.postMessage(request);
@@ -61,10 +66,15 @@ class LatestOnly {
   stop(): void {
     if (!this.task) return;
     // A worker deep in its work hears nothing, so it is replaced.
-    this.worker.terminate();
-    this.worker = this.start();
+    this.replace();
     this.task.resolve(null);
     this.task = null;
+  }
+
+  private replace(): void {
+    this.worker.terminate();
+    this.isBroken = false;
+    this.worker = this.start();
   }
 }
 
