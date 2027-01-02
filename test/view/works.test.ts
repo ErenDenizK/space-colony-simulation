@@ -9,6 +9,7 @@ import {
   TRIAL,
   withWorkUnderWay,
 } from '../../src/core/shared.ts';
+import { handWorkOf } from '../../src/view/by-hand.ts';
 import { ABOARD } from '../../src/view/errands.ts';
 import { objectModel, type ObjectKind } from '../../src/view/objects/catalog.ts';
 import { CART, DOLLY, FORK_LONG } from '../../src/view/objects/haulage.ts';
@@ -538,7 +539,11 @@ describe('a house that people build act by act', { timeout: 240_000 }, () => {
     const { colony } = townOn(98, 14);
     const cover = colony.covers.find(({ over }) => colony.plan.placements[over]!.plot === 6)!;
     const works = new Works(() => 0);
-    const site = { plot: 6, panels: 0, cover, racks: [], way: [0, 0, 20, 0] };
+    const ground = { x: cover.at.x, z: cover.at.z, heading: 0, half: 8, front: 5 };
+    const site = {
+      ...{ plot: 6, panels: 0, cover, racks: [], way: [0, 0, 20, 0], ground, walls: [], part: 0 },
+      work: handWorkOf('house')!,
+    };
     const yard = {
       racks: [],
       panels: 0,

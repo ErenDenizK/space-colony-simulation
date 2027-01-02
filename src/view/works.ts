@@ -1,5 +1,5 @@
 /**
- * How people build a house while somebody watches.
+ * How people put up a building while somebody watches.
  *
  * The state of a colony tells how much of the labor is done and where every panel is. A real hour in
  * front of the quiet window is a week there, so all of that changes slower than anybody can see. What
@@ -7,11 +7,15 @@
  * cart. Each takes some seconds, somebody stands beside it, and between two of them nothing moves
  * but people. An act is due when the state says so, and never begins before. See
  * `docs/decisions/0079-one-act-at-a-time.md`.
+ *
+ * What differs from one kind of building to the next is in `by-hand.ts`, and nothing here asks for a
+ * kind. Who has which act, tool, piece, or cart is in the `Site` and in the `Job` alone.
  */
 
 import type { Triple } from '../../objects/src/body/skeleton.ts';
 import { clamp, lerp, smoothstep } from '../core/math.ts';
 import { RandomStream } from '../core/random.ts';
+import { doneOn, partAt, type HandWork, type PorchAt } from './by-hand.ts';
 import type { Goal } from './errands.ts';
 import { Carts, reachOf, type Cart, type Piece, type Pose, type Stand } from './carts.ts';
 import {
@@ -50,31 +54,35 @@ import {
   WAGON,
 } from './objects/haulage.ts';
 import { objectModel, type ObjectKind } from './objects/catalog.ts';
+import { OUT, wallsOf } from './objects/frame.ts';
 import { loadOf, loadVariant, PANELS_IN_STACK, RACK, slotOf } from './objects/plots.ts';
 import { PORCH } from './objects/porch.ts';
-import { afterActs, stickPose, type RaisedModel, type TimedAct } from './objects/raising.ts';
+import {
+  ACTS_IN_STAGE,
+  afterActs,
+  stickPose,
+  type RaisedModel,
+  type TimedAct,
+} from './objects/raising.ts';
 import { actVariant, stickVariant } from './objects/scaffold.ts';
 import { siteAt, type Place } from './places.ts';
 import { besideOf, isIn, isThrough, routeAround, type Block } from './routes.ts';
 import type { Placement } from './settlement.ts';
+import type { Ground } from './site-ground.ts';
 import { isBehind, type Cover } from './sites.ts';
 import { stacked } from './survey/panels.ts';
 import type { Spot } from './together.ts';
 import type { Outsider } from './traffic.ts';
 import { turnTo } from './walk.ts';
 
-/**
- * Shares of the labor in which the scaffold goes up with its cloth, and comes down again. The first
- * panel goes from the pile into the house at the end of the first one, and the last one before the
- * second, see `survey/panels.ts`. The last act is due a while before all is done, because somebody
- * has to walk to each of them.
- */
-const UP = [0.06, 0.34] as const;
-const DOWN = [0.91, 0.975] as const;
 /** How far before the front of a site its porch begins, in meters. */
 const PORCH_FROM = 0.16;
-/** With so much of the labor done, the building stands whole behind its closed cloth. */
-const WHOLE = 0.9;
+/** From a porch to the racks or the wagon beside it, in meters. */
+const BESIDE_PORCH = 1;
+/** People hang a porch where the cloth behind it is at least so high, if they can, in meters. */
+const PORCH_WALL = 2.9;
+/** What stands beside a site is in the way of a shoulder, in meters. */
+const FROM_WALLS = 0.3;
 /** How far from the cloth somebody stands who works on it, in meters. */
 const AT_ARM = 0.56;
 /** The same below an eave over which somebody pushes bars. */
@@ -150,8 +158,12 @@ const STRAIGHT = { panel: [1.8, 1.8], cart: [1.8, 4] } as const;
 const LOOP = 0.8;
 /** After so many pictures, everything asks anew how high the ground is, because it may settle. */
 const ASKS_ANEW = 24;
+/** In so many seconds people put out again what they took in around several things. */
+const PUTS_OUT = 30;
 /** Whoever has not been seen for so many seconds does not come back. */
 const LOST = 40;
+/** Then they put away one thing after another, each after so many seconds. */
+const PUTS_AWAY = 1;
 /** Bars and rolls that lie on a full wagon. */
 const FULL = { sticks: 72, rolls: 24 };
 /** Where the lamp of a site stands: as a share of the half of its width, and before it in meters. */
@@ -174,6 +186,11 @@ interface Task {
   done: () => void;
   /** What their hands and their back do meanwhile, if they do not only hold what they carry. */
   hands?: (by: Bearer, share: number) => Handling;
+  /**
+   * Whether they can begin now. Others may have changed a pile since somebody set out for it, so that
+   * the place where they stand is no longer the right one.
+   */
+  isReady?: () => boolean;
 }
 
 /** Where somebody goes next, and what they do there. */
@@ -200,6 +217,8 @@ interface Job {
   fork: number | null;
   /** The direction of the piece that they roll. */
   rolls: number;
+  /** How to set out once more for the place of this step, if it is not ready when they arrive. */
+  again: (() => Planned) | null;
   /** When somebody was last seen, in seconds. */
   lost: number;
   /** Leaves to others what they were about to begin, or null once they are at it. */
@@ -240,6 +259,16 @@ interface Doing {
 
 interface Site {
   readonly plot: number;
+  readonly work: HandWork;
+  /** The part of the building at which people are, see `HandWork`. */
+  part: number;
+  /** Nobody has seen the last part, so the next one begins as the state has it. */
+  isNew: boolean;
+  ground: Ground;
+  /** What else stands so close that people have to walk around it. */
+  walls: readonly Block[];
+  /** The middle of the porch at the cloth, with the direction out of it. */
+  entry: { x: number; z: number; heading: number };
   at: Cover['at'];
   frame: Cover['frame'];
   acts: readonly SiteAct[];
@@ -259,8 +288,9 @@ interface Site {
   /** Who goes around with the rake, and with the rammer. */
   raker: number | null;
   rammer: number | null;
-  /** The part of the labor that the state says is done. */
+  /** The share of the labor that the state says is done: of this part, and of all of them. */
   done: number;
+  all: number;
   /** Pieces that the state has brought there, and that lie there. The first only grows. */
   brought: number;
   told: number;
@@ -272,6 +302,8 @@ interface Site {
   taken: number;
   /** Who carries a piece in. */
   bearer: number | null;
+  /** Who takes a piece from the pile just now or adds one. Nobody else may do that meanwhile. */
+  atPile: number | null;
   racks: readonly Placement[];
   way: ArrayLike<number>;
   /** Since when nobody finishes what is left to do at a house that is done, in seconds. */
@@ -281,9 +313,15 @@ interface Site {
 /** What the state says about a site at a moment. */
 export interface SiteNow {
   plot: number;
+  work: HandWork;
+  /** The share of all the labor that is done. */
   done: number;
   panels: number;
+  /** What stands around a part of the building, and the number of that part. */
   cover: Cover | null;
+  part: number;
+  ground: Ground;
+  walls: readonly Block[];
   racks: readonly Placement[];
   /** The way from the plot, as x and z of its corners. */
   way: ArrayLike<number>;
@@ -350,16 +388,30 @@ export class Works {
     return plot !== undefined && this.sites.has(plot);
   }
 
-  /** Whether the scaffold of a plot is gone again. */
+  /** Whether the last scaffold of a plot is gone again. */
   isClear(plot: number): boolean {
     const site = this.sites.get(plot);
-    return !site || site.over >= 2 * site.acts.length;
+    return !site || (this.isLast(site) && this.isBare(site));
+  }
+  private isLast({ part, work }: Site): boolean {
+    return part === work.parts.length - 1;
+  }
+  /** Whether nothing stands around the part at which people are. */
+  private isBare({ over, acts }: Site): boolean {
+    return acts.length > 0 && over >= 2 * acts.length;
+  }
+
+  /** How many parts of a building stand in the open and are done, or null where nobody builds. */
+  finished(plot: number): number | null {
+    const site = this.sites.get(plot);
+    if (!site) return null;
+    return site.part + (this.isBare(site) ? 1 : 0);
   }
 
   /** Whether nothing is left there of the work, and nobody. */
   isLeft(plot: number): boolean {
     const site = this.sites.get(plot);
-    return !site || (this.isClear(plot) && site.wagon === null);
+    return !site || (this.isClear(plot) && site.wagon === null && this.apron(plot) === 1);
   }
 
   /** Whether people build anything act by act now. */
@@ -370,13 +422,35 @@ export class Works {
   /** Whether any act has begun there. Then the stakes are gone. */
   hasBegun(plot: number): boolean {
     const site = this.sites.get(plot);
-    return !!site && (site.over > 0 || [...site.doing.values()].some((one) => one.hasBegun));
+    if (!site) return false;
+    const isAtWork = [...site.doing.values()].some((one) => one.hasBegun);
+    return site.part > 0 || site.over > 0 || isAtWork;
   }
 
-  /** Whether the house stands whole there, behind the cloth or in the open. */
+  /** Whether the part at which people are stands whole there, behind the cloth or in the open. */
   isWhole(plot: number): boolean {
     const site = this.sites.get(plot);
-    return !site || (site.done >= WHOLE && site.over >= site.acts.length);
+    if (!site) return true;
+    const { done, work, over, acts } = site;
+    return acts.length > 0 && done >= work.stages.whole && over >= acts.length;
+  }
+
+  /** When the last scaffold of a building was gone, in seconds. */
+  private readonly bareAt = new Map<number, number>();
+  /**
+   * How much lies there of what reaches out beyond the walls of a building, from 0 to 1. Where
+   * several things stand side by side, people need the lanes between them until the last one is done.
+   */
+  apron(plot: number): number {
+    const site = this.sites.get(plot);
+    if (!site || site.work.parts.length < 2) return 1;
+    const since = this.bareAt.get(plot);
+    return since === undefined ? 0 : clamp((this.seenAt - since) / PUTS_OUT, 0, 1);
+  }
+
+  /** Whether people put out such things just now. */
+  get isPuttingOut(): boolean {
+    return [...this.sites.keys()].some((plot) => this.bareAt.has(plot) && this.apron(plot) < 1);
   }
 
   /** Where the lamp of a site stands, or null while it is on the wagon or in somebody's hands. */
@@ -384,8 +458,8 @@ export class Works {
     const site = this.sites.get(plot);
     return site?.lamp === 'stands' ? this.lampSpot(site) : null;
   }
-  private lampSpot({ at, frame }: Site): Spot {
-    return besideOf(at, frame.xs.at(-1)! * LAMP.right, frame.zs.at(-1)! + LAMP.ahead);
+  private lampSpot({ ground }: Site): Spot {
+    return besideOf(ground, ground.half * LAMP.right, ground.front + LAMP.ahead);
   }
 
   /** How many acts stand, by kind, without those at which somebody is. */
@@ -424,6 +498,8 @@ export class Works {
 
   /** When somebody has last changed what lies in the yard, in seconds, and who stands there now. */
   private broughtAt = 0;
+  /** Who takes a piece from a rack in the yard just now. Nobody else changes the racks meanwhile. */
+  private atYardPile: number | null = null;
   private atYard: ReadonlySet<number> = new Set();
 
   /** What the state says about the yard, with all that people here have not fetched yet. */
@@ -444,7 +520,7 @@ export class Works {
     this.atYard = new Set(there);
     const missing = this.wanted - this.stored;
     if (Math.abs(missing) <= 1 || seconds < this.broughtAt) this.broughtAt = seconds;
-    if (Math.abs(missing) <= 1) return;
+    if (Math.abs(missing) <= 1 || this.atYardPile !== null) return;
     if (!hasCome && seconds - this.broughtAt < ALONE) return;
     this.stored += Math.sign(missing) * (hasCome ? Math.ceil(Math.abs(missing) / 12) : 1);
     this.broughtAt = seconds;
@@ -468,21 +544,37 @@ export class Works {
     this.wayBetween = wayBetween;
     const plots = new Set(sites.map(({ plot }) => plot));
     for (const plot of this.sites.keys()) if (!plots.has(plot)) this.sites.delete(plot);
-    for (const { plot, done, panels, cover, racks, way } of sites) {
+    for (const now of sites) {
+      const { plot, work, done, panels, cover, racks, way } = now;
       let site = this.sites.get(plot);
       if (!site) {
         if (!cover) continue;
-        site = this.begin(plot, cover);
+        site = this.begin(now, cover);
       }
-      if (cover && cover.at.variant !== site.at.variant)
-        Object.assign(site, this.begin(plot, cover));
-      site.done = done;
-      // Once a house is finished, the plan knows nothing of its site any more.
+      site.all = done;
+      // Once a building is finished, the plan knows nothing of its site any more.
       if (way.length > 0) Object.assign(site, { racks, way });
-      if (atOnce || site.brought === 0) site.brought = Math.max(site.brought, panels);
+      site.walls = now.walls;
+      const isSeen = !atOnce && !site.isNew;
+      const due = partAt(work, done);
+      // Nobody begins with the next part before the scaffold of the last one is gone.
+      if (site.part < due && (!isSeen || (this.isBare(site) && site.doing.size === 0)))
+        this.goOn(site, isSeen ? site.part + 1 : due, !isSeen);
+      if (cover && now.part === site.part) {
+        if (site.acts.length === 0) Object.assign(site, this.around(now, cover));
+        // Its people would go on with bars that are not there any more.
+        else if (cover.at.variant !== site.at.variant) {
+          this.letGo(site);
+          Object.assign(site, this.around(now, cover), { over: 0 });
+          site.over = this.due(site);
+        }
+      }
+      site.done = doneOn(work, site.part, done);
+      if (!isSeen || site.brought === 0) site.brought = Math.max(site.brought, panels);
       if (panels > site.brought) site.brought = panels;
       site.told = panels;
-      if (!atOnce) continue;
+      if (isSeen) continue;
+      site.isNew = site.acts.length === 0;
       site.over = this.due(site);
       Object.assign(site, {
         ...{ brought: panels, asked: panels, picked: panels, set: panels, taken: 0 },
@@ -501,7 +593,7 @@ export class Works {
   private tidy(seconds: number, people: ReadonlyMap<number, Outsider>): void {
     for (const site of this.sites.values()) {
       const isMissed =
-        site.done >= 1 &&
+        site.all >= 1 &&
         !this.isLeft(site.plot) &&
         ![...this.jobs.values()].some(({ plot }) => plot === site.plot) &&
         ![...people.values()].some(({ errand, homeward }) => {
@@ -514,7 +606,16 @@ export class Works {
     }
   }
 
+  /** Notes when the last scaffold of each building was gone. */
+  private noteBare(seconds: number): void {
+    for (const { plot, work } of this.sites.values()) {
+      if (work.parts.length < 2 || !this.isClear(plot)) continue;
+      if (!this.bareAt.has(plot)) this.bareAt.set(plot, seconds);
+    }
+  }
+
   private clear(site: Site): void {
+    site.part = site.work.parts.length - 1;
     site.over = 2 * site.acts.length;
     site.doing.clear();
     Object.assign(site, { lamp: 'wagon', wagon: null });
@@ -522,8 +623,25 @@ export class Works {
     this.changes += 1;
   }
 
-  private begin(plot: number, cover: Cover): Site {
-    const { at, frame } = cover;
+  private begin(now: SiteNow, cover: Cover): Site {
+    const { plot, work, part, ground, walls } = now;
+    const site: Site = {
+      ...{ plot, work, part, ground, walls, isNew: false },
+      ...this.around(now, cover),
+      ...{ over: 0, doing: new Map(), done: 0, all: 0 },
+      ...{ brought: 0, told: 0, asked: 0, picked: 0, set: 0, taken: 0, bearer: null, atPile: null },
+      ...{ racks: [], way: [], used: { sticks: 0, rolls: 0 }, wagon: null, lamp: 'wagon' },
+      ...{ alone: null, raker: null, rammer: null },
+    };
+    this.sites.set(plot, site);
+    return site;
+  }
+
+  /** The scaffold around a part, with the acts in which people put it up. */
+  private around(
+    { work, part, racks, ground }: SiteNow,
+    { at, frame }: Cover,
+  ): Pick<Site, 'at' | 'frame' | 'acts' | 'counts' | 'entry' | 'sticks'> {
     const kinds = { scaffold: 'scaffold', cloth: 'site-cloth' } as const;
     const acts = (['scaffold', 'cloth'] as const).flatMap((kind): SiteAct[] =>
       (objectModel(kinds[kind], at.variant) as RaisedModel).acts.map((act, index) => ({
@@ -532,50 +650,76 @@ export class Works {
     );
     const counts = { scaffold: 0, cloth: 0, porch: 1 };
     for (const { kind } of acts) counts[kind] += 1;
-    const front = frame.zs.at(-1)!;
-    const out = [0, 1] as const;
+    const porch = porchOn(frame, work.parts[part]!.porch, roomBetween(racks, ground));
+    const [ox, oz] = porch.out;
+    const deep = PORCH_FROM + PORCH.depth;
     acts.push({
-      ...{ kind: 'porch', index: 0, order: 0, seconds: 12, sticks: [] },
-      ...{ at: [0, 0, front + PORCH_FROM + PORCH.depth], out },
+      ...{ kind: 'porch', index: 0, order: 0, seconds: 12, sticks: [], out: porch.out },
+      at: [porch.x + ox * deep, 0, porch.z + oz * deep],
     });
-    const site: Site = {
-      ...{ plot, at, frame, acts, counts, over: 0, doing: new Map(), done: 0 },
-      ...{ brought: 0, told: 0, asked: 0, picked: 0, set: 0, taken: 0, bearer: null },
-      ...{ racks: [], way: [], used: { sticks: 0, rolls: 0 }, wagon: null, lamp: 'wagon' },
-      alone: null,
-      ...{
-        raker: null,
-        rammer: null,
-        sticks: acts.reduce((sum, { sticks }) => sum + sticks.length, 0),
-      },
+    const [x, z] = besideOf(at, porch.x, porch.z);
+    return {
+      ...{ at, frame, acts, counts },
+      entry: { x, z, heading: at.heading + facing(ox, oz) },
+      sticks: acts.reduce((sum, { sticks }) => sum + sticks.length, 0),
     };
-    this.sites.set(plot, site);
-    return site;
+  }
+
+  /** Begins with another part. Its scaffold is known once the picture shows its first share. */
+  private goOn(site: Site, part: number, isNew: boolean): void {
+    Object.assign(site, { part, isNew, acts: [], over: 0, done: 0 });
+    site.counts = { scaffold: 0, cloth: 0, porch: 0 };
+    this.changes += 1;
+  }
+
+  /** Lets everybody at a site drop what they are at, because it is not there any more. */
+  private letGo(site: Site): void {
+    for (const job of [...this.jobs.values()]) if (job.plot === site.plot) this.forget(job);
+    for (const cart of this.carts.all)
+      if (cart.plot === site.plot && cart !== site.wagon) this.carts.putBack(cart);
+    site.doing.clear();
+    site.used = { sticks: 0, rolls: 0 };
+    Object.assign(site, { bearer: null, atPile: null, raker: null, rammer: null });
+    if (site.lamp === 'held') site.lamp = 'wagon';
+    this.changes += 1;
+  }
+
+  /** Somebody has nothing in their hands any more, and no plan. */
+  private forget(job: Job): void {
+    for (const cart of this.carts.all)
+      if (cart.user === job.person || cart.puller === job.person)
+        if (cart.kind === 'cart') this.carts.putBack(cart);
+        else Object.assign(cart, { user: null, puller: null, led: null });
+    this.hangUp(job);
+    if (this.atYardPile === job.person) this.atYardPile = null;
+    this.jobs.delete(job.person);
   }
 
   /** How many acts of a site are due. */
-  private due({ acts, done }: Site): number {
+  private due({ acts, done, work }: Site): number {
     const all = acts.length;
+    const { up, down } = work.stages;
     const by = ([from, to]: readonly [number, number]): number =>
       Math.floor(clamp((done - from) / (to - from), 0, 1) * all + 1e-6);
     if (done >= 1) return 2 * all;
-    return done < DOWN[0] ? by(UP) : all + by(DOWN);
+    return done < down[0] ? by(up) : all + by(down);
   }
 
   /** Everybody has finished what they were at, and everything is where it waits. */
   settle(): void {
     this.jobs.clear();
+    this.atYardPile = null;
     if (this.yard) this.carts.recall();
     for (const site of this.sites.values()) {
       site.doing.clear();
-      site.bearer = site.raker = site.rammer = site.wagon = null;
+      site.bearer = site.raker = site.rammer = site.wagon = site.atPile = null;
       const { scaffold, cloth, porch } = this.standing(site);
       const sticks = site.acts.slice(0, scaffold).reduce((sum, act) => sum + act.sticks.length, 0);
       site.used = { sticks, rolls: cloth + porch };
-      const hasWork = site.brought > 0 || site.over > 0 || site.done > 0;
+      const hasWork = site.brought > 0 || site.over > 0 || site.all > 0;
       site.lamp = 'wagon';
       if (!hasWork || this.isClear(site.plot)) continue;
-      if (site.over > 0) site.lamp = 'stands';
+      if (site.over > 0 || site.part > 0) site.lamp = 'stands';
       const wagon = this.freeWagon();
       if (!wagon) continue;
       const pose = this.carts.poseAt(wagon, this.parking(site));
@@ -588,7 +732,7 @@ export class Works {
 
   /** The side of a wagon that looks at the house once it is there. */
   private hooksFor(site: Site): 1 | -1 {
-    return turnTo(site.at.heading, this.parking(site).heading) < 0 ? -1 : 1;
+    return turnTo(site.ground.heading, this.parking(site).heading) < 0 ? -1 : 1;
   }
 
   private freeWagon(): Cart | undefined {
@@ -601,23 +745,17 @@ export class Works {
    * Where somebody stops who brings the wagon to a site. The survey keeps ground free for panels on
    * both sides of a gate, and they lie on one of them only.
    */
-  private parking({ at, frame, racks }: Site): Stand {
-    const [sin, cos] = [Math.sin(at.heading), Math.cos(at.heading)];
-    const right = racks.reduce(
-      (sum, { x, z }) => sum + (cos * (x - at.x) - sin * (z - at.z)) / racks.length,
-      0,
-    );
-    const ahead = racks.reduce(
-      (sum, { x, z }) => sum + (sin * (x - at.x) + cos * (z - at.z)) / racks.length,
-      0,
-    );
-    const isRight = right <= 0;
-    const aside = racks.length > 0 ? Math.abs(right) : frame.xs.at(-1)! * 0.6;
+  private parking({ ground, racks }: Site): Stand {
+    const all = racks.map((rack) => inSpaceOf(ground, rack));
+    const mean = (axis: 0 | 1): number =>
+      all.reduce((sum, at) => sum + at[axis] / all.length, 0);
+    const isRight = mean(0) <= 0;
+    const aside = racks.length > 0 ? Math.abs(mean(0)) : ground.half * 0.6;
     const long = aside + reachOf({ kind: 'gear-wagon' });
-    const front = racks.length > 0 ? ahead : frame.zs.at(-1)! + 2.8;
+    const front = racks.length > 0 ? mean(1) : ground.front + 2.8;
     return {
-      spot: besideOf(at, isRight ? long : -long, front),
-      heading: at.heading + (isRight ? 1 : -1) * (Math.PI / 2),
+      spot: besideOf(ground, isRight ? long : -long, front),
+      heading: ground.heading + (isRight ? 1 : -1) * (Math.PI / 2),
     };
   }
 
@@ -630,7 +768,7 @@ export class Works {
       [...this.jobs.values()]
         .filter(({ person, step, next, held, loads, plot }) => {
           const site = this.sites.get(plot);
-          const isLate = !!site && site.done >= 1 && !this.isLeft(plot) && !this.inBed.has(person);
+          const isLate = !!site && site.all >= 1 && !this.isLeft(plot) && !this.inBed.has(person);
           return isLate || held !== null || loads.length > 0 || next.length > 0 || step?.task;
         })
         .map(({ person, plot }) => [person, plot]),
@@ -813,35 +951,38 @@ export class Works {
   private blocks(site: Site, ends: readonly Spot[]): Block[] {
     const { xs, zs } = site.frame;
     const [left, right, back, front] = [xs[0]!, xs.at(-1)!, zs[0]!, zs.at(-1)!];
-    const box = (x0: number, x1: number, z0: number, z1: number): Block => {
-      const [x, z] = besideOf(site.at, (x0 + x1) / 2, (z0 + z1) / 2);
-      return { x, z, heading: site.at.heading, width: x1 - x0, depth: z1 - z0 };
+    type At = Pick<Block, 'x' | 'z' | 'heading'>;
+    const box = (at: At, x0: number, x1: number, z0: number, z1: number): Block => {
+      const [x, z] = besideOf(at, (x0 + x1) / 2, (z0 + z1) / 2);
+      return { x, z, heading: at.heading, width: x1 - x0, depth: z1 - z0 };
     };
     const half = PORCH.width / 2 + 0.06;
     const isPorched =
       this.standing(site).porch > 0 ||
       [...site.doing.values()].some(({ act }) => act.kind === 'porch');
-    const deep = front + PORCH_FROM + PORCH.depth;
-    const inPorch = box(-half, half, front, deep + 0.15);
+    const deep = PORCH_FROM + PORCH.depth;
+    const inPorch = box(site.entry, -half, half, 0, deep + 0.15);
     const isOpen = ends.some((end) => isIn(inPorch, end));
     const porch = !isPorched
       ? []
       : isOpen
-        ? [box(-half, half, deep - 0.05, deep + 0.15)]
+        ? [box(site.entry, -half, half, deep - 0.05, deep + 0.15)]
         : [inPorch];
+    const cloth = box(site.at, left - 0.16, right + 0.16, back - 0.16, front + 0.16);
     const [lampX, lampZ] = this.lampSpot(site);
     const lamp: Block[] =
       site.lamp === 'stands'
         ? [
             {
-              ...{ x: lampX, z: lampZ, heading: site.at.heading, width: 0.4, depth: 0.4 },
+              ...{ x: lampX, z: lampZ, heading: site.ground.heading, width: 0.4, depth: 0.4 },
               isLoose: true,
             },
           ]
         : [];
     return [
-      box(left - 0.16, right + 0.16, back - 0.16, front + 0.16),
+      ...(site.acts.length > 0 && !this.isBare(site) ? [cloth] : []),
       ...porch,
+      ...site.walls,
       ...site.racks.map(rackBlock),
       ...(this.yard?.racks ?? []).map(rackBlock),
       ...lamp,
@@ -871,6 +1012,7 @@ export class Works {
     { spot, heading }: Stand,
     { task = null, stay = 0, pulls }: { task?: Task | null; stay?: number; pulls?: Pulls } = {},
   ): Planned {
+    if (this.isUnseen) return { place: nowhereAt(spot, heading), corners: [...here, ...spot], task };
     const blocks = this.blocks(site, [here, spot]);
     const isFree = (a: Spot, b: Spot): boolean =>
       !blocks.some((block) => isThrough(block, a, b, 0.25) && !isIn(block, spot, 0.25));
@@ -958,6 +1100,9 @@ export class Works {
     };
   }
 
+  /** Whether nobody sees what is done now, so nobody has to look for a way. */
+  private isUnseen = false;
+
   /** Racks, and carts that nobody pulls, in the last picture. */
   private things: readonly Block[] = [];
 
@@ -1021,7 +1166,7 @@ export class Works {
     if (!job || job.plot !== site.plot) {
       job = {
         ...{ person, plot: site.plot, next: [], step: null, began: null, held: null },
-        ...{ loads: [], inWork: [], lost: 0, fork: null, rolls: 0, undo: null },
+        ...{ loads: [], inWork: [], lost: 0, fork: null, rolls: 0, undo: null, again: null },
       };
       this.jobs.set(person, job);
     }
@@ -1041,6 +1186,7 @@ export class Works {
       job.next.splice(0, job.next.length - 1);
     const next = job.next.shift();
     job.step = next?.() ?? null;
+    job.again = next ?? null;
     job.began = null;
     if (!job.step) this.jobs.delete(person);
     return job.step;
@@ -1056,14 +1202,30 @@ export class Works {
 
   /** Somebody does not come back, so what they were at is done, and nobody has seen how. */
   private abandon(job: Job): void {
+    while (this.putAway(job));
+  }
+
+  /** Lets one more thing be done of what somebody had in mind, and returns whether there is more. */
+  private putAway(job: Job): boolean {
     if (job.step?.task) this.finish(job);
-    while (job.next.length > 0) job.next.shift()!().task?.done();
-    if (hasDolly(job)) {
-      const cart = this.sites.get(job.plot)?.wagon ?? null;
-      const empty = cart?.hasDolly === false ? cart : this.carts.all.find((one) => !one.hasDolly);
-      if (empty) empty.hasDolly = true;
+    const next = job.next.shift();
+    if (next) {
+      this.isUnseen = true;
+      next().task?.done();
+      this.isUnseen = false;
+      return true;
     }
+    this.hangUp(job);
     this.jobs.delete(job.person);
+    return false;
+  }
+
+  /** A dolly that somebody leaves behind hangs below some cart again. */
+  private hangUp(job: Job): void {
+    if (!hasDolly(job)) return;
+    const wagon = this.sites.get(job.plot)?.wagon ?? null;
+    const empty = wagon?.hasDolly === false ? wagon : this.carts.all.find((one) => !one.hasDolly);
+    if (empty) empty.hasDolly = true;
   }
 
   /** Finds something to do: what the state asks for, or something small. */
@@ -1077,11 +1239,11 @@ export class Works {
     }
     const cart = this.carts.all.find(({ kind, user }) => kind === 'cart' && user === null);
     const owed = site.brought - site.asked;
-    const isDone = site.done >= 1 && this.isClear(site.plot);
+    const isDone = site.all >= 1 && this.isClear(site.plot);
     const act = this.nextAct(site);
     const wagon = site.wagon ? undefined : this.freeWagon();
     const isFetched = this.carts.all.some(({ plot }) => plot === site.plot);
-    if (wagon && !isFetched && !this.isClear(site.plot) && site.brought + this.due(site) > 0)
+    if (wagon && !isFetched && !this.isClear(site.plot) && site.brought + this.due(site) + site.part > 0)
       this.bringWagon(site, job, wagon, here);
     else if (cart && yard && owed > 0 && this.inYard > 0) this.haul(site, job, cart, here, yard);
     else if (act !== null && (site.wagon || !isFetched)) this.work(site, job, here, act);
@@ -1115,7 +1277,7 @@ export class Works {
     if (isHigh && this.freeFork(site) === null) return null;
     const stage = (number: number): string => {
       const { kind, order } = this.actAt(acts, number);
-      return `${kind} ${Math.floor(order / 1000)} ${number < acts.length}`;
+      return `${kind} ${Math.floor(order / ACTS_IN_STAGE)} ${number < acts.length}`;
     };
     return [...doing.keys()].every((other) => stage(other) === stage(next)) ? next : null;
   }
@@ -1125,7 +1287,8 @@ export class Works {
 
   /** Whether the state has a piece in the walls that still lies on the pile. */
   private wantsPiece(site: Site): boolean {
-    const isOpen = site.over === site.acts.length && site.doing.size === 0;
+    const isOpen =
+      site.acts.length > 0 && site.over === site.acts.length && site.doing.size === 0;
     return isOpen && site.set - site.taken > 0 && site.taken < site.brought - site.told;
   }
 
@@ -1488,8 +1651,8 @@ export class Works {
   private atLamp(site: Site): Stand {
     const [x, z] = this.lampSpot(site);
     return {
-      spot: besideOf({ x, z, heading: site.at.heading }, 0, 0.4),
-      heading: site.at.heading + Math.PI,
+      spot: besideOf({ x, z, heading: site.ground.heading }, 0, 0.4),
+      heading: site.ground.heading + Math.PI,
     };
   }
 
@@ -1552,7 +1715,13 @@ export class Works {
    * Pulls a piece off its place onto the dolly that somebody has with them, which they lay down before
    * it first. Then it stands beside them.
    */
-  private lift(job: Job, piece: () => Piece, from: () => Pose, begin: () => void): Task {
+  private lift(
+    job: Job,
+    piece: () => Piece,
+    from: () => Pose,
+    begin: () => void,
+    { end, isReady }: { end?: () => void; isReady?: () => boolean } = {},
+  ): Task {
     let start: Pose | null = null;
     const take = (): void => {
       if (start) return;
@@ -1572,15 +1741,26 @@ export class Works {
         job.held!.pose = between(start!, stands, clamp((share - LAYS) / (1 - LAYS), 0, 1));
         this.lay(job, by, stands, share / LAYS);
       },
-      done: take,
+      done: () => {
+        take();
+        end?.();
+      },
+      ...(isReady && { isReady }),
     };
   }
   /** Pushes a piece from its dolly to a place, and takes up the dolly. */
-  private set(job: Job, to: () => Pose, end: (piece: Piece) => void): Task {
+  private set(
+    job: Job,
+    to: () => Pose,
+    end: (piece: Piece) => void,
+    { begin, isReady }: { begin?: () => void; isReady?: () => boolean } = {},
+  ): Task {
     let start: Pose | null = null;
     return {
       seconds: LIFTS,
+      ...(isReady && { isReady }),
       show: (share, by) => {
+        if (!start) begin?.();
         start ??= job.held!.pose;
         job.held!.pose = between(start, to(), clamp(share / (1 - LAYS), 0, 1));
         if (by) this.lay(job, by, start, (1 - share) / LAYS);
@@ -1772,7 +1952,8 @@ export class Works {
       const { variant } = this.slot(site.racks, first + i);
       job.next.push(
         () => {
-          const { pose } = this.slot(yard.racks, Math.max(0, this.inYard - 1));
+          const top = this.inYard;
+          const { pose } = this.slot(yard.racks, Math.max(0, top - 1));
           const task = this.lift(
             job,
             () => ({ variant, pose }),
@@ -1780,6 +1961,12 @@ export class Works {
             () => {
               site.picked += 1;
               this.stored -= 1;
+              this.atYardPile = person;
+            },
+            {
+              end: () => void (this.atYardPile = null),
+              // Somebody else may have taken the one that they wanted, or the yard has got more.
+              isReady: () => this.atYardPile === null && this.inYard === top,
             },
           );
           return to(this.besidePose(pose, variant), task);
@@ -1815,11 +2002,19 @@ export class Works {
           return to(this.besidePose(slot, piece.variant), task);
         },
         () => {
-          const { pose, variant } = this.slot(site.racks, site.set - site.taken);
+          const top = this.pile(site.plot);
+          const { pose, variant } = this.slot(site.racks, top);
           const task = this.set(
             job,
             () => pose,
-            () => (site.set += 1),
+            () => {
+              site.set += 1;
+              site.atPile = null;
+            },
+            {
+              begin: () => void (site.atPile = person),
+              isReady: () => site.atPile === null && this.pile(site.plot) === top,
+            },
           );
           return to(this.besidePose(pose, variant), task, 'panel');
         },
@@ -1849,24 +2044,38 @@ export class Works {
     const { wagon } = site;
     if (job.loads.length === 0 && wagon)
       job.next.push(() => go(this.atWagon(site, job, at, AT_DOLLY), this.takeDolly(wagon, job)));
-    const front = site.frame.zs.at(-1)!;
-    const [x, z] = besideOf(site.at, 0, front + 0.1);
-    const inWall: Pose = { x, z, up: DOLLY.up, face: site.at.heading };
-    const { pose, variant } = this.slot(site.racks, site.set - site.taken - 1);
-    const take = this.lift(
-      job,
-      () => ({ variant, pose }),
-      () => pose,
-      () => (site.taken += 1),
-    );
-    const give = this.set(
-      job,
-      () => inWall,
-      () => (site.bearer = null),
-    );
+    const [x, z] = besideOf(site.entry, 0, 0.1);
+    const inWall: Pose = { x, z, up: DOLLY.up, face: site.entry.heading };
+    let variant = 0;
     job.next.push(
-      () => go(this.besidePose(pose, variant), take),
-      () => go(this.besidePose(inWall, variant), give, 'panel'),
+      () => {
+        // What lies on top is known once they set out, and looked at again when they are there.
+        const top = this.pile(site.plot);
+        const { pose, variant: own } = this.slot(site.racks, top - 1);
+        variant = own;
+        const take = this.lift(
+          job,
+          () => ({ variant, pose }),
+          () => pose,
+          () => {
+            site.taken += 1;
+            site.atPile = job.person;
+          },
+          {
+            end: () => void (site.atPile = null),
+            isReady: () => site.atPile === null && this.pile(site.plot) === top,
+          },
+        );
+        return go(this.besidePose(pose, variant), take);
+      },
+      () => {
+        const give = this.set(
+          job,
+          () => inWall,
+          () => (site.bearer = null),
+        );
+        return go(this.besidePose(inWall, variant), give, 'panel');
+      },
     );
   }
 
@@ -1876,9 +2085,11 @@ export class Works {
   /** Rakes the ground, ties a knot again, or looks at the work for a moment. */
   private tend(site: Site, job: Job, here: Spot): void {
     const others = this.others(job);
-    const isFree = ({ spot }: Stand): boolean => others.every((one) => apart(one, spot) > APART);
+    const isFree = ({ spot }: Stand): boolean =>
+      others.every((one) => apart(one, spot) > APART) &&
+      !site.walls.some((wall) => isIn(wall, spot, FROM_WALLS));
     const { scaffold } = this.standing(site);
-    const hasTools = site.wagon?.user === null && !(site.done >= 1 && this.isClear(site.plot));
+    const hasTools = site.wagon?.user === null && !(site.all >= 1 && this.isClear(site.plot));
     if (hasTools && site.raker === null && this.luck.chance(0.4)) {
       this.rake(site, job, here, isFree);
       return;
@@ -2105,7 +2316,7 @@ export class Works {
       const by = people.get(job.person) ?? null;
       if (by) job.lost = seconds;
       else if (job.lost > 0 && seconds - job.lost > LOST) {
-        this.abandon(job);
+        if (this.putAway(job)) job.lost = seconds - LOST + PUTS_AWAY;
         continue;
       }
       if (!by) continue;
@@ -2123,6 +2334,12 @@ export class Works {
       else if (load) hands.set(job.person, { grips: carryingGrips(load, by), stoop: 0 });
       const { step } = job;
       if (!step?.task || by.there !== step.place.key) continue;
+      if (job.began === null && step.task.isReady?.() === false) {
+        // They look at it for a moment, and set out once more.
+        job.step = { ...step, task: null };
+        job.next.unshift(job.again!);
+        continue;
+      }
       job.began ??= seconds;
       job.undo = null;
       const share = clamp((seconds - job.began) / step.task.seconds, 0, 1);
@@ -2138,6 +2355,7 @@ export class Works {
       hands.set(cart.puller!, this.carts.grips(cart, by));
     }
     this.tidy(seconds, people);
+    this.noteBare(seconds);
     this.seenAt = seconds;
     this.things = [
       ...[
@@ -2185,11 +2403,11 @@ export class Works {
       moving.push(...loads.filter(({ kind }) => !isTool(kind)).map(rod));
     }
     for (const site of this.sites.values()) {
-      const { at, frame, doing } = site;
-      const [x, z] = besideOf(at, 0, frame.zs.at(-1)! + PORCH_FROM);
+      const { at, entry, doing } = site;
+      const [x, z] = besideOf(entry, 0, PORCH_FROM);
       const porch = [...doing.values()].find(({ act }) => act.kind === 'porch');
       const built = porch ? porch.share! : this.standing(site).porch;
-      if (built > 0) moving.push({ ...thing('porch', 0, { x, z, heading: at.heading }), built });
+      if (built > 0) moving.push({ ...thing('porch', 0, { x, z, heading: entry.heading }), built });
       for (const { act, share, sticks, roll } of doing.values()) {
         if (roll) moving.push(rod(roll));
         for (const stick of sticks)
@@ -2272,6 +2490,62 @@ interface ToolWork {
   stoop: (passed: number) => number;
   /** Where it is after some seconds at one of the places. */
   rodOf: (by: Bearer, passed: number, nth: number) => Rod;
+}
+
+/** A place to which nobody walks. */
+const nowhereAt = (spot: Spot, heading: number): Place => ({
+  ...{ key: 'unseen', path: [...spot, ...spot], passage: null, heading, staySeconds: 0 },
+});
+
+/** How far a place is to the right of a ground and ahead of its middle, in meters. */
+const inSpaceOf = (
+  ground: Pick<Ground, 'x' | 'z' | 'heading'>,
+  { x, z }: { x: number; z: number },
+): Spot => {
+  const [sin, cos] = [Math.sin(ground.heading), Math.cos(ground.heading)];
+  const [dx, dz] = [x - ground.x, z - ground.z];
+  return [cos * dx - sin * dz, sin * dx + cos * dz];
+};
+
+/** How far to each side of a gate a porch leaves room for whoever walks past the racks there. */
+const roomBetween = (racks: readonly Placement[], ground: Ground): number =>
+  racks.length === 0
+    ? 0
+    : Math.min(
+        ...racks.map((rack) => Math.abs(inSpaceOf(ground, rack)[0]) - RACK.width / 2),
+      ) -
+      PORCH.width / 2 -
+      BESIDE_PORCH;
+
+/**
+ * Where the porch of a part hangs, in the space of its scaffold. Nobody hangs it where the cloth
+ * behind it is lower than the porch, if there is a better place within `room` beside the middle.
+ */
+function porchOn(
+  frame: Cover['frame'],
+  { side, toward }: PorchAt,
+  room: number,
+): { x: number; z: number; out: readonly [number, number] } {
+  const wall = wallsOf(frame)[side]!;
+  const [from, to] = [wall.lines[0]!, wall.lines.at(-1)!];
+  const half = PORCH.width / 2;
+  const highAt = (along: number): number =>
+    Math.min(
+      ...wall.lines.flatMap((line, i) =>
+        line > along - half - 1.1 && line < along + half + 1.1 ? [wall.high(i)] : [],
+      ),
+    );
+  let along = toward === undefined ? 0 : (from + to) / 2 + (toward * (to - from)) / 2;
+  if (toward === undefined) {
+    const places = Array.from({ length: 1 + 2 * Math.floor(Math.max(0, room) / 0.5) }, (_, i) => i);
+    const costOf = (at: number): number =>
+      Math.max(0, PORCH_WALL - highAt(at)) + 0.05 * Math.abs(at);
+    along = places
+      .map((i) => (i % 2 === 0 ? -1 : 1) * 0.5 * Math.ceil(i / 2))
+      .reduce((best, one) => (costOf(one) < costOf(best) - 1e-6 ? one : best), 0);
+  }
+  const [x, , z] = wall.at(along, 0, 0);
+  return { x, z, out: OUT[side]! };
 }
 
 /** What somebody pulls: a panel on its dolly, a cart with something on it, or an empty one. */

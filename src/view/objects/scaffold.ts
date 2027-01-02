@@ -175,7 +175,7 @@ export const actModel = (drawings: Drawings, variant: number, lit: Lit): PieceMo
   );
 
 /** Most bars of one act, and the version of one of them, see `actVariant`. */
-export const MOST_STICKS = 24;
+export const MOST_STICKS = 40;
 export const stickVariant = (number: number, act: number, stick: number): number =>
   actVariant(number, act) * MOST_STICKS + stick;
 /** One bar of a scaffold alone, as somebody carries it. */
