@@ -7,6 +7,7 @@ import {
   loseAir,
   nitrogenCapacity,
   nitrogenFor,
+  nitrogenInIce,
   nitrogenNeeded,
   nitrogenSource,
   nitrogenWanted,
@@ -115,7 +116,8 @@ function announce(context: ColonyContext): void {
 function exchange(context: ColonyContext): void {
   const { state } = context;
   const wanted = nitrogenWanted(context);
-  const won = Math.min(wanted, nitrogenCapacity(context));
+  const digging = nitrogenInIce(context.facts) > 0 ? state.power.digging : 1;
+  const won = Math.min(wanted, nitrogenCapacity(context)) * digging;
   state.air.wonPerDay = won;
   if (won > 0) move(state, 'nitrogen won', { nitrogen: won * STEP_DAYS });
   const { leaks, beds } = dailyNitrogenLoss(context);

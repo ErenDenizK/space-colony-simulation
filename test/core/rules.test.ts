@@ -231,7 +231,7 @@ describe('a floating colony', () => {
       const { state } = context;
       state.stocks.material = 0;
       state.stocks.scrap = scrap;
-      structuresOf(state, 'battery-bank')[0]!.status = 'broken';
+      addStructure(context, 'battery-bank').status = 'broken';
       if (!withWorkshops)
         for (const { id } of structuresOf(state, 'workshop'))
           state.structures[id]!.status = 'ruined';

@@ -47,6 +47,7 @@ export const UPGRADES: Ways = {
   18: stakeSites,
   19: keepBlows,
   20: takeTheSeat,
+  21: countPumps,
 };
 
 /** Rules 14 write down what the picture needs to show how a colony fares. */
@@ -245,6 +246,16 @@ function keepBlows({ state }: Saved): void {
  */
 function takeTheSeat({ state }: Saved): void {
   Object.assign(state.society.council, { matters: [], marks: [], heard: state.log.length });
+}
+
+/**
+ * Rules 22 charge the water plants for what they win, and let them rest. They also remember who
+ * has had the illness that goes around. Nobody wrote that down before, so it may find somebody
+ * twice, once. The fuel that a reactor has burned stays burned.
+ */
+function countPumps({ state }: Saved): void {
+  state.power.digging = 1;
+  if (state.society.outbreak) state.society.outbreak.had = [];
 }
 
 /** Changes a stored colony in place, one version of the rules after the other. */

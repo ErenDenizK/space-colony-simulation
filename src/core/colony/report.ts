@@ -36,7 +36,7 @@ export const HOW_THEY_DIE: Record<DeathCause, string> = {
   accident: 'in accidents at work',
   hunger: 'of hunger',
   thirst: 'of thirst',
-  suffocation: 'when the air runs out',
+  suffocation: 'for want of air',
   cold: 'of cold',
   heat: 'of heat',
   decompression: 'behind walls that lose their air',
@@ -592,6 +592,9 @@ function leadOn(context: ColonyContext, chain: CauseStep[]): CauseStep[] {
       ...behind,
     ];
   }
+  // What makes the power counts only where the trail has led through a lack of it.
+  const isDark = chain.some((step) => state.log[step.event ?? -1]?.shortage === 'power');
+  if (!isDark) return chain;
   const sources = sourcesOn(state, root.day);
   const [only] = sources.keys();
   const backup =

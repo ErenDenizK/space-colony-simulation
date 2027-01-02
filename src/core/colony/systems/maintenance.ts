@@ -3,6 +3,7 @@
 import { clamp } from '../../math.ts';
 import { happensWithin } from '../../random.ts';
 import {
+  countOf,
   currentHome,
   electronicsFor,
   emptyStocks,
@@ -21,12 +22,12 @@ import {
   typeOf,
 } from '../colony.ts';
 import { mainLoss, raysAbove } from '../burden.ts';
-import { GENERATORS, GREENHOUSE_FEEDS, HOUSE_CAPACITY } from '../content.ts';
-import { EMPTY_AT, FUEL_LASTS, afterLastReactor } from '../fuel.ts';
+import { GREENHOUSE_FEEDS, HOUSE_CAPACITY } from '../content.ts';
+import { EMPTY_AT, afterLastReactor, fuelEnds, fuelYears, reactorLoads } from '../fuel.ts';
 import { isAfloat, jointWork, raftRows, windNow } from '../afloat.ts';
 import { clearWrecks, isLastFoundry, keepWorn } from '../metal.ts';
 import { breakStructure, ruinStructure } from '../trouble.ts';
-import { FUEL_LEFT } from './power.ts';
+import { FUEL_LEFT, measurePowerSupply } from './power.ts';
 import {
   DAYS_PER_YEAR,
   STEP_DAYS,
@@ -137,27 +138,21 @@ function warnAboutFuel(context: ColonyContext): void {
   if (reactors.length === 0 || state.supply.nextShipDay !== null) return;
   if (state.supply.reactorKits > 0) return;
   if (eventsOf(state, 'milestone').some((event) => event.text.startsWith(FUEL_LEFT))) return;
-  const lifetime = typeOf(reactors[0]!).lifetimeYears;
-  const left = reactors.map(({ condition }) => condition * lifetime).sort((a, b) => a - b);
-  const half = left[Math.floor(left.length / 2)]!;
-  if (half > WARN_YEARS) return;
-  const share = structuresOf(state, 'reactor').length / Math.max(1, countGenerators(state));
+  const years = fuelYears(context);
+  if (years > WARN_YEARS) return;
+  const { solar, steady, reactors: made } = measurePowerSupply(context);
+  const share = made / Math.max(1, solar + steady);
   record(state, {
     kind: 'milestone',
     weight: 2,
-    text: `${FUEL_LEFT} ${Math.max(1, Math.round(half))} years of fuel left, and no ship will bring more.`,
+    text: `${FUEL_LEFT} ${countOf(Math.max(1, Math.round(years)), 'year')} of fuel left, and no ship will bring more.`,
     causes: [
-      FUEL_LASTS,
+      ...fuelEnds(state),
       {
         fact: `${Math.round(100 * share)}% of the power here comes from them.`,
       },
     ],
   });
-}
-
-/** Generators of every kind that still run. */
-function countGenerators(state: ColonyState): number {
-  return GENERATORS.reduce((sum, kind) => sum + structuresOf(state, kind).length, 0);
 }
 
 export const maintenanceSystem: ColonySystem = {
@@ -173,6 +168,9 @@ export const maintenanceSystem: ColonySystem = {
     'rules',
     'shortages',
     'supply',
+    'site',
+    'power',
+    'farm',
     'air',
     'metal',
   ],
@@ -203,6 +201,7 @@ export const maintenanceSystem: ColonySystem = {
     const share = STEP_DAYS / DAYS_PER_YEAR;
     const before = flow.parts;
     clearWrecks(context);
+    const loads = reactorLoads(context);
     for (const structure of order) {
       // Something earlier in the list may have needed its machines.
       if (isGone(structure)) continue;
@@ -227,13 +226,13 @@ export const maintenanceSystem: ColonySystem = {
         flow.electronics -= usedElectronics;
         care = supplied * hands;
       }
-      // Fuel burns at its own pace, whatever the weather does.
-      const make = structure.kind === 'reactor' ? 1 : structure.durability;
+      // A reactor ends with its fuel, and that burns as fast as the town needs it.
       const wear =
-        (share / (type.lifetimeYears * make)) *
-        (structure.kind === 'reactor'
-          ? 1
-          : (seaWear?.factorOf(structure, factor) ?? factor) * (2.4 - 1.4 * care));
+        structure.kind === 'reactor'
+          ? (share / type.lifetimeYears) * (loads.get(structure) ?? 0)
+          : (share / (type.lifetimeYears * structure.durability)) *
+            (seaWear?.factorOf(structure, factor) ?? factor) *
+            (2.4 - 1.4 * care);
       structure.condition = clamp(structure.condition - wear, 0, 1);
 
       if (structure.status === 'broken') {
@@ -266,12 +265,11 @@ export const maintenanceSystem: ColonySystem = {
         if (care < 0.6) {
           causes.push(...shortageCause(state, 'parts'), ...shortageCause(state, 'electronics'));
           if (hands < 0.6) {
-            causes.push(...mainLoss(state, 9 * DAYS_PER_YEAR, 0.15), ...raysAbove(context), {
-              fact: 'Too few engineers are left to look after the machines.',
-            });
+            causes.push(...fewHands(context));
           }
         }
-        if (worn > 0.45) {
+        // What is used up in a reactor is its fuel, and the town speaks of that on its own.
+        if (worn > 0.45 && structure.kind !== 'reactor') {
           const years = Math.round((state.clock.day - structure.builtDay) / DAYS_PER_YEAR);
           causes.push(...scarceYears(state), {
             fact: `${structureName(structure)} is ${years} years old and badly worn.`,
@@ -528,6 +526,18 @@ function salvage(
   );
 }
 
+/** Share of the work for engineers that has to be done before they rebuild what is worn (invented). */
+const HANDS_TO_REBUILD = 0.7;
+
+/** Why there are too few engineers. */
+function fewHands(context: ColonyContext): EventCause[] {
+  return [
+    ...mainLoss(context.state, 9 * DAYS_PER_YEAR, 0.15),
+    ...raysAbove(context),
+    { fact: 'Too few engineers are left to look after the machines.' },
+  ];
+}
+
 /** Takes a worn structure apart and rebuilds it, which costs about a third of a new one. */
 function overhaul(context: ColonyContext, structure: Structure, hands: number): void {
   const { state } = context;
@@ -537,7 +547,7 @@ function overhaul(context: ColonyContext, structure: Structure, hands: number): 
   // A careful council keeps parts back for the machines that keep everyone alive.
   const reserve = type.priority > 2 ? 9_000 * state.society.caution : 0;
   if (
-    hands < 0.7 ||
+    hands < HANDS_TO_REBUILD ||
     state.stocks.parts < parts * 1.6 + reserve ||
     state.stocks.electronics < electronics * 1.3
   )
@@ -574,13 +584,17 @@ function retire(context: ColonyContext, structure: Structure, needed: boolean): 
       context,
       structure,
       'spent',
-      [FUEL_LASTS],
+      fuelEnds(state),
       `${name} has burned the last of its fuel.${afterLastReactor(context, structure)}`,
     );
     return;
   }
   const causes: EventCause[] = needed
-    ? [...shortageCause(state, 'parts'), ...shortageCause(state, 'electronics')]
+    ? [
+        ...shortageCause(state, 'parts'),
+        ...shortageCause(state, 'electronics'),
+        ...(state.labor.coverage.engineer < HANDS_TO_REBUILD ? fewHands(context) : []),
+      ]
     : [{ fact: 'Nobody has lived or worked there for years.' }];
   ruinStructure(
     context,

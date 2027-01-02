@@ -1,6 +1,7 @@
 /** Damage to structures, and shortages with a beginning, a cause, and an end. */
 
-import { loseAir } from './air.ts';
+import { ROOM_BAR, loseAir } from './air.ts';
+import type { PlanetFacts } from '../planet/physics.ts';
 import {
   countOf,
   currentHome,
@@ -18,6 +19,7 @@ import { blameLapse, praiseRule, ruleOf } from './rules.ts';
 import type {
   ColonyContext,
   ColonyState,
+  DeathCause,
   Ending,
   EventCause,
   Shortage,
@@ -103,7 +105,16 @@ export function safetyFromKnowledge(state: ColonyState): number {
   return 1.2 - 0.8 * state.society.technology;
 }
 
-/** Where the air outside is thin, a cracked wall can kill the people behind it. */
+const FLOODED =
+  'The air outside presses harder than the air in the rooms, and nobody can breathe it.';
+
+/** What kills where heavy air pushes in through a wall: its heat, its cold, or what it is made of. */
+function floodKills({ site }: PlanetFacts): DeathCause {
+  if (site.temperatureKelvin > 340) return 'heat';
+  return site.temperatureKelvin < 230 ? 'cold' : 'suffocation';
+}
+
+/** Where the air outside is thin, or presses in, a cracked wall can kill the people behind it. */
 function breachHouse(context: ColonyContext, house: Structure, event: number): void {
   const { state, facts } = context;
   if (facts.breathable) return;
@@ -113,13 +124,14 @@ function breachHouse(context: ColonyContext, house: Structure, event: number): v
   // Whoever gets through the door in time is safe behind it, if it closes.
   if (luck(context, 'door', house.id).chance(DOOR_FAILS)) {
     if (!ruleOf(state, 'second-door')) {
-      loseRow(context, house, event, learned);
+      loseRow(context, house, event, (learned * danger) / 0.1);
       return;
     }
     const text = `The first door of ${structureName(house)} jams, and the second one holds.`;
     praiseRule(state, 'second-door', text, { event });
   }
   const risk = danger * learned;
+  const flooded = facts.site.pressureBar > ROOM_BAR;
   const caught = living(state).filter(
     (person) => currentHome(person) === house.id && luck(context, 'breach', person.id).chance(risk),
   );
@@ -127,9 +139,11 @@ function breachHouse(context: ColonyContext, house: Structure, event: number): v
     recordDeaths(
       context,
       caught,
-      'decompression',
-      [{ event }],
-      `when ${structureName(house)} loses its air`,
+      flooded ? floodKills(facts) : 'decompression',
+      [{ event }, ...(flooded ? [{ fact: FLOODED }] : [])],
+      flooded
+        ? `when the air outside pushes into ${structureName(house)}`
+        : `when ${structureName(house)} loses its air`,
     );
   }
 }
@@ -144,7 +158,8 @@ const ROW_DANGER = 0.5;
  * so the row that one hole can empty grows with the square root of the town.
  */
 function loseRow(context: ColonyContext, house: Structure, event: number, learned: number): void {
-  const { state } = context;
+  const { state, facts } = context;
+  const flooded = facts.site.pressureBar > ROOM_BAR;
   const houses = standing(state, 'house');
   const length = Math.max(2, Math.round(Math.sqrt(houses.length)));
   const start = Math.floor(houses.indexOf(house) / length) * length;
@@ -155,7 +170,7 @@ function loseRow(context: ColonyContext, house: Structure, event: number, learne
   const emptied = record(state, {
     kind: 'failure',
     weight: 2,
-    text: `The door of ${structureName(house)} does not close. The whole row loses its air, ${countOf(row.size, 'house')} with ${countOf(sleepers.length, 'person', 'people')} inside.`,
+    text: `The door of ${structureName(house)} does not close. ${flooded ? 'The air outside floods the whole row' : 'The whole row loses its air'}, ${countOf(row.size, 'house')} with ${countOf(sleepers.length, 'person', 'people')} inside.`,
     causes: [...lapse, { event }, { fact: 'There is only one door between a house and its row.' }],
     structures: [house.id],
   });
@@ -166,9 +181,9 @@ function loseRow(context: ColonyContext, house: Structure, event: number, learne
   recordDeaths(
     context,
     caught,
-    'decompression',
+    flooded ? floodKills(facts) : 'decompression',
     [{ event: emptied }],
-    'when the row loses its air',
+    flooded ? 'when the air outside floods the row' : 'when the row loses its air',
   );
 }
 
@@ -190,6 +205,34 @@ export function outageCauses(
   // Tanks and stores can last for years after the loss that empties them. Without metal, nobody
   // makes up for it, so at sea the last loss still counts.
   return causes.length > 0 || !state.afloat ? causes : lastLoss(state, kinds);
+}
+
+/** Days in which a pump that stood still has emptied the tanks, even if it runs again by now. */
+const OUTAGE_DAYS = 1_100;
+/** Days out of these from which on it counts. A pump that is mended at once empties nothing. */
+const LONG_OUTAGE = 60;
+
+/** The longest outage of the last years among some kinds, whether it is over or not. */
+export function longestOutage(state: ColonyState, kinds: readonly StructureKind[]): EventCause[] {
+  const { day } = state.clock;
+  let worst: { id: number; from: number } | null = null;
+  let longest = LONG_OUTAGE;
+  for (const { id, kind, timeline } of state.structures) {
+    if (!kinds.includes(kind)) continue;
+    for (let i = 0; i < timeline.length; i += 1) {
+      if (timeline[i]!.status === 'working') continue;
+      const from = timeline[i]!.day;
+      const until = timeline[i + 1]?.day ?? day;
+      const days = until - Math.max(from, day - OUTAGE_DAYS);
+      if (days <= longest) continue;
+      longest = days;
+      worst = { id, from };
+    }
+  }
+  if (!worst) return [];
+  const { id, from } = worst;
+  const event = state.log.findLast((one) => one.day === from && one.structures.includes(id));
+  return event ? [{ event: event.id }] : [];
 }
 
 const lastChange = ({ timeline }: Structure): number => timeline.at(-1)?.day ?? 0;

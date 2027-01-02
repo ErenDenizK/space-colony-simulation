@@ -42,7 +42,7 @@ describe('ships on their way', () => {
   ] as const) {
     it(`still land on ${name} when the money is cut`, () => {
       let [cuts, ends, most] = [0, 0, 0];
-      for (let seed = 1; seed <= 40; seed += 1) {
+      for (let seed = 1; seed <= 90; seed += 1) {
         const context = shipsOf(planet, seed);
         const { state, facts } = context;
         const { intervalDays, flightDays } = facts.supply!;
@@ -64,8 +64,9 @@ describe('ships on their way', () => {
           expect(inTime.length, `${event.text} ${event.day}`).toBeLessThanOrEqual(underWay);
           if (event.text.startsWith('The program ends')) {
             ends += 1;
-            if (underWay === 0) expect(event.text).toContain('No more ships will come.');
-            expect(later).toHaveLength(underWay);
+            // Where none is on its way, one more is sent, so that people can choose to go home.
+            if (underWay === 0) expect(event.text).toContain('One last ship will be sent.');
+            expect(later).toHaveLength(Math.max(1, underWay));
             expect(state.supply.nextShipDay).toBeNull();
             continue;
           }

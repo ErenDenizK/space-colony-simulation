@@ -13,8 +13,6 @@ import {
   SOLAR_AREA,
   SOLAR_EFFICIENCY,
   STRUCTURE_TYPES,
-  WATER_PLANT_OUTPUT,
-  OXYGEN_KILOWATT_HOURS,
   WELL_DEPTH_KILOMETERS,
   WELL_HOTTEST_KELVIN,
   WIND_ROTOR_AREA,
@@ -22,9 +20,10 @@ import {
 } from '../content.ts';
 import { mainLoss, raysAbove } from '../burden.ts';
 import { watchFuel } from '../fuel.ts';
-import { heatingLeft } from '../heat.ts';
+import { heatingLeft, reactorsToHeat } from '../heat.ts';
 import { shipPower } from '../home-ship.ts';
 import { kitePower } from '../kites.ts';
+import { pumpWork } from '../pumps.ts';
 import { outageCauses, updateShortage } from '../trouble.ts';
 import {
   DAYS_PER_YEAR,
@@ -34,6 +33,7 @@ import {
   type EventCause,
   type PowerGroup,
   type PowerState,
+  type Structure,
   type StructureKind,
 } from '../types.ts';
 import { isDusty } from './environment.ts';
@@ -69,12 +69,38 @@ export function powerCauses(state: ColonyState): EventCause[] {
     i += count - 1;
   }
   const since = { event: shortage.event };
-  const fuel = state.log.findLast((event) => event.text.startsWith(FUEL_LEFT));
-  const warned =
-    fuel && state.clock.day - fuel.day < 15 * DAYS_PER_YEAR ? [{ event: fuel.id }] : [];
   return blow && blow.count >= 0.25 * (running + blow.count)
-    ? [{ event: blow.id }, ...warned, since]
-    : [...warned, since];
+    ? [...fuelLost(state), { event: blow.id }, since]
+    : [...fuelLost(state), since];
+}
+
+/** Years in which a town still misses the power of a reactor that has burned its fuel (invented). */
+const MISSED_YEARS = 15;
+/** Share of the power that is needed from which on the lost fuel is the reason (invented). */
+const MISSED_SHARE = 0.25;
+
+/**
+ * The last reactor that went dark for want of fuel, where those that nobody could replace gave
+ * much of what is needed now. One empty reactor beside twelve solar fields is no reason.
+ */
+function fuelLost(state: ColonyState): EventCause[] {
+  const since = state.clock.day - MISSED_YEARS * DAYS_PER_YEAR;
+  const spent = state.structures.filter(
+    ({ kind, timeline }) =>
+      kind === 'reactor' && timeline.at(-1)?.ending === 'spent' && timeline.at(-1)!.day >= since,
+  );
+  const first = Math.min(...spent.map(({ timeline }) => timeline.at(-1)!.day));
+  const replaced = structuresOf(state, 'reactor').filter(
+    ({ builtDay }) => builtDay >= first - 1.5 * DAYS_PER_YEAR,
+  );
+  const missing = (spent.length - replaced.length) * REACTOR_KILOWATTS;
+  const last = spent.reduce<Structure | null>(
+    (best, one) => (best && best.timeline.at(-1)!.day > one.timeline.at(-1)!.day ? best : one),
+    null,
+  );
+  return last?.brokenBy != null && missing > MISSED_SHARE * state.power.demand
+    ? [{ event: last.brokenBy }]
+    : [];
 }
 
 /** Mean output of one new generator on this world, in kilowatts. */
@@ -145,12 +171,6 @@ export function measurePowerDemand(context: ColonyContext): PowerDemand {
   const { state, facts } = context;
   const people = living(state).length;
   const houses = structuresOf(state, 'house').length;
-  const waterPlants = structuresOf(state, 'water-plant').length;
-  const oxygenPlants = structuresOf(state, 'oxygen-plant').length;
-  // Poor ground makes a plant win less, not use more: it still digs and heats the same mass.
-  const waterPower =
-    (waterPlants * WATER_PLANT_OUTPUT * 0.6 * facts.waterKilowattHoursPerKilogram) / 24;
-  const oxygenPower = (oxygenPlants * 34 * 0.6 * OXYGEN_KILOWATT_HOURS) / 24;
   const nitrogenPower =
     nitrogenFromAir(facts) > 0 ? (state.air.wonPerDay * nitrogenKilowattHours(facts)) / 24 : 0;
   const climate = houses * houseClimatePower(context);
@@ -175,8 +195,7 @@ export function measurePowerDemand(context: ColonyContext): PowerDemand {
     lifeSupport:
       people * LIVING_KILOWATTS +
       heating +
-      waterPower +
-      oxygenPower +
+      pumpWork(context).kilowatts +
       nitrogenPower +
       steady.lifeSupport,
     farming:
@@ -189,6 +208,8 @@ export function measurePowerDemand(context: ColonyContext): PowerDemand {
 export interface PowerSupply {
   solar: number;
   steady: number;
+  /** The part of the steady power that comes from reactors. */
+  reactors: number;
   /** Energy that the batteries can carry into the night, in kilowatt-hours. */
   storage: number;
 }
@@ -201,6 +222,7 @@ export function measurePowerSupply(context: ColonyContext): PowerSupply {
   const wiped = isDusty(context) && facts.site.pressureBar > 0.001 ? 0.55 + 0.45 * hands : care;
   let solar = 0;
   let steady = 0;
+  let reactors = 0;
   for (const kind of GENERATORS) {
     const output = generatorOutput(facts, kind) * (1 + 0.15 * state.society.technology);
     for (const generator of structuresOf(state, kind)) {
@@ -210,7 +232,11 @@ export function measurePowerSupply(context: ColonyContext): PowerSupply {
       } else if (kind === 'heat-well') {
         // The rock around a well cools as it gives up its heat, until someone drills deeper.
         steady += output * (0.3 + 0.7 * condition) * care;
-      } else steady += output * (0.65 + 0.35 * condition) * care;
+      } else {
+        const made = output * (0.65 + 0.35 * condition) * care;
+        steady += made;
+        if (kind === 'reactor') reactors += made;
+      }
     }
   }
   steady += shipPower(state);
@@ -218,10 +244,21 @@ export function measurePowerSupply(context: ColonyContext): PowerSupply {
   for (const bank of structuresOf(state, 'battery-bank')) {
     storage += BATTERY_KILOWATT_HOURS * (0.5 + 0.5 * bank.condition);
   }
-  return { solar, steady, storage };
+  return { solar, steady, reactors, storage };
 }
 
-/** Power that is really usable once the night has been bridged. */
+/**
+ * What the town needs after dark. Works that run on the sun run while it shines: nobody builds a
+ * hall of batteries so that a foundry can work at night.
+ */
+export function nightly({ lifeSupport, farming }: PowerDemand): number {
+  return lifeSupport + farming;
+}
+
+/**
+ * Power that is really usable once the night has been bridged. `demand` is what has to go on in
+ * the dark.
+ */
 export function usablePower(context: ColonyContext, supply: PowerSupply, demand: number): number {
   const { dayHours, nightHours } = context.facts.site;
   if (nightHours <= 0 || supply.solar <= 0) return supply.solar + supply.steady;
@@ -230,6 +267,30 @@ export function usablePower(context: ColonyContext, supply: PowerSupply, demand:
   const needed = missingAtNight * nightHours;
   const bridged = needed > 0 ? clamp(supply.storage / needed, 0, 1) : 1;
   return supply.steady + supply.solar * (1 - nightShare + nightShare * bridged);
+}
+
+/**
+ * How many reactors at full power would carry what nothing else here does, in power or in heat.
+ */
+export function reactorsNeeded(context: ColonyContext): number {
+  const { state } = context;
+  const running = structuresOf(state, 'reactor').length;
+  if (running === 0) return 0;
+  const supply = measurePowerSupply(context);
+  const others = { ...supply, steady: supply.steady - supply.reactors };
+  const demand = measurePowerDemand(context);
+  const missing =
+    demand.lifeSupport +
+    demand.farming +
+    demand.industry -
+    usablePower(context, others, nightly(demand));
+  const heated = outsideKelvin(context) < 292 ? structuresOf(state, 'house').length : 0;
+  const climate = heated * houseClimatePower(context);
+  return clamp(
+    Math.max((missing * running) / Math.max(1, supply.reactors), reactorsToHeat(climate)),
+    0,
+    running,
+  );
 }
 
 /** Says what is special about power on this world, when that is the reason. */
@@ -253,7 +314,7 @@ function describeWeakPower(context: ColonyContext, demand: number, generation: n
 
 function explainPowerShortage(context: ColonyContext): EventCause[] {
   const { state, facts } = context;
-  const causes = outageCauses(state, [...GENERATORS, 'battery-bank']);
+  const causes = [...fuelLost(state), ...outageCauses(state, [...GENERATORS, 'battery-bank'])];
   if (state.environment.storm && facts.site.panelLight > 0) {
     if (structuresOf(state, 'solar-field').length > 0) {
       causes.unshift({ event: state.environment.storm.event });
@@ -275,8 +336,20 @@ export function sharePower(
   context: ColonyContext,
   demand = measurePowerDemand(context),
 ): PowerState {
-  const total = demand.lifeSupport + demand.farming + demand.industry;
-  const generation = usablePower(context, measurePowerSupply(context), total);
+  const supply = measurePowerSupply(context);
+  const all = demand.lifeSupport + demand.farming + demand.industry;
+  let generation = usablePower(context, supply, nightly(demand));
+  // With water in the tanks, nobody lets the crops go dark to win more of it.
+  const dark = demand.lifeSupport + demand.farming - generation;
+  let rested = 0;
+  let digging = 1;
+  if (dark > 0) {
+    const work = pumpWork(context);
+    rested = Math.min(work.canWait, dark);
+    if (rested > 0) digging = 1 - rested / work.digging;
+  }
+  const lifeSupport = demand.lifeSupport - rested;
+  if (rested > 0) generation = usablePower(context, supply, nightly({ ...demand, lifeSupport }));
   let available = generation;
   const serve = (need: number): number => {
     const served = Math.min(need, Math.max(0, available));
@@ -285,10 +358,11 @@ export function sharePower(
   };
   return {
     generation,
-    demand: total,
-    lifeSupport: serve(demand.lifeSupport),
+    demand: all - rested,
+    lifeSupport: serve(lifeSupport),
     farming: serve(demand.farming),
     industry: serve(demand.industry),
+    digging,
   };
 }
 
@@ -307,12 +381,12 @@ export const powerSystem: ColonySystem = {
     'clock',
     'supply',
     'projects',
+    'farm',
     'ship',
   ],
   writes: ['power', 'shortages', 'log'],
   step(context) {
     const demand = measurePowerDemand(context);
-    const total = demand.lifeSupport + demand.farming + demand.industry;
     const others = GENERATORS.filter((kind) => kind !== 'reactor').reduce(
       (sum, kind) =>
         sum + structuresOf(context.state, kind).length * generatorOutput(context.facts, kind),
@@ -321,7 +395,7 @@ export const powerSystem: ColonySystem = {
     watchFuel(context, demand.lifeSupport + demand.farming, others);
 
     const power = sharePower(context, demand);
-    const { generation } = power;
+    const { generation, demand: total } = power;
     context.state.power = power;
     updateShortage(context, {
       kind: 'power',
