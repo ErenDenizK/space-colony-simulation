@@ -11,6 +11,7 @@ import type { ColonyEvent, ColonyState, DeathCause } from '../core/colony/types.
 import { listOf } from '../core/colony/colony.ts';
 import type { Beat } from './beats.ts';
 import { make } from './dom.ts';
+import { copyLink } from './link.ts';
 import { findLives, type Life } from './lives.ts';
 import {
   addEvent,
@@ -338,19 +339,13 @@ export class Story {
     );
   }
 
-  /** The address holds the planet, the luck, and every change, so it is all that a friend needs. */
   private linkToHere(): HTMLElement {
     const button = make('button', {
       class: 'link',
       text: 'Copy a link to this colony',
       attributes: { type: 'button' },
       on: {
-        click: () => {
-          navigator.clipboard.writeText(location.href).then(
-            () => (button.textContent = 'The link is copied'),
-            () => (button.textContent = 'Copy the address of this page to share it'),
-          );
-        },
+        click: () => void copyLink().then((words) => (button.textContent = words)),
       },
     });
     return button;
