@@ -60,7 +60,6 @@ import type { WornPath } from './paths.ts';
 import { ownerOrSpot } from './names.ts';
 import { Streets } from './streets.ts';
 import { PLAIN_SHADE } from './suits.ts';
-import { FootShade, type Feet } from './foot-shade.ts';
 import type { Way } from './ways.ts';
 import type { NearStone, NearStones } from './near-stones.ts';
 import type { InUse } from './prints.ts';
@@ -264,7 +263,6 @@ export interface StageTools {
   materials: {
     pools: RawShaderMaterial;
     sparks: RawShaderMaterial;
-    footShade: RawShaderMaterial;
     terrain: RawShaderMaterial;
     /** The same for a world with a sea. */
     shore: RawShaderMaterial;
@@ -311,8 +309,6 @@ export class Town {
   private readonly copies: Copies;
   /** People and vehicles outside. They change places in every frame. */
   private readonly traffic: Copies;
-  /** Shade on the ground below those who are outside, in a new look of `figures.ts`. */
-  private readonly footShade: FootShade;
   /** Stones around the eye. Others take their place every few steps. */
   private readonly strewn: Copies;
   /** The rafts that carry it, at sea. */
@@ -405,8 +401,6 @@ export class Town {
       this.depths.add(copies.depths);
       this.lines.add(copies.lines);
     }
-    this.footShade = new FootShade(tools.materials.footShade);
-    this.solids.add(this.footShade.mesh);
     this.settled = new GroundMap(tools.renderer, tools.shared, tools.settledSize);
     this.settled.canDraw = tools.canDraw;
     this.poolTarget = new WebGLRenderTarget(1024, 1024, {
@@ -884,12 +878,8 @@ export class Town {
     this.tools.renderer.render(this.tools.shadows, camera);
   }
 
-  /**
-   * Places what moves outside. Cheap enough for every frame, except for the shadows. `feet` is where
-   * people take light from the ground.
-   */
-  setTraffic(placements: readonly Placement[], shadows = true, feet: Feet | null = null): void {
-    this.footShade.lay(feet?.people ?? [], feet?.soles ?? []);
+  /** Places what moves outside. Cheap enough for every frame, except for the shadows. */
+  setTraffic(placements: readonly Placement[], shadows = true): void {
     const turn = new Quaternion();
     const copies = placements.map((p): Copy => ({
       model: objectModel(p.kind, p.variant),
@@ -1422,7 +1412,7 @@ export class Town {
       reach = Math.max(reach, Math.abs(p.x) + 40, Math.abs(p.z) + 40);
     }
     reach = Math.min(reach, 900);
-    this.own.uPoolArea.set(0, 0, reach, this.own.uPoolArea.w);
+    this.own.uPoolArea.set(0, 0, reach, 0);
     this.poolMesh?.geometry.dispose();
     this.poolMesh?.removeFromParent();
     const geometry = new InstancedBufferGeometry();
@@ -1459,11 +1449,6 @@ export class Town {
     this.tools.renderer.clear(true, false, false);
     this.tools.renderer.render(this.poolScene, FLAT);
     this.poolsDrawn = true;
-  }
-
-  /** How far the light of lamps on the ground comes from their side, from 0 to 1. See `lampSide` in `air.ts`. */
-  set lampsLean(share: number) {
-    this.own.uPoolArea.w = share;
   }
 
   /** Whether the finest map of the star reaches toward the eye. Without it, it lies as it did before. */

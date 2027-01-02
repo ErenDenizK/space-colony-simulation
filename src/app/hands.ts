@@ -36,9 +36,8 @@ export function takeHands(
     { passive: true },
   );
   bindGestures(canvas, view.camera, {
-    // Where the whole system is in view, the film has the eye, and no hand reaches the land. Whoever stands
-    // at a place only looks around: `edges/places.ts` turns their head.
-    isReady: () => visit.worldReady && !view.isCloser && !visit.isLooking,
+    // Where the whole system is in view, the film has the eye, and no hand reaches the land.
+    isReady: () => visit.worldReady && !view.isCloser,
     onMove: () => visit.redraw(),
     onTap: (event) => click.pick(pointerOf(event)),
     // Goes to the building that somebody points at, or goes along with a person.

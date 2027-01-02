@@ -7,7 +7,6 @@
 
 import { quarrelOf, tiesOf, type Tie } from '../core/colony/ties.ts';
 import { DAYS_PER_YEAR, type ColonyState } from '../core/colony/types.ts';
-import { isNewLook } from './figures.ts';
 
 /** What two people are to each other, as far as it shows in how they stand. */
 export interface Bond {
@@ -45,16 +44,9 @@ const AT_STONE = 0.9;
 /** Two who go somewhere together are never farther apart than this. Paths are not wide. */
 const ON_THE_WAY = 1.4;
 
-/** Partners in a new look of `figures.ts`, who hold hands: with room for two arms between two suits. */
-const ARM_IN_ARM = 0.84;
-
 /** How far apart two people stand who have a choice, in meters. */
 export const apartBy = ({ kind, strength }: Bond): number =>
-  kind === 'friend'
-    ? FRIENDS.most - FRIENDS.less * strength
-    : kind === 'partner' && isNewLook()
-      ? ARM_IN_ARM
-      : APART[kind];
+  kind === 'friend' ? FRIENDS.most - FRIENDS.less * strength : APART[kind];
 
 const isClose = ({ kind }: Bond): boolean => kind !== 'stranger' && kind !== 'silent';
 

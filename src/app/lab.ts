@@ -2,7 +2,6 @@
 
 import sheet from '../../shared/founding-trial.json';
 import { runColony } from '../core/colony/engine.ts';
-import { directionOf, landedAt, readPoint } from '../core/land/point.ts';
 import { createExperiment } from '../core/experiment.ts';
 import { FOUNDING_REHEARSAL, lastStepDay, SharedLife, withWorkUnderWay } from '../core/shared.ts';
 import { generatePlanet } from '../core/planet/generate.ts';
@@ -13,9 +12,7 @@ import { derivePlanet } from '../core/planet/physics.ts';
 import { deriveUnseen } from '../core/planet/unseen.ts';
 import { PRESETS } from '../core/planet/presets.ts';
 import type { CameraTarget } from '../view/camera/camera.ts';
-import type { BlackSky } from '../view/black-sky.ts';
 import type { ErrandKind } from '../view/errands.ts';
-import { chooseFigures } from '../view/figures.ts';
 import type { Placement } from '../view/settlement.ts';
 import type { Staged } from '../view/shown.ts';
 import { allArrived, meshesOnTheWay } from '../view/objects/library.ts';
@@ -35,8 +32,6 @@ import { FilmedPage, type PageRequest, type PageShot } from './lab-page.ts';
 import { find, plainEye, type Found, type Look } from './lab-places.ts';
 
 interface LabRequest {
-  /** The look of people outside, as in `src/view/figures.ts`. Counts in the first call. */
-  people?: string;
   /** Opens the page itself instead of one world, for a film of what a visitor sees. */
   page?: PageRequest;
   /** A preset's id, or `r` and a number for an imagined planet. */
@@ -51,12 +46,6 @@ interface LabRequest {
   /** A planet that is neither a preset nor drawn at random. It takes the place of `planet`. */
   custom?: Planet;
   changes?: Partial<PlanetParameters>;
-  /** Where to land, as in the address: degrees north and east, such as `-12.4_133.1`. */
-  at?: string;
-  /** Leaves the ground there as it is, without a town. */
-  isWild?: boolean;
-  /** Places that get a small light on the globe. */
-  marks?: string[];
   seed?: number;
   years?: number;
   crew?: number;
@@ -124,10 +113,6 @@ export interface LabShot {
   grayDay?: boolean;
   /** Clouds are bodies for an eye below them. Without it, the picture as before. A trial. */
   cloudBodies?: boolean;
-  /** How one looks at the day of a world without air. Left out, as the page does today. */
-  blackSky?: BlackSky;
-  /** Lamps light the ground from their side by night. Left out, as the page does today. */
-  nearNight?: boolean;
   /** Without it, the finest map of shadows lies where it did before it reached toward the eye. */
   nearShadows?: boolean;
   /** Rain that falls, or that has fallen. A trial. */
@@ -169,16 +154,7 @@ export interface LabShot {
     Partial<
       Pick<
         Staged,
-        | 'variant'
-        | 'heading'
-        | 'scale'
-        | 'motion'
-        | 'walks'
-        | 'up'
-        | 'dark'
-        | 'fixed'
-        | 'lit'
-        | 'shade'
+        'variant' | 'heading' | 'scale' | 'motion' | 'walks' | 'up' | 'dark' | 'fixed' | 'lit'
       >
     > & {
       at: [x: number, z: number];
@@ -221,11 +197,6 @@ export interface LabShot {
   lingers?: number;
   /** A free eye drawn by lot. See `tools/lots.ts`. */
   look?: Look;
-  /**
-   * An eye over the very place of the landing: meters above the ground, where it looks as on a compass,
-   * and how far below the horizon, both in degrees.
-   */
-  here?: { above: number; heading: number; down?: number; fov?: number };
   /** An eye in space, placed by the star, so that every planet shows the same phase of light. */
   space?: {
     /** Distance from the settlement, in radii of the planet. */
@@ -300,26 +271,6 @@ function poseInSpace(space: NonNullable<LabShot['space']>, star: Vector3): EyePo
   };
 }
 
-function poseHere({ above, heading, down = 0, fov = 44 }: NonNullable<LabShot['here']>): EyePose {
-  const [turn, fall] = [(heading * Math.PI) / 180, (down * Math.PI) / 180];
-  const position = new Vector3(0, above, 0);
-  const toward = new Vector3(
-    Math.sin(turn) * Math.cos(fall),
-    -Math.sin(fall),
-    -Math.cos(turn) * Math.cos(fall),
-  );
-  return {
-    position,
-    target: position.clone().addScaledVector(toward, 100),
-    up: new Vector3(0, 1, 0),
-    fieldOfView: fov,
-    shift: [0, 0],
-    clearance: Math.max(1.4, 0.5 * above),
-    focus: 400,
-    height: 0,
-  };
-}
-
 /** How many different colors a small copy of the picture has. Call it in the task that drew it. */
 function shadesOf(picture: HTMLCanvasElement): number {
   const [width, height] = [64, 40];
@@ -346,7 +297,6 @@ export const lab = {
         filmed = opened;
         return { page: request.page!.address };
       });
-    if (!view) chooseFigures(request.people);
     const known = QUALITIES[request.quality ?? 'high'];
     const { samples = known.samples } = request;
     // For three.js, a single one is an image that is never mixed, which it calls 0.
@@ -359,23 +309,15 @@ export const lab = {
       ? life.experiment.planet
       : { ...base, parameters: settle({ ...base.parameters, ...request.changes }) };
     const t0 = performance.now();
-    const point = readPoint(request.at ?? '');
-    if (request.at !== undefined && !point) throw new Error(`"${request.at}" is no place.`);
-    if (point) planet = landedAt(planet, point);
-    const isWild = request.isWild ?? false;
     const world = buildWorld(planet, quality.terrainSegments, {
-      isWild,
       ...(request.fallen !== undefined && { tide: { fallen: request.fallen } }),
       trials: { blueEvenings: request.blueEvenings ?? false },
     });
     const t1 = performance.now();
     const changes = request.crew === undefined ? {} : { crew: request.crew };
-    const state = isWild
-      ? null
-      : life
-        ? withWorkUnderWay(life)
-        : runColony(createExperiment(planet, request.seed ?? 1, changes, request.years ?? 40))
-            .state;
+    const state = life
+      ? withWorkUnderWay(life)
+      : runColony(createExperiment(planet, request.seed ?? 1, changes, request.years ?? 40)).state;
     const t2 = performance.now();
     view ??= new ColonyView(canvas, quality);
     view.stage.onRefusal = (reason) =>
@@ -392,19 +334,16 @@ export const lab = {
     view.setWorld(planet, world, drawn);
     view.setStormAir(planet, buildStormAir(world.look));
     view.seed = life ? life.experiment.seed : (request.seed ?? 1);
-    view.stage.setMarks(
-      (request.marks ?? []).map((text) => directionOf(readPoint(text)!)),
-      world.frame,
-    );
-    if (state && life) view.grow(state);
-    else if (state && !request.empty) view.setRun(state);
+    if (life) view.grow(state);
+    else if (!request.empty) view.setRun(state);
     if (request.aim) view.setMoment((request.aim.year ?? 20) * 365, clockOf(request.aim, planet));
     return {
       name: planet.name,
       ...(world.bed && { tide: world.bed.tide, ebb: world.bed.ebb }),
       worldMs: Math.round(t1 - t0),
       runMs: Math.round(t2 - t1),
-      ...(state && { outcome: state.outcome, structures: state.structures.length }),
+      outcome: state.outcome,
+      structures: state.structures.length,
       ...(request.tells && {
         stands: view.site?.standing.map((one) => JSON.stringify(one).slice(0, 220)),
       }),
@@ -492,8 +431,6 @@ export const lab = {
         : clockOf(opening === null ? shot : { clock: opening }, planet);
     const t0 = performance.now();
     if (view.camera.isFree) view.camera.leave();
-    view.stage.blackSky = shot.blackSky ?? null;
-    view.stage.hasNearNight = shot.nearNight ?? false;
     view.stage.hasGrayDays = shot.grayDay ?? true;
     view.livesAt = shot.paced && shot.day !== undefined ? () => shot.day! : null;
     // From orbit, the eye is at its next place at once instead of walking there.
@@ -636,8 +573,6 @@ export const lab = {
       const own = view.pose(aspect)!;
       pose = { ...own, ...lensOver(shot.first) };
     }
-
-    if (shot.here) pose = poseHere(shot.here);
     if (shot.space) pose = poseInSpace(shot.space, starDirection(planet.parameters, facts, clock));
     if (shot.scale) view.stage.setScale(shot.scale, true);
     view.render(aspect, pose);
