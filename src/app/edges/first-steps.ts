@@ -75,9 +75,7 @@ export class FirstSteps {
       },
       options,
     );
-    // The second is what Safari on a Mac calls a pinch on a pad.
-    for (const nearer of ['wheel', 'gesturechange'])
-      canvas.addEventListener(nearer, () => this.learn('nearer'), options);
+    canvas.addEventListener('wheel', () => this.learn('nearer'), options);
     addEventListener(
       'keyup',
       ({ code, target }) => {

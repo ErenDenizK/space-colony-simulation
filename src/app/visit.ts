@@ -409,7 +409,7 @@ export class Visit {
       this.clearing = null;
     });
     // What may only be needed later waits for a moment in which no hand does anything.
-    for (const kind of ['pointerdown', 'pointermove', 'wheel', 'gesturechange', 'keydown'] as const)
+    for (const kind of ['pointerdown', 'pointermove', 'wheel', 'keydown'] as const)
       addEventListener(kind, () => this.view.work.touch(), { capture: true, passive: true });
     this.resize();
     this.canvas.addEventListener('webglcontextrestored', () => {

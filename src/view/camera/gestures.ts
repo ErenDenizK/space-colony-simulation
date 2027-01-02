@@ -41,12 +41,6 @@ const PAD = 0.011;
 /** How much nearer a double tap comes. */
 const LEAP = 2.6;
 
-/** What Safari says of a pinch. No other browser does, and TypeScript does not know it. */
-interface Pinch extends MouseEvent {
-  /** How far apart the fingers are, against where they began. */
-  readonly scale: number;
-}
-
 const KEYS: Readonly<Record<string, readonly [keyof Steering, 1 | -1]>> = {
   KeyW: ['ahead', 1],
   ArrowUp: ['ahead', 1],
@@ -225,22 +219,6 @@ export function bindGestures(
     camera.nearer(Math.exp(-far * by), spotOf(at(event)));
     onMove();
   });
-
-  // Safari on a Mac sends no wheel for a pinch on a pad, and magnifies the whole page with everything that
-  // lies over the picture, unless it is told not to. On a tablet it says the same of fingers, which have
-  // moved the eye already.
-  let pinched = 1;
-  const pinch = (event: Event): void => {
-    event.preventDefault();
-    const { scale } = event as Pinch;
-    if (event.type === 'gesturechange' && event.target === canvas && down.size === 0 && isReady()) {
-      camera.nearer(scale / pinched, spotOf(at(event as Pinch)));
-      onMove();
-    }
-    pinched = scale;
-  };
-  for (const kind of ['gesturestart', 'gesturechange', 'gestureend'])
-    document.addEventListener(kind, pinch, { signal, passive: false });
 
   const steer = (): void => {
     const steering: Partial<Steering> = {};
