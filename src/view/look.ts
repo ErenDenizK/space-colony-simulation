@@ -14,6 +14,7 @@ import { isAllIce } from '../core/planet/water.ts';
 import { RandomStream } from '../core/random.ts';
 import {
   blackBodyColor,
+  frostCoverAt,
   frostPressureBar,
   groundKelvinAt,
   type PlanetFacts,
@@ -681,7 +682,6 @@ function climateLook(planet: Planet, facts: PlanetFacts): ClimateLook {
   const moving =
     clamp(parameters.waterCoverage * 8 + parameters.groundIceShare * 1.6, 0, 1) *
     smoothstep(0.0003, 0.004, bar);
-  const everywhere = smoothstep(0.0002, 0.05, facts.frostBar);
   const snow: number[] = [];
   const ice: number[] = [];
   for (let i = 0; i < CLIMATE_STEPS; i += 1) {
@@ -691,7 +691,7 @@ function climateLook(planet: Planet, facts: PlanetFacts): ClimateLook {
     const cold = smoothstep(268, 240, kelvin);
     const trap =
       smoothstep(0.915, 0.845, kelvin / facts.surfaceKelvin) * smoothstep(262, 230, kelvin);
-    let air = everywhere;
+    let air = frostCoverAt(facts, kelvin);
     for (const gas of ['co2', 'n2', 'ch4'] as const) {
       const partial = facts.air[gas] * bar;
       const settles = smoothstep(0.75, 1.5, partial / frostPressureBar(gas, kelvin));
@@ -783,7 +783,8 @@ function groundLook(
   const { ironShare } = planet.parameters;
   const { heatFromBelow } = facts;
   // Iron rusts where there was water or oxygen and some air, and shows where it is dry.
-  const airy = smoothstep(0.0005, 0.004, bar) * smoothstep(420, 330, kelvin);
+  // What froze out was air when the rust came, and the rust has stayed.
+  const airy = smoothstep(0.0005, 0.004, bar + facts.frostBar) * smoothstep(420, 330, kelvin);
   const past = clamp(facts.air.co2 * 0.8 * waterPast(planet) + facts.air.o2 * 3, 0, 1);
   const rust = past * dry * airy;
   const olive = dry * airy * (1 - past) * 0.9;
@@ -794,7 +795,10 @@ function groundLook(
   const tar = smoothstep(0.005, 0.05, facts.air.ch4) * 1.6;
   const sulfur = smoothstep(0.5, 1.8, heatFromBelow) * 1.5;
   const isSheet = isAllIce(facts.water, planet.parameters.waterCoverage);
-  const ice = isSheet ? 3 : smoothstep(190, 70, kelvin) * 1.6;
+  const { waterCoverage, waterShare } = planet.parameters;
+  // Cold ground is ice only where the planet has water for it. What lies buried does not show.
+  const watery = Math.max(waterCoverage, smoothstep(0.0005, 0.05, waterShare));
+  const ice = isSheet ? 3 : smoothstep(190, 70, kelvin) * smoothstep(0.05, 0.3, watery) * 1.6;
   const materials: [Rgb, number][] = [
     [RUST, rust * 2],
     [SAND, sand * 0.8],

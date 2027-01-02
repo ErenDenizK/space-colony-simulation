@@ -5,7 +5,7 @@
 
 import { clamp, exp, lerp, power, smoothstep } from '../math.ts';
 import type { PlanetParameters } from './parameters.ts';
-import type { PlanetFacts } from './physics.ts';
+import { frostCoverAt, type PlanetFacts } from './physics.ts';
 
 export interface Footing {
   /** Usual size of a loose grain. */
@@ -89,7 +89,7 @@ export function deriveFooting(parameters: PlanetParameters, facts: PlanetFacts):
   const snow = clamp(
     Math.max(
       cold * smoothstep(0.1, 0.5, waterCoverage) * smoothstep(0.01, 0.1, bar),
-      smoothstep(0.0002, 0.05, facts.frostBar),
+      frostCoverAt(facts, kelvin),
     ),
     0,
     1,

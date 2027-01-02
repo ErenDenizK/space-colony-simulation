@@ -780,6 +780,25 @@ export function groundKelvinAt(
   return facts.surfaceKelvin * localWarmth(parameters, surfacePressureBar, gravity, height);
 }
 
+/**
+ * How much of the ground frozen air covers where it is this warm, from 0 to 1. What froze on the
+ * dark side of a planet boils off where the star stands high, so it lies only where the gas above it
+ * is dense enough to keep it.
+ */
+export function frostCoverAt(
+  { air, surfacePressureBar, frozenBar }: PlanetFacts,
+  kelvin: number,
+): number {
+  let cover = 0;
+  for (const gas of GAS_NAMES) {
+    if (frozenBar[gas] <= 0) continue;
+    const pulls = frostPressureBar(gas, kelvin) / Math.max(air[gas] * surfacePressureBar, 1e-15);
+    const lies = smoothstep(0.0002, 0.05, frozenBar[gas]) * smoothstep(3, 1.2, pulls);
+    cover = Math.max(cover, lies);
+  }
+  return cover;
+}
+
 /** On a locked planet, clouds gather where the star stands high (Yang et al. 2013, simplified). */
 function cloudShareHere(parameters: PlanetParameters): number {
   if (!parameters.tidallyLocked || parameters.starMassSolar <= 0) return 1;
