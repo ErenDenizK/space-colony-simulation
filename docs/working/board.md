@@ -60,7 +60,7 @@ The Mac has a graphics card, and the lead has none. So it is a leg of its own fo
 
 | | Row | What should be better in the end | Where to begin, and when to stop |
 |---|---|---|---|
-| 1 | `clouds`, R7 | Clouds have a body: a lit side, a dark side, an underside that answers to the light below it. Undine at sunset, Maren at noon, and one world by lot, each beside the picture of today, from the street and from space | The paused sketch `61b3a3787` under `claude/backup`, and what `docs/look/light.md` says about clouds. A rough sketch behind a switch, for every world by its own numbers. Stop if it costs more than 5 ms at 1440 x 900, or if no pair differs at first sight |
+| 1 | `clouds`, R7 | Joined on 2 January behind `hasCloudBodies`, and off. Two rounds of blind votes won 14 of 14, and looking up or away from the star it is better at first sight. **Not on yet, for its shape:** beside a low star the lumps are round like pillows and do not tear into wisps, and a bank in the middle distance keeps rows of small dots. Their cause is known: the outline is drawn as a straight line across a whole step, while the shade asks the real one. The next round is about shape, not light |
 | 2 | `ground`, R50 | The ground near the eye has depth: stones and edges stand up and throw shade. The same three worlds, in the street and from the hill | The sketch `92b6d754d` under `claude/backup`, and [the design](../look/depth-and-distance.md). The same limits |
 | 3 | `walk`, R3 | Numbers for the first build, with nothing else running: stop the workshop, then make, gate, and walk as in [builds](builds.md) | Begin only when a letter or this row names the frozen commit. None is named yet |
 
@@ -250,6 +250,8 @@ Known faults that are small enough to mend in passing:
 - The lower half of a burned room is black.
 - The drum before the round back window of a grown house on a world of soil is full of soil.
 - `src/app/play/` still names the tool "Renew". Its command is gone, because no later entry of the log could name it ([decision 0037](../decisions/0037-stepping-in.md)).
+- On a slow machine and a new card, the loading line stands still between the last program that all worlds share and the first one of this world, because `say` in `visit.ts` drops its words while `warming.counts` is true. An M1 Pro never gets there.
+- The first draw of water says `uniform4fv: invalid size`: `uChopPlace` in `stage.ts` starts too short.
 - Nobody has looked at the cliff of r57651, at closed decks of clouds from orbit, or at Titan's clouds since the clouds were made cheaper.
 
 ### What a stranger saw in the first build
@@ -311,7 +313,7 @@ Found on 28 December by somebody who did not build it. None of it held up the me
 | The walk on the shore is darker than on the main line: 64 of 255 against 86 on average | `shore-walk` | The storm above takes light. Eren has to see the pair and choose |
 | Pictures near the ground take about a tenth longer | A walk through the built page: 76 ms against 62 to 68 while walking, 97 to 101 against 80 to 84 on the way to a street | Two walks of each. A guess: the longer pass of the air |
 | Single stops of 0.26 to 0.32 s where 0.25 are allowed | Another luck at 12 s, first days at 27 s, another world at 2 s | Each in some walks and not in others. The main line had 0.39 s once on the same day, at another place |
-| The very first visitor waits longer than the 35 s that are allowed | The opening, with a card that knows no program | Not only here, see [one weather](one-weather.md#what-step-2-does) |
+| The very first visitor still waits 28 s, and waited 34 to 35 s before 2 January | The opening, with a card that knows no program | The card begins while the world is built now. What is left is mostly first draws, one after another |
 
 ## How sessions work together
 
