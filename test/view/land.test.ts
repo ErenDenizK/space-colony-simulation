@@ -251,4 +251,13 @@ describe('the height and the kind of mountains', () => {
     expect(half!.vents[0]!.rise).toBeLessThan(0.7 * full!.vents[0]!.rise);
     expect(full!.vents[0]!.rise).toBeGreaterThan(800);
   });
+
+  it('shows few craters where lava keeps covering the ground', () => {
+    const craters = [0.1, 0.5, 0.9, 2.5].map(
+      (internalHeat) => lookOf(turned(MARS, { ...AIRLESS, internalHeat })).craters,
+    );
+    expect(craters).toEqual([...craters].sort((a, b) => b - a));
+    expect(craters[0]).toBeGreaterThan(0.9);
+    expect(craters[3]).toBeLessThan(0.05);
+  });
 });

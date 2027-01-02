@@ -460,6 +460,8 @@ export function createLook(planet: Planet, facts: PlanetFacts): Look {
     // Strong gravity keeps rock low.
     clamp(power(9.8 / facts.gravity, 0.2), 0.7, 1.35);
 
+  const unburied = unburiedBy(facts.heatFromBelow);
+
   return {
     key: planet.id,
     radius,
@@ -518,12 +520,14 @@ export function createLook(planet: Planet, facts: PlanetFacts): Look {
     landforms,
     grain: {
       streaks: smoothstep(0.0005, 0.006, bar) * smoothstep(0.5, 6, parameters.windMetersPerSecond),
-      pits: smoothstep(0.012, 0.0008, bar),
+      pits: smoothstep(0.012, 0.0008, bar) * unburied,
       nets:
         smoothstep(262, 215, kelvin) *
         smoothstep(0.08, 0.5, Math.max(parameters.groundIceShare, parameters.waterCoverage)),
     },
-    craters: floating ? 0 : clamp(exp(-facts.columnGrams / 120) * (1 - 0.6 * (1 - dry)), 0, 1),
+    craters: floating
+      ? 0
+      : clamp(exp(-facts.columnGrams / 120) * (1 - 0.6 * (1 - dry)), 0, 1) * unburied,
     smallestCrater: 0.1 * facts.columnGrams,
     gravity: facts.gravity,
     dunes: floating
@@ -607,6 +611,14 @@ const ROUGH_FROM = 1.5;
 const LEAST_RELIEF = 0.2;
 /** What is left of `Look.relief` on a plain, in meters. */
 const PLAIN_RELIEF = 60;
+
+/**
+ * Share of its craters that a surface still shows. Io gives off about 2.5 W/m2 and has not one known
+ * crater, because lava buries each faster than the next one comes. Where the burying begins is a guess.
+ */
+function unburiedBy(heatFromBelow: number): number {
+  return 1 - 0.97 * smoothstep(0.3, 1.5, heatFromBelow);
+}
 
 /** Decides from heat, water, and air which shapes the ground takes. */
 function landformsOf(planet: Planet, facts: PlanetFacts): Landforms {
