@@ -251,6 +251,7 @@ export class Surroundings {
 
   /** Goes on where another picture of the same system was, after somebody has changed its values. */
   goOnFrom(before: Surroundings): void {
+    if (before.planet.id !== this.planet.id) return;
     this.thawing = before.thawing;
     this.lingered = before.lingered;
     this.usedTo = before.usedTo;
@@ -259,7 +260,11 @@ export class Surroundings {
     Object.assign(this.turned, before.turned);
     this.landings = before.landings;
     this.isSettled = before.isSettled;
-    this.setMoment(before.day, before.clock);
+    this.hasEclipses = before.hasEclipses;
+    this.angles = before.angles;
+    this.settled = before.settled;
+    this.day = before.day;
+    this.clock = before.clock;
   }
 
   /** It does not depend on where the world is now, so a hand that moves the orbit does not wait for it. */

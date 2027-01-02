@@ -168,3 +168,29 @@ describe('the way to the picture of the whole system', () => {
     expect(one.hour).toBe(still);
   });
 });
+
+describe('a planet whose orbit a hand has moved', () => {
+  it('goes on with the same hour and the same neighbors, and the eye follows slowly', () => {
+    const planet = PRESETS.find(({ id }) => id === 'mars')!;
+    const before = around(planet);
+    before.way = 1;
+    before.advance(0.5, { wait: false, follow: true, calm: false });
+    const after = around(planet, 1.1);
+    after.goOnFrom(before);
+    expect(after.hour).toBe(before.hour);
+    const moved = after.closerWay(new Vector3()).moved;
+    expect(moved).toBeLessThan(0);
+    after.advance(0.5, { wait: false, follow: true, calm: false });
+    const later = after.closerWay(new Vector3()).moved;
+    expect(later).toBeGreaterThan(moved);
+    expect(later).toBeLessThan(0);
+  });
+
+  it('takes nothing over from another planet', () => {
+    const [one, other] = ['mars', 'undine'].map((id) => around(PRESETS.find((p) => p.id === id)!));
+    one!.way = 1;
+    one!.advance(2, { wait: false, follow: true, calm: false });
+    other!.goOnFrom(one!);
+    expect(other!.closerWay(new Vector3()).moved).toBe(0);
+  });
+});
