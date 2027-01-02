@@ -2,9 +2,10 @@
 
 /**
  * Milliseconds after which whoever counts has been silent for so long that the other one may speak.
- * The card still works on its next programs then, and until they are done there is nothing to count.
+ * The card still works on its next programs then, and until they are done there is nothing to count. A
+ * slow card takes one to two seconds for a single draw, and with less patience both would flicker.
  */
-export const SILENT = 1000;
+export const SILENT = 2500;
 
 /**
  * What is counted moves more often than the steps of the page, and two that write one line would
