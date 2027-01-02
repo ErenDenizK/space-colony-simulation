@@ -1,0 +1,179 @@
+/**
+ * The way from orbit to a place from which one sees what causes what: the world itself, large and
+ * lit from one side, and behind it the star, the orbits, and the giant, if there is one.
+ *
+ * The world keeps its true size. Everything else comes nearer while the eye leaves (`drawnTogether`),
+ * so the whole way is one move without a cut. The eye hangs in the frame of the orbits and not of
+ * the town. So the light stays where it is, and the world turns under it.
+ */
+
+import { Vector3 } from 'three';
+import { clamp, lerp, smoothstep } from '../core/math.ts';
+import { ease } from './descent.ts';
+import type { EyePose } from './stage.ts';
+
+/** What the eye needs to know. Lengths are radii of the world, from its center. */
+export interface CloserPath {
+  /** Center of the world, and its radius, in meters of the picture. */
+  center: Vector3;
+  radius: number;
+  toStar: Vector3 | null;
+  /** Where the star stands in the picture that is drawn together. */
+  star: Vector3 | null;
+  giant: { at: Vector3; radius: number } | null;
+  /** The direction that the plane of the orbits faces, and the pole around which the world turns. */
+  plane: Vector3;
+  pole: Vector3;
+  locked: boolean;
+  /** How far the star is from where the eye believes it to be, while a hand moves the orbit. */
+  moved: number;
+  /** How far a hand has turned the eye around the world and over it, in radians. */
+  turned: { round: number; over: number };
+}
+
+/** Seconds for the whole way. */
+export const CLOSER_SECONDS = 9;
+/** Distance of the eye, in radii: from the world, and from a giant that it circles. */
+const AWAY = { world: 8.4, giant: 19, lonely: 6.2 };
+/** Height over the plane of the orbits. From above, the orbits open, and the star stands higher. */
+const ABOVE = (21 * Math.PI) / 180;
+/** Angle between the world and its star in the picture, which the place of the eye follows. */
+const APART = (41 * Math.PI) / 180;
+/** Least and most of the angle star, world, eye. Within it, both day and night are seen. */
+const PHASE = [(78 * Math.PI) / 180, (138 * Math.PI) / 180] as const;
+/** The same around a giant, whose moon stands near the eye. */
+const GIANT_PHASE = (125 * Math.PI) / 180;
+/** Where that moon stands on its way, from the star on. At half a turn, the giant takes its star away. */
+export const MOON_AT = (150 * Math.PI) / 180;
+/** From the bottom to the top, in degrees. */
+const FIELD = 42;
+/** How far the picture leans on a narrow screen, so that the star stands over the world. */
+const LEANS = (62 * Math.PI) / 180;
+/** Share of a moved star that the eye does not follow, so that one sees the world move. */
+const STAYS = 0.5;
+
+function swing(from: Vector3, to: Vector3, share: number): Vector3 {
+  const angle = Math.acos(clamp(from.dot(to), -1, 1));
+  if (angle < 1e-6) return from.clone();
+  // Opposite directions have no shortest way, and any is good enough.
+  if (Math.PI - angle < 1e-4) {
+    const aside = Math.abs(from.y) < 0.9 ? new Vector3(0, 1, 0) : new Vector3(1, 0, 0);
+    const middle = aside.addScaledVector(from, -aside.dot(from)).normalize();
+    return share < 0.5 ? swing(from, middle, share * 2) : swing(middle, to, share * 2 - 1);
+  }
+  return from
+    .clone()
+    .multiplyScalar(Math.sin((1 - share) * angle) / Math.sin(angle))
+    .addScaledVector(to, Math.sin(share * angle) / Math.sin(angle));
+}
+
+/** The three directions that the picture is built from: to the star, aside, and up. */
+function frameOf({ toStar, plane, pole, locked }: CloserPath): [Vector3, Vector3, Vector3] {
+  const town = new Vector3(0, 1, 0);
+  const sign = (value: number): number => (value < 0 ? -1 : 1);
+  // The side of the plane on which the town lies. No town lies on the far side of its own pole.
+  const up = plane.clone().multiplyScalar(sign(locked ? town.dot(plane) : pole.dot(plane)));
+  const ahead = toStar
+    ? toStar.clone().addScaledVector(up, -toStar.dot(up)).normalize()
+    : town.clone().addScaledVector(up, -town.dot(up));
+  if (ahead.lengthSq() < 1e-6) ahead.set(up.y, up.z, up.x).addScaledVector(up, -ahead.dot(up));
+  ahead.normalize();
+  // Where the world turns, this is the side of its evening, so that a town wanders into its night.
+  const aside = plane.clone().cross(ahead).normalize();
+  if (locked) aside.multiplyScalar(sign(town.dot(aside)));
+  return [ahead, aside, up];
+}
+
+interface End {
+  /** From the center of the world, in radii. */
+  position: Vector3;
+  look: Vector3;
+  up: Vector3;
+}
+
+/** Where the way ends, for a picture of these proportions. */
+function endOf(path: CloserPath, aspect: number): End {
+  const { star, giant, plane, turned, moved } = path;
+  const [ahead, aside, up] = frameOf(path);
+  const at = (phase: number, away: number): Vector3 => {
+    const over = clamp(ABOVE + turned.over, -1.35, 1.35);
+    return ahead
+      .clone()
+      .multiplyScalar(Math.cos(phase) * Math.cos(over))
+      .addScaledVector(aside, Math.sin(phase) * Math.cos(over))
+      .addScaledVector(up, Math.sin(over))
+      .multiplyScalar(away)
+      .applyAxisAngle(plane, turned.round);
+  };
+  // On a narrow screen, the same things need more room from side to side.
+  const wider = aspect < 1 ? Math.pow(1 / aspect, 0.45) : 1;
+  const toward = (from: Vector3, to: Vector3): Vector3 => to.clone().sub(from).normalize();
+  let position: Vector3;
+  let look: Vector3;
+  if (giant) {
+    position = at(GIANT_PHASE, AWAY.giant * wider).add(giant.at);
+    look = toward(position, giant.at);
+    if (star) look = swing(look, toward(position, star), 0.16);
+  } else if (star) {
+    let [low, high] = PHASE;
+    const still = ahead.clone().multiplyScalar(star.length() - moved);
+    for (let i = 0; i < 20; i += 1) {
+      const middle = (low + high) / 2;
+      const eye = ahead
+        .clone()
+        .multiplyScalar(Math.cos(middle))
+        .addScaledVector(aside, Math.sin(middle))
+        .multiplyScalar(AWAY.world * wider);
+      const apart = Math.acos(clamp(toward(eye, still).dot(toward(eye, new Vector3())), -1, 1));
+      // The further behind the world the eye stands, the closer together are both.
+      if (apart > APART) low = middle;
+      else high = middle;
+    }
+    const phase = (low + high) / 2;
+    position = at(phase, AWAY.world * wider);
+    look = swing(toward(position, new Vector3()), toward(position, still), 0.5);
+    position.addScaledVector(ahead, moved * STAYS);
+  } else {
+    position = at((70 * Math.PI) / 180, AWAY.lonely * wider);
+    const right = toward(position, new Vector3()).cross(up).normalize();
+    look = toward(position, right.multiplyScalar(-1.1));
+  }
+  const upright = up.clone().addScaledVector(look, -up.dot(look)).normalize();
+  if (aspect < 1.15 && star) {
+    const lean = LEANS * smoothstep(1.15, 0.7, aspect);
+    const right = look.clone().cross(upright);
+    const isRight = star.clone().sub(position).dot(right) > 0;
+    upright.applyAxisAngle(look, isRight ? lean : -lean);
+  }
+  return { position, look, up: upright };
+}
+
+/** The eye at one point of the way, from 0 in orbit to 1 at the end. `start` is the eye in orbit. */
+export function closerPose(path: CloserPath, start: EyePose, u: number, aspect: number): EyePose {
+  const { center, radius } = path;
+  const end = endOf(path, aspect);
+  const s = ease(clamp(u, 0, 1));
+  const from = start.position.clone().sub(center).divideScalar(radius);
+  const near = from.length();
+  const far = end.position.length();
+  const direction = swing(from.divideScalar(near), end.position.clone().divideScalar(far), s);
+  const distance = Math.pow(near, 1 - s) * Math.pow(far, s);
+  const position = direction.multiplyScalar(distance * radius).add(center);
+  const first = start.target.clone().sub(start.position).normalize();
+  // The look leaves the town early, so that the world stays in the picture all the way.
+  const toWorld = center.clone().sub(position).normalize();
+  const look = swing(swing(first, toWorld, smoothstep(0, 0.55, s)), end.look, s);
+  const tangent = (degrees: number): number => Math.tan((degrees * Math.PI) / 360);
+  const high = Math.pow(tangent(start.fieldOfView), 1 - s) * Math.pow(tangent(FIELD), s);
+  return {
+    position,
+    target: position.clone().addScaledVector(look, distance * radius),
+    up: swing(start.up.clone().normalize(), end.up, s),
+    fieldOfView: (Math.atan(high) * 360) / Math.PI,
+    shift: [start.shift[0] * (1 - s), start.shift[1] * (1 - s)],
+    clearance: lerp(start.clearance, (distance - 1) * radius, s),
+    focus: distance * radius,
+    height: start.height,
+    outside: smoothstep(0.5, 1, u),
+  };
+}
