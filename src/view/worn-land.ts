@@ -13,7 +13,6 @@
 
 import { DataUtils } from 'three';
 import { clamp, lerp, smoothstep } from '../core/math.ts';
-import { RandomStream } from '../core/random.ts';
 import { wearDown, type Wear } from './erosion.ts';
 import type { Look } from './look.ts';
 import { Noise } from './noise.ts';
@@ -67,20 +66,17 @@ const SPARED = { from: 900, to: 1_900 };
 const HILLY = { from: 900, to: 2_800 };
 /** Heights above the sea between which the coast goes over into land that is worn in full, in meters. */
 const INLAND = { from: 3, to: 45 };
+/** From here to there, in radii of a volcano that is alive, its cone goes over into worn land. */
+const YOUNG = { from: 0.75, to: 1.4 };
 /** Distance from one of the low hills to the next, in meters. */
 const HILL_APART = [2_900, 1_350] as const;
 
-/** Old craters of each size cover this share of a world without air. Younger ones are in `craters.ts`. */
-const BATTERED = 0.17;
-/** The smallest old crater that a round draws has this radius in cells, and the largest this many times more. */
-const LEAST_CRATER = 6;
-const LARGEST_CRATER = 6_500;
+/** With less than this, no land has been worn: see `Wear.water`. */
+const LEAST_WATER = 0.2;
 
 export interface Ages extends Wear {
   /** Height of the low hills on the plains, in meters. */
   hills: number;
-  /** How much of the land shows old impacts, from 0 to 1, because nothing ever wiped them out. */
-  battered: number;
 }
 
 /** What has worn the land of a world, and how much. */
@@ -100,9 +96,7 @@ export function wearOf(look: Look): Ages {
     creep: clamp(lerp(0.9, lerp(0.24, 0.2, wet), air) + 0.35 * frost, 0, 1),
     fills: lerp(0.5, 0.7, wet) * air,
     rises: lerp(0.15, 0.1, thick * (1 - wet)),
-    // Impacts have left the plains of a world without air uneven as well.
     hills: lerp(55, 24, wet) * (1 - 0.6 * shell),
-    battered: smoothstep(0.1, 0.8, 1 - air) * look.craters,
   };
 }
 
@@ -112,6 +106,15 @@ export function directionOnMap(frame: SiteFrame, radius: number, x: number, z: n
   const half = Math.min(1, far / (2 * radius));
   const level = (2 * Math.sqrt(1 - half * half) * half) / Math.max(far, 1e-6);
   return directionFromSite({ ...frame, distance: 0 }, x * level, 1 - 2 * half * half, z * level);
+}
+
+/** Where a direction lies on the maps, in meters, or null on the far side of the planet. */
+function placeOnMap(frame: SiteFrame, radius: number, d: Vector): [x: number, z: number] | null {
+  const along = (a: Vector): number => a[0] * d[0] + a[1] * d[1] + a[2] * d[2];
+  const up = along(frame.up);
+  if (up <= 0) return null;
+  const flat = radius * Math.sqrt(2 / (1 + up));
+  return [along(frame.east) * flat, along(frame.south) * flat];
 }
 
 /** A map while it is made. */
@@ -184,12 +187,13 @@ function landOn(
 export function wearLand(terrain: Terrain, frame: SiteFrame): WornLand | null {
   const { look } = terrain;
   if (look.cloudWorld || look.landless) return null;
-  const { hills, battered, ...wear } = wearOf(look);
+  const { hills, ...wear } = wearOf(look);
+  // Without air, craters are all the relief there is, and they are drawn already.
+  if (wear.water < LEAST_WATER) return null;
   const noise = new Noise(look.key, 'hills');
   const values = new Uint16Array(CELLS * CELLS * 4 * MAPS.length);
   const lifts: WornLand['lifts'] = [];
   let coarser: Sheet | null = null;
-  let smallest = LARGEST_CRATER;
   for (const [order, { half, rounds }] of MAPS.entries()) {
     const [began, above, rocks] = landOn(terrain, frame, half);
     let streams = new Float32Array(0);
@@ -218,11 +222,6 @@ export function wearLand(terrain: Terrain, frame: SiteFrame): WornLand | null {
           // Only these cells can show so small a dip, and water has to begin somewhere.
           start[at]! += open * wide * (0.09 * wave(wide * 7, 5) + 0.05 * wave(wide * 3.1, 7));
         }
-      if (battered > 0.01) {
-        const least = LEAST_CRATER * wide;
-        batter(start, { cells, half, key: look.key, from: least, to: smallest, share: battered });
-        smallest = least;
-      }
       const walls = shrunk(rocks, CELLS, CELLS / cells);
       const worn = wearDown(start, sea, cells, wide, { ...wear, steps }, walls);
       streams = worn.streams;
@@ -232,6 +231,7 @@ export function wearLand(terrain: Terrain, frame: SiteFrame): WornLand | null {
     }
     const lift = coarser!.map;
     settleLift(lift, above, half, order === 0);
+    spareVents(lift, terrain, frame, half);
     const place = MAPS.length - 1 - order;
     writeMap(values.subarray(place * CELLS * CELLS * 4), { began, lift, streams, half });
     lifts[place] = Array.from({ length: LIFT_LEVELS }, (_, k) =>
@@ -239,64 +239,6 @@ export function wearLand(terrain: Terrain, frame: SiteFrame): WornLand | null {
     );
   }
   return { cells: CELLS, halves: MAPS.map(({ half }) => half).reverse(), values, lifts };
-}
-
-/**
- * Lets craters fall on a land, between two radii in meters. The large ones come first, and each leaves little of
- * what was there before it. Dust that creeps for billions of years has made the old ones shallow and round.
- */
-function batter(
-  land: Float32Array,
-  {
-    cells,
-    half,
-    key,
-    from,
-    to,
-    share,
-  }: { cells: number; half: number; key: string; from: number; to: number; share: number },
-): void {
-  const random = new RandomStream(key, `old craters ${half} ${Math.round(from)}`);
-  const wide = (2 * half) / cells;
-  for (let most = to; most > from * 1.05; most /= Math.SQRT2) {
-    const least = Math.max(most / Math.SQRT2, from);
-    const count = Math.round((BATTERED * share * 4 * half * half) / (Math.PI * most * least) / 2);
-    for (let i = 0; i < count; i += 1) {
-      const radius = random.between(least, most);
-      const [x, z] = [random.between(-half, half), random.between(-half, half)];
-      const fresh = random.uniform() ** 3;
-      const away = Math.hypot(x, z) - 2 * radius;
-      const strength = smoothstep(HILLY.from, HILLY.to, away);
-      if (strength <= 0) continue;
-      const depth = radius * lerp(0.05, 0.26, fresh) * strength;
-      const reach = 2.1 * radius;
-      const range = (at: number): [number, number] => [
-        Math.max(0, Math.ceil(((at - reach) / (2 * half) + 0.5) * cells - 0.5)),
-        Math.min(cells - 1, Math.floor(((at + reach) / (2 * half) + 0.5) * cells - 0.5)),
-      ];
-      const [[left, right], [back, front]] = [range(x), range(z)];
-      // The floor lies level, whatever the land was before. So its mean height has to be known.
-      let [sum, places] = [0, 0];
-      for (let row = back; row <= front; row += 1)
-        for (let k = left; k <= right; k += 1) {
-          sum += land[row * cells + k]!;
-          places += 1;
-        }
-      if (places === 0) continue;
-      const level = sum / places;
-      for (let row = back; row <= front; row += 1)
-        for (let k = left; k <= right; k += 1) {
-          const at = row * cells + k;
-          const r = Math.hypot((k + 0.5) * wide - half - x, (row + 0.5) * wide - half - z) / radius;
-          if (r > 2.1) continue;
-          const wiped = strength * 0.75 * smoothstep(1.15, 0.7, r);
-          const ground = lerp(land[at]!, level, wiped);
-          const bowl = -depth * (1 - Math.min(r, 1) ** lerp(2, 3.4, fresh));
-          const edge = r < 1 ? smoothstep(0.55, 1, r) : ((2.1 - r) / 1.1) ** 3;
-          land[at] = ground + bowl + depth * lerp(0.2, 0.34, fresh) * edge;
-        }
-    }
-  }
 }
 
 /** Leaves the town and the coast as they are, and lets the widest map run out at its border. */
@@ -318,6 +260,25 @@ function settleLift(lift: Float32Array, above: Float32Array, half: number, isLas
       // No valley is cut below the sea that it leads to.
       lift[at] = Math.max(lift[at]! * share, -0.85 * above[at]!);
     }
+}
+
+/** A volcano from which lava runs grows faster than water cuts it, and its flows lie on the cone as it is. */
+function spareVents(lift: Float32Array, terrain: Terrain, frame: SiteFrame, half: number): void {
+  const wide = (2 * half) / CELLS;
+  for (const { direction, radius } of terrain.vents) {
+    const place = placeOnMap(frame, terrain.look.radius, direction);
+    if (!place) continue;
+    const cell = (at: number): number =>
+      clamp(Math.round((at / (2 * half) + 0.5) * CELLS), 0, CELLS);
+    const reach = YOUNG.to * radius;
+    for (let row = cell(place[1] - reach); row < cell(place[1] + reach); row += 1)
+      for (let i = cell(place[0] - reach); i < cell(place[0] + reach); i += 1) {
+        const [x, z] = [(i + 0.5) * wide - half, (row + 0.5) * wide - half];
+        const r = Math.hypot(x - place[0], z - place[1]) / radius;
+        const at = row * CELLS + i;
+        lift[at] = lift[at]! * smoothstep(YOUNG.from, YOUNG.to, r);
+      }
+  }
 }
 
 function writeMap(
@@ -359,11 +320,9 @@ export function wornLift(
   d: Vector,
   spacing: number,
 ): number {
-  const along = (a: Vector): number => a[0] * d[0] + a[1] * d[1] + a[2] * d[2];
-  const up = along(frame.up);
-  if (up <= 0) return 0;
-  const flat = radius * Math.sqrt(2 / (1 + up));
-  const [x, z] = [along(frame.east) * flat, along(frame.south) * flat];
+  const place = placeOnMap(frame, radius, d);
+  if (!place) return 0;
+  const [x, z] = place;
   const far = Math.max(Math.abs(x), Math.abs(z));
   let lift = 0;
   let left = 1;

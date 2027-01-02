@@ -19,7 +19,7 @@ import { BED, BED_LOOK } from './sea-bed.ts';
 import { SETTLED, SETTLED_MAP, SETTLED_VERTEX } from './settled.ts';
 import { WASH } from './wash.ts';
 import { GLINT, WET } from './wet.ts';
-import { WORN } from './worn-land.ts';
+import { WORN, WORN_KEEPS } from './worn-land.ts';
 
 export const TERRAIN_VERTEX = /* glsl */ `
 precision highp float;
@@ -1135,7 +1135,7 @@ void main() {
   // Halfway down, hills are too gentle to read. Drawn steeper, as on a map, they give the land its shape.
 #ifndef PAGE
   float region = smoothstep(700.0, 2400.0, away) * (1.0 - smoothstep(9000.0, 24000.0, away));
-  if (!block) n = normalize(up + (n - up * dot(n, up)) / max(dot(n, up), 0.2) * (1.0 + 1.5 * region * (1.0 - 0.75 * aged.share)));
+  if (!block) n = normalize(up + (n - up * dot(n, up)) / max(dot(n, up), 0.2) * (1.0 + 1.5 * region * (1.0 - ${WORN_KEEPS} * aged.share)));
 #endif
   vec2 rises = isOpen ? vec2(0.0) : settledSlope(vPosition.xz, foot);
   if (!block) n = normalize(n - vec3(rises.x, 0.0, rises.y));
@@ -1166,7 +1166,7 @@ void main() {
     Land land = Land(0.0, 0.1, block ? 1.0 : 0.0, 0.5, 0.5, 0.5);
     // The wall of a young crater shows rock, and stones lie around it.
     vec3 thrown = vec3(clamp(craters.rocky, 0.0, 1.0), craters.coarse, vCover.z);
-    vec4 lies = vCover;
+    vec4 lies = wornCover(vCover, aged);
 #ifdef SEA
     lies.y *= unburied(coast);
 #ifdef BARED
@@ -1274,7 +1274,7 @@ void main() {
   }
 #ifndef PAGE
   if (!floats && afar > 0.0) {
-    Afar land = landAfar(planet, up, broad, vGround, vCover.w, pixel, afar);
+    Afar land = landAfar(planet, up, wornFar(normalize(vNormal), up, aged), vGround, vCover.w, pixel, afar);
     color = mix(color, blackened(wornTone(land.color, aged), settled.dark), afar);
     n = normalize(mix(n, land.n, afar));
     seenAfar(skin, land, afar);

@@ -100,7 +100,7 @@ describe('the worn land around a town', () => {
   it.each([
     ['a dry world', findPreset('mars')],
     ['a world with a sea', findPreset('maren')],
-    ['a world without air', generatePlanet(2)],
+    ['a world drawn by lot', generatePlanet(95825)],
   ])('of %s spares the town and the coast, and is the same each time', (_, planet) => {
     const { terrain, frame } = landOf(planet);
     const radius = terrain.look.radius;
@@ -137,9 +137,9 @@ describe('the worn land around a town', () => {
     const wears = (planet: Planet): ReturnType<typeof wearOf> =>
       wearOf(createLook(planet, derivePlanet(planet.parameters)));
     expect(wears(generatePlanet(2)).water).toBe(0);
-    expect(wears(generatePlanet(2)).battered).toBeGreaterThan(0.5);
+    const { terrain, frame } = landOf(generatePlanet(2));
+    expect(wearLand(terrain, frame)).toBeNull();
     expect(wears(findPreset('maren')).water).toBeGreaterThan(2);
-    expect(wears(findPreset('maren')).battered).toBe(0);
     expect(wears(findPreset('starless')).water).toBeLessThan(wears(findPreset('maren')).water);
   });
 });

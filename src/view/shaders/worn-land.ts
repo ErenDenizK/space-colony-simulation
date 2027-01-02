@@ -9,6 +9,11 @@ import { LEVELED } from './pages.ts';
 /** Most maps that lie within one another, the finest first. */
 export const WORN_MAPS = 3;
 
+/** How much steeper worn land is drawn for an eye far above it. */
+const FAR_STEEPER = 1.7;
+/** Share of the steepening halfway down that worn land does without, because it has hills of its own. */
+export const WORN_KEEPS = 0.25;
+
 /** Needs `LEVELED`, `uRadius`, and `uPlain`. */
 export const WORN = /* glsl */ `
 // The shore that the tide bares, a trial of the lab, has no room for one more number. Worn land ends above it.
@@ -65,6 +70,27 @@ WornAt wornAt(vec2 at, vec2 dx, vec2 dy) {
 vec3 wornNormal(vec3 n, vec3 up, WornAt worn) {
   if (worn.share <= 0.0) return n;
   return normalize(mix(n, unleveled(normalize(vec3(-worn.rises.x, 1.0, -worn.rises.y)), up), worn.share));
+}
+
+/**
+ * The same for an eye far above. From there the hills of a small planet are too gentle to read, so they are
+ * drawn steeper, as on a map.
+ */
+vec3 wornFar(vec3 n, vec3 up, WornAt worn) {
+  worn.rises *= ${FAR_STEEPER.toFixed(2)};
+  return wornNormal(n, up, worn);
+}
+
+/**
+ * What lies on worn land, see cover.ts: how deep and how coarse. Nothing loose stays on a flank that streams keep
+ * cutting, so rock and rubble look out there, and what they took lies deep where they come to rest.
+ */
+vec4 wornCover(vec4 lies, WornAt worn) {
+  float steep = worn.share * smoothstep(0.2, 0.55, length(worn.rises));
+  lies.x = mix(lies.x, min(lies.x, 0.44), 0.85 * steep);
+  lies.x = mix(lies.x, max(lies.x, 0.72), 0.6 * worn.share * clamp(worn.wear, 0.0, 1.0));
+  lies.y = max(lies.y, max(0.55 * steep, 0.45 * worn.share * clamp(-worn.wear, 0.0, 1.0)));
+  return lies;
 }
 
 /** Streams carry off what is pale and fine, and lay it down where they come to rest. */

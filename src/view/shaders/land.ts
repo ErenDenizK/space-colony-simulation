@@ -10,7 +10,7 @@ import { FIND_KEY } from './night-light.ts';
 import { LEVELED, ON_MAP, PAGES } from './pages.ts';
 import { BESIDE_SEA, SURF } from './sea.ts';
 import { GROUND, MOLTEN } from './terrain.ts';
-import { WORN } from './worn-land.ts';
+import { WORN, WORN_KEEPS } from './worn-land.ts';
 
 /** Goes with `TERRAIN_VERTEX`. */
 export const LAND_FRAGMENT = /* glsl */ `
@@ -97,7 +97,7 @@ void main() {
   // Halfway down, hills are too gentle to read. Drawn steeper, as on a map, they give the land its shape.
   float region = smoothstep(700.0, 2400.0, away) * (1.0 - smoothstep(9000.0, 24000.0, away));
   // Where the land has been worn, it has hills of its own.
-  vec2 rises = page.rises * (1.0 + 1.5 * region * (1.0 - 0.75 * aged.share));
+  vec2 rises = page.rises * (1.0 + 1.5 * region * (1.0 - ${WORN_KEEPS} * aged.share));
   vec3 n = unleveled(normalize(vec3(-rises.x, 1.0, -rises.y)), up);
   float afar = afarAt(away);
   // From orbit a wall is thinner than a pixel. Its light would break up into dashes.
@@ -137,7 +137,7 @@ void main() {
 
   vec3 color = page.color * grainsAt(at, skin.foot, skin.snow);
   if (afar > 0.0) {
-    Afar land = landAfar(planet, up, broad, vGround, vCover.w, away / uPixelsPerRadian, afar);
+    Afar land = landAfar(planet, up, wornFar(normalize(vNormal), up, aged), vGround, vCover.w, away / uPixelsPerRadian, afar);
 #ifdef CRATERS
     float thrown = 0.8;
 #ifdef VENTS
