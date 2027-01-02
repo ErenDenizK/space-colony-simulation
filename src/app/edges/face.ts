@@ -78,6 +78,7 @@ import {
   edge,
   inset,
   isNarrow,
+  isSlim,
   isStacked,
   measureEdges,
 } from './room.ts';
@@ -193,6 +194,7 @@ export class Edges extends PlayFace {
     // The world lets go of an open reading by itself, so here the reading came later.
     if (state.isAsked && world.isOpen) world.close();
     this.wasStory = told.isOpen;
+    told.hush(isNarrow() && (state.isAsked || world.isOpen || readings.isOpen));
     if (!isNarrow() || !told.isOpen || !(room.isAsked || readings.isOpen)) return;
     if (wasStory) {
       this.wasStory = !(told.closeFind() || told.closeStory());
@@ -248,7 +250,7 @@ export class Edges extends PlayFace {
     const glance = new Set(
       atAGlance(
         shown.map(({ now }) => now),
-        isNarrow() ? NARROW_GLANCE : GLANCE,
+        isSlim() ? NARROW_GLANCE : GLANCE,
       ),
     );
     state.showReadings(

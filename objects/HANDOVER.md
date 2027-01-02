@@ -104,7 +104,7 @@ home.bones(who, seconds, numbers); // then MOTIONS.pose(place, model.joints, num
 
 - `at` and `heading` are those of the stand, and `scale` that of the placement. `eye`, `world.windHeading`, and `at` are in the space of the house.
 - `self` comes from the record of the person, `tired` from `tiredness(health, foodDays, laborCoverage, shiftDone)`.
-- Those who sit get up now and then and stand about 0.2 m in front of their seat. With `tableMeters` they stay seated.
+- Those who sit get up now and then and stand about 0.2 m in front of their seat. With `tableMeters` they stay seated, and with `restless` below 1 they get up less often.
 - One pose costs 26 to 52 microseconds here, on a busy machine without a graphics card.
 - In hard times people touch each other if they stand 0.55 to 0.7 m apart.
 - `act` lets somebody sleep, lie ill, sit at a bedside, sit at a table without a word, or be a child against a grown person or on the floor. `handover/people.md` has the places and which record each comes from. `cot` and `cover-0` to `cover-3` are the bed and its blankets.

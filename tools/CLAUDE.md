@@ -14,6 +14,8 @@ Scripts that run the same code without a visitor. Each one says at its top how t
 | Found a colony of one's own, come back to it, and let it go | `node tools/own-colony.ts` |
 | Whether the new page can do all that the old one can, at every size | `node tools/same-page.ts [folder]`, and then the line that it prints |
 | Many colonies | `node tools/sweep.ts --presets --seeds 5` |
+| In how many towns somebody leads and somebody disagrees, and how many towns live | `node tools/who-decides.ts`, with `--finished` or `--lives` |
+| Another town for the tests of the picture to look at | `node tools/picture-towns.ts` |
 | What decided an end, or which kinds of events cost towns | `node tools/causes.ts ends`, or `kinds` |
 | That a change alters no colony | `node tools/same.ts <worktree of the commit before>` |
 | A letter between the lead and the Mac | `node tools/letters.ts wait <lead\|mac>`, in the background |

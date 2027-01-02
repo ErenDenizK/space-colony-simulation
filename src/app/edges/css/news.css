@@ -69,6 +69,7 @@
  * thread, so nobody has to learn it. Only the outcome is white, because it is the one main thing.
  */
 .while-away.story-page .scroll {
+  padding-top: 11px;
   padding-bottom: 14px;
   /* The end is a row of keys, which may not fade like the words of a longer page. */
   mask: none;

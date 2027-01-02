@@ -190,8 +190,12 @@ export class Sheet implements Face {
       'nav',
       { class: 'switcher', attributes: { 'aria-label': 'Planets' } },
       ...(shared
-        ? [elsewhere('Settle a planet yourself', `?planet=${FIRST_WORLD}`)]
-        : [alive ? elsewhere(alive, '?shared') : null, ...this.choices.values(), this.another]),
+        ? [elsewhere('Settle a planet yourself', `?ui=old&planet=${FIRST_WORLD}`)]
+        : [
+            alive ? elsewhere(alive, '?ui=old&shared') : null,
+            ...this.choices.values(),
+            this.another,
+          ]),
     );
 
     const tabRow = make('div', { class: 'tabs' });

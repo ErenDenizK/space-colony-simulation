@@ -79,7 +79,7 @@ export class Strip {
   private readonly lived = svg('rect', { class: 'lived', height: 2 });
   private readonly marks = svg('g', { class: 'marks' });
   /** Where the colony before a change came to its end. */
-  private readonly earlier = svg('rect', { class: 'earlier', width: 1.5, height: 9 });
+  private readonly earlier = svg('rect', { class: 'earlier', width: 1.5, height: 13 });
   private earlierEnd: number | null = null;
   private readonly fork = svg('path', { class: 'fork', d: FORK });
   private readonly point = svg('circle', { class: 'point', r: 4 });
@@ -311,7 +311,7 @@ export class Strip {
     this.earlier.toggleAttribute('hidden', earlierEnd === null);
     if (earlierEnd !== null) {
       mark(this.earlier, 'x', (this.xOf(earlierEnd) - 0.75).toFixed(1));
-      mark(this.earlier, 'y', (-line - 4.5).toFixed(1));
+      mark(this.earlier, 'y', (-line - 6.5).toFixed(1));
     }
     [...this.marks.children].forEach((node, i) => {
       const told = content.marks[i]!.day;
