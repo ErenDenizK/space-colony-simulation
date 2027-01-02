@@ -1,626 +1,102 @@
 {
-  "maren-down-old1": {
-    "ms": 3577,
-    "each": 57.4,
+  "titan-street-old": {
+    "ms": 57,
     "eye": [
-      -84385,
-      12220,
-      1679
+      -55794,
+      9486,
+      -34541
     ],
-    "star": 0.81,
+    "star": 0.27,
     "gray": [
       0,
+      0.17,
       0,
-      0,
-      48042.92,
-      0,
-      1
+      54.73,
+      1,
+      2.56
     ],
     "error": 0,
-    "triangles": 841166,
-    "calls": 190,
+    "triangles": 4653453,
+    "calls": 650,
     "textures": 14,
     "pages": {
-      "kept": 607,
-      "drawn": 864
+      "kept": 746,
+      "drawn": 1034
     }
   },
-  "maren-street-old1": {
-    "ms": 4531,
-    "each": 68.2,
+  "titan-front-old": {
+    "ms": 51,
     "eye": [
-      -84385,
-      12220,
-      1679
+      -55794,
+      9486,
+      -34541
     ],
-    "star": 0.81,
+    "star": 0.27,
     "gray": [
       0,
+      0.17,
       0,
-      0,
-      48042.92,
-      0,
-      1
+      54.73,
+      1,
+      2.41
     ],
     "error": 0,
-    "triangles": 702409,
-    "calls": 153,
-    "textures": 14,
-    "pages": {
-      "kept": 946,
-      "drawn": 1204
-    }
-  },
-  "maren-hill-old1": {
-    "ms": 4225,
-    "each": 67.7,
-    "eye": [
-      -351,
-      6,
-      -176
-    ],
-    "star": 0.81,
-    "gray": [
-      0,
-      0,
-      0,
-      48042.92,
-      0,
-      1
-    ],
-    "error": 0,
-    "triangles": 1181398,
-    "calls": 272,
+    "triangles": 4753480,
+    "calls": 645,
     "textures": 14,
     "pages": {
       "kept": 1024,
-      "drawn": 1989
+      "drawn": 1801
     }
   },
-  "mars-street-old1": {
-    "ms": 2294,
-    "each": 36.3,
+  "r35-street-old": {
+    "ms": 120,
     "eye": [
-      13682,
-      25867,
-      -16516
+      31900,
+      39079,
+      5673
     ],
-    "star": 0.67,
+    "star": 0.98,
     "gray": [
+      1,
       0,
-      0,
-      0,
-      27468.45,
-      0,
-      1
+      1,
+      1442.7,
+      1,
+      3.02
     ],
     "error": 0,
-    "triangles": 1426589,
-    "calls": 224,
+    "triangles": 4413305,
+    "calls": 505,
     "textures": 14,
     "pages": {
-      "kept": 752,
-      "drawn": 1024
+      "kept": 590,
+      "drawn": 692
     }
   },
-  "mars-storm-old1": {
-    "ms": 2308,
-    "each": 36.6,
+  "r35-down-old": {
+    "ms": 298,
     "eye": [
-      13682,
-      25867,
-      -16516
+      31900,
+      39079,
+      5673
     ],
-    "star": 0.67,
+    "star": 0.98,
     "gray": [
+      1,
       0,
-      0,
-      0,
-      10997.96,
-      0,
-      1
+      1,
+      1442.7,
+      1,
+      3.02
     ],
     "error": 0,
-    "triangles": 1426589,
-    "calls": 224,
+    "triangles": 5247326,
+    "calls": 2705,
     "textures": 14,
     "pages": {
-      "kept": 752,
-      "drawn": 1024
-    }
-  },
-  "marenbig-down-old1": {
-    "ms": 7726,
-    "each": 123.9,
-    "eye": [
-      -84385,
-      12220,
-      1679
-    ],
-    "star": 0.81,
-    "gray": [
-      0,
-      0,
-      0,
-      48042.92,
-      0,
-      1
-    ],
-    "error": 0,
-    "triangles": 847912,
-    "calls": 200,
-    "textures": 14,
-    "pages": {
-      "kept": 927,
-      "drawn": 1277
-    }
-  },
-  "maren-down-new1": {
-    "ms": 3888,
-    "each": 62.8,
-    "eye": [
-      -84385,
-      12220,
-      1679
-    ],
-    "star": 0.81,
-    "gray": [
-      0,
-      0,
-      0,
-      48042.92,
-      0,
-      1
-    ],
-    "error": 0,
-    "triangles": 854490,
-    "calls": 199,
-    "textures": 14,
-    "pages": {
-      "kept": 607,
-      "drawn": 864
-    }
-  },
-  "maren-street-new1": {
-    "ms": 4677,
-    "each": 71.5,
-    "eye": [
-      -84385,
-      12220,
-      1679
-    ],
-    "star": 0.81,
-    "gray": [
-      0,
-      0,
-      0,
-      48042.92,
-      0,
-      1
-    ],
-    "error": 0,
-    "triangles": 727293,
-    "calls": 166,
-    "textures": 14,
-    "pages": {
-      "kept": 946,
-      "drawn": 1213
-    }
-  },
-  "maren-hill-new1": {
-    "ms": 4255,
-    "each": 66.3,
-    "eye": [
-      -351,
-      6,
-      -176
-    ],
-    "star": 0.81,
-    "gray": [
-      0,
-      0,
-      0,
-      48042.92,
-      0,
-      1
-    ],
-    "error": 0,
-    "triangles": 1181446,
-    "calls": 273,
-    "textures": 14,
-    "pages": {
-      "kept": 1024,
-      "drawn": 1998
-    }
-  },
-  "mars-street-new1": {
-    "ms": 2384,
-    "each": 38,
-    "eye": [
-      13682,
-      25867,
-      -16516
-    ],
-    "star": 0.67,
-    "gray": [
-      0,
-      0,
-      0,
-      27468.45,
-      0,
-      1
-    ],
-    "error": 0,
-    "triangles": 1434851,
-    "calls": 225,
-    "textures": 14,
-    "pages": {
-      "kept": 752,
-      "drawn": 1024
-    }
-  },
-  "mars-storm-new1": {
-    "ms": 2835,
-    "each": 39.7,
-    "eye": [
-      13682,
-      25867,
-      -16516
-    ],
-    "star": 0.67,
-    "gray": [
-      0,
-      0,
-      0,
-      10997.96,
-      0,
-      1
-    ],
-    "error": 0,
-    "triangles": 1434851,
-    "calls": 225,
-    "textures": 14,
-    "pages": {
-      "kept": 752,
-      "drawn": 1024
-    }
-  },
-  "marenbig-down-new1": {
-    "ms": 8198,
-    "each": 131.6,
-    "eye": [
-      -84385,
-      12220,
-      1679
-    ],
-    "star": 0.81,
-    "gray": [
-      0,
-      0,
-      0,
-      48042.92,
-      0,
-      1
-    ],
-    "error": 0,
-    "triangles": 871636,
-    "calls": 210,
-    "textures": 14,
-    "pages": {
-      "kept": 927,
-      "drawn": 1277
-    }
-  },
-  "maren-down-old2": {
-    "ms": 3683,
-    "each": 59.1,
-    "eye": [
-      -84385,
-      12220,
-      1679
-    ],
-    "star": 0.81,
-    "gray": [
-      0,
-      0,
-      0,
-      48042.92,
-      0,
-      1
-    ],
-    "error": 0,
-    "triangles": 841166,
-    "calls": 190,
-    "textures": 14,
-    "pages": {
-      "kept": 607,
-      "drawn": 864
-    }
-  },
-  "maren-street-old2": {
-    "ms": 4588,
-    "each": 70.3,
-    "eye": [
-      -84385,
-      12220,
-      1679
-    ],
-    "star": 0.81,
-    "gray": [
-      0,
-      0,
-      0,
-      48042.92,
-      0,
-      1
-    ],
-    "error": 0,
-    "triangles": 702409,
-    "calls": 153,
-    "textures": 14,
-    "pages": {
-      "kept": 946,
-      "drawn": 1204
-    }
-  },
-  "maren-hill-old2": {
-    "ms": 4389,
-    "each": 70.2,
-    "eye": [
-      -351,
-      6,
-      -176
-    ],
-    "star": 0.81,
-    "gray": [
-      0,
-      0,
-      0,
-      48042.92,
-      0,
-      1
-    ],
-    "error": 0,
-    "triangles": 1181398,
-    "calls": 272,
-    "textures": 14,
-    "pages": {
-      "kept": 1024,
-      "drawn": 1989
-    }
-  },
-  "mars-street-old2": {
-    "ms": 2302,
-    "each": 36.4,
-    "eye": [
-      13682,
-      25867,
-      -16516
-    ],
-    "star": 0.67,
-    "gray": [
-      0,
-      0,
-      0,
-      27468.45,
-      0,
-      1
-    ],
-    "error": 0,
-    "triangles": 1426589,
-    "calls": 224,
-    "textures": 14,
-    "pages": {
-      "kept": 752,
-      "drawn": 1024
-    }
-  },
-  "mars-storm-old2": {
-    "ms": 2303,
-    "each": 36.7,
-    "eye": [
-      13682,
-      25867,
-      -16516
-    ],
-    "star": 0.67,
-    "gray": [
-      0,
-      0,
-      0,
-      10997.96,
-      0,
-      1
-    ],
-    "error": 0,
-    "triangles": 1426589,
-    "calls": 224,
-    "textures": 14,
-    "pages": {
-      "kept": 752,
-      "drawn": 1024
-    }
-  },
-  "marenbig-down-old2": {
-    "ms": 7772,
-    "each": 124.7,
-    "eye": [
-      -84385,
-      12220,
-      1679
-    ],
-    "star": 0.81,
-    "gray": [
-      0,
-      0,
-      0,
-      48042.92,
-      0,
-      1
-    ],
-    "error": 0,
-    "triangles": 847912,
-    "calls": 200,
-    "textures": 14,
-    "pages": {
-      "kept": 927,
-      "drawn": 1277
-    }
-  },
-  "maren-down-new2": {
-    "ms": 3750,
-    "each": 60.7,
-    "eye": [
-      -84385,
-      12220,
-      1679
-    ],
-    "star": 0.81,
-    "gray": [
-      0,
-      0,
-      0,
-      48042.92,
-      0,
-      1
-    ],
-    "error": 0,
-    "triangles": 854490,
-    "calls": 199,
-    "textures": 14,
-    "pages": {
-      "kept": 607,
-      "drawn": 864
-    }
-  },
-  "maren-street-new2": {
-    "ms": 4738,
-    "each": 72.2,
-    "eye": [
-      -84385,
-      12220,
-      1679
-    ],
-    "star": 0.81,
-    "gray": [
-      0,
-      0,
-      0,
-      48042.92,
-      0,
-      1
-    ],
-    "error": 0,
-    "triangles": 727293,
-    "calls": 166,
-    "textures": 14,
-    "pages": {
-      "kept": 946,
-      "drawn": 1213
-    }
-  },
-  "maren-hill-new2": {
-    "ms": 4238,
-    "each": 67.7,
-    "eye": [
-      -351,
-      6,
-      -176
-    ],
-    "star": 0.81,
-    "gray": [
-      0,
-      0,
-      0,
-      48042.92,
-      0,
-      1
-    ],
-    "error": 0,
-    "triangles": 1181446,
-    "calls": 273,
-    "textures": 14,
-    "pages": {
-      "kept": 1024,
-      "drawn": 1998
-    }
-  },
-  "mars-street-new2": {
-    "ms": 2445,
-    "each": 38.7,
-    "eye": [
-      13682,
-      25867,
-      -16516
-    ],
-    "star": 0.67,
-    "gray": [
-      0,
-      0,
-      0,
-      27468.45,
-      0,
-      1
-    ],
-    "error": 0,
-    "triangles": 1434851,
-    "calls": 225,
-    "textures": 14,
-    "pages": {
-      "kept": 752,
-      "drawn": 1024
-    }
-  },
-  "mars-storm-new2": {
-    "ms": 2461,
-    "each": 39.1,
-    "eye": [
-      13682,
-      25867,
-      -16516
-    ],
-    "star": 0.67,
-    "gray": [
-      0,
-      0,
-      0,
-      10997.96,
-      0,
-      1
-    ],
-    "error": 0,
-    "triangles": 1434851,
-    "calls": 225,
-    "textures": 14,
-    "pages": {
-      "kept": 752,
-      "drawn": 1024
-    }
-  },
-  "marenbig-down-new2": {
-    "ms": 8246,
-    "each": 132.6,
-    "eye": [
-      -84385,
-      12220,
-      1679
-    ],
-    "star": 0.81,
-    "gray": [
-      0,
-      0,
-      0,
-      48042.92,
-      0,
-      1
-    ],
-    "error": 0,
-    "triangles": 871636,
-    "calls": 210,
-    "textures": 14,
-    "pages": {
-      "kept": 927,
-      "drawn": 1277
+      "kept": 869,
+      "drawn": 971
     }
   }
 }
