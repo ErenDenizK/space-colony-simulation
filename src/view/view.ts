@@ -57,6 +57,7 @@ import type { Survey } from './survey/survey.ts';
 import type { Vector } from './terrain.ts';
 import type { Town } from './town.ts';
 import type { Gone, Outsider } from './traffic.ts';
+import { standingPose, type Gaze } from './standing.ts';
 import { lookedAt, poseOn, type Tripod } from './tripod.ts';
 import { WALKERS_REACH } from './walkers.ts';
 import { FlyingStar } from './flying-star.ts';
@@ -64,6 +65,7 @@ import { clearDayFrom } from './clear-day.ts';
 import { openingClock } from './own-hour.ts';
 import { Rains } from './rains.ts';
 import { knownStorms, stormDepthOn, type StormAir, type StormRecord } from './weather.ts';
+import type { SiteFrame } from './terrain.ts';
 import { groundAt, terrainOf, type WorldData } from './world.ts';
 
 /** Seconds in which the eye turns from one window to another, low between both or from higher up. */
@@ -304,6 +306,11 @@ export class ColonyView {
   readonly covered = { left: 0, right: 0, top: 0, bottom: 0 };
   /** Moves the planet sideways out of the picture. 1 is far enough to hide it. */
   slide = 0;
+  /**
+   * Somebody who looks at the place before anybody has landed: where to, and how much of the fall out of orbit
+   * is over, from 0 to 1. Null while the film or a hand moves the eye.
+   */
+  stands: { gaze: Gaze; share: number } | null = null;
 
   /** `onChange` is called when something new can be drawn although nothing was asked for. */
   constructor(canvas: HTMLCanvasElement, quality: Quality, onChange: () => void = () => {}) {
@@ -396,6 +403,11 @@ export class ColonyView {
     this.stage.setStormAir(storms);
     this.storms = [];
     return true;
+  }
+
+  /** The axes of the place around which this world is drawn, or null before there is one. */
+  get frame(): SiteFrame | null {
+    return this.place?.world.frame ?? null;
   }
 
   /** Takes the settlement away, because nobody has settled under these conditions. */
@@ -1367,8 +1379,15 @@ export class ColonyView {
 
   pose(aspect: number): EyePose | null {
     const free = this.freeAspect(aspect);
-    const pose = this.camera.isFree ? this.freePose(free) : this.filmPose(free);
-    if (!pose) return null;
+    const orbit = this.camera.isFree ? this.freePose(free) : this.filmPose(free);
+    if (!orbit) return null;
+    const { stands, place } = this;
+    const pose =
+      stands && place
+        ? standingPose(orbit, stands.gaze, stands.share, free, (x, z) =>
+            groundAt(place.world, place.terrain, x, z),
+          )
+        : orbit;
     const [aside, lowered] = pose.shift;
     const { fieldOfView, shift } = onCanvas(
       {
