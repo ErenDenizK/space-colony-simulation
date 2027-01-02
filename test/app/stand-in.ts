@@ -16,6 +16,7 @@ class Element {
   readonly style = { setProperty: (): void => {} };
   private text = '';
   private children: Child[] = [];
+  private parent: Element | null = null;
   private readonly attributes = new Map<string, string>();
   private readonly listeners = new Map<string, (event: unknown) => void>();
 
@@ -47,15 +48,33 @@ class Element {
     return this.children.find((child) => child instanceof Element) ?? null;
   }
 
+  remove(): void {
+    const { parent } = this;
+    if (parent) parent.children = parent.children.filter((child) => child !== this);
+    this.parent = null;
+  }
+
+  /** Whatever has a new place has left its old one. */
+  private take(children: readonly Child[]): void {
+    for (const child of children)
+      if (child instanceof Element) {
+        child.remove();
+        child.parent = this;
+      }
+  }
+
   append(...children: Child[]): void {
+    this.take(children);
     this.children.push(...children);
   }
 
   prepend(...children: Child[]): void {
+    this.take(children);
     this.children.unshift(...children);
   }
 
   replaceChildren(...children: Child[]): void {
+    this.take(children);
     this.text = '';
     this.children = children;
   }

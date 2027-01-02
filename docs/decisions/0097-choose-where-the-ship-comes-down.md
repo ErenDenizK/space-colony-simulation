@@ -46,6 +46,8 @@
 
 - The first visit to a place waits until its world is built.
 - The ground near the eye is the weakest part of the picture (R50), and here one stands on it with nothing else to see.
+- Not every sentence can be checked by eye. On Maren, the place where the land ends over the sea shows a flat plain from the height of a person, and hardly any sea.
+- On arrival, all three lights may lie on the far side of the planet, as on Maren. The words say so, and the panel leads there as well.
 - Only a proposed place can be touched, and not any other spot.
 - The program of the lights is made when they are first shown. Before the switch goes on, it has to join what is tried out behind the opening picture.
 

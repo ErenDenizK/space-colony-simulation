@@ -46,6 +46,7 @@ import './css/years.css';
 import './css/dock.css';
 import './css/distance.css';
 import './css/news.css';
+import './css/last-lamp.css';
 import './css/opened.css';
 import './css/trays.css';
 import './css/about.css';
@@ -65,6 +66,7 @@ import { Dock } from './dock.ts';
 import { Distance } from './distance.ts';
 import { isCornerHeld } from './flight.ts';
 import { thingsOf } from './leads.ts';
+import { bringDusk } from './last-lamp.ts';
 import { Marks } from './marks.ts';
 import { Places, mayChoosePlaces } from './places.ts';
 import { News } from './news.ts';
@@ -157,6 +159,18 @@ export class Edges extends PlayFace {
       goTo: (beat) => this.goToNews(beat),
       goToMoment: (moment) => this.goToMoment(moment),
       recall: () => this.time.film.recall(),
+      goToLamp: ({ day, who, house }) => {
+        // On the last day itself, nobody is there any more.
+        visit.jumpTo(day - 1);
+        play.choose(
+          house === null
+            ? { kind: 'person', person: who.id }
+            : { kind: 'structure', structure: house },
+        );
+        play.goThere();
+        bringDusk(visit);
+      },
+      goToStop: (stop) => this.goToNews(stop),
     });
     this.dock = new Dock(this.room, visit, play, () => this.touch());
     this.places = mayChoosePlaces(visit) ? new Places(this.room, visit) : null;
