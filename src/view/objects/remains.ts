@@ -9,7 +9,9 @@ import { death } from './remains/death.ts';
 import { emptied } from './remains/emptied.ts';
 import { fire } from './remains/fire.ts';
 import { flare } from './remains/flare.ts';
+import { hungerIndoors } from './remains/hunger-indoors.ts';
 import { hunger } from './remains/hunger.ts';
+import { illnessIndoors } from './remains/illness-indoors.ts';
 import { illness } from './remains/illness.ts';
 import { REMAIN_KINDS, type Draw, type RemainKind, type Who } from './remains/kinds.ts';
 import { quake } from './remains/quake.ts';
@@ -20,6 +22,15 @@ import { modelOf } from './stand-in.ts';
 const DRAWINGS: Readonly<Record<RemainKind, Draw>> = {
   ...{ quake, hunger, illness, flare, fire, storm, emptied, council, death },
   'burned-stores': burnedStores,
+};
+
+/**
+ * The same, where nobody can live outside without a suit or warmth. No plant grows there in the open,
+ * and nobody lies in a bed there, so what stood indoors was carried out through the lock.
+ */
+const CARRIED_OUT: Partial<Record<RemainKind, Draw>> = {
+  hunger: hungerIndoors,
+  illness: illnessIndoors,
 };
 
 const ONE: Who = { grown: 1, small: 0 };
@@ -45,32 +56,45 @@ const keyOf = (kind: RemainKind, { grown, small }: Who): string => `${kind} ${gr
 const EVERYBODY = Array.from({ length: MOST_CHAIRS.grown + 1 }, (_, grown) =>
   Array.from({ length: MOST_CHAIRS.small + 1 }, (_unused, small): Who => ({ grown, small })),
 ).flat();
-const VERSIONS = [
-  ...new Map(
-    REMAIN_KINDS.flatMap((kind) =>
-      EVERYBODY.map((asked) => {
-        const who = shownOf(kind, asked);
-        return [keyOf(kind, who), { kind, who }] as const;
-      }),
-    ),
-  ).values(),
-];
-const ROWS = new Map(VERSIONS.map(({ kind, who }, row) => [keyOf(kind, who), row]));
+interface Version {
+  kind: RemainKind;
+  who: Who;
+  draw: Draw;
+}
+const OUTDOORS = new Map(
+  REMAIN_KINDS.flatMap((kind) =>
+    EVERYBODY.map((asked): [string, Version] => {
+      const who = shownOf(kind, asked);
+      return [keyOf(kind, who), { kind, who, draw: DRAWINGS[kind] }];
+    }),
+  ),
+);
+const INDOORS = REMAIN_KINDS.flatMap((kind): Version[] => {
+  const draw = CARRIED_OUT[kind];
+  return draw ? [{ kind, who: ONE, draw }] : [];
+});
+const VERSIONS: readonly Version[] = [...OUTDOORS.values(), ...INDOORS];
+const ROWS = new Map([...OUTDOORS.keys()].map((key, row) => [key, row]));
 
 /** How many versions there are, of all kinds together. */
 export const REMAINS_VARIANTS = VERSIONS.length;
 
-/** The version that tells of something, and of these people where it tells of single ones. */
-export const remainVariant = (kind: RemainKind, who: Who = ONE): number =>
-  ROWS.get(keyOf(kind, shownOf(kind, who)))!;
+/**
+ * The version that tells of something, and of these people where it tells of single ones.
+ * `isOutdoors` is whether people can live outside there without a suit.
+ */
+export function remainVariant(kind: RemainKind, who: Who = ONE, isOutdoors = true): number {
+  const carried = isOutdoors ? -1 : INDOORS.findIndex((version) => version.kind === kind);
+  return carried < 0 ? ROWS.get(keyOf(kind, shownOf(kind, who)))! : OUTDOORS.size + carried;
+}
 
 /** What a version tells of. */
 export const remainKind = (variant: number): RemainKind => VERSIONS[variant]!.kind;
 
 /** Draws a version. It looks the same each time. */
 export function remains(variant: number): ObjectModel {
-  const { kind, who } = VERSIONS[variant]!;
+  const { kind, who, draw } = VERSIONS[variant]!;
   const shape = new Shape();
-  const extent = DRAWINGS[kind](shape, new RandomStream('remains', kind), who);
+  const extent = draw(shape, new RandomStream('remains', kind), who);
   return modelOf({ mesh: shape.build(), ...extent, windows: [] });
 }

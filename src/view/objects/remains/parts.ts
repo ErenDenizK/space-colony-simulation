@@ -1,6 +1,6 @@
 /** Colors, and pieces that more than one of the remains is made of. */
 
-import { Vector3 } from 'three';
+import { Euler, Matrix4, Vector3 } from 'three';
 import type { Rgb } from '../../look.ts';
 import { BROWN_LOAM, FINISH } from '../model.ts';
 import type { Point, Shape } from '../shape.ts';
@@ -165,4 +165,68 @@ export function boots(shape: Shape, [x, y, z]: Point, size = 1, color: Rgb = CHA
     shape.bar([at, y + 0.04, z], [at, y + 0.32 * size, z - 0.02], 0.062 * size, 8, 0.072 * size);
     shape.box([at, y, z + 0.07 * size], [0.125 * size, 0.12 * size, 0.3 * size], 0.04);
   }
+}
+
+/** Where a thing stands and how it is turned: takes its own places to those of the whole drawing. */
+export type Pose = (p: Point) => Point;
+
+/** `pitch` tips its top toward the street, and `roll` tips it to the left. */
+export function pose(at: Point, yaw = 0, pitch = 0, roll = 0): Pose {
+  const matrix = new Matrix4()
+    .makeRotationFromEuler(new Euler(pitch, yaw, roll, 'YXZ'))
+    .setPosition(...at);
+  return (p) => new Vector3(...p).applyMatrix4(matrix).toArray();
+}
+
+/** A box with sharp edges that may be tilted. `center` is its middle. */
+export function block(shape: Shape, own: Pose, [x, y, z]: Point, [w, h, d]: Point): void {
+  const [a, b] = [w / 2, h / 2];
+  const outline = [
+    [x - a, y - b],
+    [x + a, y - b],
+    [x + a, y + b],
+    [x - a, y + b],
+  ] as const;
+  plate(shape, outline, z - d / 2, z + d / 2, own);
+}
+
+/** A round bar between two places of a thing that may be tilted. */
+export const rod = (
+  shape: Shape,
+  own: Pose,
+  from: Point,
+  to: Point,
+  radius: number,
+  sides = 6,
+  end = radius,
+): Shape => shape.bar(own(from), own(to), radius, sides, end);
+
+/** Gauze on rings, drawn together in folds. It hangs between two places on one rail. */
+export function curtain(shape: Shape, [x, top, z]: Point, toX: number, high: number): void {
+  const folds = Math.max(3, Math.round(Math.abs(toX - x) / 0.11));
+  painted(shape, tone(LINEN, 1.2), 0.03);
+  sheet(shape, [folds * 4, 4], (u, v) => [
+    along(x, toX, u),
+    top - high * (1 - v),
+    z + 0.045 * Math.sin(u * folds * 2 * Math.PI) * (1.15 - 0.4 * v),
+  ]);
+}
+
+/** A stand with a bottle from which something dripped into somebody's arm. It may lean. */
+export function drip(shape: Shape, own: Pose): void {
+  painted(shape, IRON, 0.4);
+  rod(shape, own, [0, 0.06, 0], [0, 1.72, 0], 0.02);
+  for (const turn of [0.3, 2.4, 4.5])
+    rod(shape, own, [0, 0.1, 0], [0.2 * Math.sin(turn), -SUNK, 0.2 * Math.cos(turn)], 0.018, 5);
+  rod(shape, own, [-0.13, 1.7, 0], [0.13, 1.7, 0], 0.016, 5);
+  // However the stand leans, the bottle and its hose hang straight down from it.
+  const [x, y, z] = own([0.1, 1.7, 0]);
+  painted(shape, tone(LINEN, 1.15), 0.6).box([x, y - 0.32, z], [0.13, 0.27, 0.07], 0.03);
+  const hose: Point[] = [
+    [x, y - 0.31, z],
+    [x + 0.03, y - 0.6, z + 0.05],
+    [x - 0.05, y - 0.9, z + 0.12],
+    [x - 0.15, y - 1.08, z + 0.14],
+  ];
+  painted(shape, tone(LINEN, 0.8)).cord(hose, 0.012, 4);
 }

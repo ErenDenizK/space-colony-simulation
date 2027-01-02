@@ -51,7 +51,7 @@ import { SignRecord } from './signs.ts';
 import { Sites } from './sites.ts';
 import { giantBearing, starDirection } from './sky.ts';
 import type { Survey } from './survey/survey.ts';
-import { remainsOf } from './remains.ts';
+import { isMildOutside, remainsOf } from './remains.ts';
 import { planOnSurvey } from './survey/town.ts';
 import type { Terrain } from './terrain.ts';
 import { TraceRecord } from './traces.ts';
@@ -272,7 +272,16 @@ function* layOut(
     const around = { ways: [...streets, ...old], things: before?.plan.placements ?? [] };
     additions.push(...(yield* thingsBeside(planned.placements, state, heightAt, around)));
     const standing = [...planned.placements, ...additions];
-    additions.push(...(yield* remainsOf(standing, state, surface.footing, heightAt, around)));
+    additions.push(
+      ...(yield* remainsOf(
+        standing,
+        state,
+        surface.footing,
+        isMildOutside(facts),
+        heightAt,
+        around,
+      )),
+    );
   }
   yield;
   const standing = [...planned.placements, ...additions];

@@ -1,48 +1,27 @@
 /** What people threw down when they had enough of those who ruled: their tools, helmets, and a barrow. */
 
-import { Euler, Matrix4, Vector3 } from 'three';
 import type { Rgb } from '../../look.ts';
 import type { Point, Shape } from '../shape.ts';
 import type { Draw } from './kinds.ts';
-import { IRON, RUST, STEEL, SUNK, TEAL, painted, plate, tone } from './parts.ts';
+import {
+  block,
+  IRON,
+  painted,
+  plate,
+  pose,
+  rod,
+  RUST,
+  STEEL,
+  SUNK,
+  TEAL,
+  tone,
+  type Pose,
+} from './parts.ts';
 
 const WORN: Rgb = [0.5, 0.46, 0.39];
 const WOOD: Rgb = [0.33, 0.215, 0.115];
 const SOOTY: Rgb = [0.035, 0.032, 0.03];
 const YELLOW: Rgb = [0.48, 0.28, 0.045];
-
-/** Where a thing stands and how it is turned: takes its own places to those of the whole drawing. */
-type Pose = (p: Point) => Point;
-
-/** `pitch` tips its top toward the street, and `roll` tips it to the left. */
-function pose(at: Point, yaw = 0, pitch = 0, roll = 0): Pose {
-  const matrix = new Matrix4()
-    .makeRotationFromEuler(new Euler(pitch, yaw, roll, 'YXZ'))
-    .setPosition(...at);
-  return (p) => new Vector3(...p).applyMatrix4(matrix).toArray();
-}
-
-/** A box with sharp edges that may be tilted. `center` is its middle. */
-function block(shape: Shape, own: Pose, [x, y, z]: Point, [w, h, d]: Point): void {
-  const [a, b] = [w / 2, h / 2];
-  const outline = [
-    [x - a, y - b],
-    [x + a, y - b],
-    [x + a, y + b],
-    [x - a, y + b],
-  ] as const;
-  plate(shape, outline, z - d / 2, z + d / 2, own);
-}
-
-const rod = (
-  shape: Shape,
-  pose: Pose,
-  from: Point,
-  to: Point,
-  radius: number,
-  sides = 6,
-  end = radius,
-): Shape => shape.bar(pose(from), pose(to), radius, sides, end);
 
 export const council: Draw = (shape, random) => {
   const tool = (own: Pose, kind: number, long: number): void => {

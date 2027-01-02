@@ -12,6 +12,7 @@
 import { clamp } from '../core/math.ts';
 import { DAYS_PER_YEAR, type ColonyEvent, type ColonyState } from '../core/colony/types.ts';
 import type { Footing } from '../core/planet/footing.ts';
+import type { PlanetFacts } from '../core/planet/physics.ts';
 import { solidsOf, type Solid } from './beside.ts';
 import { footOf, guessedFoot } from './foot.ts';
 import { cracksOf } from './marks.ts';
@@ -60,8 +61,8 @@ const LEFT_ALONE_DAYS = 200;
 /** Scenery is there 40 days before its own day. See `wantedOf` in `shown.ts`. */
 const RISING_DAYS = 40;
 
-/** Deaths at work, or from a wall that gave way. Whoever is ill or old dies in bed. */
-const SUDDEN: ReadonlySet<string> = new Set(['accident', 'decompression', 'impact']);
+/** Who dies of these is buried like anybody else. All others were torn from their lives by something. */
+const IN_BED: ReadonlySet<string> = new Set(['old age', 'illness', 'cancer', 'hunger']);
 
 /** Younger than this, somebody has a small chair, in years (invented). */
 const SMALL_UNTIL = 12;
@@ -147,7 +148,7 @@ export function toldBy(state: Past): Told[] {
           found.push({ kind: 'burned-stores', event: id, at: [] });
         break;
       case 'death': {
-        const sudden = event.people.filter((one) => SUDDEN.has(people[one]!.end?.cause ?? ''));
+        const sudden = event.people.filter((one) => !IN_BED.has(people[one]!.end!.cause!));
         const homes = sudden.flatMap((one) => homeOn(people[one]!, day) ?? []);
         if (homes.length > 0)
           found.push({
@@ -250,6 +251,16 @@ const WITH_WALLS: ReadonlySet<Placement['kind']> = new Set([
 /** So many buildings are tried for one thing. */
 const TRIES = 24;
 
+/** Below this mean, a bed of greens freezes outside, in kelvin (estimate). */
+const GREENS_LIVE = 273;
+
+/**
+ * Whether people can lie in the open and grow something there. Elsewhere, nobody sets up beds in
+ * the street, and what they needed in there was carried out through the lock afterward.
+ */
+export const isMildOutside = ({ site }: Pick<PlanetFacts, 'site'>): boolean =>
+  site.suit !== 'pressure' && site.temperatureKelvin >= GREENS_LIVE;
+
 interface Around {
   /** The ways of the town, and in one that grows, also those that the picture showed until now. */
   ways: readonly Pick<Way, 'points'>[];
@@ -263,6 +274,8 @@ export function* remainsOf(
   standing: readonly Placement[],
   state: Past,
   { windReach }: Pick<Footing, 'windReach'>,
+  /** Whether plants live and people lie outside there. See `isMildOutside`. */
+  isMild: boolean,
   heightAt: (x: number, z: number) => number,
   { ways, things }: Around,
 ): Generator<void, Placement[]> {
@@ -306,7 +319,7 @@ export function* remainsOf(
   // What happened at one building has the least choice, so it comes first.
   const inTurn = told.toSorted((a, b) => Number(a.at.length === 0) - Number(b.at.length === 0));
   for (const one of inTurn) {
-    const variant = remainVariant(one.kind, one.who);
+    const variant = remainVariant(one.kind, one.who, isMild);
     const near = walled.filter(({ kind, structure }) =>
       one.at.length > 0 ? one.at.includes(structure!) : kind === 'house',
     );

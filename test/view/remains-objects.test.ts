@@ -81,11 +81,12 @@ describe('what a blow leaves in the street', () => {
     const asked = new Set<number>();
     for (const kind of REMAIN_KINDS)
       for (let grown = 0; grown <= 6; grown += 1)
-        for (let small = 0; small <= 6; small += 1) {
-          const variant = remainVariant(kind, { grown, small });
-          expect(remainKind(variant)).toBe(kind);
-          asked.add(variant);
-        }
+        for (let small = 0; small <= 6; small += 1)
+          for (const isOutdoors of [true, false]) {
+            const variant = remainVariant(kind, { grown, small }, isOutdoors);
+            expect(remainKind(variant)).toBe(kind);
+            asked.add(variant);
+          }
     expect([...asked].toSorted((a, b) => a - b)).toEqual(variants);
   });
 
@@ -94,6 +95,16 @@ describe('what a blow leaves in the street', () => {
       expect(remainVariant(kind)).toBe(remainVariant(kind, { grown: 1, small: 0 }));
       expect(remainVariant(kind, { grown: 0, small: 0 })).toBe(remainVariant(kind));
     }
+  });
+
+  it('puts neither plants nor made beds where nobody can live outside', () => {
+    const who = { grown: 2, small: 1 };
+    const changed = REMAIN_KINDS.filter(
+      (kind) => remainVariant(kind, who, false) !== remainVariant(kind, who),
+    );
+    expect(changed).toEqual(['hunger', 'illness']);
+    for (const kind of REMAIN_KINDS)
+      expect(remainVariant(kind, who, true)).toBe(remainVariant(kind, who));
   });
 
   it('sets out one chair for everybody who lived there, and no other', () => {
