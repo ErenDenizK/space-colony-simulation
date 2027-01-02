@@ -16,6 +16,7 @@ import { solidsOf, type Solid } from './beside.ts';
 import { footOf, guessedFoot } from './foot.ts';
 import { cracksOf } from './marks.ts';
 import { objectModel } from './objects/catalog.ts';
+import type { Opening } from './objects/manifest.ts';
 import type { RemainKind, Who } from './objects/remains/kinds.ts';
 import { remainVariant } from './objects/remains.ts';
 import type { Placement } from './settlement.ts';
@@ -235,6 +236,8 @@ type Spot = readonly [x: number, z: number];
 const GAP = { wall: 0.12, other: 0.5, way: 0.9 } as const;
 /** Half the width of the ground before a door that stays free, in meters. */
 const DOORWAY = 1.5;
+/** Free view to each side of a window, and how far before it nothing may stand, in meters. */
+const VIEW = { aside: 0.1, ahead: 4 } as const;
 /** Steps in which a place along a wall is looked for, in meters. */
 const STEP = 0.8;
 /** The ground below it may rise by so much from one corner to another, in meters. */
@@ -361,6 +364,7 @@ function spotAt(
     const model = objectModel(p.kind, p.variant);
     return footOf(model) ?? guessedFoot(model);
   });
+  const panes = [building!, ...added].flatMap((p) => objectModel(p.kind, p.variant).windows);
   const ends = (read: (foot: (typeof feet)[number]) => readonly [number, number]): Spot => [
     Math.min(...feet.map((foot) => read(foot)[0])) * scale,
     Math.max(...feet.map((foot) => read(foot)[1])) * scale,
@@ -425,9 +429,11 @@ function spotAt(
         if (door) {
           const [dr, da] = [r / scale - door.at[0], a / scale - door.at[2]];
           const [ds, dc] = [Math.sin(door.heading), Math.cos(door.heading)];
-          const isBefore = ds * dr + dc * da > -1 - depth / 2;
-          if (isBefore && Math.abs(dc * dr - ds * da) < DOORWAY + width / 2) continue;
+          const isOutside = ds * dr + dc * da > -1 - depth / 2;
+          if (isOutside && Math.abs(dc * dr - ds * da) < DOORWAY + width / 2) continue;
         }
+        if (panes.some((pane) => isBefore(pane, [r / scale, a / scale], width, depth, turn)))
+          continue;
         const [x, z] = [bx + cos * r + sin * a, bz - sin * r + cos * a];
         // At a rounded or a stepped wall, the middle is where a thing really stands close.
         const cost = costAt(x, z, heading + turn) + extra + 0.3 * off;
@@ -437,6 +443,30 @@ function spotAt(
   if (!best) return null;
   const { x, z } = best;
   return { x, y: heightAt(x, z), z, heading: best.heading };
+}
+
+/**
+ * Whether something would stand in the view out of a window, and in the light that falls from it. What
+ * people do behind their windows is the life of a street, so nobody puts beds or props before one.
+ */
+function isBefore(
+  { center, heading, width }: Opening,
+  [right, ahead]: Spot,
+  wide: number,
+  deep: number,
+  turn: number,
+): boolean {
+  const [dr, da] = [right - center[0], ahead - center[2]];
+  const [sin, cos] = [Math.sin(heading), Math.cos(heading)];
+  const off = turn - heading;
+  const across = Math.abs(Math.cos(off)) * wide + Math.abs(Math.sin(off)) * deep;
+  const along = Math.abs(Math.sin(off)) * wide + Math.abs(Math.cos(off)) * deep;
+  const before = sin * dr + cos * da;
+  return (
+    before > -along / 2 &&
+    before < VIEW.ahead + along / 2 &&
+    Math.abs(cos * dr - sin * da) < (across + width) / 2 + VIEW.aside
+  );
 }
 
 type Piece = readonly [ax: number, az: number, bx: number, bz: number];

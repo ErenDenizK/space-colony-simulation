@@ -1,45 +1,37 @@
-/** What an illness left: beds for many that stay made, in the open air, and masks that were washed again. */
+/** What an illness left: beds for many in the open air, a curtain half drawn, and stands that drip no more. */
 
 import type { Point, Shape } from '../shape.ts';
 import type { Draw } from './kinds.ts';
 import { CLOTH, IRON, LINEN, SUNK, TEAL, along, painted, sheet, tone, vessel } from './parts.ts';
 
-/** How many masks hang on the line, and how large they are, in meters. */
-const MASKS = { count: 5, width: 0.33, height: 0.23 };
+/** Gauze on rings, drawn together in folds. It hangs between two places on one rail. */
+function curtain(shape: Shape, [x, top, z]: Point, toX: number, high: number): void {
+  const folds = Math.max(3, Math.round(Math.abs(toX - x) / 0.11));
+  painted(shape, tone(LINEN, 1.2), 0.03);
+  sheet(shape, [folds * 4, 4], (u, v) => [
+    along(x, toX, u),
+    top - high * (1 - v),
+    z + 0.045 * Math.sin(u * folds * 2 * Math.PI) * (1.15 - 0.4 * v),
+  ]);
+}
 
-/** Masks of gauze on a line between two posts. Their loops stand out, so that nobody takes them for laundry. */
-function masks(shape: Shape, from: Point, to: Point): void {
-  const line = (u: number): Point => [
-    along(from[0], to[0], u),
-    along(from[1], to[1], u) - 0.1 * Math.sin(u * Math.PI),
-    along(from[2], to[2], u),
-  ];
-  painted(shape, tone(CLOTH, 0.7)).cord(
-    Array.from({ length: 13 }, (_, i) => line(i / 12)),
+/** A stand with a bottle from which something dripped into somebody's arm. */
+function drip(shape: Shape, x: number, z: number): void {
+  painted(shape, IRON, 0.4).bar([x, 0.02, z], [x, 1.72, z], 0.02, 6);
+  for (const turn of [0.3, 2.4, 4.5])
+    shape.bar([x, 0.1, z], [x + 0.2 * Math.sin(turn), -SUNK, z + 0.2 * Math.cos(turn)], 0.018, 5);
+  shape.bar([x - 0.13, 1.7, z], [x + 0.13, 1.7, z], 0.016, 5);
+  painted(shape, tone(LINEN, 1.15), 0.6).box([x + 0.1, 1.38, z], [0.13, 0.27, 0.07], 0.03);
+  painted(shape, tone(LINEN, 0.8)).cord(
+    [
+      [x + 0.1, 1.39, z],
+      [x + 0.13, 1.1, z + 0.05],
+      [x + 0.05, 0.8, z + 0.12],
+      [x - 0.05, 0.62, z + 0.14],
+    ],
     0.012,
-    5,
+    4,
   );
-  const { count, width, height } = MASKS;
-  for (let i = 0; i < count; i += 1) {
-    const [x, y, z] = line((i + 0.5) / count);
-    const top = y - 0.01;
-    painted(shape, tone(LINEN, 1.25), 0.05);
-    sheet(shape, [6, 9], (u, v) => {
-      // It is pleated across, and wider in the middle than at its edges.
-      const bulge = 0.07 * Math.sin(u * Math.PI) * Math.sin(v * Math.PI);
-      const pleat = 0.012 * Math.sin(v * 6 * Math.PI);
-      const chin = 0.05 * Math.sin(u * Math.PI) * (1 - v);
-      return [x + (u - 0.5) * width, top - height * (1 - v) - chin, z + bulge + pleat];
-    });
-    for (const side of [-1, 1]) {
-      const loop = Array.from({ length: 9 }, (_, k): Point => {
-        const turn = (k / 8) * Math.PI;
-        const out = width / 2 - 0.01 + 0.115 * Math.sin(turn) ** 0.7;
-        return [x + side * out, top - height / 2 + (height / 2 - 0.02) * Math.cos(turn), z];
-      });
-      shape.cord(loop, 0.011, 4);
-    }
-  }
 }
 
 export const illness: Draw = (shape) => {
@@ -75,7 +67,10 @@ export const illness: Draw = (shape) => {
     const hem = [roof(i, 3, 0), roof(i, 3, -0.17), roof(i + 1, 3, -0.17), roof(i + 1, 3, 0)];
     shape.face(hem).face(hem.toReversed());
   }
-  masks(shape, [-1.66, 1.68, 0.61], [1.66, 1.68, 0.61]);
+  // One bed is still behind its curtain, and the others are not any more.
+  painted(shape, IRON).bar([-1.66, 1.98, 0.56], [1.66, 1.98, 0.56], 0.016, 6);
+  curtain(shape, [-1.62, 1.95, 0.56], -0.92, 1.7);
+  for (const x of [-0.81, 0.05]) drip(shape, x, 0.1);
   // Where everybody washed before they went in, and after.
   painted(shape, IRON);
   for (const [dx, dz] of [

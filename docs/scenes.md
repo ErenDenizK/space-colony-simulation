@@ -33,7 +33,7 @@ They are built one after another. The measure stands here before the work begins
 *A trace and silence.* What was there before, and who is missing.
 
 - **Measure:** A week, a year, and ten years after an event, somebody who has not seen it finds the place and says what happened there.
-- **Today:** Fires, quakes, impacts, and neglect leave traces that age, and the dead have their stones. Illness and hunger leave nothing.
+- **Today:** Fires, quakes, impacts, and neglect leave traces that age, and the dead have their stones. What people did about a blow stands in the street, also after hunger, illness, and flares, and says its line of the log ([0109](decisions/0109-what-is-left.md)). Not yet at sea or in the clouds.
 - **Ready but not used:** wrecks of the houses' own additions are new and have not been looked at.
 
 ## 5. The planet in its system

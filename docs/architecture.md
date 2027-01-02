@@ -340,6 +340,15 @@ Fires, quakes, and impacts leave something on the ground where they struck. `tra
 
 The traces are drawn into the map of the ground (`ground-map.ts`) by the program that draws drifts, so they cost no texture and no program. The channel for damp ground says below 0 how black it is. A crack on a wall and the one in the ground follow one function, `crackLine`.
 
+### What people leave behind
+
+`marks.ts` and `traces.ts` show what a blow does to walls and ground. `remains.ts` shows what people do about it: props before a wall that a quake cracked, beds under an awning, tools that were thrown down, the chairs of a household that died. `toldBy` reads from the log which blows leave something, and for how long. `remainsOf` finds a place for each at the wall of a building that was hit, clear of ways, doors, and other things, or leaves it out. The shapes are made on the page, in `objects/remains/`.
+
+- **Nothing stands there that the log does not know.** Each thing carries the number of its line (`Placement.tells`). Whoever points at it reads that line, and if the visitor did it, that too (`src/app/play/remain-words.ts`).
+- **Numbers are true.** Before an empty house stand as many chairs as people of its last household died there, and small ones for children.
+- **Not each blow forever.** `STAYS` says how long each kind stays and how many there are at once. A prop stays for as long as its wall.
+- **Only on solid ground.** A town at sea or in the clouds has none of it yet.
+
 ### What feet and weight do to the ground
 
 `ways.ts` lays the net of ways and counts who uses each of them. `prints.ts` turns the last walks into single prints and wheel tracks, which go into the tiles of `floor.ts`. It keeps them by fixed squares of the ground (`Tracks`), so a town at rest looks for none, and a tile that follows the eye only for those in the squares it had not come to yet. A page has them looked for between pictures (`work.ts`), and the old ones stay until the new ones are all there. `settling.ts` answers how deep a way, a bowl before a step, and the foot of a building lie on this world (`treadOf`), and what is left of them after some years without anybody (`tracesAfter`). `contact.ts` measures where each mesh touches the ground, so that banks follow the real wall and not its box. The tools do that when they make an object, and the page only measures what it builds itself, such as scaffolds. A town asks for the outlines of its whole plan at the start, because ground that changes after something stands would be seen to jump. `sills.ts` keeps the ground below every window sill and below every floor. All of it lands in the map of the ground, which the mesh, the light, and the bodies of walkers read ([decision 0034](decisions/0034-where-people-tread.md)).

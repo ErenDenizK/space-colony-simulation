@@ -183,4 +183,29 @@ describe('the things in the street', () => {
       expect(least, `door ${remainKind(thing.variant)} ${thing.tells}`).toBeGreaterThan(0.6);
     }
   });
+
+  it('leave the view out of every window of their house free', () => {
+    for (const thing of things)
+      for (const { kind, variant, x, z, heading, structure, scale } of placements) {
+        if (structure === null || Math.hypot(x - thing.x, z - thing.z) > 12) continue;
+        const [sin, cos] = [Math.sin(heading), Math.cos(heading)];
+        for (const pane of objectModel(kind, variant).windows) {
+          // One step out of the middle of the glass.
+          const [r, a] = [
+            pane.center[0] + 2 * Math.sin(pane.heading),
+            pane.center[2] + 2 * Math.cos(pane.heading),
+          ];
+          const at = [
+            x + (cos * r + sin * a) * scale - thing.x,
+            z + (cos * a - sin * r) * scale - thing.z,
+          ] as const;
+          const [s, c] = [Math.sin(thing.heading), Math.cos(thing.heading)];
+          const { width, depth } = objectModel('remains', thing.variant);
+          const isInside =
+            Math.abs(c * at[0] - s * at[1]) < width / 2 &&
+            Math.abs(s * at[0] + c * at[1]) < depth / 2;
+          expect(isInside, `${remainKind(thing.variant)} before a window`).toBe(false);
+        }
+      }
+  });
 });
