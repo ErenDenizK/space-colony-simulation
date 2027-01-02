@@ -3,12 +3,18 @@ import { generatePlanet } from '../../src/core/planet/generate.ts';
 import { derivePlanet } from '../../src/core/planet/physics.ts';
 import { findPreset } from '../../src/core/planet/presets.ts';
 import { buildAirTables, skyAbove } from '../../src/view/air.ts';
-import { adaptedToDust, closedForGlow, dustyEvening, glowInSky } from '../../src/view/exposure.ts';
+import {
+  adaptedToDust,
+  adaptedToLowStar,
+  closedForGlow,
+  dustyEvening,
+  glowInSky,
+} from '../../src/view/exposure.ts';
 import { bentAround, dustIn, grainMicrometers, hazePhase, lobe } from '../../src/view/grains.ts';
 import { createLook } from '../../src/view/look.ts';
 
 const lookOf = (id: string, blueEvenings = true) => {
-  const planet = findPreset(id);
+  const planet = /^r\d/.test(id) ? generatePlanet(Number(id.slice(1))) : findPreset(id);
   return createLook(planet, derivePlanet(planet.parameters), { blueEvenings });
 };
 const LOW = 0.07;
@@ -45,6 +51,26 @@ describe('light that bends around fine dust', () => {
     expect(blue(on, 0.05)).toBeGreaterThan(1.1);
     expect(blue(on, 1)).toBeLessThan(blue(off, 1));
   });
+
+  // r123 has a cool star, and its halo is in a picture that Eren loves. The dust of r100 is gray.
+  it.each(['mars', 'r123', 'r100', 'r172', 'r308'])(
+    'keeps the halo of %s as blue as it was',
+    (id) => {
+      const [on, off] = [lookOf(id), lookOf(id, false)];
+      const blueIn = (look: typeof on): ((angle: number) => number) => {
+        const tables = buildAirTables(look);
+        const low = adaptedToLowStar(look, tables, 0.087);
+        const dust = adaptedToDust(look, tables, 0.087, look.star!.color);
+        return (angle) => {
+          const seen = skyAbove(look, tables, 0.087, angle).map((c, i) => c * low[i]! * dust[i]!);
+          return seen[2]! / seen[0]!;
+        };
+      };
+      const [now, before] = [blueIn(on), blueIn(off)];
+      for (const angle of [0.03, 0.06, 0.1])
+        expect(now(angle), `${angle}`).toBeGreaterThan(before(angle));
+    },
+  );
 
   it('closes the eye, turns it toward blue, and lights faces there', () => {
     const look = lookOf('mars');

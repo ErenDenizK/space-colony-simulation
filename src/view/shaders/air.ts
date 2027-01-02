@@ -13,7 +13,7 @@ import {
   UNEVEN,
   UNEVEN_STEEPER,
 } from '../clouds.ts';
-import { THROUGH } from '../grains.ts';
+import { BENDS, THROUGH } from '../grains.ts';
 import { DEEPENING, DEEPENS } from '../storm-light.ts';
 import { BY_NIGHT, NIGHT, NIGHT_SHADOW } from './night-light.ts';
 import { DEEP_REACH } from './weather-map.ts';
@@ -285,9 +285,9 @@ vec3 duskOver(vec3 n, vec3 up, float clear) {
 export const HAZE = /* glsl */ `
 uniform vec3 uHazeAlbedo;
 uniform vec3 uHazeForward;
-uniform vec4 uHazeBent; // how strongly light goes straight on that bends around grains, and its share of the lost light
-/** Of the light that haze scatters, how much has only bent around a grain. It has never been inside, so it keeps the color of the star. */
-vec3 hazeAround() { return uHazeBent.w / max(uHazeAlbedo, vec3(max(uHazeBent.w, 1e-3))); }
+uniform vec4 uHazeBent; // how strongly light goes straight on that bends around grains, and its share of the lost light, for blue
+/** Of the light that haze scatters, how much has only bent around a grain: most of the blue, and little of the red. */
+vec3 hazeAround() { return uHazeBent.w * vec3(${BENDS.map((share) => share.toFixed(4)).join(', ')}) / max(uHazeAlbedo, vec3(max(uHazeBent.w, 1e-3))); }
 vec3 hazePhase(float cosine) {
   float back = 0.18 * lobe(-0.25, cosine);
   vec3 through = vec3(

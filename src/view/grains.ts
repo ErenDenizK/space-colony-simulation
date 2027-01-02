@@ -23,6 +23,15 @@ const WAVES: Rgb = [0.61, 0.545, 0.455];
 const SIZES = { from: 0.3, to: 6 } as const;
 /** Half of all light that a grain takes from a beam goes around it and never enters it (Babinet). */
 const AROUND = 0.5;
+/**
+ * How much more blue light than red bends around the grains, as a power of the wave. Among them are many that
+ * are smaller than a wave of light, and red hardly notices those. One size of grain alone would make the heart
+ * 1.8 times as blue as its star, and before this law it was 3 times. So the pale halo of a cool star turned
+ * white. Chosen so that hardly any halo is less blue than it was.
+ */
+const FINEST = 3.5;
+/** What each color has of the `share` of blue. */
+export const BENDS = WAVES.map((wave) => (WAVES[2] / wave) ** FINEST) as unknown as Rgb;
 
 /** Radius of a grain that falls so slowly, in micrometers (Stokes, with Cunningham's slip for thin air). */
 export function grainMicrometers({
@@ -49,7 +58,7 @@ export function grainMicrometers({
 export interface Bent {
   /** How strongly it goes straight on, from 0 to 1. The shorter the wave, the more. */
   forward: Rgb;
-  /** Its share of the lost light. It never enters a grain, so it keeps the color of the star. */
+  /** Its share of the blue light that is lost, and the other colors have less of it, see `BENDS`. */
   share: number;
 }
 
@@ -66,6 +75,10 @@ export function bentAround(micrometers: number, dust: number): Bent {
 export const lobe = (g: number, cosine: number): number =>
   (1 - g * g) / (4 * Math.PI * Math.pow(1 + g * g - 2 * g * cosine, 1.5));
 
+/** Of the light that haze scatters, how much has only bent around a grain. */
+const aroundIn = (albedo: Rgb, { share }: Bent, channel: number): number =>
+  (share * BENDS[channel]!) / Math.max(albedo[channel]!, share);
+
 /** Mean cosine of the angle by which light turns that goes through a grain, as a share of its `forward`. */
 export const THROUGH = 0.75;
 
@@ -77,14 +90,14 @@ export function hazePhase(
 ): number {
   const through = 0.82 * lobe(forward[channel]!, cosine) + 0.18 * lobe(-0.25, cosine);
   if (!bent || bent.share <= 0) return through;
-  const around = bent.share / Math.max(albedo[channel]!, bent.share);
+  const around = aroundIn(albedo, bent, channel);
   return lerp(through, lobe(bent.forward[channel]!, cosine), around);
 }
 
 /** The part of it that only bends around grains. Its lobe is narrow, so whoever adds up a sky asks for it apart. */
 export function bentPhase({ albedo, bent }: Medium, channel: number, cosine: number): number {
   if (!bent || bent.share <= 0) return 0;
-  const around = bent.share / Math.max(albedo[channel]!, bent.share);
+  const around = aroundIn(albedo, bent, channel);
   return around * lobe(bent.forward[channel]!, cosine);
 }
 
@@ -92,7 +105,7 @@ export function bentPhase({ albedo, bent }: Medium, channel: number, cosine: num
 export function straightOn({ albedo, forward, bent }: Medium, channel: number): number {
   const through = THROUGH * forward[channel]!;
   if (!bent || bent.share <= 0) return through;
-  const around = bent.share / Math.max(albedo[channel]!, bent.share);
+  const around = aroundIn(albedo, bent, channel);
   return lerp(through, bent.forward[channel]!, around);
 }
 

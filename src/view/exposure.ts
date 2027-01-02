@@ -79,7 +79,7 @@ export function adaptedToLowStar(look: Look, tables: AirTables, sine: number): R
 }
 
 /** Share of the tint of a dusty evening that an eye stops seeing (chosen by eye). */
-const DUST_FORGOTTEN = 0.6;
+const DUST_FORGOTTEN = 0.35;
 
 /** Depths of dust overhead between which it takes over an evening. Below the first, a sky is as good as clean. */
 const DUST_COUNTS = { from: 0.02, to: 0.08 };
