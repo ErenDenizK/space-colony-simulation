@@ -521,7 +521,10 @@ export class Lives extends Wishes {
       );
       return;
     }
-    const isFriend = tiesOf(state, a).some((tie) => tie.person === b && tie.speaking);
+    // A friendship that began after the refusal has not outlived it.
+    const isFriend = tiesOf(state, a).some(
+      (tie) => tie.person === b && tie.speaking && tie.since <= (between?.day ?? 0),
+    );
     const isFresh = between !== undefined && this.isNew(between.day);
     const isTold = between !== undefined && voice.has(`wish ${between.event}`);
     if (isFriend && isFresh && isTold && voice.tell(`friends ${pair(a, b)}`))

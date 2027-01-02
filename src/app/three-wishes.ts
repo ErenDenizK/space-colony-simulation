@@ -137,7 +137,9 @@ export class Wishes extends Memory {
     if (place.bond.kind === 'friend') {
       // Whoever was a friend at that time may be none today.
       const on = other.end ? other.end.day - 1 : this.today;
-      const isStill = tiesOf(this.state, id, on).some((tie) => tie.person === other.id);
+      const isStill = tiesOf(this.state, id, on).some(
+        (tie) => tie.person === other.id && tie.speaking,
+      );
       return isStill ? `a friend of ${this.voice.short(other.id)}` : null;
     }
     return place.bond.kind === 'family' && word ? `${this.voice.short(other.id)}’s ${word}` : null;
@@ -148,7 +150,9 @@ export class Wishes extends Memory {
       (other) =>
         other !== id &&
         this.isOne(other) &&
-        tiesOf(this.state, other).some((tie) => tie.person === id && tie.relation === 'friend'),
+        tiesOf(this.state, other).some(
+          (tie) => tie.person === id && tie.relation === 'friend' && tie.speaking,
+        ),
     );
     return friend === undefined ? null : `a friend of ${this.voice.short(friend)}`;
   }
