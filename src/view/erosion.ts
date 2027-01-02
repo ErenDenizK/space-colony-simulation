@@ -29,6 +29,8 @@ export interface Wear {
 const BUCKET = 0.05;
 /** A filled hollow rises by so much from cell to cell toward its back, in meters. */
 const LEAST_FALL = 0.002;
+/** And by up to so many times more by chance. On a level floor, water would go straight on otherwise. */
+const WANDERS = 60;
 /** How much faster more water cuts, as a power of the area that it came from. */
 const AREA_POWER = 0.45;
 /** Meters cut for each step where one square kilometer drains over a slope of 1, before hard rock. */
@@ -230,10 +232,12 @@ class Flow {
           const there = at + beside[k]!;
           if (!isInside && (there < 0 || there >= count || Math.abs((there % cells) - column) > 1))
             continue;
-          if (state[there] === 0) push(there, Math.max(heights[there]!, own + LEAST_FALL));
+          const luck = chance[(at + turn * 7919 + k * 31) % count]!;
+          if (state[there] === 0)
+            push(there, Math.max(heights[there]!, own + LEAST_FALL * (1 + WANDERS * luck)));
           else if (!isMouth && state[there] === 2) {
-            // By chance the diagonals win more or less easily, or all valleys would run in eight directions.
-            const away = k < 4 ? 1 : 1 + 0.828 * chance[(at + turn * 7919 + k * 31) % count]!;
+            // By chance each way is easier or harder, or all valleys would run in eight directions.
+            const away = (k < 4 ? 1 : Math.SQRT2) * (0.6 + 0.8 * luck);
             const falls = (own - filled[there]!) / (away * wide);
             if (falls > steepest) {
               steepest = falls;
