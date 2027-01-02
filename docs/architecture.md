@@ -62,7 +62,7 @@ Another intervention, `undo`, takes one event out of the past. `undoingOf(state,
 
 Three files find what decided an end. `Past` in `second-lives.ts` lives one life for each errand: from a day, with a luck, with or without one event, up to a goal. `Inquiry` in `inquiry.ts` lives nothing itself. `wanted()` names the next group of errands for the open search, `wantedFor(event)` those for one event, and `learn()` takes the lives. It decides only between two groups, so the answer does not depend on how many cores live them. `causes.ts` reads the lives, and `cause-words.ts` says what they mean in counted towns.
 
-On the page, `Search` in `src/app/search.ts` hands the errands to workers. Two cores stay free for the picture, there are never more than six workers, and all of them go while nobody can see the story. `Why` in `why.ts` draws the questions and the answers that grow. A tool or a test calls `lookInto()`, which does the same on one core.
+On the page, `Search` in `src/app/search.ts` hands the errands to workers. Two cores stay free for the picture, there are never more than six workers, and all of them go while nobody can see the story. `Why` in `why.ts` draws the questions and the answers that grow. In the new interface, the note at the end asks by itself and reads the same search (`last-lamp.ts`), so its turning point and the story never differ. `SecondLives` in `without.ts` lives one town once more without one event and with the same luck, a year at a time, in a worker of its own. A tool or a test calls `lookInto()`, which does the same on one core.
 
 **`node tools/causes.ts kinds`** says over many worlds which kinds of events ever decide anything. Run it before and after a rule is added or changed. **`node tools/causes.ts ends`** says what decided each end. See [decision 0085](decisions/0085-causes-that-are-tried.md).
 
@@ -429,6 +429,8 @@ A real sky would whirl while years go by. The bodies wait at their places instea
 ### The way out
 
 `outwardPose` goes on where `descentPose` begins. `view.position` runs from 1 at the window through 0 in orbit to −1, where the star, the orbits, and home are in view. The eye turns around the world, then around its giant, and at last around the star. A test walks the way for all known worlds and for 50 drawn ones, and checks that the world stays in the picture. When the world is only a few pixels wide, one of the bodies replaces it, and ground, town, and air are not drawn any more.
+
+That is the way with true distances. The page takes another one: `closerPose`, while `drawnTogether` brings the star, the orbits, and a giant nearer around a world that keeps its size. `Surroundings` holds both, and `causes.ts` draws the light and the shadows between them ([0098](decisions/0098-a-system-drawn-together.md)). `test/view/closer.test.ts` walks it for all known worlds and 40 drawn ones, on four shapes of screen.
 
 The way has one strong picture in the middle, and which one depends on the world.
 

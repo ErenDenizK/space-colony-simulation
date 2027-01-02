@@ -23,3 +23,11 @@ The bare address opened the old page, because the edges could not do all that it
 - `node tools/same-page.ts` walks through both pages, by mouse, by fingers, and at the size of a phone, and fails when the new one lacks something.
 - Whoever adds something to the old page has to add it to the walk as well. Better is to add nothing there.
 - Once the old page goes, `sheet.ts`, `sheet.css`, `timeline.ts` from `Timeline` on, and the half of the walk that opens it go with it.
+
+## Seen
+
+![The search in the corner, the hour under "See", and Maren in the evening](../look/edges-search-and-hour.jpg)
+
+![The same town on a phone](../look/edges-phone.jpg)
+
+A guest who knew nothing of the project and saw only pictures solved seven tasks of seven, with one wrong place: they looked for the hour beside the years first. What they stumbled over is mended, but for three things that stay open: the news shows a moment of years ago as if it were now, the four distances have no words, and a question of "What if" shows its answer only once the years pass.

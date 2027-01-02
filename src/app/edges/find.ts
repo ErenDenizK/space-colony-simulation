@@ -63,7 +63,10 @@ export class Find {
       keydown: (event) => this.press(event),
     },
   });
-  private readonly list = make('div', { class: 'found' });
+  private readonly list = make('div', {
+    class: 'found',
+    on: { keydown: (event) => this.walk(event) },
+  });
   private readonly words = make('p', { class: 'quiet', attributes: { role: 'status' } });
   private all: readonly Found[] = [];
 
@@ -92,7 +95,9 @@ export class Find {
 
   /** Looks again, because the letters or the day have changed. */
   write(): void {
-    const { visit, input, words } = this;
+    const { visit, input, words, list } = this;
+    // A line that somebody has reached with the keyboard may not be taken away under them.
+    if (list.contains(document.activeElement)) return;
     const { run, day, telling } = visit;
     if (!run) return;
     const wanted = input.value.trim();
@@ -119,6 +124,19 @@ export class Find {
   private goTo({ to }: Found): void {
     if ('kind' in to) this.ways.goToThing(to);
     else this.ways.goToMoment(to);
+  }
+
+  /** The arrows go from line to line, and from the first one back to the letters. */
+  private walk(event: KeyboardEvent): void {
+    const { target, key: pressed } = event;
+    if (!(target instanceof HTMLElement) || !/^Arrow(Up|Down)$/.test(pressed)) return;
+    const next =
+      pressed === 'ArrowDown'
+        ? target.nextElementSibling
+        : (target.previousElementSibling ?? this.input);
+    if (next instanceof HTMLElement) next.focus({ preventScroll: true });
+    event.preventDefault();
+    event.stopPropagation();
   }
 
   /** Enter takes the first one, and the arrows go down into the list. */

@@ -14,17 +14,20 @@ import type { Beat } from '../beats.ts';
 import { make } from '../dom.ts';
 import type { Pane } from '../frost/pane.ts';
 import type { Story } from '../story.ts';
-import { known } from '../known.ts';
+import { isHere, known } from '../known.ts';
 import type { Thing } from '../play/things.ts';
 import type { Moment } from '../visit-words.ts';
-import type { Said, Visit } from '../visit.ts';
+import type { LastLamp, Stop } from '../last-lamp.ts';
+import type { Lived, Said, Visit } from '../visit.ts';
 import { isNow } from '../watching.ts';
 import { Find } from './find.ts';
+import { WayBack } from './last-lamp.ts';
 import { Layers } from './layers.ts';
 import { linkKey, offerLink } from './link-key.ts';
 import { key, mark, show } from './parts.ts';
 import { ReadAccount, ReadMoments, type StillNew } from './read-before.ts';
 import { BAR, KEY, type Room, edge, isNarrow, newsRow } from './room.ts';
+import { SecondLine } from './second-line.ts';
 import { whileAway } from './while-away.ts';
 
 /** Seconds that the land has for itself, once the eye has arrived, before the account comes. */
@@ -36,6 +39,9 @@ export interface NewsWays {
   readonly goToMoment: (moment: Moment) => void;
   /** Chooses a thing and brings the eye there. */
   readonly goToThing: (thing: Thing) => void;
+  /** Goes to the last lamp of a town that ended, or to a stop on the way back from it. */
+  readonly goToLamp: (lamp: LastLamp) => void;
+  readonly goToStop: (stop: Stop) => void;
   /** Shows the last days of a living colony once more. */
   readonly recall: () => void;
 }
@@ -67,6 +73,13 @@ export class News {
   /** At an end, what can be done next stays there, unless the story lies open. */
   private isEnd = false;
   /** What happened while the visitor was away, the greeting that it is made of, and how much of it. */
+  /** Who was last, and the way back from there, for the colony that is shown. */
+  private wayBack: WayBack | null = null;
+  /** Counts them, so that the note is written anew for each. */
+  private waysBack = 0;
+  private readonly secondLine: SecondLine;
+  /** Until which day the shown colony has been seen. */
+  private seen: { readonly of: Lived | null; day: number } = { of: null, day: 0 };
   private account: {
     readonly node: HTMLElement;
     readonly greeting: object;
@@ -85,6 +98,8 @@ export class News {
     this.room = room;
     this.ways = ways;
     this.story = story;
+    this.secondLine = new SecondLine(visit, () => this.seen.day);
+    story.besides = (event) => this.secondLine.of(event);
     this.page = make(
       'section',
       { class: 'story-page', attributes: { 'aria-label': 'The story' } },
@@ -98,11 +113,11 @@ export class News {
     });
     this.find = new Find(visit, {
       goToThing: (thing) => {
-        this.closeFind();
+        this.closeFind(true);
         ways.goToThing(thing);
       },
       goToMoment: (beat) => {
-        this.closeFind();
+        this.closeFind(true);
         ways.goTo(beat);
       },
     });
@@ -192,6 +207,7 @@ export class News {
     this.isFinding = false;
     this.isStory = !this.isStory;
     offerLink(this.linkKey);
+    if (this.isStory) this.room.call(this);
     // Whoever came with the keyboard goes on inside, and comes back to the sign.
     const isByKeyboard = this.pane.node.contains(document.activeElement);
     // Inside, somebody may have found out what the note calls unknown.
@@ -217,20 +233,32 @@ export class News {
     if (!this.visit.run) return;
     this.isStory = false;
     this.isFinding = true;
+    this.room.call(this);
     this.find.begin();
     this.draw();
     // Only within the click that has called it does a tablet bring its keyboard.
     this.find.focus();
+    // Glass that is only on its way takes no letters yet.
+    this.room.afterwards(() => this.isFinding && this.find.focus());
   }
 
-  /** Puts the search away. Returns whether it was there. */
-  closeFind(): boolean {
+  /**
+   * Puts the search away. Returns whether it was there. Whoever has found something is done with its
+   * key as well, and the next press of Space belongs to the years.
+   */
+  closeFind(hasFound = false): boolean {
     if (!this.isFinding) return false;
     const isInside = this.find.node.contains(document.activeElement);
     this.isFinding = false;
     this.draw();
-    if (isInside) this.findKey.focus({ preventScroll: true });
+    if (isInside && !hasFound) this.findKey.focus({ preventScroll: true });
+    else if (isInside) (document.activeElement as HTMLElement).blur();
     return true;
+  }
+
+  /** Gives its room to something else. */
+  close(): void {
+    if (!this.closeFind()) this.closeStory();
   }
 
   /** Whether something lies open here that a narrow window has no room for beside another thing. */
@@ -250,6 +278,8 @@ export class News {
       this.seenFor = 0;
     }
     if (!visit.run) {
+      this.secondLine.forget();
+      this.wayBack = null;
       this.isStory = false;
       this.isFinding = false;
       this.shown = '';
@@ -257,16 +287,19 @@ export class News {
       if (pane.isOpen) pane.vanish();
       return;
     }
-    const isEnd = visit.isOver && !visit.followed;
+    const wayBack = this.findWayBack();
+    const isEnd = (visit.isOver && !visit.followed) || wayBack !== null;
     this.isEnd = isEnd;
     const shows =
       failure ||
+      (wayBack && `the way back ${this.waysBack}`) ||
       `${beat?.day} ${beat?.text} ${beat?.future ?? ''} ${isEnd} ${this.story.verdict} ${JSON.stringify(this.ofKnown)}`;
     if (shows !== this.shown) {
       this.shown = shows;
       this.isRead = this.isStory;
       this.note = beat || failure ? this.write(beat, failure, isEnd) : null;
     }
+    if (wayBack) this.story.doubts?.findOut();
     // It is told for as long as the years wait for whoever reads it. When they stand still, it stays.
     if (beat && visit.playing && !isEnd && !this.isRead) {
       const { telling, day } = visit;
@@ -286,6 +319,29 @@ export class News {
     if (isHushed === this.isHushed) return;
     this.isHushed = isHushed;
     if (this.pane.isOpen) this.draw();
+  }
+
+  /** The way back, from the end of a town on and for as long as somebody walks along it. */
+  private findWayBack(): WayBack | null {
+    const { visit, story, secondLine, ways, seen } = this;
+    const { run, day } = visit;
+    if (seen.of === run) seen.day = Math.max(seen.day, day);
+    else {
+      // Nobody goes on living for a colony that is no longer shown.
+      secondLine.forget();
+      this.seen = { of: run, day };
+    }
+    const isAlone = !visit.other && !visit.followed && !visit.shared;
+    if (!isAlone || (visit.playing && !visit.isOver)) {
+      if (this.wayBack) this.wayBack.isWalked = false;
+      return null;
+    }
+    if (visit.isOver && !this.wayBack?.isOf(run, story)) {
+      this.wayBack = WayBack.of(visit, story, secondLine, ways);
+      this.waysBack += 1;
+    }
+    const { wayBack } = this;
+    return wayBack?.isOf(run, story) && (visit.isOver || wayBack.isWalked) ? wayBack : null;
   }
 
   private draw(): void {
@@ -331,13 +387,23 @@ export class News {
     const { ofKnown, visit } = this;
     const person = visit.run && known(visit.run.state)?.id;
     if (!ofKnown || person == null) return null;
+    const who = visit.run!.state.people[person]!;
     const node = make('button', {
       class: 'moment known',
       attributes: { type: 'button', 'data-tip': 'Go to them', 'data-do': 'known' },
-      on: { click: () => this.ways.goToThing({ kind: 'person', person }) },
+      on: {
+        click: () => {
+          const { day } = visit;
+          // Whoever has died is at their stone, and no longer at home.
+          const isDead = who.end?.kind === 'died' && !isHere(who, day);
+          this.ways.goToThing({ kind: isDead ? 'stone' : 'person', person });
+        },
+      },
     });
-    const who = visit.run!.state.people[person]!;
-    node.append(make('span', { class: 'when', text: `${who.name}, from the first ship.` }), ' ');
+    const said = typeof ofKnown === 'string' ? ofKnown : ofKnown.map(({ text }) => text).join(' ');
+    // Whoever has forgotten them reads who they are, unless the line says it itself.
+    if (!said.includes('first ship'))
+      node.append(make('span', { class: 'when', text: `${who.name}, from the first ship.` }), ' ');
     if (typeof ofKnown === 'string') node.append(ofKnown);
     else
       node.append(
@@ -359,7 +425,8 @@ export class News {
     });
     told.append(make('span', { class: 'when', text: year }), ' ', beat.text);
     const ofKnown = this.writeKnown();
-    if (!isEnd) return make('div', { class: 'note' }, told, ofKnown);
+    if (!isEnd) return make('div', { class: 'note' }, this.withSecondLine(told, beat), ofKnown);
+    const wayBack = this.findWayBack();
     const offer = (name: 'other luck' | 'new planet', words: string): HTMLElement | null => {
       // The living colony is the same for everybody, and no other one takes its place.
       const one = visit.shared ? null : visit.offers.find((each) => each.name === name);
@@ -368,16 +435,46 @@ export class News {
     return make(
       'div',
       { class: 'ended' },
-      told,
-      this.verdict !== null && make('p', { class: 'unsolved', text: this.verdict }),
-      ofKnown,
+      wayBack ? wayBack.node : told,
+      !wayBack && this.verdict !== null && make('p', { class: 'unsolved', text: this.verdict }),
+      !wayBack && ofKnown,
       make(
         'div',
         { class: 'deeds' },
-        key({ words: this.storyWords, name: 'How it came to this', act: () => this.toggleStory() }),
+        key({
+          words: wayBack ? 'The story' : this.storyWords,
+          name: 'How it came to this',
+          act: () => this.toggleStory(),
+        }),
         offer('other luck', 'Other luck'),
         offer('new planet', 'New planet'),
       ),
     );
+  }
+
+  /** A moment that somebody could take out of the past, with the key that does so below it. */
+  private withSecondLine(told: HTMLElement, { event, future }: Beat): HTMLElement {
+    const { visit, secondLine } = this;
+    const happened = event === null || future ? undefined : visit.run?.state.log[event];
+    const undoing = secondLine.undoingOf(happened);
+    // Of what has just happened, nobody can see yet what it has changed.
+    const isFresh = !happened || this.seen.day < happened.day + DAYS_PER_YEAR;
+    if (!undoing || isFresh) return told;
+    const ask = key({
+      class: 'ask-without',
+      sign: 'compare',
+      words: undoing.label,
+      name: 'How it would have been',
+      act: () => {
+        visit.stopYears();
+        const lines = secondLine.of(happened);
+        if (!lines) return;
+        const isByKeyboard = document.activeElement === ask;
+        ask.replaceWith(lines);
+        lines.tabIndex = -1;
+        if (isByKeyboard) lines.focus({ preventScroll: true });
+      },
+    });
+    return make('div', { class: 'told-moment' }, told, ask);
   }
 }

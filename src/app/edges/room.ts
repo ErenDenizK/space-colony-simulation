@@ -157,12 +157,17 @@ export class Room {
 
   /** Whether a key has called something that is still open. */
   get isAsked(): boolean {
-    return this.flyouts.some(({ isOpen }) => isOpen);
+    return this.asked > 0;
   }
 
-  /** A phone on its side has room for one thing that a key has called, and not for two. */
+  /** How many things that keys have called are still open. */
+  get asked(): number {
+    return this.flyouts.filter(({ isOpen }) => isOpen).length;
+  }
+
+  /** A phone, however it is held, has room for one thing that a key has called, and not for two. */
   call(one: { close(): void }): void {
-    if (isLying() && this.called !== one) this.called?.close();
+    if ((isNarrow() || isLying()) && this.called !== one) this.called?.close();
     this.called = one;
   }
 
