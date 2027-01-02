@@ -52,7 +52,7 @@ float frontHull(vec3 at) {
   float high = uFrontSize.x * uFront.w;
   float size = uFrontSize.x;
   // It is highest right behind its nose, and its rear runs out.
-  float sinks = mix(1.0, 0.62, smoothstep(1.2 * size, 5.0 * size, at.x)) * (1.0 - smoothstep(0.35, 1.0, at.x / uFrontSize.y));
+  float sinks = mix(1.0, 0.62, smoothstep(1.2 * size, 5.0 * size, at.x)) * (1.0 - smoothstep(0.55, 1.0, at.x / uFrontSize.y));
   float top = high * sinks * (1.0 - smoothstep(0.7, 1.0, abs(at.y) / uFrontSize.z));
   float rises = clamp(at.z / size, 0.0, 1.0);
   float face = at.x + uFrontShape.x * rises * rises;
@@ -123,7 +123,7 @@ Cloud marchFront(vec3 from, vec3 ray, float t0, float t1, float cosine) {
   // The shell in which it stands. The town stands at its foot.
   float ground = -uCenter.y - uRadius;
   float most = runs ? 2.6 * size : size * uFront.w + 0.5 * uFrontShape.y;
-  vec2 outer = sphere(from, ray, uRadius + ground + most);
+  vec2 outer = sphere(from, ray, uRadius + ground + most + 1200.0 * uFar);
   if (outer.x > outer.y || outer.y <= t0) return body;
   float a = max(outer.x, t0);
   float b = min(outer.y, t1);
@@ -140,6 +140,11 @@ Cloud marchFront(vec3 from, vec3 ray, float t0, float t1, float cosine) {
   else if (nose < 0.0) a = max(a, meets);
   if (b <= a) return body;
 
+  // Dust flows over hills. An eye far above sees where the ground lies below each ray, and takes that for the
+  // height on which the dust stands. From the side, hills stand in it or before it.
+  vec3 ends = from + ray * t1;
+  float down = smoothstep(0.12, 0.45, -dot(ray, normalize(ends)));
+  float lift = down * clamp(length(ends) - uRadius - ground, 0.0, 3000.0);
   vec3 way = towardFront(uStarDirection);
   float extinction = uFrontSize.w;
   float finest = runs ? 0.16 * size : 0.025 * size;
@@ -151,16 +156,16 @@ Cloud marchFront(vec3 from, vec3 ray, float t0, float t1, float cosine) {
   float phase = mix(lobe(0.62, cosine), lobe(-0.15, cosine), 0.3);
   float wide = mix(lobe(0.25, cosine), 1.0 / (4.0 * PI), 0.5);
   for (int i = 0; i < FRONT_STEPS; i++) {
-    if (t >= b || body.kept < 0.02) break;
+    if (t >= b || body.kept < 0.03) break;
     vec3 p = from + ray * t;
-    vec3 at = inFront(p + uCenter);
+    vec3 at = inFront(p + uCenter) - vec3(0.0, 0.0, lift);
     float pixel = uAirFoot * t;
     vec2 dust = runs ? riverDust(at, pixel) : frontDust(at, pixel, true);
     // No rim is thinner than a step, or it would be cut into slices.
     float far = b - t;
     float stride = runs
       ? max(finest, 0.045 * t) + max(-dust.y - 2.0 * size, 0.0) * 0.5
-      : dust.y < 0.0 ? max(-dust.y * 0.7, max(finest, 0.006 * t)) : max(finest, 0.35 * min(dust.y, 0.5 * size) + 0.05 * (t - last));
+      : dust.y < 0.0 ? max(-dust.y * 0.7, max(finest, 0.0015 * t)) : max(finest, 0.35 * min(dust.y, 0.5 * size) + 0.05 * (t - last));
     // Around an eye inside of it, the first meters count most.
     stride = min(stride, max(0.35 * (t + 6.0), 0.01 * size));
     stride = min(max(stride, far / float(FRONT_STEPS - i) * (runs ? 0.25 : 0.0)), far + 0.01);
@@ -183,16 +188,18 @@ Cloud marchFront(vec3 from, vec3 ray, float t0, float t1, float cosine) {
           shade += frontDust(at + way * 0.5 * (ahead + ago), pixel, k < 2).x * (ahead - ago) * extinction;
           ago = ahead;
         }
-        over = extinction * max(frontHull(at + vec3(0.0, 0.0, 0.3 * size)), 0.0);
+        shade += 1.5 * extinction * max(frontHull(at + way * 0.75 * size), 0.0);
+        over = extinction * max(size * uFront.w * 0.9 - at.z, 0.0) * step(0.0, dust.y);
       }
       float height = max(length(p) - uRadius, 0.0);
       float sine = dot(p, uStarDirection) / length(p);
       vec3 direct = uStarLight * starlightAt(height, sine);
-      vec3 lit = direct * (phase * exp(-shade) + wide * 1.5 * exp(-0.2 * shade));
+      // Light that wanders gets through far more dust than a beam.
+      vec3 lit = direct * (phase * exp(-shade) + wide * 1.2 / (1.0 + 0.55 * shade + 0.05 * shade * shade));
       // The sky lights its crest and its outer side, and its foot hardly gets anything.
       float rises = clamp(at.z / max(size * uFront.w, 1.0), 0.0, 1.0);
       float creases = runs ? 1.0 : mix(0.35, 1.0, smoothstep(0.34 * uFrontShape.y, 0.0, dust.y));
-      float sees = (0.1 + 0.9 * exp(-0.22 * over)) * creases * (runs ? 1.0 : mix(0.3, 1.0, rises));
+      float sees = 1.0 / (1.0 + 0.45 * over) * creases * (runs ? 1.0 : mix(0.45, 1.0, rises));
       vec3 sky = (uStarLight * skyAt(height, sine) / PI + uNight * 0.6) * 0.75 * sees * uFrontShape.w;
       vec3 source = (lit + sky) * uFrontTint;
       if (uFrontSpark.w > 0.0) source += sparkAt(at, lost) * mix(vec3(1.0), uFrontTint, 0.35);
@@ -204,6 +211,8 @@ Cloud marchFront(vec3 from, vec3 ray, float t0, float t1, float cosine) {
     t += stride;
   }
   if (weight > 0.0) body.at = sum / weight;
+  // What is left at the end is nothing, or the disc of the star would burn through any storm.
+  body.kept = max(body.kept - 0.03, 0.0) / 0.97;
   return body;
 }
 `;

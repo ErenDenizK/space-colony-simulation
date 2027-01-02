@@ -50,11 +50,11 @@ const MANNERS: Record<DustKind, Manner> = {
   },
   night: {
     ...{ tall: 1.7, dense: 4, leans: 0.75, billows: 0.34 },
-    ...{ darkens: 2.6, open: 0.3, sparks: 11, runs: 0 },
+    ...{ darkens: 1.9, open: 0.16, sparks: 11, runs: 0 },
   },
   river: {
     ...{ tall: 0.05, dense: 0.3, leans: 0, billows: 0.8 },
-    ...{ darkens: 0.8, open: 1, sparks: 0, runs: 1 },
+    ...{ darkens: 1.6, open: 0.8, sparks: 0, runs: 1 },
   },
 };
 
@@ -71,7 +71,7 @@ const LIFTS = { some: 0.15, all: 0.45 };
 /** Air thinner than this, in bar, carries none. `power.ts` draws the same line for panels. */
 const THINNEST = 0.001;
 /** Hours that it takes to pass, and ways to the horizon from which it starts and at which it is gone. */
-const PASSES_HOURS = 3.5;
+const PASSES_HOURS = 2.5;
 const BEYOND = 1.5;
 /** Half its width, in radii of the planet. */
 const HALF_WIDTH = 0.42;
