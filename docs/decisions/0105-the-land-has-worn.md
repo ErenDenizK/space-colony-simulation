@@ -1,6 +1,6 @@
 # 0105: The land away from a town has worn
 
-- **Status:** proposed, and switched off. It missed the goal below, so `WEARS_LAND` stays `false`, and `?worn=1` in the address shows it
+- **Status:** proposed, and switched off. It missed the goal that was written down first, and won a second set of views by lot clearly. `WEARS_LAND` stays `false` until its cost is measured on a real card and two of the loved frames are repaired. `?worn=1` in the address shows it
 - **Date:** 2027-01-02
 - **Belongs to:** R50 of [the plan](../plan.md) and C19, [depth on the ground and in the distance](../look/depth-and-distance.md)
 
@@ -27,22 +27,27 @@ Twelve views, from 24, 8, 3, and 1 km up and from the hill, on worlds of differe
 
 ## What was measured
 
-![The twelve views, today on the left of each pair and worn on the right](../look/the-land-has-worn.jpg)
+![Today on the left of each pair and worn on the right. Above, the twelve views that were fixed first, and below, twelve worlds by lot](../look/the-land-has-worn.jpg)
 
-**The goal was missed.** Two blind judges looked at the twelve views, and after one round of repairs two others did. All pictures were drawn in software, 960 x 600, quality medium, on the main line of 2 January.
+Six blind judges without any context, two for each round. All pictures were drawn in software, 960 x 600, quality medium.
 
 | | Chosen of 12 | No difference | Today | Worn |
 |---|---|---|---|---|
-| First round | 7 and 7 | 1 and 1 | 5.4 and 5.2 | 6.1 and 5.9 |
-| Second round | 6 and 9 | 2 and 2 | 5.6 and 5.1 | 6.3 and 6.0 |
+| The twelve views fixed first | 7 and 7 | 1 and 1 | 5.4 and 5.2 | 6.1 and 5.9 |
+| The same after one round of repairs | 6 and 9 | 2 and 2 | 5.6 and 5.1 | 6.3 and 6.0 |
+| **Twelve worlds by lot, after the repairs** | **11 and 11** | 1 and 1 | 4.6 and 4.5 | **6.8 and 6.5** |
 
-Where mountains or valleys fill the picture, the gain is large: 3 points on r11 from 3 km, 3 and 3.5 on r73798 and 2 and 2.5 on Maren from 8 km, and 0.5 and 1.5 on Mars from 3 km. The rest hardly moves. r2 has no air and stays the same to the byte, smog hides all land on Titan, and the two views from the hill lose up to half a point. From 24 km the judges do not agree.
+**The first goal was missed,** and it stays missed. Of its twelve views, r2 has no air and stays the same to the byte, smog hides all land on Titan, and the two from the hill hardly change. Where mountains or valleys fill the picture, the gain was large there too: 3 points on r11 from 3 km, 3 and 3.5 on r73798 and 2 and 2.5 on Maren from 8 km.
+
+**The second set was drawn by lot after that,** to learn what happens on worlds that nobody had looked at: the first twelve from seed 9000 on that have air and land, from 24, 8, 3, and 1.5 km, in directions by lot. So it says nothing about the other 13 of those 25 worlds, where nothing is worn, and nothing about the hill. Nobody saw a picture of it before the judges did. In the one tie, clouds cover everything.
 
 **The maps take 1.5 to 4.2 s in Node** on a busy cloud machine, in the worker, while a world is made. They hold 10.5 MB.
 
 **The frames that Eren loves** stay as they are where the town fills them. One loses something: in `wind-home`, the pale mountain on the left horizon is gone, because crests far away wear down by some tens of meters.
 
-**Twenty steps of the way down are not judged yet.**
+`volcano-evening` changes as well: its river of lava now dips through a valley and climbs out of it, which no lava does. `volcano-noon` gains gullies, and `mars-above` a little relief. Eleven of the 23 frames were drawn, those with open land in them first, and the other seven hardly change.
+
+**The way down shows no jump.** r73798 was drawn at twenty heights from 30 km to 200 m, and at each again one hundredth lower. That small step changes a picture by 1.2 to 5.2 of 255, against 1.1 to 5.2 today, most between 3 and 6 km, where there is more to see. Below 1 km both are the same. Nobody has looked at a film.
 
 ## Left out, and why
 
@@ -60,6 +65,7 @@ Where mountains or valleys fill the picture, the gain is large: 3 points on r11 
 
 ## What a next round could try
 
-1. Less steep light from 24 km (`FAR_STEEPER`), where the judges saw creases.
-2. The ripples on open ground, which all four judges named, often in both pictures of a pair. They are older than this page.
-3. Forms between 900 m and 2.5 km from a town, which are the ones that somebody on the hill sees.
+1. Mountains far away keep the height of their crests, which brings back the one in `wind-home`, and lava follows the valleys or fills them.
+2. Less steep light from 24 km (`FAR_STEEPER`), where the judges saw creases.
+3. The ripples on open ground, which all six judges named, often in both pictures of a pair. They are older than this page.
+4. Forms between 900 m and 2.5 km from a town, which are the ones that somebody on the hill sees.

@@ -193,7 +193,7 @@ Details below the size of a triangle come from the shader: ripples, cracks in fr
 
 ### The land that has worn
 
-Switched off, and on with `?worn=1` ([decision 0105](decisions/0105-the-land-has-worn.md)). `worn-land.ts` lets water run over three square maps around the town when a world is made, the widest first, and `erosion.ts` holds what water, slides, and soil do to one square. `Terrain.sample` adds what the maps have changed, so the mesh and everything that stands on the ground follow. `worn-map.ts` keeps the same land on the graphics card, with the share of the star's light that far hills leave, and `shaders/worn-land.ts` bends the light of the ground by it.
+Switched off, and on with `?worn=1` ([decision 0105](decisions/0105-the-land-has-worn.md)). `worn-land.ts` lets water run over three square maps around the town when a world is made, the widest first, and `erosion.ts` holds what water, slides, and soil do to one square. `Terrain` in the core takes what the maps have changed as one function, `change`, so the mesh and everything that stands on the ground follow. `worn-map.ts` keeps the same land on the graphics card, with the share of the star's light that far hills leave, and `shaders/worn-land.ts` bends the light of the ground by it.
 
 ### The land from far above
 
