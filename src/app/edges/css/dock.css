@@ -115,6 +115,8 @@
 /* The one under the mouse rises out of the glass, over its edge. */
 .pane.choosing {
   overflow: visible;
+  /* Glass usually keeps all paint inside of itself, and would cut the planet. */
+  contain: layout style;
 }
 
 .choosing > .pane-content {
