@@ -94,7 +94,7 @@ uniform vec3 uFrostColor;
 uniform float uFrost; // at the settlement
 uniform sampler2D uStrata; // layers of rock below, and snow and sea ice along the planet's axis above, see \`groundTable\`
 uniform float uStrataHeight;
-uniform vec3 uGrain; // streaks, unused, nets
+uniform vec3 uGrain; // streaks, dust that no weather moves, nets
 uniform vec4 uSeam; // color of cracks between plates of ice, amount
 uniform float uDuneShade; // how much darker the sand of long dunes is than the plain, from 0 to 1
 uniform vec4 uRays[${RAYS}]; // young craters: where, along the planet's axes, and their radius
@@ -1146,7 +1146,9 @@ void main() {
   const bool floats = false;
 #endif
   if (!floats && afar < 1.0) {
-    float walls = block ? 0.0 : max(smoothstep(0.9, 0.66, level), vGround.r * smoothstep(0.985, 0.86, level));
+    // Without weather, dust stays wherever it does not slide, which is up to 35 degrees.
+    float slides = 0.1 * smoothstep(0.7, 1.0, uGrain.y);
+    float walls = block ? 0.0 : max(smoothstep(0.9 - slides, 0.66 - slides, level), vGround.r * smoothstep(0.985, 0.86, level));
     float bare = 1.0 - walls;
 #if defined(SEA) || defined(DRY)
     bare *= grainBySea(still);

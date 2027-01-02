@@ -178,11 +178,11 @@ const TALUS_SLOPE = 0.6;
  */
 const MASSIF_APART = 8600;
 const MASSIF_RISE = 1.35;
-const MASSIF_FRONT = 0.45;
+const MASSIF_FRONT = 0.38;
 const MASSIF_BACK = 2;
 /** Shares of a flank that its hollow foot and its round top take up. */
 const MASSIF_FOOT = 0.2;
-const MASSIF_TOP = 0.5;
+const MASSIF_TOP = 0.35;
 /** Mean slope between them, where the whole flank rises by 1 on a length of 1. */
 const MASSIF_MIDDLE = 1 / (1 - MASSIF_FOOT / 2 - MASSIF_TOP / 2);
 
@@ -626,18 +626,20 @@ export class Terrain {
     const line = broad.sample(x / size + 2.6, y / size, z / size - 7.3);
     // As with mesas, the slope of the field turns it into a distance, here from the line of crests.
     const slope = Math.hypot(broad.dx, broad.dy, broad.dz, 0.7) / size;
-    const peaks = broad.value(x / 6400, y / 6400 + 14.8, z / 6400);
+    const peaks =
+      broad.value(x / 5600, y / 5600 + 14.8, z / 5600) +
+      0.35 * fine.value(x / 2600, y / 2600 + 7.9, z / 2600);
     const chain = fine.value(x / (size * 2.3), y / (size * 2.3) + 3.1, z / (size * 2.3));
     const tall =
       MASSIF_RISE *
       relief *
       landforms.massifs *
-      lerp(0.25, 1, smoothstep(-0.34, 0.34, peaks)) *
+      lerp(0.15, 1, smoothstep(-0.38, 0.42, peaks)) *
       smoothstep(-0.4, -0.05, chain);
     if (tall < 1) return 0;
     // Slides have left bays in the flanks, with broad buttresses between them.
     const bays =
-      fine.value(x / 1600 + 4.4, y / 1600, z / 1600) * 240 +
+      fine.value(x / 1600 + 4.4, y / 1600, z / 1600) * 220 +
       broad.value(x / 560, y / 560 + 2.2, z / 560) * 70 * visible(560, spacing);
     const away = line / slope + bays;
     const wide = (tall * MASSIF_MIDDLE) / MASSIF_FRONT;
