@@ -607,6 +607,11 @@ Sound changes nothing in a colony. It follows from the same facts, in `src/sound
 | Rain                                        | Level and pitch from the speed and size of its drops                                                                                 | derived, level estimate |
 | Through the ground                          | Mostly low tones, weaker by 0.35 dB on each meter of soil and 0.05 dB on a deck                                                        | invented                |
 | In a suit                                   | Its fan and pump, and what comes through hard parts, as astronauts tell ([Reisman][suit-one], [Jones][suit-two])                     | reported                |
+| What an ear finds in noise                  | Only noise in the same third of an octave hides a sound. A settled ear finds people up to 18 dB below it, and one on its way 6 dB     | from memory, estimate   |
+| A door in the wind                          | Its push on a leaf of 2 m² adds to the 10 J of an arm                                                                                | derived, estimates      |
+| An open door, and the walls of a home       | 16 dB more through the door. Walls keep 24 dB of the weather out                                                                     | estimate                |
+| Steps                                       | 1.8 in a second on Earth, with the fourth root of gravity                                                                            | estimate                |
+| A storm on its way                          | The roar of its full wind, from up to 2.5 km upwind, without the tones that the air swallows                                         | level estimate          |
 | How loud a quiet world is played            | Almost as loud as others, down to 24 dB. Below that, 0.9 dB less for each decibel                                                    | invented                |
 
 Titan has the best air for sound of all worlds here, as [Petculescu and Lueptow 2007][titan-sound] found for real ones. Its wind blows at 0.6 m/s, and the sound of that is too deep to hear.

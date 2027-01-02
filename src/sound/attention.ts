@@ -23,13 +23,21 @@ interface State {
 /** Decibels below the noise of its band at which an ear still finds something (see above). */
 const FINDS = { passing: 6, settled: 18 };
 /** Decibels above the noise of its band at which a loudspeaker shows it plainly (estimate). */
-const PLAIN = 13;
+const PLAIN = 19;
 /** What is just found is played this far above the noise, so near and far stay apart (invented). */
-const FAINT = 6;
+const FAINT = 12;
 /** Sounds of a few hundredths of a second need more, because an ear adds up over a fifth (Plomp). */
 const SHORT = 4;
-/** Steps belong to the street. They are found, but never stand in front of everything else. */
-const ASIDE: Partial<Record<HitName, number>> = { string: 0, step: -7 };
+/**
+ * Steps and voices belong to a place. They are found, but never stand in front of everything else,
+ * and a voice goes on, so an ear finds it with less.
+ */
+const ASIDE: Partial<Record<HitName | Lasting, number>> = {
+  string: 0,
+  step: -7,
+  talk: -9,
+  street: -5,
+};
 /** Seconds in which an ear settles on a place, and in which it loses it on the way. */
 const SETTLES_SECONDS = 3;
 const LEAVES_SECONDS = 0.8;
@@ -88,7 +96,7 @@ export class Attention {
   /** The same for a voice that lasts. `noise` has to be without it. */
   voice(name: Lasting, state: State, meters: number, noise: Noise): number {
     const stands = above(noise, state.gain, (band) => voiceIn(name, state, band));
-    return state.gain * this.lift(stands, meters, 0);
+    return state.gain * this.lift(stands, meters, ASIDE[name] ?? 0);
   }
 
   /** Factor that brings what stands so far above the noise to where a loudspeaker shows it. */

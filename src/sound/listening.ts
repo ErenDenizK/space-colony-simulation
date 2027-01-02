@@ -20,6 +20,7 @@ import {
   CHOIRS,
   DOOR_LEVEL,
   INDOORS,
+  MASK,
   OPEN_DOOR,
   SHIP_LEVEL,
   SHIP_UNDERFOOT,
@@ -571,7 +572,7 @@ export class Listening {
     const room = playing ? null : nearestRoom(ear, moment.rooms);
     if (room && room.meters < 40)
       levels.talk = this.fromRoom(moment, room, talkLevel(room.room.people), 250, 800);
-    if (!playing && world.breathes) levels.street = this.street(moment);
+    if (!playing && world.suit !== 'pressure') levels.street = this.street(moment);
     // Whoever hears nothing outside hears what keeps them alive.
     const suit = this.around.indoors ? 0 : (1 - air.carries) * smoothstep(60, 4, ear.height);
     if (suit > 0) levels.suit = { decibels: SUIT_LEVEL + 20 * Math.log10(suit), hertz: 4_000 };
@@ -627,7 +628,7 @@ export class Listening {
     };
   }
 
-  /** People outside who have company, and air to talk in. */
+  /** People outside who have company, and no helmet around their heads. */
   private street(moment: Moment): Heard {
     const { world, ear, outside } = moment;
     let [power, aside, near] = [0, 0, Infinity];
@@ -645,9 +646,9 @@ export class Listening {
     }
     if (power <= 0) return SILENT;
     return {
-      decibels: STREET_LEVEL + 10 * Math.log10(power),
+      decibels: STREET_LEVEL - (world.suit === 'mask' ? MASK.decibels : 0) + 10 * Math.log10(power),
       pan: aside / power,
-      hertz: Math.min(5_000, dullBy(world.air, near)),
+      hertz: Math.min(world.suit === 'mask' ? MASK.hertz : 5_000, dullBy(world.air, near)),
       meters: near,
     };
   }

@@ -102,13 +102,18 @@ export const COLORS: Record<LoopName | HitName, readonly number[]> = {
   thump: [-22, -36, -35, -34, -37, -38, -60],
 };
 
+/** Only these have two sides of their own. Anything else is shared between both ears, 3 dB each. */
+const WIDE: ReadonlySet<LoopName | HitName> = new Set(['wind', 'pink']);
+const SHARED = -3;
+
 /** Share of a sound in a band when its loop runs faster or slower, in decibels. */
 function colorAt(name: LoopName | HitName, hertz: number, rate: number): number {
   const color = COLORS[name];
+  const sides = WIDE.has(name) ? 0 : SHARED;
   const place = Math.log2(hertz / rate / BANDS[0]);
   const at = Math.max(0, Math.min(color.length - 1.001, place));
   const low = Math.floor(at);
-  return color[low]! + (at - low) * (color[low + 1]! - color[low]!);
+  return sides + color[low]! + (at - low) * (color[low + 1]! - color[low]!);
 }
 
 /** What a filter of the browser leaves of a tone, in decibels. */

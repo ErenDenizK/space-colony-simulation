@@ -7,6 +7,7 @@
  */
 
 import type { StructureKind } from '../core/colony/types.ts';
+import type { Suit } from '../core/planet/suit.ts';
 import type { AirSound } from './air.ts';
 
 export interface Spot {
@@ -43,8 +44,8 @@ export interface SoundWorld {
   seaDensity: number | null;
   /** The wind that pulls at the ropes of kites, in meters per second, and the air up there. */
   highWind: { metersPerSecond: number; airDensity: number } | null;
-  /** Whether people go without a helmet, so that they can talk outside. */
-  breathes: boolean;
+  /** What people wear outside. Nobody is heard through a helmet, and a mask muffles. */
+  suit: Suit;
   /** What carries the town: ground, water, or air. */
   footing: 'ground' | 'sea' | 'air';
 }

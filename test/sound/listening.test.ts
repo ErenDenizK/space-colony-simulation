@@ -18,7 +18,7 @@ const WORLD: SoundWorld = {
   rain: null,
   seaDensity: null,
   highWind: null,
-  breathes: true,
+  suit: 'none',
   footing: 'ground',
 };
 const PUMP: Machine = { kind: 'oxygen-plant', x: 0, y: 0, z: 9, radius: 4, runs: 1 };
@@ -204,14 +204,15 @@ describe('people', () => {
 
   it('talk in a street only in company and without a helmet', () => {
     const one = { key: 1, x: 2, y: 1.5, z: 5, walks: true };
-    const streetOf = (outside: Moment['outside'], breathes = true): number =>
+    const streetOf = (outside: Moment['outside'], suit: SoundWorld['suit'] = 'none'): number =>
       meanOf(
-        listen(3, () => momentOf({ outside }, { breathes })),
+        listen(3, () => momentOf({ outside }, { suit })),
         'street',
       );
     expect(streetOf([one, { ...one, key: 2, x: 3 }])).toBeGreaterThan(0);
     expect(streetOf([one])).toBe(0);
-    expect(streetOf([one, { ...one, key: 2, x: 3 }], false)).toBe(0);
+    expect(streetOf([one, { ...one, key: 2, x: 3 }], 'mask')).toBeGreaterThan(0);
+    expect(streetOf([one, { ...one, key: 2, x: 3 }], 'pressure')).toBe(0);
   });
 
   it('slam a door harder in a storm', () => {

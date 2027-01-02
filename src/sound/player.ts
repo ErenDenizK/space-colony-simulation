@@ -13,6 +13,9 @@ import { USUAL, VERSIONS, type HitName, type LoopName, type Sample } from './sam
 /** Gets the numbers of a sound. They may take a while, if somebody else works them out. */
 export type Maker = (name: LoopName | HitName, version: number) => Sample | Promise<Sample>;
 
+/** Draws a number from 0 to 1. A tool can keep apart what it is for, so that two takes compare. */
+export type Lots = (what: string) => number;
+
 /** Decibels that the guard adds by itself: 0.6 of what it takes from the loudest sound (Web Audio). */
 const MAKES_UP = 4.9;
 
@@ -40,7 +43,7 @@ export class Player {
   readonly out: GainNode;
   private readonly context: BaseAudioContext;
   private readonly make: Maker;
-  private readonly random: () => number;
+  private readonly random: Lots;
   private readonly voices = new Map<Lasting, Playing>();
   private readonly buffers = new Map<string, AudioBuffer | 'coming'>();
   private readonly lastVersion = new Map<Single, number>();
@@ -50,7 +53,7 @@ export class Player {
     context: BaseAudioContext,
     target: AudioNode,
     make: Maker,
-    random: () => number = Math.random,
+    random: Lots = Math.random,
   ) {
     this.context = context;
     this.make = make;
@@ -162,7 +165,7 @@ export class Player {
     let last: AudioNode = source;
     for (const filter of filters) last = last.connect(filter);
     last.connect(gain).connect(pan).connect(this.out);
-    source.start(0, this.random() * buffer.duration);
+    source.start(0, this.random('start') * buffer.duration);
     return { source, filters, gain, pan, told: { ...state, gain: 0 }, silentSince: null };
   }
 
@@ -171,7 +174,7 @@ export class Player {
     if (stroke.sound === 'wave') return this.breaks(stroke);
     const { sound, inSeconds, gain, pan, hertz, rate } = stroke;
     const versions = VERSIONS[sound];
-    let version = Math.floor(this.random() * versions);
+    let version = Math.floor(this.random(sound) * versions);
     if (versions > 1 && version === this.lastVersion.get(sound)) version = (version + 1) % versions;
     this.lastVersion.set(sound, version);
     const buffer = this.bufferOf(sound, version);
@@ -205,7 +208,8 @@ export class Player {
   private breaks({ inSeconds, gain, pan, hertz, rate, lasts = 8 }: Stroke): void {
     const buffer = this.bufferOf('pink');
     if (!buffer) return;
-    const { context, random } = this;
+    const { context } = this;
+    const random = (): number => this.random('wave');
     const at = context.currentTime + inSeconds;
     const long = Math.min(lasts, 14);
     const place = context.createStereoPanner();

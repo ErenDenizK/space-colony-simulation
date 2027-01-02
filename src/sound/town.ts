@@ -93,9 +93,11 @@ export const INDOORS = { keepsOut: 24, keepsIn: 20 };
 /** People who talk outside without a helmet, and a boot on loose ground, one meter away (estimates). */
 export const STREET_LEVEL = 60;
 export const STEP_LEVEL = 50;
+/** What a mask takes from a voice: some of all of it, and most above this tone (estimates). */
+export const MASK = { decibels: 6, hertz: 1_800 };
 /** A blow in a workshop outside of its wall, a door that falls shut, and a bell in the open. */
 export const BLOW_LEVEL = 58;
-export const DOOR_LEVEL = 56;
+export const DOOR_LEVEL = 66;
 export const BELL_LEVEL = 92;
 /** Ships at 100 m, in Earth's air, and what the ground passes on of them at the same distance. */
 export const SHIP_LEVEL = 118;

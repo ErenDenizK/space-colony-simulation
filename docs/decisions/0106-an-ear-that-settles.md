@@ -17,3 +17,16 @@ Measured in the recordings of `claude/clever-gates-t2r33z` before this change: a
 What would stop the work: fewer than eight of the twelve events found after the repair round, or a picture of more than 100 ms that no change of order removes.
 
 **No human ear has judged any of this.** All of it is spectra and levels.
+
+## Context
+
+The levels were right, and an ear would still not have found the people. An instrument behind its wall has 31 dB at 6 m, and the wind at the ear of Maren 55 dB. In the band where the instrument is strongest, it lay about 9 dB below the wind, and in a storm 19 dB. A real ear finds more than that. It compares only what lies in the same narrow band, it has two sides, and a mind stays with a voice in a crowd. One loudspeaker takes the last two away.
+
+## Decision
+
+- **The ear settles on a place** (`src/sound/attention.ts`). After a few seconds at one place, it finds what people do nearby up to 18 dB below the noise of the same band, and only 6 dB while it moves. What a real ear would find is played 12 to 19 dB above that noise. What lies deeper is not played louder, so **nothing is heard that the air does not carry**: on Mars, the instrument stays lost outside of its wall.
+- **Noise is added up in seven bands** from what is really played. `src/sound/recipes.ts` holds how much of each sound lies in each band, and a test measures it again from the samples.
+- **Walls and doors count.** An open door lets out 16 dB of what its room holds. In a home, the weather is 24 dB weaker, and people are heard in the air of their room, also where there is none outside.
+- **Wind slams doors.** Its push on the leaf becomes the blow. In thin air, it hardly does.
+- **People outside have steps, and voices where nobody needs a helmet.** A mask muffles them, and they hold no word.
+- **Rain booms on the roof that is nearest,** and a storm is heard as a low roar from its own side before it is here.

@@ -346,7 +346,7 @@ function soundWorldOf(facts: PlanetFacts, world: WorldData): SoundWorld {
       highWind.kilometers > 0
         ? { metersPerSecond: highWind.metersPerSecond, airDensity: highWind.airDensity }
         : null,
-    breathes: facts.breathable,
+    suit: site.suit,
     footing: look.cloudWorld ? 'air' : look.landless ? 'sea' : 'ground',
   };
 }
