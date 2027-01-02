@@ -31,3 +31,4 @@ Clouds, air, and the night side were good already. What lay below them was of on
 - No new texture and no new program. One more number pair at each corner of the mesh, about 1.7 MB.
 - Rivers take about 0.15 s while a world loads (measured in Node on a cloud machine). Nobody has measured the milliseconds of a picture on a real card.
 - Rivers and ragged coasts fade away on the way down, since the ground near the eye does not know them.
+- On the way down to Maren, Mars, and r49, drawn in steps of 2 % of the way, nothing jumps, and each picture from below 4 km is the same as before. On r49, the wide cracks can be seen to fade between 12 and 5 km, and the ice gets up to 4 codes brighter from step to step than it did before. From 40 km up, those cracks look flat, like gray paint.
