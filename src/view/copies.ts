@@ -126,8 +126,6 @@ interface Batch {
   scales: Float32Array;
   /** The largest side of any copy, in meters. */
   size: number;
-  /** The copies themselves, in their rows, after a call of `renew`. */
-  kept: Copy[];
   /**
    * For shadow maps, how often in a row each copy that moved was found resting, or `STILL`. Null for
    * what never moves. Beside it, the poses at the last look. See `sortOut`.
@@ -192,6 +190,7 @@ export class Copies {
         this.batches.delete(batch.model);
         (batch.model as PieceModel).forget();
       }
+    const place = new Vector3();
     for (const [model, group] of groups) {
       const old = this.batches.get(model);
       const had = old?.count ?? 0;
@@ -200,66 +199,29 @@ export class Copies {
       batch.count = group.length;
       batch.size = 0;
       batch.stale = true;
-      batch.kept = [];
+      const half = Math.hypot(model.width, model.height, model.depth) / 2;
+      const side = Math.max(model.width, model.depth, model.height);
+      const strays = model.joints?.strays ?? 0;
       batch.posesStale = true;
-      group.forEach(({ copy, number }, i) => {
-        const isNew = !old || i >= had || !isSameShape(old, i, copy.matrix, copy.state);
+      group.forEach(({ copy: { matrix, state, scale, motion }, number }, i) => {
+        const isNew = !old || i >= had || !isSameShape(old, i, matrix, state);
         if (isNew && i < had) lose(old!, i, i + 1);
-        lay(batch, i, copy);
+        matrix.toArray(batch.matrices.array, i * 16);
+        batch.state.setXYZW(i, ...state);
+        place.setFromMatrixPosition(matrix);
+        batch.spheres.set(
+          [place.x, place.y + (model.height * scale) / 2, place.z, (half + strays) * scale + 1],
+          i * 4,
+        );
         if (isNew) changed.push(sphereAt(batch.spheres, i));
+        batch.scales[i] = scale;
+        batch.size = Math.max(batch.size, side * scale);
         if (!model.joints) return;
-        batch.motions[i] = copy.motion;
+        batch.motions[i] = motion;
         this.movers.set(number, { batch, row: i });
       });
     }
     return changed;
-  }
-
-  /**
-   * Takes a new set of copies that never move, of which most were in the last call already: the same objects,
-   * and not only equal ones. Those keep their rows, and only what has come is worked out.
-   */
-  renew(copies: readonly Copy[]): void {
-    const come = new Set(copies);
-    for (const batch of this.batches.values()) {
-      const { kept } = batch;
-      let count = kept.length;
-      for (let i = 0; i < count;) {
-        if (come.delete(kept[i]!)) {
-          i += 1;
-          continue;
-        }
-        // The last one takes its place, so all others stay where they are.
-        count -= 1;
-        if (i === count) break;
-        kept[i] = kept[count]!;
-        moveRow(batch, count, i);
-      }
-      if (count < batch.count) batch.stale = true;
-      kept.length = batch.count = count;
-    }
-    const groups = new Map<ObjectModel, Copy[]>();
-    for (const copy of come) {
-      const group = groups.get(copy.model);
-      if (group) group.push(copy);
-      else groups.set(copy.model, [copy]);
-    }
-    for (const [model, group] of groups) {
-      const had = this.batches.get(model)?.kept ?? [];
-      const batch = this.batchFor(model, had.length + group.length);
-      // One that had to grow has lost its rows.
-      const all = [...had, ...group];
-      for (let i = batch.kept === had ? had.length : 0; i < all.length; i += 1)
-        lay(batch, i, all[i]!);
-      batch.kept = all;
-      batch.count = all.length;
-      batch.stale = true;
-    }
-    for (const batch of this.batches.values()) {
-      let most = 0;
-      for (let i = 0; i < batch.count; i += 1) most = Math.max(most, batch.scales[i]!);
-      batch.size = most * sideOf(batch.model);
-    }
   }
 
   /** Lets one copy move, by its number in the last call of `set`. Cheap enough for every frame. */
@@ -358,7 +320,6 @@ export class Copies {
       spheres: new Float32Array(capacity * 4),
       scales: new Float32Array(capacity),
       size: 0,
-      kept: [],
       rests: model.joints ? new Uint8Array(capacity).fill(STILL) : null,
       seenPoses: new Float32Array(model.joints ? capacity * POSE : 0),
       levels: model.levels.map(() => null),
@@ -514,9 +475,7 @@ export class Copies {
       for (let i = 0; i < batch.count; i += 1) {
         sphere.center.fromArray(spheres, i * 4);
         sphere.radius = spheres[i * 4 + 3]!;
-        const { center } = sphere;
-        // Thousands of stones lie around the eye, and `Math.hypot` is many times slower.
-        const middle = Math.sqrt((center.x - x) ** 2 + (center.y - y) ** 2 + (center.z - z) ** 2);
+        const middle = Math.hypot(sphere.center.x - x, sphere.center.y - y, sphere.center.z - z);
         const away = Math.max(middle - sphere.radius, 2);
         const error = (ERROR_PIXELS * away) / (perRadian * scales[i]!);
         const isSeen = this.frustum.intersectsSphere(sphere);
@@ -621,39 +580,6 @@ export class Copies {
 /** The plainest level that is good enough for some error, in meters. */
 const wantedOf = ({ levels }: ObjectModel, error: number): Level =>
   levels.findLast((level) => level.error <= error) ?? levels[0]!;
-
-const sideOf = ({ width, depth, height }: ObjectModel): number => Math.max(width, depth, height);
-
-/** Writes a copy into a row, all but its motion. */
-function lay(batch: Batch, row: number, { matrix, state, scale }: Copy): void {
-  const { model, spheres } = batch;
-  const half = Math.hypot(model.width, model.height, model.depth) / 2;
-  const { elements } = matrix;
-  matrix.toArray(batch.matrices.array, row * 16);
-  batch.state.setXYZW(row, ...state);
-  spheres[row * 4] = elements[12]!;
-  spheres[row * 4 + 1] = elements[13]! + (model.height * scale) / 2;
-  spheres[row * 4 + 2] = elements[14]!;
-  spheres[row * 4 + 3] = (half + (model.joints?.strays ?? 0)) * scale + 1;
-  batch.scales[row] = scale;
-  batch.size = Math.max(batch.size, sideOf(model) * scale);
-}
-
-/** Gives a copy without motions the row of another one. */
-function moveRow(
-  { matrices, state, spheres, scales, last }: Batch,
-  from: number,
-  to: number,
-): void {
-  for (const [array, size] of [
-    [matrices.array, 16],
-    [state.array, 4],
-    [spheres, 4],
-    [scales, 1],
-    [last, 1],
-  ] as const)
-    array.copyWithin(to * size, from * size, (from + 1) * size);
-}
 
 const sphereAt = (spheres: Float32Array, i: number): Sphere =>
   new Sphere(new Vector3().fromArray(spheres, i * 4), spheres[i * 4 + 3]);

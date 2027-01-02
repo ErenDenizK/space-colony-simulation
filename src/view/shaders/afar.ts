@@ -7,6 +7,7 @@
  * they are darker and wetter, and the star shades the slopes on both sides of them.
  */
 
+import { RIVER } from '../rivers.ts';
 import {
   BARE,
   BLOWN,
@@ -14,6 +15,7 @@ import {
   FRONT,
   FULL,
   LIE_STEPS,
+  REGIONS,
   RUGGED,
   SOAKED,
   SOFT,
@@ -29,7 +31,8 @@ const number = (value: number): string => (Number.isInteger(value) ? `${value}.0
  * draws nothing else. Even where it is never used, it would make every pixel slower.
  */
 export const LAND_AFAR = /* glsl */ `
-#ifdef AFAR
+#if defined(AFAR) && !defined(FAR_SHARE)
+#define FAR_SHARE
 uniform float uAfar; // 0 for an eye that is close enough for the details of the ground, 1 for one in orbit
 #endif
 uniform vec4 uTones; // share of the land under dust, how wet the lowest land is, mean slope of the mesh,
@@ -138,12 +141,36 @@ Afar landAfar(vec3 planet, vec3 up, vec3 n, vec4 ground, float low, float pixel,
 
   float x = low + (wide.r - 0.5) * 0.16 + (wide.a - 0.5) * 0.08 + (small.r - 0.5) * 0.16 + (tiny.r - 0.5) * 0.12
     - 0.09 * carved;
+  // Regions that the wind has swept, and regions where it has left its dust. Their borders are ragged, like all others.
+  float region = 0.62 * texture(uNoise, cutGently(planet / ${number(REGIONS.wide)} + (wide.rgb - 0.5) * 0.06)).r + 0.38 * texture(uNoise, cutGently(planet.yzx / ${number(REGIONS.bays)} + (small.rgb - 0.5) * 0.07)).g - 0.5;
+  // Without air, nothing sorts the dust. What is left are old sheets of lava, and the ground around them.
+  float sorted = mix(0.4, 1.0, uTones.w);
+  x += sorted * ${number(REGIONS.differ)} * region;
+  float swept = smoothstep(-0.27, 0.27, region + 0.12 * (small.b - 0.5) + 0.06 * (tiny.b - 0.5));
   vec3 color = toneAfar(x, clamp(1.9 * (0.35 * wide.g + 0.35 * small.g + 0.3 * tiny.g) - 0.45, 0.0, 1.0), slides, steep, ground.r, 1.0 - climate.g, uPlain * (1.0 - uDuneShade * ground.g));
-  // No two regions have quite the same dust and rock.
-  color *= 0.8 + 0.16 * wide.b + 0.12 * small.r + 0.12 * tiny.r;
+  color *= mix(1.0, mix(${number(REGIONS.paler)}, ${number(REGIONS.darker)}, swept), sorted);
+  // No two places have quite the same dust and rock.
+  color *= 0.76 + 0.2 * wide.b + 0.14 * small.r + 0.14 * tiny.r;
   color = mix(color, uSeam.rgb, ground.g * uSeam.a * 0.62);
   float snow = climate.r * smoothstep(0.52, 0.8, dot(n, up) + (wide.b - 0.5) * 0.2) * mix(1.0, 0.9, ground.b);
   return Afar(mix(color, uFrostColor, snow), n, snow);
+}
+
+/**
+ * The same ground with a river in it. See rivers.ts. The number river.x is 1 along its middle and falls off
+ * evenly to the next corners, by so much from pixel to pixel. Most rivers are narrower than a pixel and count by their share.
+ */
+vec3 rivered(vec3 color, vec2 river, float pixel, float falls) {
+  if (river.x <= 0.0) return color;
+  // Its valley is damp and full of mud.
+  float valley = river.x * river.x * smoothstep(0.0, 0.5, river.y);
+  color *= 1.0 - 0.42 * valley * vec3(1.0, 0.82, 0.86);
+  // Between three corners on a river, it splits into the three sides.
+  if (falls < 1e-5) return color;
+  float d = (1.0 - river.x) / falls;
+  float bank = 0.5 * mix(${number(RIVER.least)}, ${number(RIVER.most)}, river.y) / pixel;
+  float share = clamp(d + 0.5, -bank, bank) - clamp(d - 0.5, -bank, bank);
+  return mix(color, uPlain * vec3(0.1, 0.15, 0.19), 0.9 * share);
 }
 
 /**

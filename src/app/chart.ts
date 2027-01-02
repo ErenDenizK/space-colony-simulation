@@ -204,7 +204,8 @@ export class Chart {
   }
 
   private name({ marks: all, way }: SystemChart, width: number, height: number, room: Room): void {
-    const marks = all.some(({ radius }) => radius > LARGE) ? [] : all;
+    // At the end of the way, the world itself is large, and its name stands beside it.
+    const marks = way < 0.9 && all.some(({ radius }) => radius > LARGE) ? [] : all;
     // Without a giant, the neighbors are in the picture as soon as the star is.
     const row = marks.some(({ kind }) => kind === 'giant') ? 0.76 : 0.3;
     const there = joined(

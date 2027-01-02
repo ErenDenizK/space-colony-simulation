@@ -106,7 +106,10 @@ export class Eye {
   goTo(scale: Scale): void {
     const { visit } = this;
     if (!this.canGoTo(scale)) return;
-    if (scale === 'window' || !visit.view.camera.goTo(scale)) visit.goTo(scale);
+    // The system is drawn together for the film alone, so its eye leads there and back.
+    const { camera, filmsSystem } = visit.view;
+    const isFilm = scale === 'window' || (filmsSystem && (scale === 'system' || visit.isOutside));
+    if (isFilm || !camera.goTo(scale)) visit.goTo(scale);
     this.goal = scale;
     visit.redraw();
   }

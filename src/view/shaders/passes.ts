@@ -1,8 +1,10 @@
 /** Full-screen passes: air, composition, glow, and the final image. */
 
 import { TEAR } from '../../core/planet/weather-systems.ts';
+import { HEART_PROGRAM } from '../grains.ts';
 import { GRAZED, SHEET_BELOW } from '../rim.ts';
 import { AIR, CLOUDS, LAY, SKY_SIDE, STAR_SHADOW } from './air.ts';
+import { CLOUD_BODY } from './cloud-body.ts';
 import { CLOUD_DECK } from './cloud-deck.ts';
 import { RAINED } from './rained.ts';
 import { GLINT, TREMBLE } from './wet.ts';
@@ -95,7 +97,9 @@ const GRAZE = {
 export const AIR_FRAGMENT = /* glsl */ `
 precision highp float;
 precision highp sampler2DShadow;
+uniform vec3 uLots; // where this world begins in the block of noise, in widths of it
 ${AIR}
+${HEART_PROGRAM}
 ${CLOUDS}
 ${SKY_SIDE}
 ${RAY}
@@ -924,6 +928,8 @@ Cloud marchCloud(vec3 from, vec3 ray, float t0, float t1, float cosine) {
   return cloud;
 }
 
+${CLOUD_BODY}
+
 #ifdef CLOUD_DECK
 ${CLOUD_DECK}
 #endif
@@ -1384,7 +1390,8 @@ void main() {
   if (t1 <= t0) return;
 
   float cosine = dot(ray, uStarDirection);
-  vec3 phaseHaze = hazePhase(cosine);
+  float heart = heartAt(cosine);
+  vec3 phaseHaze = eveningPhase(hazePhase(cosine), cosine, heart);
   float phaseGas = 3.0 / (16.0 * PI) * (1.0 + cosine * cosine);
 
   // The ray can cross the cloud layer twice: near the eye and again beyond the horizon.
@@ -1415,7 +1422,9 @@ void main() {
       if (inner.x < inner.y && inner.y > 0.0) {
         float b0 = inner.y;
         float b1 = min(min(outer.y, t1), b0 + 26000.0);
-        if (b1 > b0) second = marchCloud(from, ray, b0, b1, cosine);
+        // Only an eye below the clouds has their base behind it.
+        if (b0 < t1 && inner.x < 0.0) second = cloudsOver(from, ray, b0, b1, t1, cosine);
+        else if (b1 > b0) second = marchCloud(from, ray, b0, b1, cosine);
       }
       // From below, the ray meets the deck on its way out, and that is the second of the two.
       if (uLid.x > 0.0) {
@@ -1476,6 +1485,24 @@ void main() {
     float thick = textureLod(uNoise, d / vec3(83000.0, 26000.0, 83000.0), 0.0).r * 0.6
       + textureLod(uNoise, d / vec3(47000.0, 7300.0, 47000.0), 0.0).g * 0.4;
     filtered = pow(uHazeAlbedo, vec3(smog * 0.9 * smoothstep(0.1, 0.9, thick)));
+  }
+  float veiled = uFar * smoothstep(0.3, 1.1, uHaze.g * uAirShape.z);
+  if (veiled > 0.0) {
+    vec2 face = sphere(from, ray, uRadius + shownHeight(uAirShape.z));
+    vec3 at = from + ray * (face.x < face.y ? max(face.x, 0.0) : max(-dot(from, ray), 0.0));
+    vec3 d = turned(at);
+    // A ray that only grazes the sheet crosses all of its belts at once.
+    veiled *= smoothstep(0.08, 0.5, -dot(ray, normalize(at)));
+    d += uLots * 110000.0;
+    vec3 swirl = textureLod(uNoise, d / 61000.0, 0.0).rgb - 0.5;
+    // From outside one sees the whole sheet at once. Winds run faster at some latitudes than at others, and draw
+    // it out into belts with curled borders. What hangs there longer is darker and redder. The last
+    // number takes away what such a spread adds on average: half the square of the deviation of the belts.
+    float along = d.y + swirl.r * 7000.0 + (textureLod(uNoise, d / vec3(64000.0, 30000.0, 64000.0), 0.0).g - 0.5) * 2600.0;
+    float belts = textureLod(uNoise, vec3(0.31, along / 78000.0, 0.77), 0.0).r * 0.5 + textureLod(uNoise, vec3(0.63, along / 24000.0, 0.17), 0.0).g * 0.3
+      + textureLod(uNoise, d / vec3(110000.0, 11000.0, 110000.0), 0.0).a * 0.2;
+    vec3 strength = veiled * (3.0 * log(max(uHazeAlbedo, 0.01)) - 0.55);
+    filtered *= exp(strength * (belts - 0.5) - 0.0165 * strength * strength);
   }
   filtered *= skySide(cosine);
   Cloud plume = plumeOf(ray, t1);
@@ -1681,6 +1708,8 @@ void main() {
     }
     along[i + 1] = kept;
   }
+  // Only light of the sky and the haze is held back around a low star. The star itself and the land stay.
+  light = heldBack(light, heart);
 
   if (uStroke.x > 0.0) {
     vec2 toward = normalize(uFlash.xz - airEye.xz);
@@ -2070,6 +2099,33 @@ vec3 waterMirror(vec3 light, float share, vec3 ray, float away) {
   return light + image / sum * fresnel * share;
 }
 
+uniform float uCloudBodies; // see cloud-body.ts
+/**
+ * Clouds with a body begin their steps at another place in each of four air samples side by side, see
+ * \`marchBody\`. These weights give each of the four the same share, so nothing is left of that pattern.
+ */
+void smoothSky(vec2 base, vec2 f, float farthest, inout vec4 light, inout vec3 kept) {
+  vec4 across = vec4(1.0 - f.x, 2.0 - f.x, 1.0 + f.x, f.x);
+  vec4 down = vec4(1.0 - f.y, 2.0 - f.y, 1.0 + f.y, f.y);
+  ivec2 last = ivec2(uAirSize) - 1;
+  vec4 sum = vec4(0.0);
+  vec3 through = vec3(0.0);
+  float all = 0.0;
+  for (int y = 0; y < 4; y++)
+    for (int x = 0; x < 4; x++) {
+      ivec2 at = clamp(ivec2(base) + ivec2(x, y) - 1, ivec2(0), last);
+      vec4 one = texelFetch(uAirLight, at, 0);
+      if (one.a < farthest * 0.999) continue;
+      float w = across[x] * down[y];
+      sum += one * w;
+      through += texelFetch(uAirKept, at, 0).rgb * w;
+      all += w;
+    }
+  if (all <= 0.0) return;
+  light = sum / all;
+  kept = through / all;
+}
+
 void main() {
   vec4 scene = texture(uScene, vUv);
   if (uAway > 0.5) { outColor = vec4(scene.rgb, 1.0); return; }
@@ -2128,6 +2184,7 @@ void main() {
   }
   float goal = depth >= 1.0 ? nearest : own;
   float solidSum = 0.0;
+  float solid = clamp(scene.a, 0.0, 1.0);
   for (int i = 0; i < 4; i++) {
     float like = 1.0 / (0.02 + abs(distances[i] - goal) / max(goal, 0.25));
     float w = weights[i] * like;
@@ -2146,8 +2203,8 @@ void main() {
   solidKept /= solidSum;
   skyLight /= skySum;
   skyKept /= skySum;
+  if (uCloudBodies > 0.5 && solid < 1.0 && farthest > 16000.0) smoothSky(base, f, farthest, skyLight, skyKept);
 
-  float solid = clamp(scene.a, 0.0, 1.0);
   float lies = own * 4.0 + airless(ray);
   if (scene.a > WATER_MARK + 0.002 && depth < 1.0) {
     // Between water and something before it, a pixel holds both. Then the number says less.
