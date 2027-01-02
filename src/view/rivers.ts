@@ -18,7 +18,7 @@ const NO_RIVER = 5_000;
 /** Land that feeds the smallest river and the largest one, as shares of all land. */
 const FED = { least: 0.0035, most: 0.06 };
 /** Width of these two rivers, in meters. That of the largest is a choice: on worlds so small, no true one could be seen. */
-export const RIVER = { least: 45, most: 260 };
+export const RIVER = { least: 80, most: 420 };
 /** What no height of the mesh knows turns a river a little to one side, in meters. */
 const UNKNOWN = 5;
 /** Water on a level plain still has to go somewhere, so much lower at each corner, in meters. */

@@ -553,8 +553,8 @@ vec3 waterAt(vec3 p, vec3 up, vec3 eye, float away, vec3 bed, float gust, Light 
   // What comes back out of the water: a little blue from the deep, or the bed where it is shallow.
   vec3 clear = exp(-uSwallow * depth * 2.2);
   float afar = coastAfar(p, away);
-  if (afar > 0.0 && depth < 60.0) clear = mix(clear, clearAfar(depth, p), afar);
-  vec3 body = mix(uSeaColor, bed, clear);
+  if (afar > 0.0 && depth < 90.0) clear = mix(clear, clearAfar(depth, p), afar);
+  vec3 body = mix(uSeaColor * (afar > 0.0 ? mix(vec3(1.0), currentsAfar(p), afar) : vec3(1.0)), bed, clear);
   body = mix(body, bed * 1.15, shore.murk * (1.0 - clear));
   // Low light shines through the thin tops of the waves.
   float behind = pow(max(dot(-eye, uStarDirection), 0.0), 3.0) * smoothstep(0.3, 2.0, waves.crest);

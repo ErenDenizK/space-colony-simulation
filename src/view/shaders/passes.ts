@@ -1482,6 +1482,22 @@ void main() {
       + textureLod(uNoise, d / vec3(47000.0, 7300.0, 47000.0), 0.0).g * 0.4;
     filtered = pow(uHazeAlbedo, vec3(smog * 0.9 * smoothstep(0.1, 0.9, thick)));
   }
+  float veiled = uFar * smoothstep(0.3, 1.1, uHaze.g * uAirShape.z);
+  if (veiled > 0.0) {
+    vec2 face = sphere(from, ray, uRadius + shownHeight(uAirShape.z));
+    vec3 at = from + ray * (face.x < face.y ? max(face.x, 0.0) : max(-dot(from, ray), 0.0));
+    vec3 d = turned(at);
+    // A ray that only grazes the sheet crosses all of its belts at once.
+    veiled *= smoothstep(0.08, 0.5, -dot(ray, normalize(at)));
+    vec3 swirl = textureLod(uNoise, d / 61000.0, 0.0).rgb - 0.5;
+    // From outside one sees the whole sheet at once. Winds run faster at some latitudes than at others, and draw
+    // it out into belts with curled borders. What hangs there longer is darker and redder. On average, the
+    // light stays what it was.
+    float along = d.y + swirl.r * 7000.0 + (textureLod(uNoise, d / vec3(64000.0, 30000.0, 64000.0), 0.0).g - 0.5) * 2600.0;
+    float belts = textureLod(uNoise, vec3(0.31, along / 78000.0, 0.77), 0.0).r * 0.5 + textureLod(uNoise, vec3(0.63, along / 24000.0, 0.17), 0.0).g * 0.3
+      + textureLod(uNoise, d / vec3(110000.0, 11000.0, 110000.0), 0.0).a * 0.2;
+    filtered *= pow(uHazeAlbedo, vec3(veiled * 3.0 * (belts - 0.5))) * (1.0 - veiled * 0.55 * (belts - 0.5));
+  }
   filtered *= skySide(cosine);
   Cloud plume = plumeOf(ray, t1);
   if (plume.kept < 1.0 && first.kept < 1.0) {

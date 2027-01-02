@@ -15,6 +15,7 @@ import {
   FRONT,
   FULL,
   LIE_STEPS,
+  REGIONS,
   RUGGED,
   SOAKED,
   SOFT,
@@ -140,9 +141,14 @@ Afar landAfar(vec3 planet, vec3 up, vec3 n, vec4 ground, float low, float pixel,
 
   float x = low + (wide.r - 0.5) * 0.16 + (wide.a - 0.5) * 0.08 + (small.r - 0.5) * 0.16 + (tiny.r - 0.5) * 0.12
     - 0.09 * carved;
+  // Regions that the wind has swept, and regions where it has left its dust. Their borders are ragged, like all others.
+  float region = 0.62 * texture(uNoise, cutGently(planet / ${number(REGIONS.wide)} + (wide.rgb - 0.5) * 0.06)).r + 0.38 * texture(uNoise, cutGently(planet.yzx / ${number(REGIONS.bays)} + (small.rgb - 0.5) * 0.07)).g - 0.5;
+  x += ${number(REGIONS.differ)} * region;
+  float swept = smoothstep(-0.16, 0.16, region + 0.1 * (small.b - 0.5) + 0.06 * (tiny.b - 0.5));
   vec3 color = toneAfar(x, clamp(1.9 * (0.35 * wide.g + 0.35 * small.g + 0.3 * tiny.g) - 0.45, 0.0, 1.0), slides, steep, ground.r, 1.0 - climate.g, uPlain * (1.0 - uDuneShade * ground.g));
-  // No two regions have quite the same dust and rock.
-  color *= 0.8 + 0.16 * wide.b + 0.12 * small.r + 0.12 * tiny.r;
+  color *= mix(${number(REGIONS.paler)}, ${number(REGIONS.darker)}, swept);
+  // No two places have quite the same dust and rock.
+  color *= 0.76 + 0.2 * wide.b + 0.14 * small.r + 0.14 * tiny.r;
   color = mix(color, uSeam.rgb, ground.g * uSeam.a * 0.62);
   float snow = climate.r * smoothstep(0.52, 0.8, dot(n, up) + (wide.b - 0.5) * 0.2) * mix(1.0, 0.9, ground.b);
   return Afar(mix(color, uFrostColor, snow), n, snow);

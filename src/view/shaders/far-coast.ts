@@ -24,7 +24,7 @@ const BEYOND = { from: 3_000, to: 8_000 };
  * beach that is 2.2, because waves stir up sand there. Farther out the water is clear, and from above one sees
  * banks through some ten meters of it (Pope and Fry 1997, from memory; the number itself is a choice).
  */
-const CLEARER = 0.75;
+const CLEARER = 0.42;
 
 /** Sand lies up to this height above the sea, in meters. */
 const SAND = 3.2;
@@ -52,6 +52,52 @@ float raggedCoast(float sea, vec3 planet, float far) {
   float shift = clamp(n * 17.0, -${number(GAINS)}, ${number(LOSES)});
   shift *= sea > 0.0 ? 1.0 - smoothstep(${number(LEFT.land[0])}, ${number(LEFT.land[1])}, sea) : 1.0 - smoothstep(${number(LEFT.bed[0])}, ${number(LEFT.bed[1])}, -sea);
   return sea + shift * far;
+}
+/**
+ * How bright and how green the deep sea is against its mean. Where currents bring up cold water, small life
+ * grows, and eddies draw it out into long curled streaks. Such a bloom is paler and greener than the blue around it.
+ */
+vec3 currentsAfar(vec3 p) {
+  vec3 planet = turned(p - uCenter);
+  vec3 bend = texture(uNoise, cutGently(planet / 96000.0)).rgb - 0.5;
+  float broad = texture(uNoise, cutGently(planet / 150000.0 + 0.16 * bend)).g;
+  float streaks = texture(uNoise, cutGently(vec3(planet.x, planet.y * 2.2, planet.z) / 74000.0 + 0.55 * bend)).a;
+  float bloom = smoothstep(0.3, 0.8, 0.5 * broad + 0.5 * streaks);
+  return mix(vec3(0.62, 0.7, 0.8), vec3(2.0, 2.3, 1.75), bloom);
+}
+/**
+ * Color of a frozen sea. A sheet that swells, shrinks, and is kneaded by tides tears along lines that run around a
+ * good part of the planet, as on Europa. What wells up in them brings up dust and salt and freezes darker. In thin ice,
+ * open water stands there. Between them lie regions of old, pale ice and of ice that has broken up.
+ * The number thick is 0 where cracks reach the water, and works tells how much moves the sheet.
+ */
+vec3 iceAfar(vec3 p, vec3 ice, vec3 soil, vec3 water, float thick, float works, float pixel) {
+  vec3 q = turned(p - uCenter);
+  vec3 wide = texture(uNoise, cutGently(q / 88000.0)).rgb - 0.5;
+  vec3 bends = texture(uNoise, cutGently(q / 260000.0)).rgb - 0.5;
+  vec4 some = texture(uNoise, cutGently(q / 47000.0));
+  vec4 small = texture(uNoise, cutGently(q.yzx / 5600.0));
+  float lines = 0.0;
+  for (int i = 0; i < 7; i++) {
+    float k = float(i);
+    // Each family of cracks lies in planes of its own, which gentle swells of the sheet have bent.
+    vec3 across = normalize(vec3(sin(k * 2.4 + 0.4), cos(k * 1.7 + 1.1), sin(k * 3.1 + 2.0)));
+    float apart = uRadius * (0.19 + 0.043 * k);
+    float along = dot(q, across) / apart + 0.9 * bends[i % 3] + 0.05 * wide[i % 3] + 0.37 * k;
+    float which = floor(along);
+    float lot = fract(sin(which * 12.9898 + k * 78.233) * 43758.5453);
+    float off = abs(along - which - 0.5) * apart;
+    float half_ = mix(50.0, 330.0, lot * lot) * (0.5 + small.r);
+    float there = smoothstep(0.38, 0.62, some[(i + 1) % 4] + 0.35 * (lot - 0.35));
+    float covers = clamp((half_ - off) / pixel + 0.5, 0.0, 1.0) * min(2.0 * half_ / pixel, 1.0);
+    lines = max(lines, there * covers);
+  }
+  float broken = smoothstep(0.52, 0.72, 0.6 * some.b + 0.4 * small.g + 0.5 * wide.g);
+  float stained = mix(0.25, 0.8, works) * thick;
+  vec3 color = ice * (0.82 + 0.26 * some.r + 0.2 * wide.r + 0.1 * small.b);
+  vec3 welled = mix(water, mix(ice, soil, 0.55) * 0.62, thick);
+  color = mix(color, mix(ice, soil, 0.45) * 0.78, 0.6 * broken * stained);
+  return mix(color, welled, lines * mix(0.65, 0.9, works));
 }
 /** Share of sand on the land beside such a coast. Some of it is rock. */
 float beachAfar(float sea, vec3 planet, float far) {
