@@ -2,6 +2,7 @@
 
 import { lerp } from '../core/math.ts';
 import type { PlanetFacts } from '../core/planet/physics.ts';
+import { bentLeft } from './grains.ts';
 import type { Medium, Rgb } from './look.ts';
 
 /** Mean cosine of the angle by which a grain turns light aside (theoretical, from Titan's). */
@@ -45,5 +46,6 @@ export function withSmog(haze: Medium, facts: PlanetFacts, gasHeight: number): M
     extinction: each((c) => (mine[c] + other[c]) / scaleHeight),
     albedo: each((c) => lerp(haze.albedo[c], albedo[c], share[c])),
     forward: each((c) => lerp(haze.forward[c], 0, share[c])),
+    bent: bentLeft(haze.bent, 1 - share[1]),
   };
 }
