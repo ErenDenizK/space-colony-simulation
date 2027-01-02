@@ -4,11 +4,18 @@
  */
 
 import { inWords } from '../core/colony/polar-night.ts';
-import { currentHome, listOf, standing } from '../core/colony/colony.ts';
+import { currentHome, standing } from '../core/colony/colony.ts';
 import { STRUCTURE_TYPES } from '../core/colony/content.ts';
+import { RULE_KINDS, RULE_TYPES } from '../core/colony/rules.ts';
 import { wordFor } from '../core/colony/ties.ts';
 import type { Dispute } from '../core/colony/turns.ts';
-import { DAYS_PER_YEAR, type ColonyState, type Person } from '../core/colony/types.ts';
+import {
+  DAYS_PER_YEAR,
+  type ColonyState,
+  type DeathCause,
+  type Person,
+} from '../core/colony/types.ts';
+import { FEARS } from '../core/colony/wishes.ts';
 
 export const capital = (text: string): string => `${text[0]!.toUpperCase()}${text.slice(1)}`;
 export const first = ({ name }: Person): string => name.split(' ')[0]!;
@@ -113,27 +120,38 @@ export function standingOf(state: ColonyState, dispute: Dispute): Standing {
   return now <= (hadThen(dispute) ?? 0) ? 'missing' : 'unknown';
 }
 
+/** Whether nobody has yet what somebody asked for, as far as anybody can see. */
+export function isMissing(state: ColonyState, dispute: Dispute): boolean {
+  const status = standingOf(state, dispute);
+  return status === 'missing' || status === 'planned' || status === 'begun';
+}
+
 /** "There is still no clinic.", or null where nothing is plain enough to say. */
 export function stillMissing(state: ColonyState, dispute: Dispute): string | null {
   const { kind } = dispute;
   const status = standingOf(state, dispute);
   if (status === 'there' || status === 'unknown') return null;
-  if (!kind) return 'There is still no such rule.';
+  if (!kind) return 'there is still no such rule';
   const label = STRUCTURE_TYPES[kind].label.toLowerCase();
   const had = hadThen(dispute);
-  if (status === 'begun')
-    return `People are building ${had === null ? `a ${label}` : 'one'} now.`
-      .replace('a electronics', 'an electronics')
-      .replace('a oxygen', 'an oxygen');
-  if (status === 'planned') return `One is planned now, and nobody has begun it.`;
-  if (had !== null) return `There ${had === 1 ? 'is' : 'are'} still only ${inWords(had)}.`;
-  return standing(state, kind).length === 0 ? `There is still no ${label}.` : null;
+  if (status === 'begun') return 'people are building one now';
+  if (status === 'planned') return 'one is planned now, but nobody has begun it';
+  if (had !== null) return `there ${had === 1 ? 'is' : 'are'} still only ${inWords(had)}`;
+  return standing(state, kind).length === 0 ? `there is still no ${label}` : null;
 }
 
 /** The building in which somebody died at work, such as "House 1", or null. */
 export function placeOfDeath(state: ColonyState, person: Person): string | null {
   const text = person.end && state.log[person.end.event]?.text;
   return (text && / dies in an accident at ([A-Z][a-z ]+ \d+)\.$/.exec(text)?.[1]) || null;
+}
+
+/** What a wish was there to prevent: the causes of death that somebody feared, or none. */
+export function fearsOf({ kind, asked }: Dispute): readonly DeathCause[] {
+  if (kind) return FEARS[kind]?.deaths ?? [];
+  const rule = RULE_KINDS.find((one) => asked.includes(RULE_TYPES[one].asks));
+  if (rule) return RULE_TYPES[rule].causes;
+  return asked.startsWith('full meals') ? ['hunger'] : [];
 }
 
 const DIED: Record<string, string> = {
@@ -157,16 +175,21 @@ const DIED: Record<string, string> = {
 /** How somebody died, as the end of "she died". */
 export const howTheyDied = ({ end }: Person): string => DIED[end?.cause ?? ''] ?? '';
 
-/** What a person is to another with their name: "his father Kaan", or the name for strangers. */
-export function kinOf(person: Person, other: Person): string {
-  const word = wordFor(person, other);
-  return word ? `${her(person)} ${word} ${first(other)}` : other.name;
-}
+/** How somebody was lost, as the end of "she lost her father": "to an illness", "in an accident". */
+export const lostHow = (person: Person): string => howTheyDied(person).replace(/^of /, 'to ');
 
-/** The same without the name: "his father". */
+const TEENS = ['thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];
+
+/** A number of people within a sentence. */
+export const countInWords = (count: number): string => TEENS[count - 13] ?? inWords(count);
+
+/** What a person is to another: "his father", "a friend", or the name for a stranger. */
 export function kinWord(person: Person, other: Person): string {
   const word = wordFor(person, other);
-  return word ? `${her(person)} ${word}` : other.name;
+  if (!word) return other.name;
+  if (word === 'friend') return 'a friend';
+  const isBefore = word === 'partner' && person.partner !== null && person.partner !== other.id;
+  return `${her(person)} ${isBefore ? 'first partner' : word}`;
 }
 
 /** Turns the reason of a wish, which the log tells in the present, into a clause about the past. */
@@ -184,47 +207,49 @@ const PAST: readonly (readonly [RegExp, string])[] = [
   [/\blives there\b/, 'lived there'],
 ];
 
-/** How to say why somebody asked, behind "asked for a house", or null where it has to stand alone. */
+/**
+ * How to say why somebody asked, behind "asked for a house", or null where the record has no words
+ * for it. Those who were the reason are not named, because too many names tell of nobody.
+ */
 export function becauseOf(state: ColonyState, dispute: Dispute, opponent: Person): string | null {
-  const { why, reason } = dispute;
-  const event = state.log[reason ?? -1];
-  const gone = /^(?:Her|His) (?:\w+ )?(.+?) died (.+)\.$/.exec(why);
-  if (gone) {
+  const why = dispute.why.replace(/\.$/, '');
+  const event = state.log[dispute.reason ?? -1];
+  if (/ died (?:of|in|for|when) /.test(why)) {
     const dead = event?.people
       .map((id) => state.people[id]!)
       .find(({ name }) => why.includes(name));
     return dead ? `after ${kinWord(opponent, dead)} had died ${howTheyDied(dead)}` : null;
   }
-  const mended = /^(?:She|He) had to repair (.+) when it broke down\.$/.exec(why);
-  if (mended) return `after ${she(opponent)} had repaired ${mended[1]}`;
-  const ill = /^(?:Her|His) .+ lies ill\.$/.test(why);
-  if (ill && event?.people[0] !== undefined)
+  if (/ had to repair .+ when it broke down$/.test(why)) return null;
+  if (why.endsWith(' lies ill') && event?.people[0] !== undefined)
     return `while ${kinWord(opponent, state.people[event.people[0]]!)} lay ill`;
-  const baby = /^(.+?) is (.+?) old, and (\w+) people sleep in a house for (\w+)\.$/.exec(why);
+  const baby = /^(.+?) is (.+?) old, and (\w+) people sleep in a house for (\w+)$/.exec(why);
   if (baby)
-    return `because ${baby[3]} people slept in a house for ${baby[4]}, ${shortKin(baby[1]!)} among them, who was ${baby[2]} old`;
-  const grown =
-    /^(?:She|He) is (\d+), and has slept in the house of (.+) since the landing\.$/.exec(why);
-  if (grown)
-    return `because ${she(opponent)} was ${grown[1]} and still slept in the house of ${shortKin(grown[2]!)}`;
-  const child = /^(.+?) sleeps there, (not yet a year old|who is \d+)\.$/.exec(why);
-  if (child)
-    return `because ${shortKin(child[1]!)} slept there, ${child[2]!.replace('who is', 'who was')}`;
-  const fed = /^(.+?) is (\d+)\.$/.exec(why);
-  if (fed)
-    return `when the food was rationed and ${shortKin(fed[1]!)} was ${inWords(Number(fed[2]))}`;
-  const said = PAST.reduce(
-    (words, [now, then]) => words.replace(now, then),
-    why.replace(/\.$/, ''),
+    return `because there were ${baby[3]} in a house for ${baby[4]} since ${kinAlone(baby[1]!)} was born`;
+  const grown = /^(?:She|He) is (\d+), and has slept in the house of (.+) since the landing$/.exec(
+    why,
   );
-  if (said === why.replace(/\.$/, '')) return null;
-  return `because ${shortKin(said)}`;
+  if (grown)
+    return `because ${she(opponent)} was ${grown[1]} and still slept in the house of ${kinAlone(grown[2]!)}`;
+  const child = /^(.+?) sleeps there, (not yet a year old|who is \d+)$/.exec(why);
+  if (child)
+    return `because ${kinAlone(child[1]!)}, ${child[2]!.replace('is', 'was')}, slept there`;
+  const fed = /^(.+?) is (\d+)$/.exec(why);
+  if (fed)
+    return `when the food was rationed and ${kinAlone(fed[1]!)} was ${inWords(Number(fed[2]))}`;
+  const said = PAST.reduce((words, [now, then]) => words.replace(now, then), why);
+  return said === why ? null : `because ${kinAlone(said)}`;
 }
 
-/** "Her daughter Ada Kim" in the middle of a sentence: "her daughter Ada". */
-function shortKin(words: string): string {
+/** What broke down and was repaired by whoever asked for another one, or null. */
+export function repairedBy({ why }: Dispute): string | null {
+  return /^(?:She|He) had to repair (.+) when it broke down\.$/.exec(why)?.[1] ?? null;
+}
+
+/** "Her daughter Ada Kim" in the middle of a sentence: "her daughter". */
+function kinAlone(words: string): string {
   return `${words[0]!.toLowerCase()}${words.slice(1)}`.replace(
-    /\b((?:her|his) (?:\w+) [^\s,]+) [A-Z][^\s,]*/g,
+    /\b((?:her|his) [a-z]+)(?: [A-Z][^\s,]*)+/g,
     '$1',
   );
 }
@@ -239,7 +264,7 @@ const PROMISES: readonly (readonly [RegExp, string])[] = [
     'promised to build the town out of its trouble',
   ],
   [/and promises (.+)\./, 'promised $1'],
-  [/and calls the full stores a waste/, 'said that the full stores were a waste'],
+  [/and calls the full stores a waste/, 'said that the stores were fuller than they had to be'],
   [/and wants the colony to stay as small as it is/, 'wanted the town to stay as small as it was'],
 ];
 
@@ -258,5 +283,3 @@ export function homeOf(state: ColonyState, person: Person): string | null {
   const house = state.structures[home ?? -1];
   return house ? `${STRUCTURE_TYPES[house.kind].label} ${house.number}` : null;
 }
-
-export { listOf };

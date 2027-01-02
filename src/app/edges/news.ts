@@ -14,6 +14,7 @@ import type { Beat } from '../beats.ts';
 import { make } from '../dom.ts';
 import type { Pane } from '../frost/pane.ts';
 import type { Story } from '../story.ts';
+import { threeSince } from '../three-words.ts';
 import type { Moment } from '../visit-words.ts';
 import type { Visit } from '../visit.ts';
 import { isNow } from '../watching.ts';
@@ -135,11 +136,16 @@ export class News {
     const account =
       tells === 'note' ? onlyNote(note) : accountOf(greeting, run.state, run.report.chain);
     const hasChanged = account.outcome !== null && visit.lastDay > 0 && !visit.isOver;
-    const node = whileAway(account, {
-      goTo: ways.goToMoment,
-      recall: hasChanged ? ways.recall : null,
-      close: () => this.closeAccount(),
-    });
+    const three = tells === 'note' ? null : threeSince(run.state, since);
+    const node = whileAway(
+      account,
+      {
+        goTo: ways.goToMoment,
+        recall: hasChanged ? ways.recall : null,
+        close: () => this.closeAccount(),
+      },
+      three,
+    );
     this.account = { node, greeting, tells };
   }
 

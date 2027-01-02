@@ -1,11 +1,12 @@
 /**
  * What somebody reads who comes back to a living colony: the outcome in one line, under it what led
- * to it, then the rest, and a key that shows the last days once more. Every line that has a moment
+ * to it, then what became of three people whom one meets again, then the rest, and a key that shows the last days once more. Every line that has a moment
  * is a key that leads there. It stands in the glass of the news and never beside them.
  */
 
 import type { Account } from '../account.ts';
 import { make } from '../dom.ts';
+import type { ThreeNews } from '../three-words.ts';
 import type { Line, Moment } from '../visit-words.ts';
 import { yearOf } from './meaning.ts';
 import { key } from './parts.ts';
@@ -17,7 +18,32 @@ export interface Ways {
   readonly close: () => void;
 }
 
-export function whileAway(account: Account, { goTo, recall, close }: Ways): HTMLElement {
+/** The news of three people. A name leads to where they are on the day that is told of. */
+function peopleAgain({ paragraphs, day }: ThreeNews, goTo: Ways['goTo']): HTMLElement {
+  const words = paragraphs.map((parts) =>
+    make(
+      'p',
+      {},
+      ...parts.map((part) =>
+        typeof part === 'string'
+          ? part
+          : make('button', {
+              class: 'link',
+              text: part.name,
+              attributes: { type: 'button', 'data-tip': 'Go there' },
+              on: { click: () => goTo({ day, event: null, person: part.person }) },
+            }),
+      ),
+    ),
+  );
+  return make('div', { class: 'people-again' }, ...words);
+}
+
+export function whileAway(
+  account: Account,
+  { goTo, recall, close }: Ways,
+  three: ThreeNews | null = null,
+): HTMLElement {
   const { opening, outcome, chain, also, note } = account;
   let year: number | null = null;
   const line = ({ text, moment }: Line, className = ''): HTMLElement => {
@@ -63,6 +89,7 @@ export function whileAway(account: Account, { goTo, recall, close }: Ways): HTML
             line(outcome, 'outcome'),
             ...chain.map((step) => line(step)),
           ),
+        three && three.paragraphs.length > 0 && peopleAgain(three, goTo),
         also.length > 0 && make('ul', { class: 'chain also' }, ...also.map((one) => line(one))),
         note !== null && make('p', { class: 'note', text: note }),
       ),

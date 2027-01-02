@@ -104,6 +104,31 @@
   display: none;
 }
 
+/* Three people whom one meets again: a few sentences to read, with no thread and no years. */
+.people-again {
+  margin-top: 12px;
+}
+
+.people-again p {
+  margin: 0;
+  color: var(--text);
+  text-wrap: pretty;
+}
+
+.people-again p + p {
+  margin-top: 6px;
+}
+
+/* A name stands in its sentence like any other word, and only its line says that it leads on. */
+.while-away .people-again .link {
+  display: inline;
+  padding: 0;
+  text-decoration: underline;
+  text-decoration-color: var(--quiet);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
 .while-away .note {
   margin-top: 8px;
 }
