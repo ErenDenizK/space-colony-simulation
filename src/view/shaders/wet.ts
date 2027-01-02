@@ -7,6 +7,9 @@
  * `wetLight` what it sends to the eye, and `COMPOSE_FRAGMENT` adds what it mirrors.
  */
 
+import { SKIN } from '../../core/planet/showers.ts';
+import { ifAnswers } from '../wet-switch.ts';
+
 /** How water sends light on. For the ground, the sea, and what joins the picture. */
 export const GLINT = /* glsl */ `
 /**
@@ -82,7 +85,8 @@ float ruled = 0.0; // share of this place whose water \`wetness\` tells. The res
 
 // What a shower has brought here, or nothing. Whoever draws the ground sets these before \`skinOf\`.
 float told = 0.0; // water of a shower at this place, in mm
-vec2 stirred = vec2(0.0); // slopes that drops leave on standing water
+${ifAnswers(`const float SKIN = ${SKIN.toFixed(1)}; // mm of it that lie in the soil before any of it stands
+`)}vec2 stirred = vec2(0.0); // slopes that drops leave on standing water
 float hollow = 0.0; // meters by which the ground a few steps around is higher than here
 float lifted = 0.0; // meters that have been heaped up here, below 0 where feet and wheels have dug
 float closed = 0.0; // how far the cloud of a shower has closed the sky
