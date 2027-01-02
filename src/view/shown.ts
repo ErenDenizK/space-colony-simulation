@@ -482,14 +482,15 @@ export class ShownColony {
 
   /** Everything about this moment that gives something to hear. */
   heard(walked: number): TownNow {
-    const { state, plan, day, hour, stays, lights, rotors } = this;
+    const { state, plan, day, hour, lights, rotors } = this;
     const { signs, neglect } = this.reading;
     return {
       state,
       placements: plan.placements,
       day,
       hour,
-      stays,
+      // Nobody is heard in a house who has not moved in yet.
+      stays: this.staysNow,
       signs,
       lights,
       rotors,
