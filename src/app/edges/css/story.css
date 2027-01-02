@@ -21,11 +21,16 @@
   padding: 11px 14px 34px var(--left);
   /*
    * Lines come up from the lower edge and leave at the upper one without being cut. In the corner
-   * they give way to the sign that has opened the page.
+   * they give way to the sign that has opened the page, and to the one beside it.
    */
   mask:
     radial-gradient(
       circle at calc(100% - var(--bar) / 2) calc(var(--bar) / 2),
+      transparent calc(var(--bar) / 2),
+      #000 calc(var(--bar) / 2 + 9px)
+    ),
+    radial-gradient(
+      circle at calc(100% - var(--bar) / 2 - var(--key)) calc(var(--bar) / 2),
       transparent calc(var(--bar) / 2),
       #000 calc(var(--bar) / 2 + 9px)
     ),
@@ -205,7 +210,7 @@
 
 /* The sign has its place beside the first line. */
 .report h2 {
-  padding-right: 20px;
+  padding-right: calc(2 * var(--key) - 8px);
   font-size: 16px;
   line-height: 21px;
   text-wrap: balance;

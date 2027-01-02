@@ -90,9 +90,9 @@ Each piece has one line here that says why it is there, what would be lost witho
 | Piece | Why it is there | Without it | Could be joined with |
 |---|---|---|---|
 | Upper left: the planet and the few readings that count now (`state.ts`, `glance.ts`) | One look says how they fare | Every disaster comes as a surprise | The news. But one is a state, and the other is an event |
-| Upper right: what has just happened, and the story (`news.ts`) | It says why anybody should look now, and leads there. Once read, it goes back into its sign. After an end it says that nobody knows yet why, and offers to find out | The century passes without a plot | The years, which tell the same moment when somebody points at it |
+| Upper right: what has just happened, the story, and the search (`news.ts`, `find.ts`) | It says why anybody should look now, and leads there. Once read, it goes back into its sign. After an end it says that nobody knows yet why, and offers to find out | The century passes without a plot | The years, which tell the same moment when somebody points at it |
 | Lower left: play, speed, film, and the line of the years (`years.ts`, `strip.ts`, `film.ts`) | Time is the first thing that somebody wants to hold. Under a hand it unfolds into one light for each person | Nobody could go back to a moment | Nothing. It is the only piece that is needed at any distance |
-| Lower middle: see, step in, what if (`dock.ts`, `trays.ts`, `in-hand.ts`). Before the landing, the worlds stand here | All tools have one place, and what is in the hand stands beside them | A visitor could touch things, and not the whole colony | The card beside a thing has the same deeds. Without the tools, nobody would find those that belong to no thing |
+| Lower middle: see, with the hour (`hour.ts`), step in, what if (`dock.ts`, `trays.ts`, `in-hand.ts`). Before the landing, the worlds stand here | All tools have one place, and what is in the hand stands beside them | A visitor could touch things, and not the whole colony | The card beside a thing has the same deeds. Without the tools, nobody would find those that belong to no thing |
 | Lower right: four distances (`distance.ts`) | It says where the eye is and brings it home | Whoever is lost stays lost | The wheel does the same, but shows no way back |
 | Beside a thing: its name, and then its card (`about.ts`, `card.ts`) | It is the reason to touch anything | The town is only a picture | Nothing |
 
@@ -113,7 +113,7 @@ Holding a key to see the consequence in advance was considered and left out. Ano
 
 ## Keys
 
-Space pauses. 1, 2, and 3 set the speed. C starts the film and ends it. H goes home, and N turns to the north. Escape lets go. W A S D, Q E, R F, plus, minus, and the arrows move the eye ([camera.md](camera.md)), so no key of the page may use them. Each key of the page shows its letter when the pointer rests on it.
+Space pauses. 1, 2, and 3 set the speed. C starts the film and ends it. H goes home, N turns to the north, and / opens the search. Escape lets go. W A S D, Q E, R F, plus, minus, and the arrows move the eye ([camera.md](camera.md)), so no key of the page may use them. Each key of the page shows its letter when the pointer rests on it.
 
 ## What every playable face shares
 

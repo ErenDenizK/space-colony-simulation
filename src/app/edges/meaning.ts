@@ -17,8 +17,9 @@ export const yearOf = (day: number): number => Math.floor(day / DAYS_PER_YEAR);
 export function knownOf(content: TimelineContent, seen: number, meant: Meant): Known {
   const { day, told, light } = meant;
   const year = String(yearOf(day));
-  if (day > seen) return { year, who: '', words: 'Nobody knows' };
+  // Of what is still to come, only the end of an earlier colony is told.
   if (told) return { year, who: '', words: told.text };
+  if (day > seen) return { year, who: '', words: 'Nobody knows' };
   const { state, other } = content;
   if (!light) return { year, who: '', words: peopleIn(content, day) };
   const person = (light.future === 1 ? other!.state : state).people[light.person]!;
