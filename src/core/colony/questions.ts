@@ -44,8 +44,14 @@ function endsShips(event: ColonyEvent): boolean {
 }
 
 /** Whether ships still came on a day. */
-export function shipsCome({ log }: ColonyState, { planet }: Experiment, day: number): boolean {
+export function shipsCome(
+  { log }: ColonyState,
+  { planet, interventions }: Experiment,
+  day: number,
+): boolean {
   if (deriveSupply(planet.parameters) === null) return false;
+  // A visitor can end them as well, and the log calls that a deed.
+  if (interventions.some((deed) => deed.kind === 'end-ships' && deed.day <= day)) return false;
   return !log.some((event) => event.day <= day && endsShips(event));
 }
 
