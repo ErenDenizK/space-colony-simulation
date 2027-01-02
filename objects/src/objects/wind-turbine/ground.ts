@@ -8,7 +8,6 @@ import {
   boxLoop,
   contactShade,
   groundAnchor,
-  soilLip,
   stay,
   strap,
   type StrapRing,
@@ -17,7 +16,8 @@ import { gland } from '../antenna/gland';
 import { smooth } from '../antenna/mast';
 import { v } from '../../../../buildings/power-kit/plain';
 import { cableBox } from '../../kit/yard';
-import { ANCHOR_METERS, CRATE, GUYS_AT, LOW_GUYS_AT, widthAt } from './form';
+import { ANCHOR_METERS, ANCHOR_TOP, CRATE, GUYS_AT, LOW_GUYS_AT, widthAt } from './form';
+import { poleAt } from './mast';
 
 /** End of the pole that raised the mast, where the main guys and the winch line meet. */
 export const POLE_END = v(CRATE.x - CRATE.width / 2 - 0.55, 0.78, 0);
@@ -27,7 +27,9 @@ const eyeAt = (y: number, out: Vector3): Vector3 =>
 
 /** Guys on two levels, to three anchors and to the pole. */
 export function addGuys(parts: PartBin, footing: Footing): void {
-  for (const [index, out] of [v(-1, 0, 0), v(0, 0, 1), v(0, 0, -1)].entries()) {
+  // Blocks as deep as these take a ring like the one in a deck. Its plate lies on top of them.
+  const top = footing === 'deck' ? 0 : ANCHOR_TOP + 0.04;
+  for (const out of [v(-1, 0, 0), v(0, 0, 1), v(0, 0, -1)]) {
     const at = out.clone().multiplyScalar(ANCHOR_METERS);
     const across = out.clone().cross(v(0, 1, 0));
     for (const [y, shift] of [
@@ -36,34 +38,19 @@ export function addGuys(parts: PartBin, footing: Footing): void {
     ] as const) {
       const eye = eyeAt(y, out);
       parts.add('hard', softBox([0.09, 0.2, 0.09], eye.toArray(), 0.02), PALETTE.fitting);
-      const place = at.clone().addScaledVector(out, shift * 2.4);
-      const ring = groundAnchor(parts, footing, {
+      const place = at
+        .clone()
+        .addScaledVector(out, shift * 2.4)
+        .setY(top);
+      const ring = groundAnchor(parts, 'deck', {
         at: place,
         pull: eye.clone().sub(place).normalize(),
         across,
-        plateRadius: 0.24,
+        groundAt: () => top,
         detail: 0.3,
       });
       stay(parts, eye, ring, { radiusMeters: 0.019, screwMeters: 1.3 + shift, detail: 0.45 });
     }
-    // Bags on both sides of the plates: an anchor may never lift.
-    for (const side of [-1, 1])
-      ballastBag(parts, footing, {
-        from: at
-          .clone()
-          .addScaledVector(across, side * 0.72)
-          .addScaledVector(out, -0.75),
-        to: at
-          .clone()
-          .addScaledVector(across, side * 0.8)
-          .addScaledVector(out, 0.8),
-        outward: across.clone().multiplyScalar(side),
-        depthMeters: 0.6,
-        heightMeters: 0.44,
-        detail: 0.3,
-        seed: index * 3 + side,
-        tone: 1 + 0.05 * side,
-      });
   }
   for (const [y, shift] of [
     [GUYS_AT, 0.07],
@@ -224,14 +211,10 @@ export function addCrate(parts: PartBin, footing: Footing): { status: Vector3; h
       softBox([width - 0.2, lift + 0.16, 0.3], [x, lift / 2 - 0.06, z + dz], 0.015),
       PALETTE.woodDark,
     );
-  const loop = boxLoop(v(x, 0, z), width - 0.12, depth - 0.1, 0.24);
-  contactShade(parts, loop, { reachMeters: 0.5, strength: 0.65, detail: 0.4 });
-  soilLip(parts, footing, loop, {
-    heightMeters: 0.2,
-    reachMeters: 0.85,
-    overlapMeters: 0.12,
-    detail: 0.42,
-    seed: 8,
+  contactShade(parts, boxLoop(v(x, 0, z), width - 0.12, depth - 0.1, 0.24), {
+    reachMeters: 0.5,
+    strength: 0.65,
+    detail: 0.4,
   });
   // Bags along the side away from the mast, because the pole pulls the other way.
   for (const [i, dz] of [-2.35, -0.75, 0.85, 2.35].entries())
@@ -243,6 +226,8 @@ export function addCrate(parts: PartBin, footing: Footing): { status: Vector3; h
       heightMeters: 0.5,
       detail: 0.34,
       seed: i * 1.9 + 4,
+      collar: false,
+      groundAt: () => CRATE.lift,
       tone: 0.96 + 0.05 * (i % 2),
     });
   addWinch(parts);
@@ -301,30 +286,47 @@ function addWinch(parts: PartBin): void {
   );
 }
 
+/** From the middle of the pole to the cable beside it. */
+const CABLE_ASIDE = 0.2;
+
 /** From the foot of the mast along the pole into the crate, and from there to the settlement. */
 function addCables(parts: PartBin, footing: Footing): void {
-  const lie = footing === 'deck' ? 0.042 : 0.02;
   const wall = CRATE.x - CRATE.width / 2;
   const entry = v(wall, 0.62, -1.35);
   gland(parts, entry, v(-1, 0, 0), 0.042);
+  // It hangs from the pole in swags, out of the sand and out of the way of feet.
+  const pole = poleAt(POLE_END);
+  const held = [0.13, 0.34, 0.55, 0.74, 0.9].map((share) =>
+    pole(share).add(v(0, -0.06, -CABLE_ASIDE)),
+  );
+  const swags = held.flatMap((at, i) => {
+    const next = held[i + 1];
+    return next
+      ? [
+          at,
+          at
+            .clone()
+            .lerp(next, 0.5)
+            .add(v(0, -0.2, -0.02)),
+        ]
+      : [at];
+  });
+  for (const at of held)
+    parts.add('hard', softBox([0.09, 0.15, 0.13], [at.x, at.y, at.z + 0.02], 0.012), PALETTE.steel);
   parts.add(
     'hard',
     rope(
       smooth(
         [
           v(0.5, 1.4, -0.09),
-          v(0.72, 0.8, -0.2),
-          v(1.05, 0.25, -0.42),
-          v(1.6, lie, -0.62),
-          v(3.4, lie, -0.95),
-          v(5.4, lie, -0.62),
-          v(7.6, lie, -0.98),
-          v(wall - 0.8, lie, -1.25),
-          v(wall - 0.35, 0.3, -1.35),
+          v(0.72, 1.12, -0.17),
+          ...swags,
+          v(wall - 0.9, 0.68, -0.72),
+          v(wall - 0.42, 0.6, -1.25),
           entry.clone().add(v(-0.1, 0, 0)),
           entry,
         ],
-        5,
+        4,
       ),
       0.042,
       8,
@@ -335,6 +337,12 @@ function addCables(parts: PartBin, footing: Footing): void {
   const rear = CRATE.z - CRATE.depth / 2;
   const box = v(CRATE.x - 0.85, 0, rear - 1.55);
   cableBox(parts, footing, box, [0.62, 0.46], 0.35);
+  if (footing !== 'deck')
+    parts.add(
+      'hard',
+      softBox([0.74, 1.26, 0.58], [box.x, -0.57, box.z], 0.02, [0, 0.35, 0]),
+      PALETTE.shellDark,
+    );
   for (const [i, dx] of [-0.45, -0.25].entries()) {
     const start = v(CRATE.x + dx, 0.5, rear + 0.02);
     gland(parts, start, v(0, 0, -1), 0.045);

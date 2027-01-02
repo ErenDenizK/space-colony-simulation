@@ -1,17 +1,18 @@
 import { ExtrudeGeometry, Shape, Vector3 } from 'three';
 import type { Footing } from '../../contract';
 import { hexagon, stud } from '../../kit/hard-space';
-import { PALETTE, shade } from '../../kit/palette';
+import { blend, PALETTE, shade } from '../../kit/palette';
 import {
   chamferedOutline,
   gridSurface,
   lerp,
+  loftLoops,
   type PartBin,
   rod,
   rope,
   softBox,
 } from '../../kit/shapes';
-import { ballastBag, boxLoop, contactShade, soilLip, sweepFrames } from '../../kit/soft-parts';
+import { ballastBag, boxLoop, contactShade, sweepFrames } from '../../kit/soft-parts';
 import { thinTube, v } from '../../../../buildings/power-kit/plain';
 import { GUYS_AT, LENGTHS, LOW_GUYS_AT, MAST_TOP, PIN, widthAt } from './form';
 
@@ -85,17 +86,21 @@ function cheek(thickness: number): ExtrudeGeometry {
   }).translate(0, 0.08, bevel - thickness / 2) as ExtrudeGeometry;
 }
 
-/** The heel: a pin between two cheeks, on a plate that lies in the ground under bags. */
+/** Top of the bed below the heel. */
+const BED_TOP = 0.03;
+
+/** The heel: a pin between two cheeks, on a plate that bags hold down. */
 export function addHeel(parts: PartBin, footing: Footing): void {
+  const isLaid = footing !== 'deck';
   parts.add('hard', softBox([2.5, 0.14, 2.3], [0, 0.03, 0], 0.03, [0, 0, 0], 2), PALETTE.shellDark);
-  soilLip(parts, footing, boxLoop(v(0, 0, 0), 2.5, 2.3, 0.05), {
-    heightMeters: 0.115,
-    reachMeters: 0.7,
-    overlapMeters: 0.16,
-    detail: 0.6,
-    seed: 3,
-  });
-  if (footing === 'deck') contactShade(parts, boxLoop(v(0, 0, 0), 2.5, 2.3, 0.05));
+  // It lies on a bed that goes down as deep as the walls around it.
+  if (isLaid)
+    parts.add(
+      'hard',
+      softBox([2.9, 1.28, 4.1], [0, BED_TOP - 0.64, 0], 0.03),
+      blend(shade(PALETTE.shellDark, 0.8), PALETTE.canvasSoil, 0.34),
+    );
+  if (!isLaid) contactShade(parts, boxLoop(v(0, 0, 0), 2.5, 2.3, 0.05));
   for (const side of [-1, 1]) {
     parts.add('hard', cheek(0.09).translate(0, 0, side * 0.52), PALETTE.fitting);
     const face = PIN.clone().setZ(side * 0.565);
@@ -132,7 +137,7 @@ export function addHeel(parts: PartBin, footing: Footing): void {
   // The shoe rounds off the end, so that the mast can swing down.
   parts.add('hard', rod(PIN.clone().setZ(-0.44), PIN.clone().setZ(0.44), 0.4, 36), PALETTE.fitting);
   addSleeve(parts, 1.62, 0.32, 0.9);
-  if (footing === 'deck') return;
+  if (!isLaid) return;
   const bags = [
     [v(-0.95, 0, 1.5), v(0.85, 0, 1.62), v(0, 0, 1)],
     [v(0.9, 0, -1.56), v(-0.9, 0, -1.5), v(0, 0, -1)],
@@ -147,25 +152,31 @@ export function addHeel(parts: PartBin, footing: Footing): void {
       detail: 0.36,
       seed: i * 2.7 + 1,
       tone: 1 - i * 0.06,
+      collar: false,
+      groundAt: () => BED_TOP,
     }),
   );
 }
+
+/** The middle of the pole, from the mast to its end. It hangs a little under its own weight. */
+export const poleAt = (end: Vector3): ((share: number) => Vector3) => {
+  const from = v(0.42, 1.28, 0);
+  return (share) =>
+    from
+      .clone()
+      .lerp(end, share)
+      .add(v(0, -0.12 * Math.sin(Math.PI * share), 0));
+};
 
 /**
  * The pole that raised it. While the mast lay on the ground, this pole stood upright and gave the
  * winch a lever. When the mast came up, the pole went down, and it still ties the main guys.
  */
 export function addGinPole(parts: PartBin, end: Vector3): void {
-  const from = v(0.42, 1.28, 0);
+  const at = poleAt(end);
   const side = Z;
-  const along = end.clone().sub(from).normalize();
+  const along = end.clone().sub(at(0)).normalize();
   const up = side.clone().cross(along).normalize();
-  const at = (share: number): Vector3 => {
-    const p = from.clone().lerp(end, share);
-    // It hangs a little under its own weight.
-    p.y -= 0.12 * Math.sin(Math.PI * share);
-    return p;
-  };
   parts.add(
     'hard',
     sweepFrames(
@@ -183,6 +194,36 @@ export function addGinPole(parts: PartBin, end: Vector3): void {
       ),
       PALETTE.fitting,
     );
+}
+
+/** Where the lamp at the foot shines from: on an arm over the steps, higher than a head. */
+const FOOT_LAMP = v(-1.02, 3.05, 0);
+
+/** Who climbs at night has to see the steps and the lowest peg. Returns the place of the light. */
+export function addFootLamp(parts: PartBin): Vector3 {
+  const { x, y } = FOOT_LAMP;
+  const wall = -widthAt(y) / 2;
+  parts.add('hard', softBox([0.05, 0.34, 0.16], [wall - 0.02, y, 0], 0.012), PALETTE.fitting);
+  for (const [from, to, thick] of [
+    [v(wall, y + 0.12, 0), v(x, y + 0.2, 0), 0.026],
+    [v(wall, y - 0.12, 0), v(x + 0.24, y + 0.17, 0), 0.016],
+  ] as const)
+    parts.add('hard', rod(from, to, thick, 8), PALETTE.fitting);
+  const ring = (radius: number, up: number): Vector3[] =>
+    Array.from({ length: 14 }, (_, i) => {
+      const angle = (i / 14) * Math.PI * 2;
+      return v(x + Math.cos(angle) * radius, y + up, Math.sin(angle) * radius);
+    });
+  parts.add(
+    'hard',
+    loftLoops(
+      [ring(0.05, 0.27), ring(0.08, 0.2), ring(0.21, 0.03), ring(0.21, 0), ring(0.17, 0.01)],
+      { capStart: true },
+    ),
+    PALETTE.shell,
+  );
+  parts.add('glow', rod(v(x, y - 0.035, 0), v(x, y + 0.04, 0), 0.155, 14), PALETTE.linen);
+  return v(x, y - 0.06, 0);
 }
 
 /** Power comes down the back of the mast in one thick cable, held at even steps. */

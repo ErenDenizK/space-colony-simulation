@@ -10,7 +10,7 @@ import { addFooting } from './footing';
 import { HUB } from './form';
 import { addCrate, addGuys, POLE_END } from './ground';
 import { addHead, addWarningLamp, SEAT_BLOCK } from './head';
-import { addGinPole, addHeel, addMast, addRiser, addSeat } from './mast';
+import { addFootLamp, addGinPole, addHeel, addMast, addRiser, addSeat } from './mast';
 
 const WARM = new Color(1, 0.74, 0.46);
 const RED = new Color(1, 0.2, 0.08);
@@ -48,6 +48,7 @@ export const definition: ObjectDefinition = {
     addHeel(parts, footing);
     addGinPole(parts, POLE_END);
     addRiser(parts);
+    const foot = addFootLamp(parts);
     addHead(parts);
     addSeat(parts, SEAT_BLOCK);
     addGuys(parts, footing);
@@ -67,7 +68,6 @@ export const definition: ObjectDefinition = {
       parts.mesh('beacon', surfaces.createGlow(RED, (0.6 + nightness * 3) * lit), false),
       contactMesh(parts),
     );
-    if (footing !== 'deck') root.add(parts.mesh('ground', surfaces.ground));
     const lamps: Lamp[] = [
       {
         position: hood.clone().add(new Vector3(0, -0.12, -0.25)),
@@ -96,6 +96,14 @@ export const definition: ObjectDefinition = {
       for (const point of [lamp.position, lamp.target]) point.add(HUB);
       lamps.push(lamp);
     }
+    lamps.push({
+      position: foot,
+      target: foot.clone().setY(0),
+      halfAngle: 1.1,
+      color: WARM,
+      intensity: 0.6 * lit * nightness,
+      sizeMeters: 0.3,
+    });
     return withMotions(
       { root, lamps },
       {

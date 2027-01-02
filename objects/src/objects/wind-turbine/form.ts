@@ -27,3 +27,8 @@ export const widthAt = (y: number): number =>
 
 /** The crate that everything came in. Full of batteries, it now holds the main guy. */
 export const CRATE = { x: 11.7, z: 0.5, width: 1.9, height: 1.55, depth: 6.6, lift: 0.12 } as const;
+
+/** Top of the blocks that the guys pull at. */
+export const ANCHOR_TOP = 0.14;
+/** How far the blocks below the crate reach out beside it, where its bags lie. */
+export const BAG_LEDGE = 0.53;
