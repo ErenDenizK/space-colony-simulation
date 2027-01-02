@@ -13,6 +13,7 @@ import { deriveUnseen } from '../core/planet/unseen.ts';
 import { PRESETS } from '../core/planet/presets.ts';
 import type { CameraTarget } from '../view/camera/camera.ts';
 import type { ErrandKind } from '../view/errands.ts';
+import { chooseFigures } from '../view/figures.ts';
 import type { Placement } from '../view/settlement.ts';
 import type { Staged } from '../view/shown.ts';
 import { allArrived, meshesOnTheWay } from '../view/objects/library.ts';
@@ -25,7 +26,6 @@ import { rainFactsOf } from '../view/rains.ts';
 import type { Survey } from '../view/survey/survey.ts';
 import type { Tripod } from '../view/tripod.ts';
 import { ColonyView, type Wanted } from '../view/view.ts';
-import type { DustKind } from '../view/dust-front.ts';
 import { buildStormAir } from '../view/weather.ts';
 import { buildWorld } from '../view/world.ts';
 import { Vector3, type WebGLRenderer } from 'three';
@@ -33,6 +33,8 @@ import { FilmedPage, type PageRequest, type PageShot } from './lab-page.ts';
 import { find, plainEye, type Found, type Look } from './lab-places.ts';
 
 interface LabRequest {
+  /** The look of people outside, as in `src/view/figures.ts`. Counts in the first call. */
+  people?: string;
   /** Opens the page itself instead of one world, for a film of what a visitor sees. */
   page?: PageRequest;
   /** A preset's id, or `r` and a number for an imagined planet. */
@@ -101,11 +103,6 @@ export interface LabShot {
   sine?: number;
   /** Optical depth of a storm, whatever the weather of that day was. */
   storm?: number;
-  /**
-   * The front of a storm of dust, in one of its three directions, so many hours after its nose reached the
-   * town, or before it with a number below 0.
-   */
-  front?: { kind: DustKind; hours: number; strength?: number };
   /** From here on, pictures have this share of the size, where the call of the planet had one too. */
   scale?: number;
   /** False takes away the lamps of dull days and the dark lid of a closed deck, to compare. */
@@ -153,7 +150,16 @@ export interface LabShot {
     Partial<
       Pick<
         Staged,
-        'variant' | 'heading' | 'scale' | 'motion' | 'walks' | 'up' | 'dark' | 'fixed' | 'lit'
+        | 'variant'
+        | 'heading'
+        | 'scale'
+        | 'motion'
+        | 'walks'
+        | 'up'
+        | 'dark'
+        | 'fixed'
+        | 'lit'
+        | 'shade'
       >
     > & {
       at: [x: number, z: number];
@@ -292,6 +298,7 @@ export const lab = {
         filmed = opened;
         return { page: request.page!.address };
       });
+    if (!view) chooseFigures(request.people);
     const known = QUALITIES[request.quality ?? 'high'];
     const { samples = known.samples } = request;
     // For three.js, a single one is an image that is never mixed, which it calls 0.
@@ -495,10 +502,6 @@ export const lab = {
     view.stage.hasCloudBodies = shot.cloudBodies ?? false;
     view.stage.hasNearShadows = shot.nearShadows ?? true;
     if (shot.storm !== undefined) view.stage.setStorm(view.stage.town, shot.storm);
-    const law = shot.front && view.stage.frontLaw(shot.front.kind);
-    if (shot.front && !law) throw new Error('No storm carries dust here.');
-    const { hours = 0, strength = 1 } = shot.front ?? {};
-    view.stage.setDustFront(view.stage.town, law ? { law, hours, strength } : null);
     const { liquid } = wind.footing;
     // Long enough for the picture to have gone over from the weather of the one before.
     if (shot.day !== undefined && !shot.rain) view.letRain(10);
@@ -600,7 +603,6 @@ export const lab = {
         clock: Math.round(clock * 1000) / 1000,
         rain: Math.round(view.stage.rainOver(view.stage.town) * 10) / 10,
       }),
-      ...(law && { front: { way: law.way, height: law.height, sight: law.sight } }),
       error: gl.getError(),
       triangles: view.stage.renderer.info.render.triangles,
       calls: view.stage.renderer.info.render.calls,
