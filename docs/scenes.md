@@ -41,8 +41,8 @@ They are built one after another. The measure stands here before the work begins
 *Size, and what causes what.* The place of the planet explains the life on it.
 
 - **Measure:** After one look, somebody can say how long a day is there, where the cold comes from, and what would change closer to the star.
-- **Today:** Beautiful, with true orbits, and an eclipse on Maren. The causes stand only in the text.
-- **Wanted:** Move the orbit before the colony is founded, and see the result.
+- **Today:** The system is [drawn together](decisions/0098-a-system-drawn-together.md) around its planet, and the day, the night, and the shadow of a giant are seen where they happen. Before a landing, one pulls the planet along its orbit and reads what follows.
+- **Wanted:** The face of the planet follows the hand as well, and not only when it lets go.
 
 ## For all of them
 
