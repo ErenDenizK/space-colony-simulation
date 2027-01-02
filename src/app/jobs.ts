@@ -100,11 +100,11 @@ export class Jobs {
    */
   async world(
     planet: Planet,
-    segments: number,
+    how: { segments: number; wears: boolean },
     tell: (step: WorldStep) => void,
   ): Promise<WorldData | null> {
     this.builder.onStep = tell;
-    const answer = await this.builder.ask({ kind: 'world', planet, segments });
+    const answer = await this.builder.ask({ kind: 'world', planet, ...how });
     return answer?.kind === 'world' ? answer.world : null;
   }
 

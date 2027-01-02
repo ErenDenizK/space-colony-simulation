@@ -15,7 +15,7 @@ import { buildWorld, type WorldData, type WorldStep } from '../view/world.ts';
 import { packed, unpacked } from './packed.ts';
 
 export type Request =
-  | { kind: 'world'; planet: Planet; segments: number }
+  | { kind: 'world'; planet: Planet; segments: number; wears: boolean }
   /** The patterns that all worlds share. */
   | { kind: 'patterns' }
   /** The air of a planet in storms. */
@@ -152,6 +152,7 @@ scope.onmessage = ({ data }) => {
   try {
     if (data.kind === 'world') {
       const world = buildWorld(data.planet, data.segments, {
+        wears: data.wears,
         tell: (step) => scope.postMessage({ kind: 'step', step }),
       });
       const { positions, normals, ground, cover, sea, holes, indices } = world.mesh;
@@ -161,6 +162,9 @@ scope.onmessage = ({ data }) => {
         ...(world.mesh.rivers ? [world.mesh.rivers.buffer] : []),
         ...(world.mesh.farIndices ? [world.mesh.farIndices.buffer] : []),
         ...(land ? [land.reached.buffer, land.holding.buffer] : []),
+        ...(world.worn
+          ? [world.worn.values, ...world.worn.lifts.flat()].map(({ buffer }) => buffer)
+          : []),
         ...(world.clouds ? [world.clouds.ranks.normals.buffer, world.clouds.even.buffer] : []),
         ...(world.lay ? [world.lay.values.buffer] : []),
         ...(world.layHalves ? [world.layHalves.buffer] : []),

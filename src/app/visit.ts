@@ -41,7 +41,7 @@ import type { WorldData } from '../view/world.ts';
 import { answerTo, awayWords, type Reply } from './answers.ts';
 import { answerOfSky, deedsFor, type Deed, type Sky } from './deeds.ts';
 import { Telling, chooseBeats, tellBoth } from './beats.ts';
-import { chooseQuality, wantsWhole } from './device.ts';
+import { chooseQuality, wantsWhole, wearsLand } from './device.ts';
 import { make } from './dom.ts';
 import type { Face } from './face.ts';
 import { nextShip } from './far.ts';
@@ -1341,8 +1341,10 @@ export class Visit {
     try {
       survey = (await shared?.survey()) ?? null;
       const { name } = wanted;
-      const raised = this.jobs.world(wanted, this.quality.terrainSegments, (step) =>
-        say(wordsForStep(step, name)),
+      const raised = this.jobs.world(
+        wanted,
+        { segments: this.quality.terrainSegments, wears: wearsLand(this.options) },
+        (step) => say(wordsForStep(step, name)),
       );
       // It is only waited for below, and may fail before that.
       raised.catch(() => {});
