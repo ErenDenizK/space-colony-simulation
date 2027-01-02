@@ -22,6 +22,10 @@ By night, a pool of lamplight lay on the ground like paint. The picture of the p
 | `stars` | The sky, with a hand before the star | The band of the galaxy and thousands of stars by day, and the crown of the star |
 | `lamps` | The shade | Ground like dark silver, a little blue, and lamps that burn warm in the long shadows |
 
+![Today beside the three ways, and the night of today beside the other one](../look/black-sky.jpg)
+
+The upper three rows are the far side of the Moon. The next two are Vemuta (`r2`), the first imagined world by number that has a star, no air, and a town that still lives in year 18. The star stands ten degrees high. The last two rows are the same towns by night.
+
 **The order of the lights stays true.** No way makes something bright that is not there. Each opens or closes the eye, and says which faint lights it still shows.
 
 **It follows from the air and not from a name.** `bareShare` goes from 1 to 0 as the air over the town gets an optical depth between 0.004 and 0.04. Mars, with its dust, has none of it.
@@ -32,11 +36,13 @@ By night, a pool of lamplight lay on the ground like paint. The picture of the p
 
 **The crown falls off as that of the quiet Sun.** Close to the disc it is about as bright as dark ground under that star. It falls over seven powers of ten, so the picture counts its light by a power, as photographers of eclipses do when they lay many exposures over each other. Without that, nothing of it would be left three radii out.
 
+**Dust leads to the star.** The dust of a system lies in the plane of its orbits, and lit by the star it stands over it as a pale, leaning cone. The band of the galaxy is often out of the picture, and this cone gives the sky a shape whenever one looks toward the star.
+
 **By night near the ground, light comes from a side.** `night=near` asks for it. The slope of the picture of the pools tells the way to the lamp, so no new map and no new number for the card was needed. What a night sends from one side counts twice, and what it sends from everywhere half. The last light of a lamp carries farther, because an eye sees by powers. It holds for every world and not only for those without air.
 
 ## Where the numbers come from
 
-From memory, and not checked: the law of Baumbach for the crown (1e-6 of the disc, times 0.0532 x^-2.5 + 1.425 x^-7 + 2.565 x^-17 at x radii). Worked out from it: a crown that is about as bright as ground that sends back a tenth under a star 10 degrees high. Chosen by eye: how far each way opens the eye, how bright stars and lamps are against it, and how much lit ground throws into a shade.
+From memory, and not checked: the law of Baumbach for the crown (1e-6 of the disc, times 0.0532 x^-2.5 + 1.425 x^-7 + 2.565 x^-17 at x radii), and that the light of dust falls with about the power 2.3 of the angle to the star. Worked out from it: a crown that is about as bright as ground that sends back a tenth under a star 10 degrees high. Chosen by eye: how far each way opens the eye, how bright stars and lamps are against it, and how much lit ground throws into a shade.
 
 ## What was turned down
 
