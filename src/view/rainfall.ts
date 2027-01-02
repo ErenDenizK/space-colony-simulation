@@ -46,6 +46,7 @@ import {
 import { SCREEN_VERTEX } from './shaders/passes.ts';
 import { RIDE_CELLS } from './riding.ts';
 import type { Town } from './town.ts';
+import { WATER_ANSWERS } from './wet-switch.ts';
 
 /** Texels along each side of the map, and half its width in meters. */
 const MAP = 2048;
@@ -348,6 +349,11 @@ export class Rainfall {
       Math.round(100 * closes) + Math.min(0.99, rate / 20),
     );
     toward.set(-way.x, -way.y, -way.z, Math.min(water, 999) + 1000 * Math.round(63 * closes));
+    if (WATER_ANSWERS) {
+      // Only the direction of the first three counts, so their length has room for what runs off the roofs.
+      const length = 1 + clamp(shower.eaves / Math.max(shower.peak, 1e-6), 0, 1);
+      toward.set(length * toward.x, length * toward.y, length * toward.z, toward.w);
+    }
     if (!images) return;
     shared.uShelter!.value = images.map.depthTexture;
     (shared.uShelterMatrix!.value as Matrix4).copy(one.toMap);

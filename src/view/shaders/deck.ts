@@ -9,9 +9,10 @@
 
 import { RAFT_HALF } from '../honeycomb.ts';
 import { DECK_HEIGHT } from '../objects/rafts.ts';
+import { ifAnswers } from '../wet-switch.ts';
 
 export const DECK = /* glsl */ `
-/** How much people walk at a place, from 0 to 1. */
+${ifAnswers('float soaks = 0.0; // how wet the spray of the sea keeps a place on a deck\n')}/** How much people walk at a place, from 0 to 1. */
 float troddenAt(vec2 at) {
   float fine = settledShare(uSettledNear, at);
   float wide = settledShare(uSettledTown, at) * (1.0 - fine);
@@ -90,7 +91,7 @@ void weathered(vec3 p, float level, float away, float age, float patched, inout 
 
   float wetness = 1.25 * spray + 0.3 * (blots - 0.5) + 0.07 * (speck - 0.5);
   float wet = smoothstep(0.42, 0.84, wetness);
-  // Where it dries before the next storm, the salt stays: most at the edge of the wet, less inward.
+${ifAnswers('  soaks = wet * (1.0 - uIce.x) * step(0.9, level);\n')}  // Where it dries before the next storm, the salt stays: most at the edge of the wet, less inward.
   float crust = smoothstep(0.0, 0.62, wetness + 0.25 * (broad - 0.5)) * (1.0 - smoothstep(0.46, 0.74, wetness)) * smoothstep(0.015, 0.2, spray);
   crust *= (0.75 + 0.5 * (speck - 0.5)) * (1.0 - 0.8 * feet);
   color = mix(color, vec3(0.6, 0.6, 0.58), min(0.5 * crust, 0.26));
