@@ -24,7 +24,7 @@ float pastFront(vec3 site) {
   float wide = 1.0 - smoothstep(0.75, 1.0, abs(across) / halfWidth);
   // Before it, a ray that runs toward it meets its leaning crest, and behind it, one that follows it meets its rear.
   float gap = behind < 0.0 ? max(-behind - frontNumber(7), 0.0) / max(toward, 1e-3)
-    : max(behind - 0.6 * frontNumber(4), 0.0) / max(-toward, 1e-3);
+    : max(behind - 0.97 * frontNumber(4), 0.0) / max(-toward, 1e-3);
   float meets = up + gap * uStarDirection.y + gap * gap * (1.0 - uStarDirection.y * uStarDirection.y) / (2.0 * uRadius);
   float hides = wide * (1.0 - smoothstep(0.8 * high, 1.15 * high, meets));
   float deep = frontNumber(6) * min(max(1.15 * high - meets, 0.0) / max(uStarDirection.y, 0.05), frontNumber(4));
@@ -59,16 +59,18 @@ vec3 towardFront(vec3 ray) {
 float frontHull(vec3 at) {
   float high = uFrontSize.x * uFront.w;
   float size = uFrontSize.x;
-  // It is highest right behind its nose, and its rear runs out.
-  float sinks = mix(1.0, 0.62, smoothstep(1.2 * size, 5.0 * size, at.x)) * (1.0 - smoothstep(0.55, 1.0, at.x / uFrontSize.y));
+  // It is highest right behind its nose.
+  float sinks = mix(1.0, 0.8, smoothstep(1.2 * size, 5.0 * size, at.x));
   float top = high * sinks * (1.0 - smoothstep(0.7, 1.0, abs(at.y) / uFrontSize.z));
   float rises = clamp(at.z / size, 0.0, 1.0);
   float face = at.x + uFrontShape.x * rises * rises;
   // Wind drives the lowest dust ahead of the rest.
   face += 0.35 * size * exp(-max(at.z, 0.0) / (0.07 * size));
+  // Its rear is as steep, or a low star behind it would find no face there, and nobody would see it go.
+  float ends = min(face, uFrontSize.y - at.x - 0.3 * size * rises);
   float round_ = 0.42 * size;
-  vec2 corner = max(round_ - vec2(face, top - at.z), 0.0);
-  return min(round_ - length(corner), min(face, top - at.z));
+  vec2 corner = max(round_ - vec2(ends, top - at.z), 0.0);
+  return min(round_ - length(corner), min(ends, top - at.z));
 }
 /**
  * Billows, from about -0.6 to 0.4 of their size: round on the outside, with creases between them. They roll up
@@ -112,7 +114,9 @@ vec2 riverDust(vec3 at, float pixel) {
   float leaves = smoothstep(0.45, 1.0, at.x / uFrontSize.y);
   float thick = smoothstep(0.34 + 0.6 * leaves, 0.8 + 0.3 * leaves, 0.72 * streams + 0.28 * fine + 0.12);
   thick *= comes * (1.0 - smoothstep(0.75, 1.0, abs(at.y) / uFrontSize.z)) * uFront.w;
-  float high = size * (0.12 + 1.1 * thick * (0.55 + 0.9 * fine));
+  // The first gusts throw it up, so its head stands over the roofs before the rest comes.
+  float head = 1.0 + 2.2 * exp(-max(at.x, 0.0) / (34.0 * size)) * smoothstep(0.35, 0.75, fine);
+  float high = size * (0.12 + 1.1 * thick * (0.55 + 0.9 * fine) * head);
   float up = max(at.z, 0.0) / high;
   return vec2(thick * 1.9 * exp(-up * up * 1.4), high - at.z);
 }
@@ -132,7 +136,7 @@ Cloud marchFront(vec3 from, vec3 ray, float t0, float t1, float cosine) {
   bool runs = uFrontShape.z > 0.5;
   // The shell in which it stands. The town stands at its foot.
   float ground = -uCenter.y - uRadius;
-  float most = runs ? 2.6 * size : size * uFront.w + 0.5 * uFrontShape.y;
+  float most = runs ? 6.0 * size : size * uFront.w + 0.5 * uFrontShape.y;
   vec2 outer = sphere(from, ray, uRadius + ground + most + 1200.0 * uFar);
   if (outer.x > outer.y || outer.y <= t0) return body;
   float a = max(outer.x, t0);
@@ -174,15 +178,17 @@ Cloud marchFront(vec3 from, vec3 ray, float t0, float t1, float cosine) {
     // No rim is thinner than a step, or it would be cut into slices.
     float far = b - t;
     float stride = runs
-      ? max(finest, 0.045 * t) + max(-dust.y - 2.0 * size, 0.0) * 0.5
+      ? max(finest, 0.045 * t * (1.0 - down)) + max(-dust.y - 4.0 * size, 0.0) * 0.5
       : dust.y < 0.0 ? max(-dust.y * 0.7, max(finest, 0.0015 * t)) : max(finest, 0.35 * min(dust.y, 0.5 * size) + 0.05 * (t - last));
     // Around an eye inside of it, the first meters count most.
     stride = min(stride, max(0.35 * (t + 6.0), 0.01 * size));
     stride = min(max(stride, far / float(FRONT_STEPS - i) * (runs ? 0.25 : 0.0)), far + 0.01);
     if (dust.x > 0.002) {
       float foot = runs ? 1.0 : 1.0 + 0.35 * exp(-max(at.z, 0.0) / (0.09 * size));
-      float thins = runs ? 1.0 : 1.0 - 0.75 * smoothstep(0.3, 1.0, at.x / uFrontSize.y);
+      float thins = runs ? 1.0 : 1.0 - 0.35 * smoothstep(0.6, 1.0, at.x / uFrontSize.y);
       float lost = extinction * dust.x * foot * thins;
+      // An eye in space gets used to the land, and sees sand on its way as a pale breath over it.
+      if (runs) lost *= 1.0 + 2.0 * uFar;
       float keeps = exp(-lost * stride);
       float shows = body.kept * (1.0 - keeps);
       // How much of it lies between here and the star, and above.

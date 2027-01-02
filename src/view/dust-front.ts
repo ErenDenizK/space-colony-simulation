@@ -67,9 +67,9 @@ const COLDER = 10;
 /** Share of a scale height that a front reaches at most. Above it, air is no longer stirred (estimate). */
 const HIGHEST = 0.35;
 /** Grains that hop fly so high: a part of speed squared over gravity, and what gusts add, in meters (estimate). */
-const HOPS = { share: 0.06, least: 1.5 };
+const HOPS = { share: 0.1, least: 4 };
 /** What a meter of sand takes that runs along the ground, for each unit of depth of the storm. */
-const RUNS = 0.016;
+const RUNS = 0.02;
 /**
  * How many times denser a body is than its dust overhead alone asks for. Else one would look so far into it
  * that its billows would have no skin (chosen by eye).
@@ -217,7 +217,7 @@ export function frontDepthOver(moment: FrontMoment): number {
   const { height, length } = law;
   const whole = law.overhead * strength * risenOf(moment);
   const passed = smoothstep(-0.2 * height, 1.1 * height, inside);
-  const left = 1 - smoothstep(0.45 * length, length, inside);
+  const left = 1 - smoothstep(length - 1.5 * height, length + 0.2 * height, inside);
   // Steps of a twentieth keep the tables of the air from being mixed anew for nothing.
   return Math.round(20 * Math.min(whole * passed * left, DEEPEST)) / 20;
 }
