@@ -140,6 +140,15 @@ function lower(a: number, b: number, round: number): number {
   return lerp(b, a, share) - round * share * (1 - share);
 }
 
+/** Flank of a massif: `up` is 0 at its foot and 1 on its crest, and so is the height. */
+function roundFlank(up: number): number {
+  if (up <= 0) return 0;
+  if (up >= 1) return 1;
+  if (up < MASSIF_FOOT) return (MASSIF_MIDDLE * up * up) / (2 * MASSIF_FOOT);
+  if (up < 1 - MASSIF_TOP) return MASSIF_MIDDLE * (up - MASSIF_FOOT / 2);
+  return 1 - (MASSIF_MIDDLE * (1 - up) ** 2) / (2 * MASSIF_TOP);
+}
+
 /** Fades out detail that is too small for the mesh at hand. */
 function visible(wavelength: number, spacing: number): number {
   return smoothstep(2.2, 5, wavelength / Math.max(spacing, 0.01));
@@ -160,6 +169,21 @@ const APRON_SLOPE = 1.7e-4;
 /** Height of the heap of broken rock right under a wall, as a share of the wall, and its slope. */
 const TALUS_RISE = 0.26;
 const TALUS_SLOPE = 0.6;
+/**
+ * Massifs follow long lines, as the rims of basins do: from one line to the next, in meters, and the
+ * height of a usual one as a share of the relief. The front that faces the basin is as steep as loose
+ * dust lies, and the back sinks slowly, as the Apennines of the Moon do toward the south.
+ */
+const MASSIF_APART = 8600;
+const MASSIF_RISE = 1.35;
+const MASSIF_FRONT = 0.45;
+const MASSIF_BACK = 2;
+/** Shares of a flank that its hollow foot and its round top take up. */
+const MASSIF_FOOT = 0.2;
+const MASSIF_TOP = 0.5;
+/** Mean slope between them, where the whole flank rises by 1 on a length of 1. */
+const MASSIF_MIDDLE = 1 / (1 - MASSIF_FOOT / 2 - MASSIF_TOP / 2);
+
 /** From one long dune to the next, its height, and half its width as a share of that distance, in meters. */
 const ROW_APART = 1700;
 const ROW_HEIGHT = 100;
@@ -321,6 +345,8 @@ export class Terrain {
   /** Height of the broad basins and highlands, from about -1 to 1. */
   private basin = 0;
   private dune = 0;
+  /** How much of a massif this is, from 0 to 1. */
+  private massif = 0;
   /** Dark seam between plates of ice, from 0 to 1. */
   private seam = 0;
 
@@ -379,7 +405,7 @@ export class Terrain {
 
     // Mesas stand where one smooth field passes a few thresholds. Dividing by its slope
     // turns the field into a distance, so that every wall is equally steep.
-    const { mesas, plates, ranges, span } = look.landforms;
+    const { mesas, plates, ranges, massifs, rugged, span } = look.landforms;
     const k1 = 1 / (5200 * span);
     const k2 = 1 / (2100 * span);
     const k3 = 1 / 820;
@@ -475,7 +501,9 @@ export class Terrain {
       height += crest * look.relief * 1.25 * ranges;
       if (!rough) this.coverRange(crest * ranges);
     }
-    if (plates > 0.01) height += this.plateHeight(x, y, z, spacing) * plates;
+    this.massif = 0;
+    if (massifs > 0) height += this.massifHeight(x, y, z, spacing);
+    if (plates > 0.01) height += this.plateHeight(x, y, z, spacing) * plates * rugged;
     const cone = this.volcanoHeight(x, y, z);
     height += cone;
     this.raised += cone;
@@ -530,7 +558,9 @@ export class Terrain {
   }
 
   private rolling(x: number, y: number, z: number): number {
-    return this.look.cloudWorld ? 0 : this.fine.value(x / 1400 + 1.7, y / 1400, z / 1400) * 34;
+    if (this.look.cloudWorld) return 0;
+    const high = lerp(14, 34, this.look.landforms.rugged);
+    return this.fine.value(x / 1400 + 1.7, y / 1400, z / 1400) * high;
   }
 
   /**
@@ -561,6 +591,37 @@ export class Terrain {
       wave *= 0.47;
     }
     return height * mask;
+  }
+
+  /**
+   * Mountains that no weather has cut: rims of basins and steps of faults, in long lines with passes
+   * between them. Small impacts have rounded them and covered them with dust, so they have no crests.
+   */
+  private massifHeight(x: number, y: number, z: number, spacing: number): number {
+    const { relief, landforms } = this.look;
+    const { broad, fine } = this;
+    const size = MASSIF_APART * landforms.span;
+    const line = broad.sample(x / size + 2.6, y / size, z / size - 7.3);
+    // As with mesas, the slope of the field turns it into a distance, here from the line of crests.
+    const slope = Math.hypot(broad.dx, broad.dy, broad.dz, 0.7) / size;
+    const peaks = broad.value(x / 6400, y / 6400 + 14.8, z / 6400);
+    const chain = fine.value(x / (size * 2.3), y / (size * 2.3) + 3.1, z / (size * 2.3));
+    const tall =
+      MASSIF_RISE *
+      relief *
+      landforms.massifs *
+      lerp(0.25, 1, smoothstep(-0.34, 0.34, peaks)) *
+      smoothstep(-0.4, -0.05, chain);
+    if (tall < 1) return 0;
+    // Slides have left bays in the flanks, with broad buttresses between them.
+    const bays =
+      fine.value(x / 1600 + 4.4, y / 1600, z / 1600) * 240 +
+      broad.value(x / 560, y / 560 + 2.2, z / 560) * 70 * visible(560, spacing);
+    const away = line / slope + bays;
+    const wide = (tall * MASSIF_MIDDLE) / MASSIF_FRONT;
+    const share = roundFlank(1 - Math.abs(away) / (away < 0 ? wide : wide * MASSIF_BACK));
+    this.massif = smoothstep(0, 0.35, share) * smoothstep(0, 120, tall);
+    return tall * share;
   }
 
   /**
@@ -1096,7 +1157,7 @@ export class Terrain {
     let height = this.gradedHeight(d, spacing, rough);
     let { rock, deep, coarse } = this;
     const { fall, raised } = this;
-    const basin = this.basin;
+    const { basin, massif } = this;
     let dune = Math.max(this.dune, this.seam * this.look.landforms.plates);
     const pad = this.pad;
     let shore = 0;
@@ -1198,14 +1259,17 @@ export class Terrain {
       deep,
       coarse,
       fall,
-      // The basins have a floor of their own, with an edge that can be seen from space.
-      patch: clamp(
-        0.9 * smoothstep(0.16, -0.08, basin + patchNoise * 0.13 + wide * 0.12 + ragged * 0.05) +
-          0.12 +
-          patchNoise * 0.18,
-        0,
-        1,
-      ),
+      // The basins have a floor of their own, with an edge that can be seen from space. It ends where
+      // the older, paler rock of a massif stands up out of it.
+      patch:
+        (1 - 0.9 * massif) *
+        clamp(
+          0.9 * smoothstep(0.16, -0.08, basin + patchNoise * 0.13 + wide * 0.12 + ragged * 0.05) +
+            0.12 +
+            patchNoise * 0.18,
+          0,
+          1,
+        ),
     };
   }
 
