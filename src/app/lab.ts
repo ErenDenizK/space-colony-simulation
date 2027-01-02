@@ -25,6 +25,7 @@ import { rainFactsOf } from '../view/rains.ts';
 import type { Survey } from '../view/survey/survey.ts';
 import type { Tripod } from '../view/tripod.ts';
 import { ColonyView, type Wanted } from '../view/view.ts';
+import type { DustKind } from '../view/dust-front.ts';
 import { buildStormAir } from '../view/weather.ts';
 import { buildWorld } from '../view/world.ts';
 import { Vector3, type WebGLRenderer } from 'three';
@@ -63,8 +64,6 @@ interface LabRequest {
   foresees?: boolean;
   /** Samples for each pixel of the scene, instead of what the quality says. Counts in the first call. */
   samples?: number;
-  /** Small stones near the eye are bodies that stand on the ground, with crumbs between them. */
-  standing?: boolean;
   /** Leaves the planet to itself, as whoever opens the page finds it. */
   empty?: boolean;
   /** The moment that decides which window the pictures are about. */
@@ -102,10 +101,17 @@ export interface LabShot {
   sine?: number;
   /** Optical depth of a storm, whatever the weather of that day was. */
   storm?: number;
+  /**
+   * The front of a storm of dust, in one of its three directions, so many hours after its nose reached the
+   * town, or before it with a number below 0.
+   */
+  front?: { kind: DustKind; hours: number; strength?: number };
   /** From here on, pictures have this share of the size, where the call of the planet had one too. */
   scale?: number;
   /** False takes away the lamps of dull days and the dark lid of a closed deck, to compare. */
   grayDay?: boolean;
+  /** Clouds are bodies for an eye below them. Without it, the picture as before. A trial. */
+  cloudBodies?: boolean;
   /** Without it, the finest map of shadows lies where it did before it reached toward the eye. */
   nearShadows?: boolean;
   /** Rain that falls, or that has fallen. A trial. */
@@ -320,7 +326,6 @@ export const lab = {
     // A picture that is compared with another one waits for all of its pages.
     view.stage.keepLand(request.land !== 'pixels', true);
     if (request.foresees) view.stage.foresee();
-    view.stage.hasStandingGround = request.standing ?? false;
     wind = world.surface;
     view.setWorld(planet, world, drawn);
     view.setStormAir(planet, buildStormAir(world.look));
@@ -487,8 +492,13 @@ export const lab = {
     const gone = (shot.blown ?? 0) * 3600 * wind.windMetersPerSecond;
     const hand_ = view as unknown as { drift: Vector3 };
     hand_.drift.set(-Math.sin(wind.wind) * gone, 0, -Math.cos(wind.wind) * gone);
+    view.stage.hasCloudBodies = shot.cloudBodies ?? false;
     view.stage.hasNearShadows = shot.nearShadows ?? true;
     if (shot.storm !== undefined) view.stage.setStorm(view.stage.town, shot.storm);
+    const law = shot.front && view.stage.frontLaw(shot.front.kind);
+    if (shot.front && !law) throw new Error('No storm carries dust here.');
+    const { hours = 0, strength = 1 } = shot.front ?? {};
+    view.stage.setDustFront(view.stage.town, law ? { law, hours, strength } : null);
     const { liquid } = wind.footing;
     // Long enough for the picture to have gone over from the weather of the one before.
     if (shot.day !== undefined && !shot.rain) view.letRain(10);
@@ -590,6 +600,7 @@ export const lab = {
         clock: Math.round(clock * 1000) / 1000,
         rain: Math.round(view.stage.rainOver(view.stage.town) * 10) / 10,
       }),
+      ...(law && { front: { way: law.way, height: law.height, sight: law.sight } }),
       error: gl.getError(),
       triangles: view.stage.renderer.info.render.triangles,
       calls: view.stage.renderer.info.render.calls,

@@ -3,7 +3,9 @@
 import { TEAR } from '../../core/planet/weather-systems.ts';
 import { GRAZED, SHEET_BELOW } from '../rim.ts';
 import { AIR, CLOUDS, LAY, SKY_SIDE, STAR_SHADOW } from './air.ts';
+import { CLOUD_BODY } from './cloud-body.ts';
 import { CLOUD_DECK } from './cloud-deck.ts';
+import { FRONT_BODY, FRONT_SHADE } from './dust-front.ts';
 import { RAINED } from './rained.ts';
 import { GLINT, TREMBLE } from './wet.ts';
 
@@ -924,6 +926,10 @@ Cloud marchCloud(vec3 from, vec3 ray, float t0, float t1, float cosine) {
   return cloud;
 }
 
+${CLOUD_BODY}
+${FRONT_SHADE}
+${FRONT_BODY}
+
 #ifdef CLOUD_DECK
 ${CLOUD_DECK}
 #endif
@@ -991,6 +997,14 @@ void throughLow(vec3 ray, float t1, float foot, float cosine, inout vec3 light, 
     around = mix(around, vec3(dot(around, vec3(0.33, 0.45, 0.22))) * 0.8 * uShower.w, under);
   }
   around = mix(around, uRainVeil * 3.0 / 7.0, uCloses);
+  // In the front of a storm of dust it gets no more light than that dust, and lies behind it.
+  float buried = uFront.w > 0.0 ? uFrontTint.a : 0.0;
+  if (uFront.w > 0.0) {
+    float past = pastFront(airEye);
+    star *= past * (1.0 - buried);
+    around *= mix(0.5, 1.0, past) * mix(1.0, 0.25, buried);
+  }
+  float dusty = buried * uFrontSize.w * (1.0 - uFrontShape.z);
   float before = 0.0;
   float gone = 0.0;
   vec3 sum = vec3(0.0);
@@ -1024,7 +1038,7 @@ void throughLow(vec3 ray, float t1, float foot, float cosine, inout vec3 light, 
         * (1.0 + 5.0 * uFogBanks) / PI;
     }
     vec3 here = star * nearShadow(p) + around + lamps;
-    sum += here * exp(-gone) * (1.0 - exp(-loss));
+    sum += here * exp(-gone - dusty * t) * (1.0 - exp(-loss));
     gone += loss;
   }
   light = uLowColor * sum + light * exp(-gone);
@@ -1415,7 +1429,9 @@ void main() {
       if (inner.x < inner.y && inner.y > 0.0) {
         float b0 = inner.y;
         float b1 = min(min(outer.y, t1), b0 + 26000.0);
-        if (b1 > b0) second = marchCloud(from, ray, b0, b1, cosine);
+        // Only an eye below the clouds has their base behind it.
+        if (b0 < t1 && inner.x < 0.0) second = cloudsOver(from, ray, b0, b1, t1, cosine);
+        else if (b1 > b0) second = marchCloud(from, ray, b0, b1, cosine);
       }
       // From below, the ray meets the deck on its way out, and that is the second of the two.
       if (uLid.x > 0.0) {
@@ -1455,6 +1471,21 @@ void main() {
     first.at = mix(shower.at, first.at, rest / max(rest + 1.0 - shower.kept, 1e-4));
     first.light = shower.light + shower.kept * first.light;
     first.kept *= shower.kept;
+  }
+
+  if (uFront.w > 0.0) {
+    // Whatever stands nearer hides the other, and both are one cloud from here on.
+    Cloud front = marchFront(from, ray, t0, t1, cosine);
+    if (front.kept < 1.0) {
+      bool isNearer = front.at < first.at;
+      float behind = isNearer ? front.kept * (1.0 - first.kept) : first.kept * (1.0 - front.kept);
+      float nearer = 1.0 - (isNearer ? front.kept : first.kept);
+      vec2 places = isNearer ? vec2(front.at, first.at) : vec2(first.at, front.at);
+      first.at = (nearer * places.x + behind * places.y) / max(nearer + behind, 1e-4);
+      first.light = isNearer ? front.light + front.kept * first.light : first.light + first.kept * front.light;
+      first.kept *= front.kept;
+      t1 = mix(min(t1, first.at + 300.0), t1, first.kept);
+    }
   }
 
 #ifdef CLOUD_DECK
@@ -1616,7 +1647,10 @@ void main() {
       grays = roofed * smoothstep(-0.06, 0.2, cloudWeather(p, 700.0).x - 1.0 + uCloud.x);
       dims *= mix(1.0, uShower.w, grays);
     }
-    vec3 direct = starlightAt(height, sine) * farShadow(site) * (1.0 - hides);
+    float past = pastFront(site);
+    // So large a body takes half of the sky as well.
+    dims *= mix(0.5, 1.0, past);
+    vec3 direct = starlightAt(height, sine) * farShadow(site) * (1.0 - hides) * past;
     vec3 many = scatteredAt(height, sine, bright) * filtered * dims;
     many = mix(many, vec3(dot(many, vec3(0.33, 0.45, 0.22))), 0.8 * grays);
     // What haze throws straight on is neither scattered nor lost.
@@ -2070,6 +2104,33 @@ vec3 waterMirror(vec3 light, float share, vec3 ray, float away) {
   return light + image / sum * fresnel * share;
 }
 
+uniform float uCloudBodies; // see cloud-body.ts
+/**
+ * Clouds with a body begin their steps at another place in each of four air samples side by side, see
+ * \`marchBody\`. These weights give each of the four the same share, so nothing is left of that pattern.
+ */
+void smoothSky(vec2 base, vec2 f, float farthest, inout vec4 light, inout vec3 kept) {
+  vec4 across = vec4(1.0 - f.x, 2.0 - f.x, 1.0 + f.x, f.x);
+  vec4 down = vec4(1.0 - f.y, 2.0 - f.y, 1.0 + f.y, f.y);
+  ivec2 last = ivec2(uAirSize) - 1;
+  vec4 sum = vec4(0.0);
+  vec3 through = vec3(0.0);
+  float all = 0.0;
+  for (int y = 0; y < 4; y++)
+    for (int x = 0; x < 4; x++) {
+      ivec2 at = clamp(ivec2(base) + ivec2(x, y) - 1, ivec2(0), last);
+      vec4 one = texelFetch(uAirLight, at, 0);
+      if (one.a < farthest * 0.999) continue;
+      float w = across[x] * down[y];
+      sum += one * w;
+      through += texelFetch(uAirKept, at, 0).rgb * w;
+      all += w;
+    }
+  if (all <= 0.0) return;
+  light = sum / all;
+  kept = through / all;
+}
+
 void main() {
   vec4 scene = texture(uScene, vUv);
   if (uAway > 0.5) { outColor = vec4(scene.rgb, 1.0); return; }
@@ -2128,6 +2189,7 @@ void main() {
   }
   float goal = depth >= 1.0 ? nearest : own;
   float solidSum = 0.0;
+  float solid = clamp(scene.a, 0.0, 1.0);
   for (int i = 0; i < 4; i++) {
     float like = 1.0 / (0.02 + abs(distances[i] - goal) / max(goal, 0.25));
     float w = weights[i] * like;
@@ -2146,8 +2208,8 @@ void main() {
   solidKept /= solidSum;
   skyLight /= skySum;
   skyKept /= skySum;
+  if (uCloudBodies > 0.5 && solid < 1.0 && farthest > 16000.0) smoothSky(base, f, farthest, skyLight, skyKept);
 
-  float solid = clamp(scene.a, 0.0, 1.0);
   float lies = own * 4.0 + airless(ray);
   if (scene.a > WATER_MARK + 0.002 && depth < 1.0) {
     // Between water and something before it, a pixel holds both. Then the number says less.
