@@ -27,7 +27,7 @@ float dustLight(vec3 ray) {
   float above = dot(ray, uStarAxis);
   // Round at the middle of the plane, or a line would stand there.
   float aside = sqrt(above * above + 0.0025 * (0.3 + apart)) - 0.03;
-  return 0.024 * pow(max(apart, 0.06), -1.15) * exp(-aside / (0.07 + 0.2 * apart)) * smoothstep(1.2, 0.2, apart);
+  return 0.024 * pow(sqrt(apart * apart + 0.0035), -1.15) * exp(-aside / (0.07 + 0.2 * apart)) * smoothstep(1.2, 0.2, apart);
 }
 vec3 crown(vec3 ray) {
   float ahead = dot(ray, uStarDirection);
