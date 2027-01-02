@@ -27,8 +27,12 @@ The measure for the picture: "Her açıdan, her uzaklıktan, her mesafeden her �
 | Why | `claude/night-why` | The end of a town, and touching an event | R13, R44 |
 | Page | `claude/night-page` | `src/app/edges`, the bare address, fingers, and phones | R42 |
 | Founding | `claude/night-founding` | A town that its people build: sites, ship, and moving in | R9 |
+| Dust | `claude/night-dust` | A wall of dust that comes, swallows the evening, and goes | R12 |
+| Landing | `claude/night-landing` | Choosing where the ship comes down, and the proposed places | R14, R1 |
+| System | `claude/night-system` | The planet in its system: star, moons, orbit, and what they cause | R20 |
+| Figures | `claude/night-figures` | How people look from 4 m and from 15 m, in `objects` and the crowd | R36 |
 
-The four sessions of the night to 2 January each have a cloud machine of their own, and only the lead merges them.
+The eight sessions of the night to 2 January each have a cloud machine of their own, and only the lead merges them.
 
 The objects, interface, and eyes sessions have ended. All of their work is merged: `claude/youthful-sagan-fspb3n` up to `6e3d56d`, `claude/interface` up to `a1d2a9a`, and `claude/eyes` up to `0708f8a`. What was left on branches that nobody could merge is listed in [kept work](kept-work.md).
 
