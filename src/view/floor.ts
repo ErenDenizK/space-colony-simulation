@@ -117,9 +117,6 @@ class Printed {
   isFound = false;
 }
 
-/** One number for a place, because thousands of stones would make thousands of names with every step. */
-const spotOf = (x: number, z: number): number => x * 2 ** 20 + z;
-
 export class Floor {
   /**
    * Three maps of height and three for the color, all in one image, because graphics cards read few
@@ -167,7 +164,7 @@ export class Floor {
   onChange: () => void = () => {};
   /** What has changed since pages last asked. Null stands for everything. */
   private changedWalks: Walk[] | null = [];
-  private stones = new Set<number>();
+  private stones = new Set<string>();
   private newStones: Vector3[] = [];
 
   constructor(shared: Record<string, IUniform>, size: number) {
@@ -281,21 +278,20 @@ export class Floor {
     const { geometry } = this.contacts;
     // Or the graphics card would keep the old ones.
     geometry.dispose();
-    const rows = new Float32Array(3 * stones.length);
-    // Where a stone has gone, nobody is near enough to see its shade.
-    const before = this.stones;
-    this.stones = new Set();
-    stones.forEach(({ x, z, scale }, i) => {
-      rows[3 * i] = x;
-      rows[3 * i + 1] = z;
-      rows[3 * i + 2] = scale;
-      const spot = spotOf(x, z);
-      this.stones.add(spot);
-      if (!before.has(spot)) this.newStones.push(new Vector3(x, z, scale));
-    });
-    geometry.setAttribute('stone', new InstancedBufferAttribute(rows, 3));
+    geometry.setAttribute(
+      'stone',
+      new InstancedBufferAttribute(
+        Float32Array.from(stones.flatMap(({ x, z, scale }) => [x, z, scale])),
+        3,
+      ),
+    );
     geometry.instanceCount = stones.length;
     this.contacts.visible = stones.length > 0;
+    // Where a stone has gone, nobody is near enough to see its shade.
+    const before = this.stones;
+    this.stones = new Set(stones.map(({ x, z }) => `${x} ${z}`));
+    for (const { x, z, scale } of stones)
+      if (!before.has(`${x} ${z}`)) this.newStones.push(new Vector3(x, z, scale));
   }
 
   /**
