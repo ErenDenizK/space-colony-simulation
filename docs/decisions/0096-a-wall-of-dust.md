@@ -59,11 +59,13 @@ An independent checker then found six faults in the code, all with the switch on
 
 ## What it costs
 
-Measured on the workshop's Mac at 1440 by 900, 40 drawings each, Mars with the high quality, in milliseconds. The goal was 3, and it is missed.
+Measured on the workshop's Mac at 1440 by 900, the median of 40 drawings, twice each, Mars with the high quality, in milliseconds. The goal was 3 inside the storm, and it is missed.
 
 | | Clear | Storm of today | Far off | Near | Inside |
 |---|---|---|---|---|---|
-| Hill | 51 | 52 | 56 | 58 to 63 | 58 to 61 |
-| Street | 39 | 40 | 43 | 44 to 46 | 44 to 47 |
+| Hill, both walls | 50 | 51 | 53.5 | 55 | 56 to 57 |
+| Hill, river | 50 | 51 | 53 to 54 | 56 | 57.5 |
+| Street, both walls | 39 | 40 | 41 | 43 | 43 |
+| Street, river | 39 | 40 | 41.5 | 43 | 45 |
 
-The commit before this work took 49.6 on the hill and 36.9 in the street under a clear sky. That was measured some 40 minutes earlier, and other work was merged in between. So nobody can say yet whether a clear picture costs the same as before. After this table, the shade in the air was asked for at 9 places instead of 32, and the river got longer steps. Neither has been measured. Both sheets of the walls show the state of the table as well.
+The commit before this work took 49.6 on the hill and 36.9 in the street under a clear sky. That was measured an hour and a half earlier, and other work was merged in between. So on the hill a clear picture costs the same, and where the 2 ms in the street come from is not known. The sheets of both walls are from a state shortly before the last savings.
