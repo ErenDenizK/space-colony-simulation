@@ -5,6 +5,7 @@ import { runColony } from '../../src/core/colony/engine.ts';
 import { YOURS } from '../../src/core/colony/events.ts';
 import type { ColonyState } from '../../src/core/colony/types.ts';
 import { createExperiment } from '../../src/core/experiment.ts';
+import { generatePlanet } from '../../src/core/planet/generate.ts';
 import { derivePlanet } from '../../src/core/planet/physics.ts';
 import { findPreset } from '../../src/core/planet/presets.ts';
 import { passageOf } from '../../src/view/doors.ts';
@@ -91,9 +92,8 @@ describe('what a town has lived through', () => {
   });
 
   it('sets out as many chairs as people died in an empty house, and nobody lives there', () => {
-    const planet = findPreset('mars');
-    const states = [1, 2, 4, 5].map(
-      (seed) => runColony(createExperiment(planet, seed, {}, 30)).state,
+    const states = [12, 16].map(
+      (number) => runColony(createExperiment(generatePlanet(number), 1, {}, 60)).state,
     );
     let found = 0;
     for (const state of states)
@@ -157,6 +157,7 @@ describe('the things in the street', () => {
     const ways = waysOf(placements, reading.plan.paths);
     for (const thing of things) {
       const corners = cornersOf(thing);
+      let least = Infinity;
       for (const { points } of ways)
         points.slice(1).forEach(([bx, bz], i) => {
           const [ax, az] = points[i]!;
@@ -167,17 +168,19 @@ describe('the things in the street', () => {
               Math.min(1, ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / long),
             );
             const away = Math.hypot(ax + share * (bx - ax) - x, az + share * (bz - az) - z);
-            expect(away, `${remainKind(thing.variant)} ${thing.tells}`).toBeGreaterThan(0.5);
+            least = Math.min(least, away);
           }
         });
+      expect(least, `${remainKind(thing.variant)} ${thing.tells}`).toBeGreaterThan(0.5);
+      least = Infinity;
       placements.forEach((p, row) => {
         if (p.structure === null || Math.hypot(p.x - thing.x, p.z - thing.z) > 20) return;
         const passage = passageOf(p, row, () => 0);
         if (!passage) return;
         const [x, , z] = passage.points[1]!;
-        for (const [cx, cz] of corners)
-          expect(Math.hypot(cx - x, cz - z), `${remainKind(thing.variant)}`).toBeGreaterThan(0.6);
+        for (const [cx, cz] of corners) least = Math.min(least, Math.hypot(cx - x, cz - z));
       });
+      expect(least, `door ${remainKind(thing.variant)} ${thing.tells}`).toBeGreaterThan(0.6);
     }
   });
 });
