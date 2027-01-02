@@ -211,6 +211,7 @@ import { directionFromSite, type Vector } from './terrain.ts';
 import { MAX_VENTS, ventNumbers } from './vents.ts';
 import { afarPart, afarShare, drawersOf, type AfarPart } from './afar.ts';
 import { FINE_SEGMENTS, type WorldData } from './world.ts';
+import { WATER_ANSWERS } from './wet-switch.ts';
 
 /** How much work a frame may take. */
 export interface Quality {
@@ -3981,7 +3982,7 @@ export class Stage {
       ? shower.shown * bandAt(shower.part) * (1 - (this.shared.uFar!.value as number))
       : 0;
     this.shared.uCloses!.value = closes;
-    // Only water on the ground asks for this light.
+    // Only water on the ground asks for this light, and water that the sea leaves on beaches and decks.
     const isWet =
       this.world!.bed || this.world!.surface.footing.wet > 0 || (WATER_ANSWERS && this.world!.sea);
     (this.shared.uRainVeil!.value as Vector3).copy(
