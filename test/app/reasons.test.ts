@@ -1,0 +1,33 @@
+import { describe, expect, it } from 'vitest';
+import { eclipseInWords, lightInWords, whyDay } from '../../src/app/edges/reasons.ts';
+import { generatePlanet } from '../../src/core/planet/generate.ts';
+import { derivePlanet } from '../../src/core/planet/physics.ts';
+import { findPreset, PRESETS } from '../../src/core/planet/presets.ts';
+
+const reasonOn = (id: string): string => {
+  const { parameters } = findPreset(id);
+  return whyDay(parameters, derivePlanet(parameters));
+};
+
+describe('why a day is as long as it is', () => {
+  it('follows from what the planet does, and not from its name', () => {
+    expect(reasonOn('mars')).toBe('Once around itself is one day: 24.7 hours');
+    expect(reasonOn('maren')).toBe('Once around the giant is one day: 60.1 hours');
+    expect(reasonOn('venus')).toContain('The wind carries the town around');
+    expect(reasonOn('trappist-1e')).toContain('always faces the star');
+    expect(reasonOn('starless')).toBe('No star, so no day');
+  });
+
+  it('has words for every imagined world, and no number that means nothing', () => {
+    const planets = [...PRESETS, ...Array.from({ length: 300 }, (_, i) => generatePlanet(i + 1))];
+    for (const { parameters } of planets) {
+      const facts = derivePlanet(parameters);
+      const words = [
+        whyDay(parameters, facts),
+        lightInWords(facts),
+        eclipseInWords(facts) ?? 'none',
+      ];
+      for (const one of words) expect(one).not.toMatch(/NaN|Infinity|undefined|^$/);
+    }
+  });
+});

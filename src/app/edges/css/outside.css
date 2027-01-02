@@ -1,0 +1,96 @@
+/* The whole system */
+
+.outside {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  color: #fff;
+  cursor: grab;
+  touch-action: none;
+}
+
+.outside:active {
+  cursor: grabbing;
+}
+
+.outside .grip {
+  position: absolute;
+  left: 0;
+  top: 0;
+  border-radius: 50%;
+  cursor: ew-resize;
+  touch-action: none;
+  transition: box-shadow 0.2s;
+}
+
+/* The ring says that the planet can be pulled. */
+.outside .grip:hover,
+.outside .grip.held {
+  box-shadow: 0 0 0 1.5px rgb(255 255 255 / 0.7);
+}
+
+.outside .why {
+  position: absolute;
+  left: 0;
+  top: 0;
+  max-width: 260px;
+  line-height: 17px;
+  text-align: center;
+  text-shadow:
+    0 0 6px rgb(0 0 0 / 0.85),
+    0 0 2px rgb(0 0 0 / 0.9);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.3s;
+}
+
+.outside .why.open {
+  opacity: 1;
+}
+
+.outside .belt {
+  color: rgb(168 240 224);
+}
+
+.outside .shadow {
+  color: rgb(170 196 255);
+}
+
+.orbit-pane .sheet {
+  width: 272px;
+  padding: 8px 14px 12px;
+}
+
+.orbit-pane .world-facts {
+  margin-top: 4px;
+  row-gap: 3px;
+}
+
+.orbit-pane dd {
+  transition: color 0.2s;
+}
+
+.orbit-pane dd.changed {
+  color: var(--lit);
+}
+
+.orbit-pane .people {
+  margin-top: 8px;
+}
+
+.orbit-pane .hint {
+  margin-top: 8px;
+  color: var(--lit);
+}
+
+.orbit-pane .fine {
+  margin-top: 8px;
+  color: var(--quiet);
+  font-size: 11px;
+  line-height: 14px;
+}
+
+.orbit-pane .key {
+  margin: 8px 0 0 -8px;
+  padding: 0 10px;
+}
