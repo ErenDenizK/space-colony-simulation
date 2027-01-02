@@ -5,7 +5,15 @@ import type { TerrainMeshData } from './terrain-mesh.ts';
 
 type Values = Pick<
   TerrainMeshData,
-  'positions' | 'normals' | 'ground' | 'cover' | 'sea' | 'holes' | 'rivers' | 'indices' | 'farIndices'
+  | 'positions'
+  | 'normals'
+  | 'ground'
+  | 'cover'
+  | 'sea'
+  | 'holes'
+  | 'rivers'
+  | 'indices'
+  | 'farIndices'
 >;
 
 /**
