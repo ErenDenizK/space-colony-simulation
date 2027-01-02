@@ -18,3 +18,9 @@ Everything that stands in a town is drawn alone and in its street, by day and by
 4. **Nothing cuts through what stands beside it.**
 
 An object that two rounds do not lift keeps its old shape.
+
+## The ten, and the twenty pairs
+
+Four judges without context looked at 28 things on six worlds. These ten came out of what they found careless and how often a visitor meets it, and were named before the first repair: the heat well, the wind turbine, the battery bank, the rows of solar film, the stores rack, the coil home, the home under the eaves, the crate home from the ship with what people added, the greenhouse, and the oxygen plant.
+
+Each stands in two of the twenty pictures, one by day and one by lamp. The turbine and the solar rows have two by day, because the sun never sets on the world of the one, and the other carries no lamp that matters.
