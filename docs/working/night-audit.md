@@ -40,4 +40,8 @@ Three rounds with 18 angles. Each finding went to somebody else, who tried to re
 
 **Found sound:** a lost graphics context came back in three of three tries, ten worlds in one visit left no textures or buffers behind, 43,723 questions and deeds came back from an address unchanged, and no extreme value gave a wrong number or an error.
 
+**Not checked by somebody else, because the night was over:** the finger that scrolls, the year of a followed life, the arrows, Space, Home and End, the old deeds where nobody has landed, and the two things that never come. Their finders made each of them happen, each has a test that failed before, and the finger and the land of one's own colony were tried again in the built page. Nobody has judged the last repairs.
+
+**Begun and not ended:** the features that were merged this night (the last lamp, the whole system, rivers from space, the founding by hand, hours, looks), a second look at all faces by touch and keyboard, and a visitor who does everything in odd orders.
+
 **Nobody looked at:** a real Safari, iPad, or Mac, with its card, memory, and sleep. Firefox, apart from the check that all engines live the same colony and accept the programs. Sound, which no page plays yet. Most view tests, of which nobody knows whether they would notice a fault. `?ui=window` and `?ui=bare`.
