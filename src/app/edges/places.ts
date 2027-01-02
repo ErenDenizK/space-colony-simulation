@@ -22,6 +22,8 @@ import { type Room, edge, isNarrow, underTop } from './room.ts';
 
 /** From this height on, in radii of the planet, the lights are gone. They fade in the picture before. */
 const LOWEST = 0.2;
+/** How long the values of a planet have to rest before anybody looks for its places, in milliseconds. */
+const RESTS = 400;
 /** A light at the rim of the planet can hardly be touched. */
 const LEAST_FACING = 0.06;
 
@@ -52,6 +54,7 @@ export class Places {
   /** The planet that the places belong to, and the axes in which their lights were drawn last. */
   private of = '';
   private litIn: SiteFrame | null = null;
+  private waiting = 0;
   private held: { id: number; x: number; y: number } | null = null;
 
   constructor(room: Room, visit: Visit) {
@@ -105,10 +108,16 @@ export class Places {
     this.pane.follow(this.place);
   }
 
+  /** Whether there is a choice: nobody has landed, and the eye is at the planet and not out in its system. */
+  private get isOpen(): boolean {
+    const { run, running, shared, isOutside } = this.visit;
+    return !run && !running && !shared && !isOutside;
+  }
+
   /** Looks for places when another planet is shown, and says where somebody stands now. */
   update(): void {
     const { visit, pane } = this;
-    const isOpen = !visit.run && !visit.running && !visit.shared;
+    const { isOpen } = this;
     document.documentElement.classList.toggle('standing', isOpen && visit.isLooking);
     if (!isOpen) {
       if (pane.isOpen) pane.vanish();
@@ -127,7 +136,9 @@ export class Places {
       this.places = [];
       this.darken();
       this.lights.replaceChildren();
-      void this.find(shown);
+      // A hand that pulls the orbit shows many planets in a second, and only the last one counts.
+      clearTimeout(this.waiting);
+      this.waiting = window.setTimeout(() => void this.find(shown), RESTS);
     }
     this.write();
   }
@@ -275,9 +286,9 @@ export class Places {
   /** Keeps the keys on the lights while the planet turns. Runs for every picture. */
   advance(): void {
     const { places, visit, lights } = this;
-    const { view, run, running } = visit;
+    const { view } = visit;
     const { frame, stage } = view;
-    if (places.length === 0 || !frame || run || running) return;
+    if (places.length === 0 || !frame || !this.isOpen) return;
     const ways = places.map(({ proposal }) => directionOf(proposal.point));
     if (frame !== this.litIn) {
       this.litIn = frame;

@@ -49,7 +49,7 @@
 - Not every sentence can be checked by eye. On Maren, the place where the land ends over the sea shows a flat plain from the height of a person, and hardly any sea.
 - On arrival, all three lights may lie on the far side of the planet, as on Maren. The words say so, and the panel leads there as well.
 - Only a proposed place can be touched, and not any other spot.
-- The program of the lights is made when they are first shown. Before the switch goes on, it has to join what is tried out behind the opening picture.
+- The program of the lights is not in the rehearsal, which would cost every visitor something for a switch that is off. Like all late programs it is made in the background, and the lights come once it is ready. Nobody has measured its first draw on a real card.
 
 ## What has to come first
 
@@ -66,3 +66,7 @@ A helper that had not built it looked for faults and found eleven. The two worst
 | ![A level plain on Mars at dusk, with a hill far away](../look/landing/mars-where-one-can-live.jpg) | ![A wall of colored layers over a plain on Mars](../look/landing/mars-the-beautiful-place.jpg) |
 
 [The comparison](../look/landing/mars-compared.jpg), opened. Drawn on a processor.
+
+## Hands
+
+Whoever stands at a place only turns their head. The wheel does nothing there, and the keys for the planet and the system first let go of the place. While the whole system is in view, the panel and its lights are gone, and pulling the orbit belongs to `outside.ts`. Places are looked for again once the orbit rests.

@@ -944,6 +944,12 @@ export class Visit {
   goTo(place: 'window' | 'town' | 'planet' | 'system'): void {
     const { view } = this;
     this.say(null);
+    if (this.isLooking) {
+      // The eye leaves the ground first. Else the way out would move a picture that somebody stands in.
+      void this.lookAt(null);
+      if (place !== 'system') return;
+      view.stands = null;
+    }
     if (this.awaited || place === 'system' || this.isOutside) this.stopYears();
     this.passing = place === 'system' ? view.position > 0 : view.position < 0;
     if (place === 'window') {

@@ -195,7 +195,7 @@ export function buildWorld(
     exposureInSpace: exposureInSpace(look, tidallyLocked),
     frame,
     heights: heightsOf(terrain),
-    mesh: sorted,
+    mesh: rings.rivers ? { ...sorted, rivers: rings.rivers } : sorted,
     pageMap:
       look.cloudWorld || look.landless
         ? null
