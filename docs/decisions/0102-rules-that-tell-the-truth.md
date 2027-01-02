@@ -50,54 +50,68 @@ Sealed reactors instead of spare parts in the first hold gave random-1 and rando
 
 | World | Alive of 20, before | now | Middle year of the ends, before | now |
 |---|---|---|---|---|
-| Mars | 15 | 16 | 34 | 68 |
+| Mars | 15 | 16 | 34 | 49 |
 | Venus | 13 | 16 | 17 | 51 |
 | TRAPPIST-1e | 19 | 18 | 60 | 75 |
 | Titan | 10 | 14 | 68 | 91 |
-| The starless planet | 9 | 17 | 37 | 44 |
+| The starless planet | 9 | 16 | 37 | 51 |
 | Maren | 17 | 17 | 33 | 33 |
 | Undine | 16 | 19 | 85 | 77 |
 | random-1 | 0 | 0 | 14 | 18 |
 | random-2 | 0 | 0 | 62 | 60 |
 | random-3 | 0 | 0 | 14 | 19 |
-| random-4 | 0 | 0 | 57 | 64 |
-| random-5 | 0 | 1 | 21 | 29 |
-| random-6 | 11 | 12 | 92 | 83 |
+| random-4 | 0 | 0 | 57 | 68 |
+| random-5 | 0 | 1 | 21 | 28 |
+| random-6 | 11 | 13 | 92 | 92 |
 | random-7 | 0 | 0 | 14 | 19 |
 | random-8 | 5 | 18 | 20 | 64 |
-| random-9 | 10 | 17 | 25 | 35 |
+| random-9 | 10 | 15 | 25 | 35 |
 | random-10 | 14 | 20 | 50 | – |
-| random-11 | 0 | 2 | 27 | 33 |
-| random-12 | 12 | 18 | 62 | 71 |
-| random-13 | 13 | 16 | 36 | 41 |
-| random-14 | 6 | 6 | 39 | 47 |
+| random-11 | 0 | 2 | 27 | 32 |
+| random-12 | 12 | 17 | 62 | 67 |
+| random-13 | 13 | 16 | 36 | 66 |
+| random-14 | 6 | 6 | 39 | 46 |
 | random-15 | 0 | 0 | 9 | 9 |
 | random-16 | 11 | 15 | 40 | 48 |
 | random-17 | 16 | 19 | 87 | 76 |
 | random-18 | 17 | 18 | 59 | 52 |
 | random-19 | 18 | 18 | 44 | 6 |
-| random-20 | 17 | 16 | 37 | 85 |
-| random-21 | 0 | 0 | 14 | 49 |
+| random-20 | 17 | 17 | 37 | 85 |
+| random-21 | 0 | 0 | 14 | 50 |
 | random-22 | 17 | 17 | 74 | 73 |
-| random-23 | 0 | 18 | 24 | 51 |
+| random-23 | 0 | 18 | 24 | 61 |
 | random-24 | 20 | 20 | – | – |
 | random-25 | 0 | 6 | 21 | 41 |
 | random-26 | 12 | 16 | 75 | 43 |
-| random-27 | 6 | 14 | 37 | 36 |
-| random-28 | 0 | 0 | 20 | 25 |
+| random-27 | 6 | 15 | 37 | 34 |
+| random-28 | 0 | 0 | 20 | 27 |
 | random-29 | 0 | 0 | 10 | 4 |
-| random-30 | 1 | 4 | 88 | 84 |
-| random-31 | 0 | 0 | 23 | 40 |
+| random-30 | 1 | 0 | 88 | 81 |
+| random-31 | 0 | 0 | 23 | 42 |
 | random-32 | 18 | 18 | 88 | 99 |
-| random-33 | 17 | 20 | 43 | – |
+| random-33 | 17 | 19 | 43 | 47 |
 | random-34 | 20 | 20 | – | – |
 | random-35 | 16 | 17 | 76 | 76 |
-| random-36 | 10 | 15 | 56 | 72 |
+| random-36 | 10 | 14 | 56 | 75 |
 | random-37 | 17 | 20 | 77 | – |
-| random-38 | 0 | 0 | 26 | 40 |
+| random-38 | 0 | 0 | 26 | 39 |
 | random-39 | 14 | 18 | 40 | 57 |
-| random-40 | 0 | 0 | 10 | 8 |
+| random-40 | 0 | 0 | 10 | 10 |
 
-- **Alive:** 536 of 940 towns (57%), before 417 (44%). Known worlds 117 of 140, before 99. Drawn worlds 419 of 800, before 318.
-- **Bunching:** the two years with the most ends hold 30 of 404 (7%), before 87 of 523 (17%). Before, all ends of random-1, 7, and 21 and 18 of 20 on random-3 fell within one year. Now no world has half of its ends in one year.
+- **Alive:** 529 of 940 towns (56%), before 417 (44%). Known worlds 116 of 140, before 99. Drawn worlds 413 of 800, before 318. That was not a goal: nearly all of it follows from paying for water by the kilogram and from fuel that burns with the load.
+- **On other seeds and worlds** the gain was smaller: 88 of 125 towns alive instead of 80, which could still be chance. On the dry worlds it was clear: random-8 went from 3 to 13 of 15, and random-9 from 5 to 9.
+- **Bunching:** the two years with the most ends hold 29 of 411 (7%), before 87 of 523 (17%). Before, all ends of random-1, 7, and 21 and 18 of 20 on random-3 fell within one year. Now no world has half of its ends in one year. Random-1 and 7 still end within a few years of each other, because their only power is the fuel that came with them.
+- **Hunger beside full tanks** while pumps drew power for nothing: on random-8, 9, and 11 with ten seeds each, 914 of 916 deaths by hunger before.
 
+## What independent readers found
+
+1. A first reader judged 29 endings against the state and found 23 right. The reasons were repaired.
+2. A second reader judged 30 others and found 24 right. **The goal of 27 is missed.** The reasons were repaired once more, and the six wrong ones now name what the reader named, apart from one that still begins late. Nobody has judged a new set since.
+3. A checker tried to refute the rules on other seeds, and found that resting pumps emptied the reserve: 854 people died of thirst on four worlds, and 77 without the rest. Since then only the refill of the tanks waits. On the 940 towns, 747 people die of thirst, before 1,530.
+
+## What stays open
+
+- **Random-29 ends sooner,** in year 4 instead of 10 in the middle. Cheaper pumps mean that it lands with fewer solar fields, and one flare can now burn out the last.
+- **Warnings about fuel reckon with today's load,** so a town that shrinks can outlive its warning by years.
+- A reactor ends only with its fuel. The wear of the machine itself is not modeled.
+- Illness costs about 15% fewer lives for each year lived than before.
