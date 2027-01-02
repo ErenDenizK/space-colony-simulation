@@ -23,6 +23,16 @@ const CARTS = 2;
  * meters. The way to the gate stays free, and beside a cart there is room to roll a panel onto it.
  */
 const BAYS: readonly number[] = [-3.6, 4.3, -6.6, 7.2, -8.5, -10.4];
+/** Nobody meets among them: so far around their bays and before the gate, in meters. */
+const PARKED = { aside: 1.3, ahead: 6.4 };
+/** Whether a place is where carts wait before the gate of a yard. */
+export function isAmongCarts({ spot, heading }: Stand, [x, z]: Spot): boolean {
+  const [sin, cos] = [Math.sin(heading), Math.cos(heading)];
+  const [dx, dz] = [x - spot[0], z - spot[1]];
+  const [right, ahead] = [cos * dx - sin * dz, sin * dx + cos * dz];
+  const [from, to] = [Math.min(...BAYS) - PARKED.aside, Math.max(...BAYS) + PARKED.aside];
+  return right > from && right < to && ahead < 0 && ahead > -PARKED.ahead;
+}
 /** Whoever brings one stops so far before the racks, and as far before the end of the way to a site. */
 const BEFORE = { yard: 1, site: [0.3, 1.8, 3.5, 5.5] };
 /** At a site, a cart stands so far beside the way, in meters. */

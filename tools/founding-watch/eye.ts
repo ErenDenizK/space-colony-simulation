@@ -1,5 +1,6 @@
 /** Looks at every picture of a founding, and notes whatever may never be seen in it. */
 
+import { tentsIn } from '../../src/view/by-hand.ts';
 import { passageOf } from '../../src/view/doors.ts';
 import { objectModel, type ObjectKind } from '../../src/view/objects/catalog.ts';
 import type { Frame } from '../../src/view/objects/frame.ts';
@@ -505,8 +506,13 @@ export class Eye {
     const name = `scaffold of a ${building.kind}`;
     const where = building.plot === undefined ? this.whereIs(at) : this.plotName(building.plot);
     const places = wallsOf(frame).map(([x, z]) => besideOf(at, x, z));
+    // Two tunnels of a greenhouse may stand behind one cloth.
+    const tent = tentsIn(placements, this.living.colony.state).get(over)?.rows ?? [];
     const isOwn = (row: number, one: Placement): boolean =>
-      row === over || one.on === over || (one.x === building.x && one.z === building.z);
+      row === over ||
+      one.on === over ||
+      tent.includes(row) ||
+      (one.x === building.x && one.z === building.z);
     const others = covers.filter((other) => other !== cover);
     const faults = [...this.crossings(places, at.y, topOf(frame), others, isOwn)].map(
       ([what, meters]): Fault => ({
@@ -542,8 +548,10 @@ export class Eye {
       ),
     );
     const others = covers.filter((other) => other !== own);
+    const { plan, state } = this.living.colony;
+    const tent = own ? (tentsIn(plan.placements, state).get(own.over)?.rows ?? []) : [];
     const isOwn = (row: number, one: Placement): boolean =>
-      !!own && (row === own.over || one.on === own.over);
+      !!own && (row === own.over || one.on === own.over || tent.includes(row));
     return [...this.crossings(places, porch.y, PORCH.front, others, isOwn)].map(
       ([what, meters]): Fault => ({
         ...{ sort: 'through', what: `porch through ${what}, in meters`, size: meters },

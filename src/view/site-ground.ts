@@ -35,6 +35,12 @@ function boxOf({ kind, variant, x, z, heading, scale }: Placement): Block {
   return { x: atX, z: atZ, heading, width, depth };
 }
 
+/** All that a thing takes, with what lies low around it. */
+export function wholeOf({ kind, variant, x, z, heading, scale }: Placement): Block {
+  const { width, depth } = objectModel(kind, variant);
+  return { x, z, heading, width: width * scale, depth: depth * scale };
+}
+
 /** The same for the cloth of a site with its poles. */
 function clothOf({ at, frame: { xs, zs } }: Cover): Block {
   const [left, right, back, front] = [xs[0]!, xs.at(-1)!, zs[0]!, zs.at(-1)!];

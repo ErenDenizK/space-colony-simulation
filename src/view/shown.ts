@@ -14,7 +14,7 @@ import {
   type Site,
 } from '../core/colony/types.ts';
 import { lightShip, loadOn, unloadedBy } from './aboard.ts';
-import { doneOn, partAt, tentsIn, type Tent } from './by-hand.ts';
+import { doneOn, isByHand, partAt, tentsIn, type Tent } from './by-hand.ts';
 import {
   companyOf,
   lifeAtHome,
@@ -61,7 +61,7 @@ import { atOnce } from './work.ts';
 import { AtHome, keepersOf, type Resident } from './at-home.ts';
 import { rotorOf, Spinning, turned, type Rotor } from './rotors.ts';
 import { footprint, isSite, rackStep, type Placement, type SettlementPlan } from './settlement.ts';
-import { groundOf, wallsBeside } from './site-ground.ts';
+import { groundOf, wallsBeside, wholeOf } from './site-ground.ts';
 import { CLOSED, shutBy, siteAt, type Cover, type Turn } from './sites.ts';
 import { starDirection } from './sky.ts';
 import {
@@ -161,6 +161,10 @@ const LEAP = 0.15;
  * How long people work on one tunnel of a greenhouse, against the time until they begin the next one.
  */
 const PART_LASTS = 1.8;
+/** Whoever is as close as this to the middle of a plot puts up its stakes and racks, in meters. */
+const AT_STAKES = 24;
+/** In so many seconds they stand, or people have pulled them out. */
+const SETS_UP = 5;
 /** Homes and works: what makes a town, for whoever wants to see it. */
 const LIVED_IN: ReadonlySet<string> = new Set([
   'house',
@@ -550,7 +554,9 @@ export class ShownColony {
     const project = this.projectOn(plot);
     if (!project) return 0;
     const done = this.laborOn(project);
-    if (kind === 'panels') return 1;
+    // Nobody puts up stakes or racks where nobody is, and nobody leaves racks behind.
+    if (this.isSurveyedByHand(project) && !this.attended.has(plot)) return 0;
+    if (kind === 'panels') return this.works.isPileUsed(plot) ? 0 : 1;
     if (kind === 'stakes' && this.works.has(plot)) return this.works.hasBegun(plot) ? 0 : 1;
     if (kind === 'stakes') return done < STAKES_UNTIL || !isCovered(project.kind) ? 1 : 0;
     if (this.isInActs(placement)) {
@@ -601,6 +607,29 @@ export class ShownColony {
     ));
     const out = racksInYard(panelsInYard(this.state, this.day), racks.length);
     return racks.indexOf(rack) < out;
+  }
+
+  /** Whether people stake out a building while somebody watches. */
+  private isSurveyedByHand(project: Project): boolean {
+    return !this.isPlaying && isByHand(this.state, project);
+  }
+
+  /** Plots on which somebody has been since people staked them out, or that were there already. */
+  private readonly attended = new Set<number>();
+  private attend(walked: readonly Outsider[], isNew: boolean): void {
+    const waiting = this.plan.placements.filter(
+      ({ kind, plot }) => kind === 'stakes' && !this.attended.has(plot!),
+    );
+    for (const { plot, x, z } of waiting) {
+      const isThere = walked.some(
+        ({ errand, x: atX, z: atZ }) =>
+          errand &&
+          'site' in errand.to &&
+          errand.to.site === plot &&
+          Math.hypot(atX - x, atZ - z) < AT_STAKES,
+      );
+      if (isNew || isThere) this.attended.add(plot!);
+    }
   }
 
   /** How far the work on a site shows, up to its closed cloth. */
@@ -764,6 +793,7 @@ export class ShownColony {
     const flight = this.pace.days(BUILDING_SECONDS, SHIP_DAYS);
     const away = shipAwayOn(touchdowns, this.day, flight);
     this.away.follow(ONLY, [away], seconds, () => BUILDING_SECONDS);
+    this.attend(this.outside, seconds === null || this.isPlaying);
     const wanted = placements.map((p) => this.wantedOf(p));
     if (seconds !== null)
       placements.forEach((p, row) => {
@@ -785,6 +815,7 @@ export class ShownColony {
         // One thing in the place of another: nobody may see the gap between them.
         const isSwap = this.day >= until ? isReplaced : replaces;
         if (isSwap || this.isInActs(placements[row]!)) return AT_ONCE;
+        if (!this.watched.playing && (kind === 'stakes' || kind === 'panels')) return SETS_UP;
         const height = heightOf(placements[row]!);
         // While the years stand still, a thing is due at once, and rises evenly in its time.
         return this.watched.playing ? paceOf(kind, height) : secondsFor(kind, height) * STEEPEST;
@@ -1394,6 +1425,7 @@ export class ShownColony {
         {
           ...{ plot, work, ground, part, cover: own ?? null },
           ...{ done: project ? this.doneOf(project) : 1 },
+          whole: placements.filter(isOurs).map(wholeOf),
           walls: wallsBeside(
             ground,
             standing,

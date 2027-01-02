@@ -144,12 +144,10 @@ export function planOnSurvey(
   }
 
   const { lots } = placesOf(state, survey);
-  const taken: Lot[] = [];
   const structures = [...state.structures].sort((a, b) => a.plot - b.plot);
   for (const structure of structures) {
     const lot = lots.get(structure.plot);
     if (!lot) continue;
-    taken.push(lot);
     const standing = placements.length;
     const { plot } = structure;
     const units = unitsOf(structure, versions.get(plot)!, lot, heightAt);
@@ -161,7 +159,6 @@ export function planOnSurvey(
   for (const { kind, plot } of state.projects) {
     const lot = lots.get(plot);
     if (!lot) continue;
-    taken.push(lot);
     const { x, z, width, depth, heading } = lot;
     const middle = heightAt(x, z);
     const rises = stakesAlong(lot).map(({ right, ahead }) => {
@@ -218,10 +215,10 @@ export function planOnSurvey(
     });
     if (i === 0) lead(row, drawnFrom('stones'));
   });
-  // Rocks lie where they lie, whatever people do. Whoever builds there clears them away.
+  // Robots took the rocks from every lot before anybody came, so none goes when people stake one out.
   const rocks: Placement[] = [];
   scatterBlocks(rocks, probe, freeOfTown(survey), survey.key);
-  const isClear = freeOfLots(taken);
+  const isClear = freeOfLots(lotsOf(survey));
   placements.push(...rocks.filter(({ x, z, scale }) => isClear(x, z, scale)));
   const leveled = [
     leveledAt({ ...ship, width: 2 * SHIP_LEVEL, depth: 2 * SHIP_LEVEL }, heightAt),
@@ -369,10 +366,10 @@ function freeOfTown(survey: Survey): Free {
   };
 }
 
-/** The same for the ground that people have staked out by now, with its pile and its way. */
-function freeOfLots(taken: readonly Lot[]): Free {
-  const boxes = taken.flatMap((lot) => [lot, ...pilesOf(lot)]);
-  const pieces = taken.flatMap(({ way }) => piecesOf(CLEAR.way, spotsIn(way)));
+/** The same for the ground of lots, with their piles and their ways. */
+function freeOfLots(lots: readonly Lot[]): Free {
+  const boxes = lots.flatMap((lot) => [lot, ...pilesOf(lot)]);
+  const pieces = lots.flatMap(({ way }) => piecesOf(CLEAR.way, spotsIn(way)));
   return (x, z, r) =>
     boxes.every((box) => awayFromBox(box, [x, z]) > r + CLEAR.walls) &&
     isOffLines(pieces, dotAt(x, z), r);

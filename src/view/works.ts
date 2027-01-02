@@ -158,7 +158,7 @@ const STRAIGHT = { panel: [1.8, 1.8], cart: [1.8, 4] } as const;
 const LOOP = 0.8;
 /** After so many pictures, everything asks anew how high the ground is, because it may settle. */
 const ASKS_ANEW = 24;
-/** In so many seconds people put out again what they took in around several things. */
+/** In so many seconds people put out what reaches beyond the walls of a building. */
 const PUTS_OUT = 30;
 /** Whoever has not been seen for so many seconds does not come back. */
 const LOST = 40;
@@ -177,6 +177,8 @@ const RAMMING = { high: 0.3, every: 1.25, beside: 0.17 };
  * that number changes while one of them stands there, or after so many seconds without anybody.
  */
 const ALONE = 45;
+/** Somebody who stands there turns to the next one after so many seconds. */
+const TURNS_TO_NEXT = 8;
 
 /** What somebody does where they stand. */
 interface Task {
@@ -267,6 +269,7 @@ interface Site {
   ground: Ground;
   /** What else stands so close that people have to walk around it. */
   walls: readonly Block[];
+  whole: readonly Block[];
   /** The middle of the porch at the cloth, with the direction out of it. */
   entry: { x: number; z: number; heading: number };
   at: Cover['at'];
@@ -322,6 +325,8 @@ export interface SiteNow {
   part: number;
   ground: Ground;
   walls: readonly Block[];
+  /** All that the building itself will take, with what reaches out beyond its walls. */
+  whole: readonly Block[];
   racks: readonly Placement[];
   /** The way from the plot, as x and z of its corners. */
   way: ArrayLike<number>;
@@ -438,12 +443,11 @@ export class Works {
   /** When the last scaffold of a building was gone, in seconds. */
   private readonly bareAt = new Map<number, number>();
   /**
-   * How much lies there of what reaches out beyond the walls of a building, from 0 to 1. Where
-   * several things stand side by side, people need the lanes between them until the last one is done.
+   * How much lies there of what reaches out beyond the walls of a building, from 0 to 1. It would go
+   * through the cloth, and people need the lanes between several things until the last one is done.
    */
   apron(plot: number): number {
-    const site = this.sites.get(plot);
-    if (!site || site.work.parts.length < 2) return 1;
+    if (!this.sites.has(plot)) return 1;
     const since = this.bareAt.get(plot);
     return since === undefined ? 0 : clamp((this.seenAt - since) / PUTS_OUT, 0, 1);
   }
@@ -502,6 +506,17 @@ export class Works {
   private atYardPile: number | null = null;
   private atYard: ReadonlySet<number> = new Set();
 
+  /**
+   * Whether every panel of a building is in its walls, so that people have taken the racks along.
+   */
+  isPileUsed(plot: number): boolean {
+    const site = this.sites.get(plot);
+    if (!site || !this.isLast(site) || this.pile(plot) > 0) return false;
+    return (
+      site.acts.length > 0 && site.over >= site.acts.length && site.done >= site.work.stages.whole
+    );
+  }
+
   /** What the state says about the yard, with all that people here have not fetched yet. */
   private get wanted(): number {
     const owed = [...this.sites.values()].reduce((sum, one) => sum + one.brought - one.picked, 0);
@@ -521,8 +536,9 @@ export class Works {
     const missing = this.wanted - this.stored;
     if (Math.abs(missing) <= 1 || seconds < this.broughtAt) this.broughtAt = seconds;
     if (Math.abs(missing) <= 1 || this.atYardPile !== null) return;
-    if (!hasCome && seconds - this.broughtAt < ALONE) return;
-    this.stored += Math.sign(missing) * (hasCome ? Math.ceil(Math.abs(missing) / 12) : 1);
+    if (!hasCome && seconds - this.broughtAt < (there.length > 0 ? TURNS_TO_NEXT : ALONE)) return;
+    // Whoever has come takes one panel or brings one, and the next one changes when they turn to it.
+    this.stored += Math.sign(missing);
     this.broughtAt = seconds;
     this.changes += 1;
   }
@@ -554,7 +570,7 @@ export class Works {
       site.all = done;
       // Once a building is finished, the plan knows nothing of its site any more.
       if (way.length > 0) Object.assign(site, { racks, way });
-      site.walls = now.walls;
+      Object.assign(site, { walls: now.walls, whole: now.whole });
       const isSeen = !atOnce && !site.isNew;
       const due = partAt(work, done);
       // Nobody begins with the next part before the scaffold of the last one is gone.
@@ -576,6 +592,7 @@ export class Works {
       if (isSeen) continue;
       site.isNew = site.acts.length === 0;
       site.over = this.due(site);
+      if (this.isClear(plot)) this.bareAt.set(plot, -Infinity);
       Object.assign(site, {
         ...{ brought: panels, asked: panels, picked: panels, set: panels, taken: 0 },
       });
@@ -608,8 +625,8 @@ export class Works {
 
   /** Notes when the last scaffold of each building was gone. */
   private noteBare(seconds: number): void {
-    for (const { plot, work } of this.sites.values()) {
-      if (work.parts.length < 2 || !this.isClear(plot)) continue;
+    for (const plot of this.sites.keys()) {
+      if (!this.isClear(plot)) continue;
       if (!this.bareAt.has(plot)) this.bareAt.set(plot, seconds);
     }
   }
@@ -618,15 +635,16 @@ export class Works {
     site.part = site.work.parts.length - 1;
     site.over = 2 * site.acts.length;
     site.doing.clear();
+    this.bareAt.set(site.plot, -Infinity);
     Object.assign(site, { lamp: 'wagon', wagon: null });
     for (const cart of this.carts.all) if (cart.plot === site.plot) this.carts.putBack(cart);
     this.changes += 1;
   }
 
   private begin(now: SiteNow, cover: Cover): Site {
-    const { plot, work, part, ground, walls } = now;
+    const { plot, work, part, ground, walls, whole } = now;
     const site: Site = {
-      ...{ plot, work, part, ground, walls, isNew: false },
+      ...{ plot, work, part, ground, walls, whole, isNew: false },
       ...this.around(now, cover),
       ...{ over: 0, doing: new Map(), done: 0, all: 0 },
       ...{ brought: 0, told: 0, asked: 0, picked: 0, set: 0, taken: 0, bearer: null, atPile: null },
@@ -980,7 +998,7 @@ export class Works {
         : [];
     return [
       // When its scaffold is gone, the building itself is there.
-      ...(site.acts.length > 0 ? [cloth] : []),
+      ...(this.isClear(site.plot) ? site.whole : site.acts.length > 0 ? [cloth] : []),
       ...porch,
       ...site.walls,
       ...site.racks.map(rackBlock),

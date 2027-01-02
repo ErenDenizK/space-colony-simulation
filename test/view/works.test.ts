@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import type { Triple } from '../../objects/src/body/skeleton.ts';
-import type { ColonyState } from '../../src/core/colony/types.ts';
+import type { ColonyState, StructureKind } from '../../src/core/colony/types.ts';
 import {
   FOUNDING_REHEARSAL,
   sharedExperiment,
@@ -131,11 +131,11 @@ function matched(
   return { was, gone: [...left] };
 }
 
-/** How much of the scaffold and of the cloth of each house stands still, by its row. */
+/** How much of the scaffold and of the cloth of each site stands still, by its row. */
 const standingOf = ({ colony }: Living): Map<number, string> =>
   new Map(
     colony.covers
-      .filter(({ over }) => colony.plan.placements[over]!.kind === 'house')
+      .filter(({ over }) => handWorkOf(colony.plan.placements[over]!.kind as StructureKind))
       .map(({ over, scaffold, cover }) => [over, `${scaffold} ${cover}`]),
   );
 /** What belongs to the acts at which people are. */
@@ -541,7 +541,17 @@ describe('a house that people build act by act', { timeout: 240_000 }, () => {
     const works = new Works(() => 0);
     const ground = { x: cover.at.x, z: cover.at.z, heading: 0, half: 8, front: 5 };
     const site = {
-      ...{ plot: 6, panels: 0, cover, racks: [], way: [0, 0, 20, 0], ground, walls: [], part: 0 },
+      ...{
+        plot: 6,
+        panels: 0,
+        cover,
+        racks: [],
+        way: [0, 0, 20, 0],
+        ground,
+        walls: [],
+        whole: [],
+        part: 0,
+      },
       work: handWorkOf('house')!,
     };
     const yard = {
@@ -657,6 +667,62 @@ describe('a house that people build act by act', { timeout: 240_000 }, () => {
     expect(hasOpened).toBe(true);
     expect(bundles).toBeGreaterThan(1);
     expect(movers.map(({ id }) => colony.homeOf(id))).toEqual(movers.map(() => house));
+  });
+});
+
+describe('other buildings that people build act by act', { timeout: 240_000 }, () => {
+  /** The first plot of a kind that people staked out. */
+  const plotOf = (living: Living, kind: StructureKind): number =>
+    [...living.colony.state.projects].sort((a, b) => a.plot - b.plot).find((p) => p.kind === kind)!
+      .plot;
+
+  it('put up an oxygen plant, and take its scaffold down again', () => {
+    for (const day of [7.2, 29.3]) {
+      const living = townOn(day);
+      expect(plotOf(living, 'oxygen-plant')).toBe(4);
+      expect(watchClosely(living, 300).acts, `on day ${day}`).toBeGreaterThan(3);
+    }
+  });
+
+  it('put up the tunnels of a greenhouse, and carry its panels in at the side', () => {
+    expect(watchClosely(townOn(215), 300).acts).toBeGreaterThan(3);
+    expect(watchClosely(townOn(220.5), 300).carried).toBeGreaterThan(100);
+  });
+
+  it('go on with the next two tunnels once the scaffold of the last ones is gone', () => {
+    const living = townOn(230.2);
+    const plot = plotOf(living, 'greenhouse');
+    const tunnels = (): number[] =>
+      living.told.placements.flatMap(({ kind, plot: on }, row) =>
+        kind === 'greenhouse' && on === plot ? [living.told.growth[row]!] : [],
+      );
+    const wagon = (): string =>
+      moving(living, 'gear-wagon')
+        .map(({ x, z }) => `${x.toFixed(2)} ${z.toFixed(2)}`)
+        .join();
+    expect(tunnels()).toEqual([1, 1, 0, 0, 0, 0]);
+    const before = wagon();
+    const covers = new Set<number>();
+    watchClosely(living, 300);
+    living.watch(420, () => {
+      for (const { over } of living.colony.covers)
+        if (living.colony.plan.placements[over]!.plot === plot) covers.add(over);
+      // The wagon stays there from the first tunnel to the last one.
+      expect(wagon()).toBe(before);
+    });
+    expect(covers.size).toBeGreaterThan(0);
+    expect(tunnels()).toEqual([1, 1, 0, 0, 0, 0]);
+    const now = living.colony.covers.find(
+      ({ over }) => living.colony.plan.placements[over]!.plot === plot,
+    );
+    const rows = living.colony.plan.placements.flatMap(({ kind, plot: on }, row) =>
+      kind === 'greenhouse' && on === plot ? [row] : [],
+    );
+    expect(now?.over).toBe(rows[4]);
+  });
+
+  it('put up a clinic in the last weeks of the ship', () => {
+    expect(watchClosely(townOn(396), 300).acts).toBeGreaterThan(3);
   });
 });
 
