@@ -4,7 +4,7 @@
  */
 
 import { inWords } from '../core/colony/polar-night.ts';
-import { currentHome, standing } from '../core/colony/colony.ts';
+import { currentHome, pluralOf, standing } from '../core/colony/colony.ts';
 import { STRUCTURE_TYPES } from '../core/colony/content.ts';
 import { RULE_KINDS, RULE_TYPES } from '../core/colony/rules.ts';
 import { wordFor } from '../core/colony/ties.ts';
@@ -65,7 +65,7 @@ export function wishOf(dispute: Dispute): string {
   if (kind && had !== null) {
     const label = STRUCTURE_TYPES[kind].label.toLowerCase();
     const ordinal = ORDINALS[had + 1];
-    return ordinal ? `a ${ordinal} ${label}` : `one more ${label}`;
+    return ordinal ? `${had === 7 ? 'an' : 'a'} ${ordinal} ${label}` : `one more ${label}`;
   }
   return asked;
 }
@@ -75,6 +75,12 @@ export const isForHouseFirst = ({ asked }: Dispute): boolean => asked.endsWith('
 /** "asked for a second clinic", or for a house that stands still, "asked for House 3 to come first". */
 export const askedFor = (dispute: Dispute): string => `asked for ${wishOf(dispute)}`;
 
+/** A building by its label alone. Nobody tells a story with the numbers of machines. */
+const oneOf = (label: string): string =>
+  label.endsWith('s') ? `the ${label.toLowerCase()}` : withArticle(label.toLowerCase());
+
+const withArticle = (word: string): string => `${/^[aeiou]/.test(word) ? 'an' : 'a'} ${word}`;
+
 /** What the leader did instead, as the end of a sentence about them. */
 export function refusalOf(dispute: Dispute): string {
   const { instead, kind, asked } = dispute;
@@ -82,11 +88,13 @@ export function refusalOf(dispute: Dispute): string {
   if (instead === 'the same ration for everybody') return 'gave everybody the same ration';
   if (instead === 'staying') return 'decided to stay';
   if (instead === 'what the town has') return 'decided to do without';
-  const repair = /^the repair of (.+)$/.exec(instead);
-  if (repair) return `put ${repair[1]} first`;
+  const repair = /^the repair of ([A-Z][a-z ]+?) \d+$/.exec(instead);
+  if (repair) return `put the repair of ${oneOf(repair[1]!)} first`;
   const had = hadThen(dispute);
-  if (asked === 'one more' && had !== null && kind)
+  if (asked === 'one more' && had !== null && kind) {
+    if (had > 12) return 'decided that there were enough';
     return `decided that ${inWords(had)} ${had === 1 ? 'was' : 'were'} enough`;
+  }
   return `put ${instead} first`;
 }
 
@@ -175,6 +183,12 @@ const DIED: Record<string, string> = {
 /** How somebody died, as the end of "she died". */
 export const howTheyDied = ({ end }: Person): string => DIED[end?.cause ?? ''] ?? '';
 
+/** Who sleeps in the house that somebody wanted to be repaired first: "her daughter, who is 4". */
+export function sleeperIn({ why }: Dispute): string | null {
+  const child = /^(.+?) sleeps there, .+\.$/.exec(why);
+  return child ? kinAlone(child[1]!) : null;
+}
+
 /** How somebody was lost, as the end of "she lost her father": "to an illness", "in an accident". */
 export const lostHow = (person: Person): string => howTheyDied(person).replace(/^of /, 'to ');
 
@@ -231,19 +245,32 @@ export function becauseOf(state: ColonyState, dispute: Dispute, opponent: Person
   );
   if (grown)
     return `because ${she(opponent)} was ${grown[1]} and still slept in the house of ${kinAlone(grown[2]!)}`;
-  const child = /^(.+?) sleeps there, (not yet a year old|who is \d+)$/.exec(why);
-  if (child)
-    return `because ${kinAlone(child[1]!)}, ${child[2]!.replace('is', 'was')}, slept there`;
-  const fed = /^(.+?) is (\d+)$/.exec(why);
+  const fed = /^((?:Her|His) [^,]+) is (\d+)$/.exec(why);
   if (fed)
     return `when the food was rationed and ${kinAlone(fed[1]!)} was ${inWords(Number(fed[2]))}`;
   const said = PAST.reduce((words, [now, then]) => words.replace(now, then), why);
   return said === why ? null : `because ${kinAlone(said)}`;
 }
 
-/** What broke down and was repaired by whoever asked for another one, or null. */
-export function repairedBy({ why }: Dispute): string | null {
-  return /^(?:She|He) had to repair (.+) when it broke down\.$/.exec(why)?.[1] ?? null;
+/**
+ * What broke down and was repaired by whoever asked for another one: "the only water plant", "one of
+ * the three oxygen plants". Null where somebody asked for another reason.
+ */
+export function repairedBy(dispute: Dispute): string | null {
+  const broken = /^(?:She|He) had to repair ([A-Z][a-z ]+?) \d+ when it broke down\.$/.exec(
+    dispute.why,
+  );
+  if (!broken) return null;
+  const label = broken[1]!.toLowerCase();
+  const had = hadThen(dispute);
+  const isSame = dispute.kind !== null && STRUCTURE_TYPES[dispute.kind].label === broken[1];
+  if (had === null || !isSame) return oneOf(broken[1]!);
+  return had === 1 ? `the only ${label}` : `one of the ${inWords(had)} ${pluralOf(label)}`;
+}
+
+/** Whether the wish is for more of what somebody had to repair. */
+export function wantsAnother({ why, kind }: Dispute): boolean {
+  return kind !== null && why.includes(` had to repair ${STRUCTURE_TYPES[kind].label} `);
 }
 
 /** "Her daughter Ada Kim" in the middle of a sentence: "her daughter". */
@@ -265,7 +292,10 @@ const PROMISES: readonly (readonly [RegExp, string])[] = [
   ],
   [/and promises (.+)\./, 'promised $1'],
   [/and calls the full stores a waste/, 'said that the stores were fuller than they had to be'],
-  [/and wants the colony to stay as small as it is/, 'wanted the town to stay as small as it was'],
+  [
+    /and wants the colony to stay as small as it is/,
+    'said that the town should stay as small as it was',
+  ],
 ];
 
 /** What somebody promised before they came to lead, behind "She", or null. */

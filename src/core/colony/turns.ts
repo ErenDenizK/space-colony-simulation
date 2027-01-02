@@ -32,9 +32,10 @@ export interface Dispute {
 const DISPUTE =
   /^(.+?) decides for (.+), against (.+?), who asked for (.+?)\. (?:(?:She|He) is (?:her|his) own [a-z]+\. )?(.+)$/;
 
+/** The longest first, because there is a house in every greenhouse. */
 const LABELS = STRUCTURE_KINDS.map(
   (kind) => [STRUCTURE_TYPES[kind].label.toLowerCase(), kind] as const,
-);
+).sort((a, b) => b[0].length - a[0].length);
 
 function kindIn(words: string): StructureKind | null {
   const found = LABELS.find(
