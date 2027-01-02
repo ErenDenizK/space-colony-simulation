@@ -42,8 +42,19 @@
   border-radius: 50%;
 }
 
-.reading-keys {
+.reading-keys,
+.behind-readings {
   display: flex;
+}
+
+/* One key with two signs: what can be heard, and that nothing is. */
+.sound-key[aria-pressed='true'] {
+  color: var(--text);
+}
+
+.sound-key[aria-pressed='true'] > svg:last-of-type,
+.sound-key[aria-pressed='false'] > svg:first-of-type {
+  display: none;
 }
 
 .reading-key {

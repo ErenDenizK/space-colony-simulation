@@ -114,7 +114,7 @@ describe('a ship home', () => {
 describe('the ties of a whole run', () => {
   const runs = [
     runColony(createExperiment(findPreset('mars'), 3, {}, 45)),
-    runColony(createExperiment(generatePlanet(9), 4, { crew: 40, cargoTonnes: 440 })),
+    runColony(createExperiment(generatePlanet(9), 5, { crew: 40, cargoTonnes: 440 })),
   ];
 
   it('hold in both directions, on every day of the past', () => {

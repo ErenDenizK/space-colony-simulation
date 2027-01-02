@@ -231,7 +231,7 @@ describe('a floating colony', () => {
       const { state } = context;
       state.stocks.material = 0;
       state.stocks.scrap = scrap;
-      structuresOf(state, 'battery-bank')[0]!.status = 'broken';
+      addStructure(context, 'battery-bank').status = 'broken';
       if (!withWorkshops)
         for (const { id } of structuresOf(state, 'workshop'))
           state.structures[id]!.status = 'ruined';
@@ -292,6 +292,9 @@ describe('the root of a story', () => {
 });
 
 describe('the report of an ending', () => {
+  // A dozen towns live their hundred years here, so that no single test has to wait for them.
+  lived(11);
+
   it('never starts with a small thing that befell the last few', () => {
     // It once blamed a cracked wall for the end of a colony that had starved years before.
     let ended = 0;
@@ -359,21 +362,22 @@ describe('the trail of an ending', () => {
 });
 
 describe('the reason for an ending', () => {
+  const worn = findLived('fell to an old trouble', (one) =>
+    writeReport(one).why.includes('The colony had lived with that for'),
+  );
+  const dark = findLived('froze when its reactors went out', (one) =>
+    writeReport(one).chain.some((step) => step.text.includes('burned the last of its fuel')),
+  );
+
   it('says what was new when the root has always been so', () => {
     // The dust or the gravity did not stop this town from growing for years.
-    const context = findLived('fell to an old trouble', (one) =>
-      writeReport(one).why.includes('The colony had lived with that for'),
-    );
-    const { why } = writeReport(context);
+    const { why } = writeReport(worn);
     const said = /The colony had lived with that for (\d+) years\./.exec(why)!;
     expect(Number(said[1])).toBeGreaterThan(4);
   });
 
   it('is the day when the reactors went out, not an old shortage of power', () => {
-    const context = findLived('froze when its reactors went out', (one) =>
-      writeReport(one).chain.some((step) => step.text.includes('burned the last of its fuel')),
-    );
-    expect(writeReport(context).why).toContain('The fuel of a reactor lasts about fourteen years');
+    expect(writeReport(dark).why).toContain('The fuel of a reactor lasts about fourteen years');
   });
 });
 

@@ -30,6 +30,7 @@ class Document {
 beforeAll(() => {
   vi.stubGlobal('document', { ...standIn(), documentElement: new Document() });
   vi.stubGlobal('HTMLElement', Button);
+  vi.stubGlobal('HTMLInputElement', class {});
   vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: () => {} }));
   vi.stubGlobal('addEventListener', () => {});
 });

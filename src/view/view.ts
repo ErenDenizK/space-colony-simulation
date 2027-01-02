@@ -64,12 +64,15 @@ import { FlyingStar } from './flying-star.ts';
 import { clearDayFrom } from './clear-day.ts';
 import { openingClock } from './own-hour.ts';
 import { Rains } from './rains.ts';
+import { frontOn, noseOf, type DustKind, type FrontMoment } from './dust-front.ts';
 import { knownStorms, stormDepthOn, type StormAir, type StormRecord } from './weather.ts';
 import type { SiteFrame } from './terrain.ts';
 import { groundAt, terrainOf, type WorldData } from './world.ts';
 
 /** Seconds in which the eye turns from one window to another, low between both or from higher up. */
 const TURN_SECONDS = { low: 8, high: 5 } as const;
+/** Rows of the map in which each look for sound seeks the shore. All of it takes about a second. */
+const SHORE_ROWS = 12;
 /** Steps of the way down in which the eye looks out for a sharp turn. */
 const LOOKS_AHEAD = { step: 0.008, count: 5 } as const;
 /** Seconds between two steps of what comes to its end after the years stand still. */
@@ -423,7 +426,9 @@ export class ColonyView {
     this.visited.clear();
     for (const town of [this.stage.town, this.otherTown]) {
       town?.clear();
-      if (town) this.stage.setRain(town, null);
+      if (!town) continue;
+      this.stage.setRain(town, null);
+      this.calmFront(town);
     }
     this.updatePath();
   }
@@ -454,6 +459,7 @@ export class ColonyView {
     if (!this.otherTown) return;
     this.otherTown.clear();
     this.stage.setRain(this.otherTown, null);
+    this.calmFront(this.otherTown);
   }
 
   /**
@@ -1077,7 +1083,58 @@ export class ColonyView {
       this.stage.setStorm(town, depth);
       changed = true;
     });
+    return this.blowFront(share) || changed;
+  }
+
+  /**
+   * In which of its three directions the front of a storm of dust comes, or null for a storm without one. A
+   * trial: Eren has not chosen yet, see `docs/decisions/0096-a-wall-of-dust.md`.
+   */
+  dustFront: DustKind | null = null;
+  /** The front that each town has in the picture. */
+  private readonly fronts = new Map<Town, FrontMoment>();
+  /** How far fronts are shown, from 0 to 1. */
+  private frontShows = 0;
+
+  /**
+   * Brings the front of each storm to where it is on the shown day. Returns whether any has moved so far that
+   * somebody could see it. While years race by, it would flash over the town like a lamp, so it fades then
+   * where it stood last.
+   */
+  private blowFront(share: number): boolean {
+    const { dustFront: kind, stage, place, fronts } = this;
+    if ((!kind && fronts.size === 0) || !place) return false;
+    const wanted = kind && !this.playing && !this.skims ? 1 : 0;
+    const before = this.frontShows;
+    let shown = lerp(before, wanted, share);
+    if (Math.abs(wanted - shown) < 0.01) shown = wanted;
+    this.frontShows = shown;
+    const law = kind && wanted ? stage.frontLaw(kind) : null;
+    const day = this.livesAt?.() ?? this.day;
+    const usual = place.facts.stormOpticalDepth;
+    let changed = false;
+    for (const colony of this.colonies) {
+      const { town } = colony;
+      const last = fronts.get(town) ?? null;
+      const now = wanted ? law && frontOn(law, this.recordOver(colony), day, usual) : last;
+      const next = now && shown > 0 ? { ...now, shown } : null;
+      if (!next && !last) continue;
+      // A hundredth of its height is less than anybody sees of it in a moment, and the page may rest till then.
+      const step = next ? Math.max(0.01 * next.law.height, 2) : 0;
+      if (next && last && shown === before && Math.abs(noseOf(next) - noseOf(last)) < step)
+        continue;
+      if (next) fronts.set(town, next);
+      else fronts.delete(town);
+      stage.setDustFront(town, next);
+      changed = true;
+    }
     return changed;
+  }
+
+  /** Takes the front away from a town that is no longer shown, or else it would stand there for ever. */
+  private calmFront(town: Town): void {
+    this.fronts.delete(town);
+    this.stage.setDustFront(town, null);
   }
 
   /** Lets the clouds of the planet go on to the moment of the next picture. */
@@ -1480,6 +1537,13 @@ export class ColonyView {
     return this.camera.pose(aspect);
   }
 
+  /** The window at which the camera shows somebody, or null while they are outside or not here. */
+  windowOf(person: number): Vector3 | null {
+    const { lead } = this;
+    const window = lead?.whereIs(person)?.window;
+    return lead && window ? lead.town.windowPosition(window) : null;
+  }
+
   /** Where something is that the camera goes to, or null if it is not here now. */
   private whereIs(target: CameraTarget): Whereabouts | null {
     const { lead } = this;
@@ -1642,7 +1706,10 @@ export class ColonyView {
     // Before the first picture, the eye is nowhere.
     if (!place || position.lengthSq() === 0) return null;
     if (this.hearing?.place !== place)
-      this.hearing = { place, ear: new Hearing(place.facts, place.world, place.terrain) };
+      this.hearing = {
+        place,
+        ear: new Hearing(place.facts, place.world, place.terrain, SHORE_ROWS),
+      };
     const ahead = this.stage.camera.getWorldDirection(new Vector3());
     const town = lead?.heard(this.walked) ?? null;
     // Whoever wants a picture that rests still hears waves arrive and blades pass.

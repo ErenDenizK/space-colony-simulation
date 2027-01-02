@@ -34,14 +34,23 @@ const lot = (a: number, b: number): number =>
   fraction(Math.sin(a * 127.1 + b * 311.7 + 74.7) * 43_758.5453);
 
 /** Speed of the wind against its mean at some second. `place` tells one gust from the next one. */
-export function gustAt(seconds: number, place: number, storm: number): number {
+export function gustAt(seconds: number, place: number, storm: number, gusty = 1): number {
   let sum = 0;
   PARTS.forEach(([cycles, share], i) => {
     const rate = cycles * (0.9 + 0.2 * lot(place, i));
     sum += share * Math.sin(2 * Math.PI * (rate * seconds + lot(place, i + 20)));
   });
-  return Math.max(0.15, 1 + lerp(SWING[0], SWING[1], clamp(storm, 0, 1)) * sum * 1.5);
+  // A storm drives its gusts by itself, whatever the ground does.
+  const swing = lerp(SWING[0] * gusty, SWING[1], clamp(storm, 0, 1));
+  return Math.max(0.15, 1 + swing * sum * 1.5);
 }
+
+/**
+ * How much the wind comes in gusts, against Earth. Ground that the day heats and the night cools
+ * sends up air in bubbles, and others fall in between. Where no day comes, or a sea holds the
+ * warmth, the wind blows evenly (the sign is textbook, the size an estimate).
+ */
+export const gustiness = (swingKelvin: number): number => clamp(0.35 + swingKelvin / 18, 0.35, 2.2);
 
 /** Wind of a full storm, in units of the wind on a calm day. As for the waves in `sea.ts`. */
 const STORM_WIND = 1.8;
@@ -82,8 +91,11 @@ export interface Song {
   decibels: number;
 }
 
-/** Level of a rope of 1 cm and a few meters in a wind of 10 m/s on Earth (estimate). */
-const ROPE_LEVEL = 46;
+/**
+ * Level of a rope of 1 cm and 3 m in a wind of 10 m/s on Earth, one meter away. It follows from
+ * Curle's formula with a swing of the lift of 0.5 that holds together over five widths (derived).
+ */
+const ROPE_LEVEL = 64;
 
 /** The tone of a rope or a pole in the wind (Curle 1955: power grows with the sixth power). */
 export function ropeSong(
@@ -106,8 +118,11 @@ export function ropeSong(
   };
 }
 
-/** Grains against a helmet or a wall in a wind that just throws many, in decibels (estimate). */
-const GRAIN_LEVEL = 26;
+/**
+ * Grains against a hood or a helmet in a wind that just throws many, in decibels (estimate). They hit
+ * a hand's breadth from the ear, about as loud as light rain on an umbrella.
+ */
+const GRAIN_LEVEL = 42;
 
 /**
  * Share of the wind that lifts grains which is enough to keep them flying, because their landing
@@ -121,11 +136,28 @@ const keepsFlying = (density: number): number =>
  * them, and `gust` the wind of this moment with the mean. They hit just as hard where the air is too
  * thin to be heard itself.
  */
-export function grainLevel(usual: number, gust: number, density: number, snow: number): number {
-  // Somewhere upwind, a strong gust of twice the mean has to lift the first ones.
-  const begun = smoothstep(0.2, 0.36, usual);
+export function grainLevel(
+  usual: number,
+  gust: number,
+  density: number,
+  snow: number,
+  gusty = 1,
+): number {
+  // Somewhere upwind, a strong gust has to lift the first ones: twice the mean on Earth, and more
+  // where the wind is less even.
+  const begun = smoothstep(0.2, 0.36, (usual * (1 + gusty)) / 2);
   const over = (usual * gust) / keepsFlying(density);
   if (over <= 1 || begun <= 0) return -Infinity;
-  const carried = Math.min(over, 4) ** 3 * (1 - 1 / over);
+  // The mass that flies goes with the third power of the wind, and its blows with two more.
+  const carried = Math.min(over, 4) ** 5 * (1 - 1 / over);
   return GRAIN_LEVEL + 10 * Math.log10(carried * begun) - 9 * snow;
 }
+
+/** Cloth of a whole envelope, one meter away, in 3 m/s of Earth's air, in decibels (estimate). */
+const FLAP_LEVEL = 66;
+/** Level of a fold of cloth that snaps over. It is thrown with the pressure of the wind. */
+export const flapLevel = (density: number, metersPerSecond: number): number =>
+  FLAP_LEVEL + 20 * Math.log10(Math.max((density / 1.2) * (metersPerSecond / 3) ** 2, 1e-9));
+/** How often one does, per second (invented). */
+export const flapsPerSecond = (metersPerSecond: number): number =>
+  1.4 * smoothstep(0.4, 5, metersPerSecond);

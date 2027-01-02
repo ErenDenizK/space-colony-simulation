@@ -19,7 +19,7 @@
 
 .last-lamp > .headline {
   margin: 0;
-  padding-right: 24px;
+  padding-right: calc(2 * var(--key) - 4px);
   color: var(--quiet);
   font-size: 12px;
   line-height: 16px;

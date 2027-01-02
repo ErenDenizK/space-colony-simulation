@@ -11,7 +11,7 @@ import { createExperiment } from '../../src/core/experiment.ts';
 import { findPreset } from '../../src/core/planet/presets.ts';
 
 const mars = runColony(createExperiment(findPreset('mars'), 1));
-const venus = runColony(createExperiment(findPreset('venus'), 1));
+const venus = runColony(createExperiment(findPreset('venus'), 4));
 
 /** Venus once more, but the last ones died on the last day together, so that no rule can part them. */
 function together(count: number): ColonyState {

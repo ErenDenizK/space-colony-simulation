@@ -47,19 +47,23 @@ it('goes on with the picture when another life of the colony takes its place', (
   const now = runColony(askedOf(base, half, true, null)).state;
   expect(now.people.length).toBeLessThan(was.people.length);
 
-  // What `Visit` asks of the view: the landing, a question, and then "Live on with this".
-  const view = new ColonyView({} as HTMLCanvasElement, QUALITIES.high);
-  const day = 80 * 365;
-  view.setWorld(planet, buildWorld(planet, 60));
-  view.grow(was);
-  view.setMoment(day, 0.83);
-  view.setRun(was, now);
-  view.setMoment(day, 0.83);
-  view.position = view.restOn(1.6);
-  view.resting = true;
-  for (let i = 0; i < 300; i += 1) view.advance(0.05);
-  view.setRun(was);
-  view.grow(now);
-  view.setMoment(day, 0.83);
-  for (let i = 0; i < 200; i += 1) view.advance(0.05);
+  const world = buildWorld(planet, 60);
+  // Who walks, sits on the bench, or is behind a window is another question in each year.
+  for (const year of [70, 80, 90, 99]) {
+    // What `Visit` asks of the view: the landing, a question, and then "Live on with this".
+    const view = new ColonyView({} as HTMLCanvasElement, QUALITIES.high);
+    const day = year * 365;
+    view.setWorld(planet, world);
+    view.grow(was);
+    view.setMoment(day, 0.83);
+    view.setRun(was, now);
+    view.setMoment(day, 0.83);
+    view.position = year % 20 === 0 ? 1 : view.restOn(1.6);
+    view.resting = true;
+    for (let i = 0; i < 200; i += 1) view.advance(0.05);
+    view.setRun(was);
+    view.grow(now);
+    view.setMoment(day, 0.83);
+    for (let i = 0; i < 100; i += 1) view.advance(0.05);
+  }
 });

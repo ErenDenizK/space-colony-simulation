@@ -510,6 +510,8 @@ export class ShownColony {
       this.planned = null;
       this.isJump = true;
       this.rooms.empty();
+      this.visit.fit([], 0, true);
+      this.gone = null;
     }
     // Until the next moment, everything is what it was, under its new row.
     this.moveTo(this.day, this.clock, this.passed);
@@ -546,6 +548,7 @@ export class ShownColony {
       populated: day < neglect.endedDay,
       walked,
       doors: this.traffic.doorsAt(walked),
+      outside: this.outside,
       stands: (placement) => this.wantedOf(placement) >= 1,
     };
   }
