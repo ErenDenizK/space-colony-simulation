@@ -588,3 +588,19 @@
   position: absolute;
   inset: -12px;
 }
+
+/* The whole of it, once it is over */
+
+.in-numbers h3 {
+  margin: 16px 0 4px;
+}
+
+.in-numbers dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 14px;
+}
+
+.in-numbers dt {
+  color: var(--quiet);
+}

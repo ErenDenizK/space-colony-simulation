@@ -24,7 +24,7 @@ import { Film } from './film.ts';
 import { HandOnStrip } from './hand-on-strip.ts';
 import { knownOf, yearOf } from './meaning.ts';
 import { key, mark } from './parts.ts';
-import { BAR, type Room, edge, isStacked, LONGER } from './room.ts';
+import { BAR, HAS_FINGERS, type Room, edge, isStacked, LONGER } from './room.ts';
 import { Sentence } from './sentence.ts';
 import { Strip, between, type Frame, type Meant } from './strip.ts';
 
@@ -43,8 +43,11 @@ const WIDER = 20;
 /** The most that the lights take in height, for one future and for two. */
 const HEIGHT = 64;
 const HEIGHT_OF_TWO = 104;
-/** Height of the line when it has unfolded, and room over the lights. */
-const LINE = BAR + 7;
+/**
+ * Height of the line when it has unfolded, and room over the lights. A browser gives the touch of a
+ * finger to the nearest key, so for fingers the line lies further away from those below it.
+ */
+const LINE = BAR + (HAS_FINGERS ? 22 : 7);
 const OVER_THE_LIGHTS = 6;
 /** The least distance from the glass to the keys in the lower middle. */
 const APART = 14;

@@ -95,6 +95,8 @@ import { TOOL_SIGNS } from './trays.ts';
 import { World } from './world.ts';
 import { Years } from './years.ts';
 
+/** What stands in place of the invitation once a colony has been lived, and left or changed. */
+const BEFORE = 'The colony before this:';
 /** The invitation in words that are read before anybody has decided to read. */
 const IN_SHORT = 'Settle here and watch 100 years pass. Nobody knows how they end.';
 
@@ -286,7 +288,7 @@ export class Edges extends PlayFace {
       base.summary,
       shared
         ? [shared.greeting.opening, ...shared.greeting.lines].join(' ')
-        : (impossible?.message ?? (this.greeting === INVITATION ? IN_SHORT : this.greeting)),
+        : (impossible?.message ?? this.invitation),
       !run && !this.world.isOpen && !this.readings.isOpen,
     );
     const shown = this.shown;
@@ -304,6 +306,13 @@ export class Edges extends PlayFace {
     if (!readings.isOpen) return;
     if (run) this.writeReadings();
     else readings.close();
+  }
+
+  /** How the last colony went, as long as somebody can still go back to it, or what can be done. */
+  private get invitation(): string {
+    const { earlier } = this.visit;
+    if (earlier) return `${BEFORE} ${earlier.report.headline}`;
+    return this.greeting === INVITATION ? IN_SHORT : this.greeting;
   }
 
   /** Every reading of the shown day, beside the same one in another future. */

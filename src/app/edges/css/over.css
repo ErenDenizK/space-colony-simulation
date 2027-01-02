@@ -313,3 +313,22 @@
     );
   }
 }
+
+/* A line of words answers a little above and below itself, and nothing moves for it. */
+.fingers
+  :is(.story .link, .story .depth, .story .earlier, .story .lines button, .last-lamp button) {
+  position: relative;
+}
+
+.fingers
+  :is(
+    .story .link,
+    .story .depth,
+    .story .earlier,
+    .story .lines button,
+    .last-lamp button
+  )::after {
+  content: '';
+  position: absolute;
+  inset: -7px -4px;
+}

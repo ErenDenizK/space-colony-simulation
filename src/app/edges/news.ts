@@ -13,7 +13,7 @@ import { accountOf, onlyNote } from '../account.ts';
 import type { Beat } from '../beats.ts';
 import { make } from '../dom.ts';
 import type { Pane } from '../frost/pane.ts';
-import type { Story } from '../story.ts';
+import { inNumbers, type Story } from '../story.ts';
 import { isHere, known } from '../known.ts';
 import type { Thing } from '../play/things.ts';
 import type { Moment } from '../visit-words.ts';
@@ -61,6 +61,9 @@ export class News {
   private readonly page: HTMLElement;
   /** Stands below the story until the end, which offers the same with all that it tells. */
   private readonly linkKey = linkKey('link-to-here');
+  /** How many came, were born, and died, once all of it is over. */
+  private readonly numbers = make('div', { class: 'in-numbers' });
+  private numbersOf: object | null = null;
   private readonly story: Story;
   private readonly ways: NewsWays;
   /** Whether the story lies open. */
@@ -103,7 +106,7 @@ export class News {
     this.page = make(
       'section',
       { class: 'story-page', attributes: { 'aria-label': 'The story' } },
-      make('div', { class: 'scroll' }, story.node, this.linkKey),
+      make('div', { class: 'scroll' }, story.node, this.numbers, this.linkKey),
     );
     this.storyKey = key({
       sign: 'story',
@@ -352,11 +355,32 @@ export class News {
     const note = this.isHushed ? null : words;
     const { isOver, shared } = this.visit;
     show(this.linkKey, !isOver && !shared?.ownPlan);
+    if (isStory) this.writeNumbers();
     layers.show(isStory ? page : isFinding ? find.node : note);
     mark(storyKey, 'aria-expanded', String(isStory));
     mark(findKey, 'aria-expanded', String(isFinding));
     this.pane.node.classList.toggle('telling', this.isOpen || note !== null);
     this.pane.measure();
+  }
+
+  private writeNumbers(): void {
+    const { visit, numbers } = this;
+    const { run, isOver, followed, other, shared } = visit;
+    const isTold = run !== null && isOver && !followed && !other && !shared;
+    show(numbers, isTold);
+    if (!isTold || this.numbersOf === run.report) return;
+    this.numbersOf = run.report;
+    numbers.replaceChildren(
+      make('h3', { text: 'In numbers' }),
+      make(
+        'dl',
+        {},
+        ...inNumbers(run.report).flatMap(([label, value]) => [
+          make('dt', { text: label }),
+          make('dd', { text: value }),
+        ]),
+      ),
+    );
   }
 
   /** What is known about why a colony ended, or null where nobody can find out. */

@@ -897,7 +897,8 @@ export const SCENES: readonly Scene[] = [
         old: seesEarlier('.timeline .earlier-line'),
         edges: async (hand) => {
           await shut(hand, 'world');
-          await seesEarlier('.strip .earlier')(hand);
+          // The edges draw no curve of the people, so they say in words how the one before went.
+          await mustRead(hand, 'The colony before this:');
         },
       },
       {
@@ -992,27 +993,9 @@ export const SCENES: readonly Scene[] = [
         edges: async (hand) => {
           await toEnd(hand, false);
           await open(hand, 'story');
-          await hand.reach('.story .report.open h2');
-          const said = await hand.page.locator('.story .report.open').innerText();
+          await hand.reach('.in-numbers dd:last-of-type');
+          for (const name of FATES) await mustRead(hand, name);
           await shut(hand, 'story');
-          await open(hand, 'readings');
-          const tabs = hand.page.locator('.reading-tabs button');
-          let all = said;
-          for (let i = 1; i <= (await tabs.count()); i += 1) {
-            // Where nobody lives any more, some questions have no answer.
-            if (await tabs.nth(i - 1).isDisabled()) continue;
-            await hand.press(`.reading-tabs button:nth-child(${i})`);
-            all += await hand.page.locator('.readings').innerText();
-          }
-          const report = await evaluate(hand, () => {
-            const { arrived, bornHere, deaths } = window.page.visit.run!.report;
-            const died = Object.values(deaths).reduce((sum, count) => sum + count, 0);
-            return { 'came by ship': arrived, 'were born': bornHere, died };
-          });
-          const missing = Object.entries(report)
-            .filter(([, count]) => !new RegExp(`\\b${count}\\b`).test(all))
-            .map(([name]) => name);
-          if (missing.length > 0) hinder(`nothing says how many ${missing.join(', ')}`);
         },
       },
       {
