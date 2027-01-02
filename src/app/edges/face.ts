@@ -152,6 +152,10 @@ export class Edges extends PlayFace {
       goTo: (beat) => this.goToNews(beat),
       goToMoment: (moment) => this.goToMoment(moment),
       recall: () => this.time.film.recall(),
+      goToThing: (thing) => {
+        play.choose(thing);
+        play.goThere();
+      },
     });
     this.dock = new Dock(this.room, visit, play, () => this.touch());
     this.time = new Years(this.room, visit, play, () => this.dock.left);
@@ -182,16 +186,16 @@ export class Edges extends PlayFace {
 
   /**
    * One reading opens where the values of the world stand. And a narrow window has room for the
-   * story or for what another key has called, but not for both. Whatever was called last stays.
+   * story, or the search, or for what another key has called, but not for two of them. Whatever was called last stays.
    */
   private makeRoom(): void {
     const { room, told, readings, world, state, dock, wasStory } = this;
     // The world lets go of an open reading by itself, so here the reading came later.
     if (state.isAsked && world.isOpen) world.close();
-    this.wasStory = told.isStory;
-    if (!isNarrow() || !told.isStory || !(room.isAsked || readings.isOpen)) return;
+    this.wasStory = told.isOpen;
+    if (!isNarrow() || !told.isOpen || !(room.isAsked || readings.isOpen)) return;
     if (wasStory) {
-      this.wasStory = !told.closeStory();
+      this.wasStory = !(told.closeFind() || told.closeStory());
       return;
     }
     dock.closeTray();
@@ -338,6 +342,9 @@ export class Edges extends PlayFace {
   private press(event: KeyboardEvent): void {
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     const { key, target } = event;
+    // Whoever writes a name means its letters, and only Escape leads out.
+    const isWriting = target instanceof HTMLInputElement && target.type === 'search';
+    if (isWriting && key !== 'Escape') return;
     if (key === 'Escape') {
       if (!this.time.film.leave()) this.letGoOfOne();
       return;
@@ -353,12 +360,17 @@ export class Edges extends PlayFace {
     } else if (key === 'c' || key === 'C') this.time.film.toggle();
     else if (key === 'h' || key === 'H') this.distance.goHome();
     else if (key === 'n' || key === 'N') this.distance.turnNorth();
+    else if (key === '/') {
+      // The sign itself does not belong to the name.
+      event.preventDefault();
+      this.told.toggleFind();
+    }
   }
 
   /** Lets go of one thing at a time, the lightest first. */
   private letGoOfOne(): void {
     const { dock, state, play, told, world, readings } = this;
-    if (dock.closeTray() || state.closeOne()) return;
+    if (told.closeFind() || dock.closeTray() || state.closeOne()) return;
     if (play.tool) play.hold(null);
     else if (play.thing) play.letGo();
     else if (told.closeStory() || world.close()) return;

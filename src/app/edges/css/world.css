@@ -311,3 +311,10 @@
 .fingers :is(.dial-hand, .dial-choice) {
   height: 44px;
 }
+
+/* What can be done with all of it stands in one row, whoever's it is. */
+.world .foot {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 4px;
+}

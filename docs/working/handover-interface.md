@@ -22,10 +22,7 @@ Read [interface.md](../interface.md) first. It has the owner's words and the rul
 
 ## Not there yet in `?ui=edges`
 
-- **Three things that the old page can do:** choose the hour of the day or the day in the sky, go to an eclipse, and copy the link to a colony. The address in the browser is right all the time, so it can be copied by hand.
-- **The shared colony** was not opened in the edges.
-- **Finding by a few letters:** a person, a building, or a told moment. The logic is ready in `play/find.ts`, and it needs a place.
-- **On a phone** nothing ends the page, but before a landing the row of worlds and the column of distances touch, and a card can lie over an open window.
+Nothing that the old page can do, as of 2 January 2027 ([0094](../decisions/0094-the-edges-open-by-themselves.md)). `node tools/same-page.ts` checks it.
 
 ## Known faults
 
@@ -43,8 +40,7 @@ A real graphics card, pictures a second, what the blur costs, Safari, Firefox, a
 
 1. Join the edges with a colony of one's own. Until then, their words speak of 100 years that pass, because that is what happens.
 2. Measure on a real graphics card: pictures a second with and without `?glass=off`.
-3. The three things of the old page above.
-4. `heat:iron` and `heat:loss`, two more looks of the eye for warmth, have no key yet.
+3. `heat:iron` and `heat:loss`, two more looks of the eye for warmth, have no key yet.
 
 ## Lines in files of others
 

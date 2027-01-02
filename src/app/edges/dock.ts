@@ -18,6 +18,7 @@ import type { Offer, OfferName, Visit } from '../visit.ts';
 import { Drawer } from './drawer.ts';
 import { Flyout } from './flyout.ts';
 import { isHeldIn } from './held-key.ts';
+import { Hour } from './hour.ts';
 import { inHand } from './in-hand.ts';
 import { remember, remembered } from '../memory.ts';
 import { ownKeyWords, ownTray } from './own-tray.ts';
@@ -67,10 +68,12 @@ export class Dock {
   private open: TrayName | null = null;
   private trayHolds = '';
   private trayContent: HTMLElement | null = null;
+  private readonly daylight: Hour;
 
   constructor(room: Room, visit: Visit, play: Play, onArrival: () => void) {
     this.visit = visit;
     this.play = play;
+    this.daylight = new Hour(visit);
     this.turning = new Globe(18, visit.view.work);
     this.worlds = new WorldRow(room, visit, onArrival);
     this.landKey = key({ class: 'main', words: 'Settle here', act: () => visit.act() });
@@ -337,7 +340,8 @@ export class Dock {
 
   /** Writes what the open tray holds, if that has changed. */
   private fillTray(open: TrayName): HTMLElement {
-    const { visit, play, tray } = this;
+    const { visit, play, tray, daylight } = this;
+    if (open === 'eyes') daylight.write();
     const isFresh = this.justDone !== undefined;
     const holds = [
       open,
@@ -354,6 +358,7 @@ export class Dock {
       // As long as a deed is fresh, both stand beside the keys.
       takeBack: isFresh ? undefined : this.offer('take back'),
       without: isFresh ? undefined : this.offer('see without'),
+      hour: daylight,
       close: () => this.closeTray(),
     });
     if (tray.isOpen) tray.pane.fill(this.trayContent);
