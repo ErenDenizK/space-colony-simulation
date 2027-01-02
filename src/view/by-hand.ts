@@ -55,7 +55,12 @@ const HOUSE: Stages = { up: [0.06, 0.34], builtIn: [0.35, 0.9], whole: 0.9, down
 /** What is larger has more poles, and what takes less labor has less time for them. */
 const LARGE: Stages = { up: [0.06, 0.36], builtIn: [0.37, 0.83], whole: 0.83, down: [0.84, 0.965] };
 /** Of a tunnel, the scaffold is most of the work that anybody sees. */
-const TUNNELS: Stages = { up: [0.05, 0.42], builtIn: [0.43, 0.66], whole: 0.66, down: [0.67, 0.95] };
+const TUNNELS: Stages = {
+  up: [0.05, 0.42],
+  builtIn: [0.43, 0.66],
+  whole: 0.66,
+  down: [0.67, 0.95],
+};
 
 const inOnePart = (stages: Stages): HandWork => ({
   stages,
@@ -150,6 +155,8 @@ export function tentsIn(
 export function inWalls(kind: StructureKind, done: number): number {
   const work = handWorkOf(kind) ?? BY_HAND.house!;
   const [from, to] = work.stages.builtIn;
-  const all = work.parts.map((_, part) => clamp((doneOn(work, part, done) - from) / (to - from), 0, 1));
+  const all = work.parts.map((_, part) =>
+    clamp((doneOn(work, part, done) - from) / (to - from), 0, 1),
+  );
   return all.reduce((sum, one) => sum + one, 0) / all.length;
 }

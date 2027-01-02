@@ -33,7 +33,9 @@ function carried({ kind, haul, begunDay }: Project, { clock }: Now, day: number)
 export function panelsAt(project: Project, now: Now, day: number): number {
   const { material, labor } = STRUCTURE_TYPES[project.kind];
   const done = shareDone(project, day, labor);
-  return Math.round((material * carried(project, now, day) * (1 - inWalls(project.kind, done))) / PANEL.kilograms);
+  return Math.round(
+    (material * carried(project, now, day) * (1 - inWalls(project.kind, done))) / PANEL.kilograms,
+  );
 }
 
 /**

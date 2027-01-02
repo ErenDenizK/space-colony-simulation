@@ -26,8 +26,9 @@ import {
   type SettlementPlan,
 } from '../settlement.ts';
 import { doorOf, type Pad } from '../settling.ts';
+import { groundOf } from '../site-ground.ts';
 import { isCovered } from '../unfolding.ts';
-import { gateOf, pileOf, pilesOf, wayFrom, type Door } from './approach.ts';
+import { frontOf, gateOf, pileOf, pilesOf, wayFrom, type Door } from './approach.ts';
 import { RACKS_AT_BACK, RACKS_IN_ROW } from './panels.ts';
 import { heapBox, isBeforeEye } from './lay.ts';
 import {
@@ -42,6 +43,7 @@ import {
   type Spot,
 } from './plane.ts';
 import { placesOf } from './places.ts';
+import { isEndways } from './sizes.ts';
 import { lotsOf, stonesOf, type Lot, type OtherWay, type Survey } from './survey.ts';
 
 /** Days that a stone takes to appear, as in `graves.ts`. */
@@ -59,6 +61,9 @@ const IN_YARD: readonly Load[] = ['gables', 'openings', 'walls', 'frames', 'gabl
 const BY_HOMES: readonly Load[] = ['openings', 'frames', 'gables'];
 /** What has a roof on such a frame. */
 const HOMELY: ReadonlySet<StructureKind> = new Set<StructureKind>(['house', 'clinic', 'school']);
+/** From the cloth of a site to the racks before it, and the most that people move them for it, in meters. */
+const LANE = 0.95;
+const MOST_AHEAD = 0.45;
 /** Rocks lie at least so far from walls and from the middle of a way, in meters. */
 const CLEAR = { walls: 1.5, way: 0.8 };
 /** Widths of ways, in meters. Rovers need the wide ones. See `paths.ts`. */
@@ -171,6 +176,17 @@ export function planOnSurvey(
     if (isCovered(kind)) for (const unit of units) put({ ...unit, plot });
     // Tunnels open in the middle of their front, so either side of the gate would do.
     const pile = pileOf(lot, units.length > 1 ? null : steppedFrom(units[0]!));
+    // Somebody has to get between the racks and the scaffold of a building that fills its lot.
+    const front = frontOf(lot);
+    const needed = groundOf(units, isEndways(kind)).front + LANE + RACK.depth / 2;
+    const [pileX, pileZ] = [pile.x - front.x, pile.z - front.z];
+    const ahead = Math.sin(pile.heading) * pileX + Math.cos(pile.heading) * pileZ;
+    [pile.x, pile.z] = beside(
+      [pile.x, pile.z],
+      pile.heading,
+      0,
+      Math.min(MOST_AHEAD, Math.max(0, needed - ahead)),
+    );
     pileStacks(pile).forEach(([atX, atZ], i) => {
       const variant = loadVariant(
         HOMELY.has(kind) ? BY_HOMES[i % BY_HOMES.length]! : 'openings',

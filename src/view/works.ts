@@ -122,9 +122,9 @@ const SETS = 2.2;
 /** Where people stand along a wagon who take bars, the rake, and the lamp, in meters. */
 const ALONG_WAGON: readonly number[] = [0, 0.75, -0.75];
 /** Whoever is this near to a site looks how far to the side they can go, in meters. */
-const SEES_SITE = 14;
+const SEES_SITE = 5;
 const MOST_BESIDE = 1.2;
-const SEES_THING = 5;
+const SEES_THING = 4;
 const LOOKS_AHEAD = [0, 0.7, 1.4];
 /** Where somebody stands at a pole: how far along the wall from it, and how far out, in meters. */
 const AT_POLE = { along: 0.34, out: 0.4 };
@@ -747,8 +747,7 @@ export class Works {
    */
   private parking({ ground, racks }: Site): Stand {
     const all = racks.map((rack) => inSpaceOf(ground, rack));
-    const mean = (axis: 0 | 1): number =>
-      all.reduce((sum, at) => sum + at[axis] / all.length, 0);
+    const mean = (axis: 0 | 1): number => all.reduce((sum, at) => sum + at[axis] / all.length, 0);
     const isRight = mean(0) <= 0;
     const aside = racks.length > 0 ? Math.abs(mean(0)) : ground.half * 0.6;
     const long = aside + reachOf({ kind: 'gear-wagon' });
@@ -980,7 +979,8 @@ export class Works {
           ]
         : [];
     return [
-      ...(site.acts.length > 0 && !this.isBare(site) ? [cloth] : []),
+      // When its scaffold is gone, the building itself is there.
+      ...(site.acts.length > 0 ? [cloth] : []),
       ...porch,
       ...site.walls,
       ...site.racks.map(rackBlock),
@@ -1012,7 +1012,8 @@ export class Works {
     { spot, heading }: Stand,
     { task = null, stay = 0, pulls }: { task?: Task | null; stay?: number; pulls?: Pulls } = {},
   ): Planned {
-    if (this.isUnseen) return { place: nowhereAt(spot, heading), corners: [...here, ...spot], task };
+    if (this.isUnseen)
+      return { place: nowhereAt(spot, heading), corners: [...here, ...spot], task };
     const blocks = this.blocks(site, [here, spot]);
     const isFree = (a: Spot, b: Spot): boolean =>
       !blocks.some((block) => isThrough(block, a, b, 0.25) && !isIn(block, spot, 0.25));
@@ -1113,9 +1114,14 @@ export class Works {
 
   roomBeside(by: { x: number; z: number; heading: number }): { left: number; right: number } {
     const near = [...this.sites.values()].filter(
-      ({ plot, at }) => !this.isLeft(plot) && Math.hypot(at.x - by.x, at.z - by.z) < SEES_SITE,
+      ({ plot, at, frame: { xs, zs } }) =>
+        !this.isLeft(plot) &&
+        Math.hypot(at.x - by.x, at.z - by.z) < SEES_SITE + Math.hypot(xs.at(-1)!, zs.at(-1)!),
     );
-    const things = this.things.filter(({ x, z }) => Math.hypot(x - by.x, z - by.z) < SEES_THING);
+    const things = this.things.filter(
+      ({ x, z, width, depth }) =>
+        Math.hypot(x - by.x, z - by.z) < SEES_THING + Math.max(width, depth) / 2,
+    );
     if (near.length + things.length === 0) return { left: Infinity, right: Infinity };
     /** Whether something is so far beside them, or beside the next steps that they take. */
     const isTaken = (left: number, isPressed = false): boolean =>
@@ -1243,7 +1249,12 @@ export class Works {
     const act = this.nextAct(site);
     const wagon = site.wagon ? undefined : this.freeWagon();
     const isFetched = this.carts.all.some(({ plot }) => plot === site.plot);
-    if (wagon && !isFetched && !this.isClear(site.plot) && site.brought + this.due(site) + site.part > 0)
+    if (
+      wagon &&
+      !isFetched &&
+      !this.isClear(site.plot) &&
+      site.brought + this.due(site) + site.part > 0
+    )
       this.bringWagon(site, job, wagon, here);
     else if (cart && yard && owed > 0 && this.inYard > 0) this.haul(site, job, cart, here, yard);
     else if (act !== null && (site.wagon || !isFetched)) this.work(site, job, here, act);
@@ -1287,8 +1298,7 @@ export class Works {
 
   /** Whether the state has a piece in the walls that still lies on the pile. */
   private wantsPiece(site: Site): boolean {
-    const isOpen =
-      site.acts.length > 0 && site.over === site.acts.length && site.doing.size === 0;
+    const isOpen = site.acts.length > 0 && site.over === site.acts.length && site.doing.size === 0;
     return isOpen && site.set - site.taken > 0 && site.taken < site.brought - site.told;
   }
 
@@ -2085,9 +2095,10 @@ export class Works {
   /** Rakes the ground, ties a knot again, or looks at the work for a moment. */
   private tend(site: Site, job: Job, here: Spot): void {
     const others = this.others(job);
+    const things = this.blocks(site, []);
     const isFree = ({ spot }: Stand): boolean =>
       others.every((one) => apart(one, spot) > APART) &&
-      !site.walls.some((wall) => isIn(wall, spot, FROM_WALLS));
+      !things.some((thing) => isIn(thing, spot, FROM_WALLS));
     const { scaffold } = this.standing(site);
     const hasTools = site.wagon?.user === null && !(site.all >= 1 && this.isClear(site.plot));
     if (hasTools && site.raker === null && this.luck.chance(0.4)) {
@@ -2139,9 +2150,11 @@ export class Works {
       heading: site.at.heading + facing(clamp(x, left, right) * 0.6 - x, -z),
     }));
     const free = stands.filter(isFree);
-    const stand = (free.length > 0 ? free : stands)[
-      this.luck.integer(0, (free.length || stands.length) - 1)
-    ]!;
+    // Where nothing is free, they stay where they are.
+    const stand = free[this.luck.integer(0, Math.max(0, free.length - 1))] ?? {
+      spot: here,
+      heading: this.facing,
+    };
     const stay = this.luck.between(...STANDS);
     job.next.push(() => this.go(site, here, stand, { stay }));
   }
@@ -2167,7 +2180,8 @@ export class Works {
     }));
     const free = lanes.filter(isFree);
     if (free.length < 2) {
-      job.next.push(() => this.go(site, here, lanes[0]!, { stay: this.luck.between(...STANDS) }));
+      const stand = free[0] ?? { spot: here, heading: this.facing };
+      job.next.push(() => this.go(site, here, stand, { stay: this.luck.between(...STANDS) }));
       return;
     }
     const first = this.luck.integer(0, free.length - 1);
@@ -2362,6 +2376,7 @@ export class Works {
         ...(this.yard?.racks ?? []),
         ...[...this.sites.values()].flatMap(({ racks }) => racks),
       ].map(rackBlock),
+      ...[...this.sites.values()].flatMap(({ walls }) => walls),
       ...this.carts.blocks,
     ];
     return { moving: this.moving(), hands };
@@ -2511,9 +2526,7 @@ const inSpaceOf = (
 const roomBetween = (racks: readonly Placement[], ground: Ground): number =>
   racks.length === 0
     ? 0
-    : Math.min(
-        ...racks.map((rack) => Math.abs(inSpaceOf(ground, rack)[0]) - RACK.width / 2),
-      ) -
+    : Math.min(...racks.map((rack) => Math.abs(inSpaceOf(ground, rack)[0]) - RACK.width / 2)) -
       PORCH.width / 2 -
       BESIDE_PORCH;
 
