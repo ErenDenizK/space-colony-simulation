@@ -1,6 +1,6 @@
 # 0104: Water answers to what it touches
 
-- **Status:** on trial, behind a switch that is off
+- **Status:** proposed. It lies behind a switch that is off
 - **Date:** 2027-01-02
 - **Belongs to:** C25 and R29 in [the plan](../plan.md), on top of [the sea](0014-the-sea.md) and [the rain](0081-storms-bring-rain.md)
 
@@ -12,7 +12,7 @@ On five worlds (Maren, Undine, TRAPPIST-1e, Titan, and one by lot), judges who k
 
 Rain wetted the ground, and every world was dry again after three to four hours, all at once. Only the ground mirrored what stands on it: a wet deck beside a lit window was black. The sea knew twelve boulders and the cells of the rafts, and ran through boats and breakwaters as if they were not there.
 
-![Six pairs, before on the left and after on the right: Undine and a world by lot after rain, TRAPPIST-1e with more air, Maren, Titan twelve hours later, and a breakwater in a storm](../look/water-answers.jpg)
+![Six pairs, before on the left and after on the right: Undine and a world by lot after rain, TRAPPIST-1e with more air, Maren, Titan an hour later, and a breakwater in a storm](../look/water-answers.jpg)
 
 ## Decision
 
@@ -39,20 +39,38 @@ An image of rafts, houses, and boats in the open sea, looked up in the picture a
 
 ## What the judges said
 
-Three judges who knew nothing saw eleven pairs, each in an order of its own: two for each world, and a breakwater in a storm on Undine. A twelfth, at the shore of TRAPPIST-1e, was left out, because its camera stood before a workshop and showed no shore.
+Judges who knew nothing saw eleven pairs, each judge in an order of their own: two for each world, and a breakwater in a storm on Undine. A twelfth, at the shore of TRAPPIST-1e, was left out, because its camera stood before a workshop and showed no shore. On TRAPPIST-1e it does not rain as it is, so its pairs have 1.35 bar of air.
+
+**First round,** three judges: 7 of 11 pairs and 0.8 points more on average. Less than the goal. They called Titan murky, and found hard black blotches and white worms on TRAPPIST-1e and on the sides of rafts. One repair followed: smaller puddles between duller banks, and no threads on slopes after the rain or on a raft's own sides.
+
+**Second round,** three other judges, the same scenes:
 
 | Pair | New against old, points of three judges | Chosen |
 |---|---|---|
-| Undine in the rain, a row | +3, +3, +2.5 | new |
-| By lot (r129) in the rain | +2.5, +2.5, +2 | new |
-| Undine after the rain | +2, +2, +1.5 | new |
-| By lot (r129) drying, a row | +1, +1.5, +1 | new |
-| Maren drying, a row | +1, +1, +1 | new |
-| TRAPPIST-1e drying, a row | +0.5, +0.5, +1 | new |
-| Maren at night | +0.5, 0, +0.5 | new |
-| A breakwater in a storm, a row | 0, 0, +0.5 | equal |
+| Undine in the rain, a row | +3, +3, +3 | new |
+| By lot (r129) in the rain | +2.5, +2.5, +3 | new |
+| Undine after the rain | +2, +2.5, +2 | new |
+| By lot (r129) drying, a row | +2.5, +2, +1.5 | new |
+| TRAPPIST-1e drying, a row | +0.5, +0.5, +0.5 | new |
+| Maren at night | +0.5, +0.5, +0.5 | new |
+| A breakwater in a storm, a row | +0.5, +0.5, +0.5 | new |
+| Maren drying, a row | -0.5, +0.5, +0.5 | new |
+| Titan drying, a row | +0.5, +0.5, -0.5 | new |
+| TRAPPIST-1e after the rain | -0.5, +0.5, -0.5 | old |
 | Titan after the rain | -0.5, -0.5, -0.5 | old |
-| Titan drying, a row | -0.5, -0.5, -0.5 | old |
-| TRAPPIST-1e after the rain | -0.5, -0.5, -1 | old |
 
-That is 7 of 11 and 0.8 points on average, and so **less than the goal**. They called Titan murky, and found hard black blotches and white worms in the glitter of TRAPPIST-1e and on the sides of rafts.
+That is 9 of 11 and 1.0 point on average. **The goal is reached, and only just.** The wet decks carry it, with two to three points. Everything on land wins or loses by half a point.
+
+## Why the switch is off all the same
+
+- **Nobody has measured what it costs** on a graphics card. Damp ground now lasts for most of a storm, and the pages of the land are not used in that time. Before this, a wide wet flat on Maren took 12 to 16 ms.
+- It won by the smallest margin that counts.
+
+## Known faults
+
+- In a low sun, the image in rough puddles breaks into jagged pieces.
+- The mirror takes a leaning raft for level, so its images shift by about twice the tilt.
+- Wet sand joins the image, but in the two pictures of a beach on Maren nobody could tell the difference.
+- A deck below a porch gets wet, because things know only how much sky they see.
+- The map of what stands in the sea ends 256 m from the middle of the town. It took about 70 ms to draw on a busy cloud machine, whenever something in the water changes.
+- Two worlds without a liquid, Mars and Venus, were the same to the bit in four pictures. Others were not drawn.
