@@ -8,7 +8,7 @@ import { buildAirTables, type AirTables } from './air.ts';
 import { frontAloft } from './aloft.ts';
 import { buildCloudMap, type CloudMap } from './clouds.ts';
 import { ADAPTATION, adaptedBy, exposureInSpace, lightOnWalls, WHITE_SINE } from './exposure.ts';
-import { createLook, type Look, type Rgb } from './look.ts';
+import { createLook, type Look, type Rgb, type Trials } from './look.ts';
 import { lerp, smoothstep } from '../core/math.ts';
 import { pageMapOf, type PageMap } from './page-map.ts';
 import { tonesOf, type LandTones } from './afar.ts';
@@ -111,6 +111,7 @@ export interface WorldWishes {
   tide?: Tide;
   /** Leaves the ground as it is, for a place at which nobody has built. */
   isWild?: boolean;
+  trials?: Trials;
   /** Hears of each step as it begins. */
   tell?: (step: WorldStep) => void;
 }
@@ -119,11 +120,11 @@ export interface WorldWishes {
 export function buildWorld(
   planet: Planet,
   segments: number,
-  { tide, isWild = false, tell = () => {} }: WorldWishes = {},
+  { tide, isWild = false, trials, tell = () => {} }: WorldWishes = {},
 ): WorldData {
   tell('place');
   const facts = derivePlanet(planet.parameters);
-  const look = createLook(planet, facts);
+  const look = createLook(planet, facts, trials);
   const terrain = new Terrain(look);
   const { siteAngleDegrees, tidallyLocked } = planet.parameters;
   const giant = giantBearing(planet.parameters, facts);

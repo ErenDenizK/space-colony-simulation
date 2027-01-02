@@ -1,6 +1,7 @@
 /** Which object stands for what. Swap an entry to replace a stand-in; nothing else changes. */
 
 import type { StructureKind } from '../../core/colony/types.ts';
+import { figureIds, isNewLook } from '../figures.ts';
 import { spoilHeap } from '../lookout.ts';
 import {
   breakwater,
@@ -144,6 +145,17 @@ const suited = (...ids: string[]): CatalogEntry => ({
   variants: ids.length,
   create: (variant): SuitedModel => ({ ...designedModel(ids[variant]!), suited: true }),
 });
+/** The same for those who walk, in the look that `figures.ts` has chosen. */
+const walkers: CatalogEntry = {
+  get variants() {
+    return figureIds().length;
+  },
+  create: (variant): SuitedModel => ({
+    ...designedModel(figureIds()[variant]!),
+    suited: true,
+    colored: isNewLook(),
+  }),
+};
 /** Pieces of the first ship with cabins. */
 const cabins = (ids: readonly string[]): CatalogEntry => ({
   variants: ids.length,
@@ -213,8 +225,8 @@ export const CATALOG: Record<ObjectKind, CatalogEntry> = {
     variants: RESIDENTS.length,
     create: (variant) => ({ ...designedModel(`resident-${variant}`), hosted: true }),
   },
-  // Grown, about five, and about ten years old, as in `STATURES`.
-  walker: suited('walker', 'walker-five', 'walker-ten'),
+  // Grown, about five, and about ten years old, as in `STATURES`, and the old in a new look.
+  walker: walkers,
   rover: designed('rover'),
   boulder: { variants: BOULDER_VARIANTS, create: boulder },
   'spoil-heap': plain(spoilHeap),
