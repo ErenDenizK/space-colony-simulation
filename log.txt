@@ -1,0 +1,12 @@
+{"name":"Mars","worldMs":3341,"runMs":35,"outcome":{"kind":"abandoned","day":1560,"event":60},"structures":36}
+mars-end {"ms":94,"eye":[-3661955728,2471222905,6151482134],"star":-0.5,"gray":[0,1,0,209.51,0,1],"error":0,"triangles":26,"calls":21,"textures":6,"pages":{"kept":0,"drawn":0}}
+{"name":"Maren","worldMs":4883,"runMs":149,"outcome":{"kind":"alive","day":14600,"event":577},"structures":47}
+maren-end {"ms":97,"eye":[-1648521823,-375914741,-2482585293],"star":-0.58,"gray":[0.06,1,0,14.11,0,1],"error":0,"triangles":48,"calls":45,"textures":6,"pages":{"kept":0,"drawn":0}}
+{"name":"TRAPPIST-1e","worldMs":4949,"runMs":123,"outcome":{"kind":"alive","day":14600,"event":426},"structures":32}
+trappist-1e-end {"ms":76,"eye":[-77449963,214810692,18799966],"star":0.16,"gray":[0.63,0.71,0,2786.9,0.98,1],"error":0,"triangles":58,"calls":45,"textures":6,"pages":{"kept":0,"drawn":0}}
+{"name":"Titan","worldMs":2619,"runMs":267,"outcome":{"kind":"alive","day":14600,"event":1504},"structures":143}
+titan-end {"ms":79,"eye":[-53287578,37691273070,-46937996120],"star":-0.23,"gray":[0,1,0,7.27,0,1],"error":0,"triangles":26,"calls":21,"textures":6,"pages":{"kept":0,"drawn":0}}
+{"name":"The starless planet","worldMs":5812,"runMs":230,"outcome":{"kind":"alive","day":14600,"event":1373},"structures":90}
+starless-end {"ms":59,"eye":[108434538,314181746,396158591],"star":1,"gray":[0,0,0,0,1,1],"error":0,"triangles":43,"calls":43,"textures":6,"pages":{"kept":0,"drawn":0}}
+{"name":"Ornor","worldMs":2797,"runMs":224,"outcome":{"kind":"alive","day":14600,"event":1208},"structures":93}
+42-end {"ms":83,"eye":[-1506223015,2798604677,2290496539],"star":-0.42,"gray":[0,1,0,245.69,0,1],"error":0,"triangles":28,"calls":21,"textures":6,"pages":{"kept":0,"drawn":0}}
