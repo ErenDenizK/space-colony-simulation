@@ -11,6 +11,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import * as playwright from 'playwright';
 import type { BrowserContext, CDPSession, Page } from 'playwright';
+import { faceIn } from '../../src/app/faces.ts';
 import type {} from '../../src/app/main.ts';
 import type { Answered } from './answers.ts';
 import {
@@ -191,7 +192,7 @@ class Visitor {
     if (served) this.served = served;
     this.folder = folder;
     this.tell = tell;
-    this.keys = KEYS[/(^|&)ui=edges/.test(wish.query) ? 'edges' : 'sheet'];
+    this.keys = KEYS[faceIn(new URLSearchParams(wish.query)) === 'edges' ? 'edges' : 'sheet'];
     this.nameOf = namerFor(join(wish.build, wish.at ?? ''));
   }
 

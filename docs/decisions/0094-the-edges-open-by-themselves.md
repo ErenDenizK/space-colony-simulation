@@ -14,7 +14,7 @@ The bare address opened the old page, because the edges could not do all that it
 - **The hour is a way of seeing.** It changes the light and nobody's life, so it stands under "See". It is a strip from midnight to midnight that is as bright as the sky is then, worked out from the same direction of the star as the picture. Before a landing there is no "See", so the strip stands under the small planet in the panel of the world, and that planet turns with it.
 - **An eclipse is a gap in that strip,** with a key under it that says its hour and lets one watch it come.
 - **The line about the person one got to know** stands under the last moment while the years stand still. Nothing has to be read while they pass.
-- **The end of the colony before a change is a dashed mark on the years.** The old page drew its whole curve, and the edges have no curve ([0045](0045-one-line-from-the-row-to-the-film.md)). A living one has no mark, because the story says how it went.
+- **The end of the colony before a change is a taller and fainter mark on the years.** The old page drew its whole curve, and the edges have no curve ([0045](0045-one-line-from-the-row-to-the-film.md)). A living one has no mark, because the story says how it went.
 - **The link stands at the foot of the world,** because the world with its luck and its changes is what the address holds. A colony of one's own has none: it lives in one browser, and the link would lead nobody to it.
 - **The old page opens with `?ui=old`** until the owner has used the new one. `?ui=edges` goes on working, so no link breaks.
 
