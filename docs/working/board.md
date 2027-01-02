@@ -24,7 +24,6 @@ The measure for the picture: "Her açıdan, her uzaklıktan, her mesafeden her �
 | Lead | `claude/clever-gates-t2r33z` | Everything but the files below | Works through [the roadmap](../plan.md#now) from the top |
 | Mac | `claude/mac-2-<row>` | `tools/film.ts`, `docs/look/film/`, and light, clouds, air, and exposure in `src/view`. | [Work for the Mac](#work-for-the-mac) |
 | Hours | `claude/night-hours` | The hour at which a world opens, and how light moves on | R5 |
-| Why | `claude/night-why` | The end of a town, and touching an event | R13, R44 |
 | Page | `claude/night-page` | `src/app/edges`, the bare address, fingers, and phones | R42 |
 | Founding | `claude/night-founding` | A town that its people build: sites, ship, and moving in | R9 |
 | Dust | `claude/night-dust` | A wall of dust that comes, swallows the evening, and goes | R12 |
@@ -34,8 +33,16 @@ The measure for the picture: "Her açıdan, her uzaklıktan, her mesafeden her �
 | Space | `claude/night-space` | The planet from space: coasts, land, ice, and the edge | R51 |
 | Black sky | `claude/night-black-sky` | Day and night of a world without air, and the night near the ground | R12, R53 |
 | Rules | `claude/night-rules` | `src/core/colony/systems`, after the leader and opponent are merged | R15 |
+| Worlds | `claude/night-worlds` | `src/core/planet`, and what breaks on worlds by lot | R25 |
+| Audit | `claude/night-audit` | Faults anywhere, with the smallest repair | |
+| Water | `claude/night-water` | Sea, shore, rain on things, wet and dry | R29 |
+| Far | `claude/night-far` | Land away from the town, up to 24 km | R50 |
+| Sound | `claude/night-sound` | `src/sound`, and a key for it | R46 |
+| News | `claude/night-news` | Three people whom one meets again. Reads the state only | R8, R6 |
+| Objects | `claude/night-objects` | `objects/src` without people, and recipes | R54 |
+| Traces | `claude/night-traces` | What a town has lived through, seen in its streets | R31 |
 
-The sessions of the night to 2 January each have a cloud machine of their own, and only the lead merges them. Their decisions have the numbers 0092 to 0102.
+The sessions of the night to 2 January each have a cloud machine of their own, and only the lead merges them. Their decisions have the numbers 0092 to 0109.
 
 The objects, interface, and eyes sessions have ended. All of their work is merged: `claude/youthful-sagan-fspb3n` up to `6e3d56d`, `claude/interface` up to `a1d2a9a`, and `claude/eyes` up to `0708f8a`. What was left on branches that nobody could merge is listed in [kept work](kept-work.md).
 
@@ -345,7 +352,7 @@ Some pages were written for a stage that is over. Where they disagree with this 
 
 - [Batch 1](../batches/01-foundation.md), [batch 1b](../batches/01b-objects.md), and [batch 2](../batches/02-depth.md) tell the story of finished tasks. Their hours, their numbers of helpers, and "no ultracode" no longer apply. Their limits do: nothing goes to `main`, nothing is published, no money is spent, nothing personal is written down, and nobody claims what was not run.
 - The look is settled: [docs/look/choice.md](../look/choice.md) wins over [the art directions](../art-directions.md) and the three directions in [visual-direction](../visual-direction/README.md).
-- The numbers of decisions 0001 to 0039 and 0060 to 0062 are taken. The interface uses 0040 to 0049, the camera and the eyes use 0050 to 0059. 0063 to 0085 and 0087 are taken as well. `work/places` gets 0086. 0088 to 0090 are taken. 0091 to 0102 are given to the work of the night to 2 January. The next free one is 0103.
+- The numbers of decisions 0001 to 0039 and 0060 to 0062 are taken. The interface uses 0040 to 0049, the camera and the eyes use 0050 to 0059. 0063 to 0085 and 0087 are taken as well. `work/places` gets 0086. 0088 to 0090 are taken. 0091 to 0109 are given to the work of the night to 2 January. The next free one is 0110.
 
 ## For Eren
 
