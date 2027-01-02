@@ -58,20 +58,31 @@ export function together(levels: Iterable<number>): number {
   return sum > 0 ? 10 * Math.log10(sum) : -Infinity;
 }
 
-/** How something of this level is played in a silence that an ear has got used to, as a factor. */
+/** What is clearly above the threshold of hearing may stand out of a silence by so much (invented). */
+const PLAINLY = { from: 10, to: 40, decibels: 14 };
+
+/** How loud something of this level may be played next to a silence, as a factor. */
 export const alone = (decibels: number, loud = decibels): number =>
-  10 ** (playedAt(lerp(loud, decibels, DEEP)) / 20) * smoothstep(FADES[0], FADES[1], loud);
+  10 **
+    ((playedAt(lerp(loud, decibels, DEEP)) +
+      PLAINLY.decibels * smoothstep(PLAINLY.from, PLAINLY.to, loud)) /
+      20) *
+  smoothstep(FADES[0], FADES[1], loud);
 
 /** An ear that gets used to what it hears. */
 export class Adapting {
   private level: number | null = null;
+  /** Decibels of the scene that no ear gets used to. */
+  private raised = 0;
 
-  /** Takes in a scene for some seconds. */
-  take(decibels: number, seconds: number): void {
+  /** Takes in a scene for some seconds. So many decibels of it are more than the ear will take on. */
+  take(decibels: number, seconds: number, raised = 0): void {
     const scene = clamp(decibels, 0, 100);
     if (this.level === null) this.level = scene;
     const slow = scene > this.level ? CLOSES_SECONDS : OPENS_SECONDS;
-    this.level += (scene - this.level) * (1 - Math.exp(-seconds / slow));
+    const share = 1 - Math.exp(-seconds / slow);
+    this.level += (scene - this.level) * share;
+    this.raised += (raised - this.raised) * share;
   }
 
   /**
@@ -84,7 +95,7 @@ export class Adapting {
     // What is far louder than all the rest is not played as if the ear had never heard it.
     const seems = lerp(loud, decibels, DEEP);
     const played = Math.min(
-      playedAt(level) + WITHIN_SCENE * (seems - level),
+      playedAt(level) + WITHIN_SCENE * (seems - level + this.raised),
       playedAt(seems) + SUDDEN,
     );
     return 10 ** (played / 20) * smoothstep(FADES[0], FADES[1], loud);

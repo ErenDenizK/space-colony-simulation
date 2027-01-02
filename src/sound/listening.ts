@@ -255,9 +255,9 @@ export class Listening {
     // Nobody quite gets used to a storm, so it is played louder than a calm day of the same world.
     const more = windLevel(density, windIn(calm, moment.storm)) - windLevel(density, calm);
     this.adapting.take(
-      together(Object.values(levels).map(({ decibels, loud = decibels }) => loud)) -
-        STORM_STAYS * (Number.isFinite(more) ? more : 0),
+      together(Object.values(levels).map(({ decibels, loud = decibels }) => loud)),
       passed || 0.1,
+      STORM_STAYS * (Number.isFinite(more) ? more : 0),
     );
     const voices = {} as Record<Lasting, VoiceState>;
     for (const name of LASTING) voices[name] = this.played(levels[name]);

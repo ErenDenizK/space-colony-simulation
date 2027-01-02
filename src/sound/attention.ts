@@ -51,7 +51,7 @@ const WHOLE = 4.8;
  * Decibels that something may be louder than it would be in a silence. Noise hides a sound, and an
  * ear that looks for it undoes that, but no noise makes it louder than it is (invented).
  */
-const OVER_ALONE = 8;
+const OVER_ALONE = 2;
 /** Meters from which each doubling takes 6 dB from how far a sound is brought out of the noise. */
 const CLOSE_METERS = 7;
 /** Seconds over which the noise counts, so that no voice swells and sinks with each gust. */

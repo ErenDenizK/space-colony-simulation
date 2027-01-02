@@ -40,7 +40,8 @@ export function gustAt(seconds: number, place: number, storm: number, gusty = 1)
     const rate = cycles * (0.9 + 0.2 * lot(place, i));
     sum += share * Math.sin(2 * Math.PI * (rate * seconds + lot(place, i + 20)));
   });
-  const swing = lerp(SWING[0] * gusty, SWING[1] * Math.max(1, gusty), clamp(storm, 0, 1));
+  // A storm drives its gusts by itself, whatever the ground does.
+  const swing = lerp(SWING[0] * gusty, SWING[1], clamp(storm, 0, 1));
   return Math.max(0.15, 1 + swing * sum * 1.5);
 }
 
