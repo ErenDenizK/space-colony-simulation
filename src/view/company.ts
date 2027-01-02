@@ -64,6 +64,8 @@ const FOLLOWS_SECONDS = 1.1;
 const GALAXY_CORE = new Vector3(-0.628, 0.05, -0.777);
 /** Places in the belt of water at which its name can stand. */
 const BELT_PLACES = 24;
+/** Angle between it and a town that can just be seen on the edge of a dark world. */
+const LAMP_AT = (110 * Math.PI) / 180;
 /** Smaller pictures of a world that never turns against what it circles, on one way around it. */
 const TWINS = 8;
 
@@ -327,9 +329,22 @@ export class Surroundings {
     return later - Math.round(later);
   }
 
+  /** Without a star, the hour at which the town lies on the edge of its world, before the galaxy. */
+  private findLampHour(): number {
+    const { plane } = this.bearingsAt(0);
+    let [best, least] = [0, Infinity];
+    for (let i = 0; i < 240; i += 1) {
+      const galaxy = GALAXY_CORE.clone().applyMatrix4(this.skyTurn(plane, i / 240));
+      const miss = Math.abs(Math.acos(clamp(galaxy.y, -1, 1)) - LAMP_AT);
+      if (miss < least) [best, least] = [i / 240, miss];
+    }
+    return best;
+  }
+
   private findPassingHour(): number | null {
     const { giant, star } = this.system;
-    if (!star || (!giant && (!this.isCloser || this.facts.site.dayHours <= 0))) return null;
+    if (!star) return this.isCloser ? this.findLampHour() : null;
+    if (!giant && (!this.isCloser || this.facts.site.dayHours <= 0)) return null;
     let best = 0;
     let least = Infinity;
     for (let i = 0; i < 480; i += 1) {
@@ -497,7 +512,7 @@ export class Surroundings {
         bodies[i] = this.drawnNear(body, closer, toStar, nearStar);
       });
     // Fixed stars turn around the pole with the hour, and around the orbit with the year.
-    const turn = this.skyTurn(bearings);
+    const turn = this.skyTurn(plane, this.hour);
     return {
       bodies,
       own: {
@@ -517,10 +532,10 @@ export class Surroundings {
     };
   }
 
-  private skyTurn({ plane }: Bearings): Matrix4 {
+  private skyTurn(plane: Vector3, hour: number): Matrix4 {
     const turn = new Matrix4().makeRotationAxis(plane, -this.spun);
     if (!this.planet.parameters.tidallyLocked)
-      turn.multiply(new Matrix4().makeRotationAxis(this.system.pole, -TAU * this.hour));
+      turn.multiply(new Matrix4().makeRotationAxis(this.system.pole, -TAU * hour));
     return turn;
   }
 
@@ -564,7 +579,7 @@ export class Surroundings {
 
   /** The side from which the disc of the galaxy shines, which is all that lights a world without a star. */
   private get galaxySide(): Vector3 {
-    return GALAXY_CORE.clone().applyMatrix4(this.skyTurn(this.bearings));
+    return GALAXY_CORE.clone().applyMatrix4(this.skyTurn(this.bearings.plane, this.hour));
   }
 
   /** What explains the day, the cold, and the eclipses, once the eye is outside. */
@@ -675,6 +690,8 @@ export class Surroundings {
       plane,
       pole: system.pole,
       locked: this.planet.parameters.tidallyLocked,
+      galaxy: this.galaxySide,
+      skyTurned: this.planet.parameters.tidallyLocked ? 0 : -TAU * (this.hour - this.clock),
       moved: whole.star ? whole.star.distance - (this.usedTo ?? whole.star.distance) : 0,
       turned: this.turned,
     };

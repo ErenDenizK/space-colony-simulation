@@ -118,41 +118,45 @@ describe('the way to the picture of the whole system', () => {
       }
   });
 
-  it('is one move, and never goes into the world, its star, or its giant', () => {
-    for (const planet of PLANETS) {
-      const one = around(planet);
-      let before: EyePose | null = null;
-      for (let way = 0; way <= 1; way += 0.005) {
-        const eye = eyeAt(one, way, 1.6);
-        const { radius } = one.closerWay(new Vector3());
-        const from = eye.position
-          .clone()
-          .add(new Vector3(0, radius, 0))
-          .divideScalar(radius);
-        expect(from.length(), planet.name).toBeGreaterThan(1.1);
-        for (const body of one.company(new Vector3(0, 1, 0)).bodies) {
-          const away = body.position.clone().divideScalar(radius).distanceTo(from);
-          expect(away, `${planet.name}, ${body.kind}`).toBeGreaterThan(
-            (body.radius / radius) * 1.05,
-          );
+  for (const stayed of [0, 3, 8, 30])
+    it(`is one move, and never goes into anything, also after ${stayed} seconds there`, () => {
+      for (const planet of PLANETS) {
+        const one = around(planet);
+        one.way = 1;
+        for (let i = 0; i < stayed * 10; i += 1)
+          one.advance(0.1, { wait: false, follow: true, calm: false });
+        let before: EyePose | null = null;
+        for (let way = 0; way <= 1; way += 0.005) {
+          const eye = eyeAt(one, way, 1.6);
+          const { radius } = one.closerWay(new Vector3());
+          const from = eye.position
+            .clone()
+            .add(new Vector3(0, radius, 0))
+            .divideScalar(radius);
+          expect(from.length(), planet.name).toBeGreaterThan(1.1);
+          for (const body of one.company(new Vector3(0, 1, 0)).bodies) {
+            const away = body.position.clone().divideScalar(radius).distanceTo(from);
+            expect(away, `${planet.name}, ${body.kind}`).toBeGreaterThan(
+              (body.radius / radius) * 1.05,
+            );
+          }
+          if (before) {
+            const look = (one_: EyePose): Vector3 =>
+              one_.target.clone().sub(one_.position).normalize();
+            // Nowhere faster than two degrees in a two-hundredth of the way, which takes 45 ms.
+            expect(
+              look(eye).angleTo(look(before)),
+              `${planet.name} at ${way.toFixed(3)}`,
+            ).toBeLessThan(0.05);
+            const step =
+              eye.position.distanceTo(before.position) /
+              eye.position.distanceTo(new Vector3(0, -radius, 0));
+            expect(step, `${planet.name} at ${way.toFixed(3)}`).toBeLessThan(0.06);
+          }
+          before = eye;
         }
-        if (before) {
-          const look = (one_: EyePose): Vector3 =>
-            one_.target.clone().sub(one_.position).normalize();
-          // Nowhere faster than two degrees in a two-hundredth of the way, which takes 45 ms.
-          expect(
-            look(eye).angleTo(look(before)),
-            `${planet.name} at ${way.toFixed(3)}`,
-          ).toBeLessThan(0.05);
-          const step =
-            eye.position.distanceTo(before.position) /
-            eye.position.distanceTo(new Vector3(0, -radius, 0));
-          expect(step, `${planet.name} at ${way.toFixed(3)}`).toBeLessThan(0.06);
-        }
-        before = eye;
       }
-    }
-  });
+    });
 
   it('lets the world turn under an eye that stays, and brings its hour back', () => {
     const one = around(PRESETS.find(({ id }) => id === 'mars')!);

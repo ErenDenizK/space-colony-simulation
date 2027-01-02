@@ -313,7 +313,7 @@ export class Outside {
     const isLow = planet.y + planet.radius + 60 > innerHeight - aboveBottom();
     this.put(words.day, {
       x: planet.x,
-      y: isLow ? planet.y - planet.radius - BESIDE - 18 : planet.y + planet.radius + BESIDE,
+      y: isLow ? planet.y - planet.radius - BESIDE - 42 : planet.y + planet.radius + BESIDE,
     });
     this.put(words.star, star && { x: star.x, y: star.y + star.radius + BESIDE });
     const giant = markOf('giant');

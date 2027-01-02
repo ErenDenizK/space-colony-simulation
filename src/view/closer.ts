@@ -25,6 +25,10 @@ export interface CloserPath {
   plane: Vector3;
   pole: Vector3;
   locked: boolean;
+  /** Angle by which the sky has turned around the pole since the eye left. */
+  skyTurned: number;
+  /** Where the disc of the galaxy is brightest. Without a star, nothing else gives light. */
+  galaxy: Vector3;
   /** How far the star is from where the eye believes it to be, while a hand moves the orbit. */
   moved: number;
   /** How far a hand has turned the eye around the world and over it, in radians. */
@@ -155,9 +159,20 @@ function endOf(path: CloserPath, aspect: number): End {
     look = swing(toward(position, new Vector3()), toward(position, still), 0.5);
     position.addScaledVector(ahead, moved * STAYS);
   } else {
-    position = at((70 * Math.PI) / 180, AWAY.lonely * wider);
+    // The world stands dark before the brightest part of the sky, a little beside the middle.
+    const beside = path.galaxy.clone().cross(up).normalize();
+    const over = clamp(turned.over, -1.35, 1.35);
+    const eye = path.galaxy
+      .clone()
+      .negate()
+      .addScaledVector(beside, 0.3)
+      .addScaledVector(up, Math.sin(over));
+    position = eye
+      .normalize()
+      .multiplyScalar(AWAY.lonely * wider)
+      .applyAxisAngle(plane, turned.round);
     const right = toward(position, new Vector3()).cross(up).normalize();
-    look = toward(position, right.multiplyScalar(-1.1));
+    look = toward(position, right.multiplyScalar(-0.9));
   }
   const upright = up.clone().addScaledVector(look, -up.dot(look)).normalize();
   if (aspect < 1.5 && star) {
@@ -169,9 +184,26 @@ function endOf(path: CloserPath, aspect: number): End {
   return { position, look, up: upright };
 }
 
-/** The eye at one point of the way, from 0 in orbit to 1 at the end. `start` is the eye in orbit. */
-export function closerPose(path: CloserPath, start: EyePose, u: number, aspect: number): EyePose {
+/**
+ * The eye in orbit, as it would stand now if it had stayed with the stars instead of the town. Between
+ * two places among the stars lies one way. Between a turning town and the stars, it would jump over to
+ * the other side of the world as soon as both lie opposite to each other.
+ */
+function underSky({ center, pole, skyTurned }: CloserPath, left: EyePose): EyePose {
+  const turned = (at: Vector3): Vector3 =>
+    at.clone().sub(center).applyAxisAngle(pole, skyTurned).add(center);
+  return {
+    ...left,
+    position: turned(left.position),
+    target: turned(left.target),
+    up: left.up.clone().applyAxisAngle(pole, skyTurned),
+  };
+}
+
+/** The eye at one point of the way, from 0 in orbit to 1 at the end. `left` is the eye in orbit. */
+export function closerPose(path: CloserPath, left: EyePose, u: number, aspect: number): EyePose {
   const { center, radius } = path;
+  const start = underSky(path, left);
   const end = endOf(path, aspect);
   const s = ease(clamp(u, 0, 1));
   const from = start.position.clone().sub(center).divideScalar(radius);
@@ -183,7 +215,7 @@ export function closerPose(path: CloserPath, start: EyePose, u: number, aspect: 
   const first = start.target.clone().sub(start.position).normalize();
   // The look leaves the town early, so that the world stays in the picture all the way.
   const toWorld = center.clone().sub(position).normalize();
-  const look = swing(swing(first, toWorld, smoothstep(0, 0.55, s)), end.look, s);
+  const look = swing(swing(first, toWorld, smoothstep(0, 0.8, s)), end.look, s);
   const tangent = (degrees: number): number => Math.tan((degrees * Math.PI) / 360);
   const wide = aspect < 1.5 ? Math.pow(1.5 / aspect, 0.3) : 1;
   const high = Math.pow(tangent(start.fieldOfView), 1 - s) * Math.pow(tangent(FIELD) * wide, s);

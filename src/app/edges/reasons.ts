@@ -82,6 +82,8 @@ const DRAWN =
 export function remarksNear(all: readonly Remark[], isExplained: boolean): Remark[] {
   if (isExplained) return [];
   const last = all.filter(({ from, small }) => from > 0.8 && !small);
+  // Without a star, there is nothing that could be drawn together.
+  if (!all.some(({ small }) => small)) return last;
   return [...last, { from: 0.86, to: 2, small: true, lines: [DRAWN] }];
 }
 
