@@ -284,6 +284,9 @@ Twelve finders searched the corners of all dials, and others tried to refute the
 | **Rings of a giant are a dotted line** that jumps at the edge of the disk | 9 of 40 moons by lot | Not looked into |
 | **Moons by lot are nearly all gray rock without air** | 85% of 40 | `drawGiant` draws them light. A share near Titan's weight and cold would hold air |
 | **A young heavy giant does not warm its moon** | 9 of 69 moons, none of them by lot | Nothing adds the warmth of the giant itself. Needs new rules |
+| **A field of panels stands with its edge in the sea,** and others find no place | r34, r4, and the last fields of 6 of 54 towns by lot | Once all level and dry places are taken, `choose` in `settlement.ts` takes a wet one. That is right for a home, and not for a field |
+| **Without air, an evening burns white,** with ragged edges on all things | r1001, r38 | Exposure opens for the dark ground beside sunlit walls (`exposure.ts`, a guess) |
+| **Carbon dioxide warms too much:** Mars with 3 bar has 73 °C | Worlds with 0.3 to 20 bar of it | `infraredDepth` in `physics.ts`. Needs new rules |
 | **Under heavy dust the ground is up to 2.4 times brighter than the panels say** | Haze above 1.5 | A price of letting one see the town there (`HAZE_SHOWN` in `look.ts`). The light on the ground could take the whole depth, and the view the shown one |
 
 ### What a stranger saw in the first build
