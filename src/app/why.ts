@@ -15,8 +15,8 @@ import {
   type Ended,
   type Turn,
 } from '../core/colony/cause-words.ts';
-import { isSettled, LONGER_DAYS, whatDecided } from '../core/colony/causes.ts';
-import { promiseOf, SUSPECT } from '../core/colony/inquiry.ts';
+import { isSettled, LONGER_DAYS, whatDecided, type Findings } from '../core/colony/causes.ts';
+import { promiseOf, SUSPECT, type Phase } from '../core/colony/inquiry.ts';
 import type { CauseStep } from '../core/colony/report.ts';
 import type { Life } from '../core/colony/second-lives.ts';
 import { DAYS_PER_YEAR, type ColonyEvent, type ColonyState } from '../core/colony/types.ts';
@@ -52,6 +52,14 @@ const lineOf = (line: string | Turn): HTMLElement =>
         ' ',
         make('span', { class: 'counts', text: line.counts }),
       );
+
+/** Whether somebody can see a part of the page. */
+function isInWindow(node: HTMLElement): boolean {
+  if (!node.isConnected) return false;
+  if (node.checkVisibility && !node.checkVisibility({ visibilityProperty: true })) return false;
+  const { left, right, top, bottom } = node.getBoundingClientRect();
+  return right > 0 && bottom > 0 && left < innerWidth && top < innerHeight;
+}
 
 /** One question with room for its answer below. */
 class Question {
@@ -150,6 +158,7 @@ export class Why {
   readonly headline: HTMLElement;
   /** The question about the whole past, which stands above everything else. */
   readonly whole: HTMLElement;
+  private readonly wholeQuestion: Question;
   private readonly town: Ended;
   private readonly state: ColonyState;
   private readonly page: HTMLElement;
@@ -161,11 +170,21 @@ export class Why {
   private readonly places = new Map<number, number>();
   private readonly event = (undoing: Undoing): ColonyEvent => this.state.log[undoing.event]!;
   private growing: Question | null = null;
+  /** Whether something broke. Then only a hand on the question begins again. */
+  private hasFailed = false;
   private drawnAt = -Infinity;
   private watch: ReturnType<typeof setInterval> | undefined;
   private readonly look = (): void => this.search?.rest(!this.isSeen);
   /** Whether the search for whatever decided it is over. */
   private isSolved = false;
+  /** Hears what the open search knows, whenever it knows more. */
+  onFindings: (findings: Findings, phase: Phase, isDone: boolean) => void = () => {};
+  /** Hears that the open search broke off, and that nobody will know. */
+  onFailure: () => void = () => {};
+  /** What the open search has told last, for whoever begins to listen later. */
+  latest: Parameters<Why['onFindings']> | null = null;
+  /** Another place on the page that shows what the search finds, beside the story. */
+  place: HTMLElement | null = null;
   /** What most likely decided it among the steps of the trail, if any of them promises it. */
   private readonly first: number | null;
 
@@ -185,7 +204,9 @@ export class Why {
       text: sayUnsolved(this.town),
       attributes: { 'aria-live': 'polite' },
     });
-    const whole = new Question('What decided it?', 'ask-whole', '', () => this.askWhole(whole));
+    const whole = (this.wholeQuestion = new Question('What decided it?', 'ask-whole', '', () =>
+      this.askWhole(whole),
+    ));
     whole.say(['The town lives its past again, many times, each time with other luck.']);
     this.whole = whole.node;
     const questions = new Map<string, number>();
@@ -245,13 +266,14 @@ export class Why {
     this.growing = null;
   }
 
-  /** Whether somebody can see the page of the story, wherever it is scrolled to. */
+  /** Asks what decided it, unless somebody has asked already or asks something else just now. */
+  findOut(): void {
+    if (!this.isSolved && !this.growing && !this.hasFailed) this.askWhole(this.wholeQuestion);
+  }
+
+  /** Whether somebody can see the page of the story, or the other place, wherever it is scrolled to. */
   private get isSeen(): boolean {
-    const { page } = this;
-    if (document.hidden || !page.isConnected) return false;
-    if (page.checkVisibility && !page.checkVisibility({ visibilityProperty: true })) return false;
-    const { left, right, top, bottom } = page.getBoundingClientRect();
-    return right > 0 && bottom > 0 && left < innerWidth && top < innerHeight;
+    return !document.hidden && [this.page, this.place].some((node) => node && isInWindow(node));
   }
 
   private ask(
@@ -277,8 +299,10 @@ export class Why {
       if (progress === 'growing' && now - this.drawnAt < DRAW_EVERY) return;
       this.drawnAt = now;
       if (progress === 'failed') {
+        this.hasFailed = true;
         question.close(false);
         question.say(['Something went wrong here, so nobody knows more than before.']);
+        if (question === this.wholeQuestion) this.onFailure();
       } else tell(search, progress);
       if (progress !== 'growing') this.growing = null;
     });
@@ -299,6 +323,8 @@ export class Why {
       if (headline) this.headline.textContent = headline;
       question.say(isDone ? lines : [...lines, sayPhase(search.phase, findings)]);
       const { phase } = search;
+      this.latest = [findings, phase, isDone];
+      this.onFindings(findings, phase, isDone);
       // Of several things, the one that cost the most is drawn, and until then the one in doubt.
       const turn =
         !isDone && phase.kind === 'event'

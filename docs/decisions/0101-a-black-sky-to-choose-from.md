@@ -51,3 +51,24 @@ From memory, and not checked: the law of Baumbach for the crown (1e-6 of the dis
 - **A fourth way with everything at once.** It would be a montage. Ground, galaxy, and lamps would all be equally bright, and nothing would rule.
 - **Stars as today, only more of them.** The band is what gives the black a depth.
 - **A bright side of the ground opposite to the star,** as astronauts saw it. It is true, but it needs a line in each program of the ground, for a faint gain.
+
+## What judges said
+
+Three judges who knew nothing about it chose between today and each way in ten pairs: street, hill, window, somebody walking toward the star, and resting place, on both worlds. They are models and not people.
+
+| | Camera operator | Art director | Visitor |
+| --- | --- | --- | --- |
+| `glare` | 10 of 10 | 10 of 10 | 10 of 10 |
+| `stars` | 10 of 10 | 9 of 10 | 10 of 10 |
+| `lamps` | 10 of 10 | 10 of 10 | 10 of 10 |
+| `night=near` | 10 of 10 | 10 of 10 | 10 of 10 |
+
+`stars` is in its second version. The first won 7, 6, and 10 of 10, because its galaxy looked like painted smoke. After the repairs, three other judges saw `stars` and `night=near`. `glare` and `lamps` were judged before the repairs, which changed only the light in their shade.
+
+## Consequences
+
+- Nothing changes until somebody asks. The lead's first picture of a world without air stays as it is.
+- The brightest stars look like small crosses, because the last step of the picture smooths edges and takes a point for one. Judges named it in both rounds.
+- The dust light can look like haze where the star stands close above a ridge.
+- What it costs on a real card is not measured. By day and night, the new sky reads its noise about 14 times for each pixel of open sky, and today's four times. Each point of the ground in a town reads the picture of the pools five times with `night=near`, and once without.
+- How the other eyes see all of this was not looked at.

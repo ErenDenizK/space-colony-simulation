@@ -154,6 +154,7 @@ import {
 } from './shaders/terrain.ts';
 import { GROUND_PATCHES, LEAST_STEP } from './terrain-mesh.ts';
 import { Craters, RAYS, craterNumbers } from './craters.ts';
+import { Causes, type CausesShown } from './causes.ts';
 import { fieldOfViewFor } from './orbit-view.ts';
 import { Front } from './front.ts';
 import { freeAir, type FreeAir } from './free-air.ts';
@@ -381,6 +382,8 @@ export interface Company {
   bodies: readonly ShownBody[];
   /** The settled world as the others see it. It takes over when the ground is too small to draw. */
   own: ShownBody;
+  /** What explains them for an eye that sees the whole system. Null anywhere else. */
+  causes: CausesShown | null;
   /** The star that lights them all, from the center of the world. Null without one. */
   star: Vector3 | null;
   /** Share of the star that nothing covers. */
@@ -875,6 +878,8 @@ export class Stage {
   private readonly bodies: Bodies;
   /** The settled world from far away. */
   private readonly point: Bodies;
+  /** Orbits, and the light and the shadows between the planets. */
+  readonly causes: Causes;
   /** Spray above the surf. */
   private readonly spray: Mesh<InstancedBufferGeometry, RawShaderMaterial>;
   /** Spray at the outer rafts of a town at sea. Each town brings its own places. */
@@ -1225,6 +1230,7 @@ export class Stage {
     this.stars = this.createStars();
     this.bodies = new Bodies(this.shared.uNoise!);
     this.point = new Bodies(this.shared.uNoise!);
+    this.causes = new Causes(this.shared, wholeScreen());
     // After the stars, which they hide, and before everything that is thin enough to see through.
     this.bodies.mesh.renderOrder = 12;
     this.spray = new Mesh(new InstancedBufferGeometry(), this.materials.spray);
@@ -1239,6 +1245,7 @@ export class Stage {
       this.galaxy,
       this.stars,
       this.bodies.mesh,
+      this.causes.mesh,
       this.terrain,
       this.nearGround.mesh,
       this.solids,
@@ -3035,7 +3042,8 @@ export class Stage {
 
   /** Everything that lies behind the land and the air. */
   private get skies(): (Mesh | Points)[] {
-    return [this.stars, this.galaxy, this.bodies.mesh, ...(this.blackDrawn?.meshes ?? [])];
+    const { stars, galaxy, bodies, causes, blackDrawn } = this;
+    return [stars, galaxy, bodies.mesh, causes.mesh, ...(blackDrawn?.meshes ?? [])];
   }
 
   /** See `Town.hasNearShadows`. To compare pictures and their cost. */
@@ -4396,6 +4404,7 @@ export class Stage {
       this.point.show([company.own], sight, 1 - smoothstep(POINT.to, POINT.from, size));
     }
     turnStars();
+    this.causes.show(company?.causes ?? null, center, look.radius, 0.62 / this.exposureNow);
     this.point.mesh.visible = company !== null && size < POINT.from;
     this.terrain.visible = near;
     // From far away, spray is part of the white line along the shore.
