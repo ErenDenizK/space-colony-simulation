@@ -18,9 +18,9 @@ One number set the star 6 degrees below the horizon of every world, and it staye
 | Dust or smog | 3 degrees up, or just on the ridge, if that is higher | Dust glows most around a star that is still there |
 | No air | Where three tenths of the land in view still have it | Nothing glows after it, so the last light has to lie on the land. Hills decide, and not a fixed height (`last-light.ts`) |
 | No air, and a giant in the picture that covers the star | Behind the giant | A ring of fire over lit windows |
-| So little light that the ground would be black | As high as it takes, but at most 19 degrees | Under smog or a faint star, lamps stand out at any hour |
+| A noon as faint as an evening elsewhere, far from a star or under smog | Up to 19 degrees up | Lower, the ground would be black, and lamps stand out at any hour |
 
-The first three go over into each other, by how much light the sky gives and how deep the dust is. All but the eclipses are evenings, because in the morning most windows are dark. An eclipse can come at any hour, since lamps burn in its dark.
+All but the eclipse go over into each other, by how much light the sky gives and how deep the dust is, and how bright noon is. All but the eclipses are evenings, because in the morning most windows are dark. An eclipse can come at any hour, since lamps burn in its dark.
 
 **Then the light goes on by itself** (`src/app/going-on.ts`). It waits until the eye has come to rest, and lingers each time at the hour at which the world opened, where its light is rarest: half a minute later, a clean evening still has about two thirds of it, and an eclipse lasts a bit more than a minute. Without that, a day of 24 hours takes 12 minutes, a fast world 9, and a slow one up to 25. A low star takes longer than a high one, and the night is short. The calendar does not wait for it, so no pause gives away what comes.
 

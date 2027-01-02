@@ -64,9 +64,9 @@ describe('the hour at which a world opens', () => {
       heights.push(found.degrees);
       expect(found.clock).toBeGreaterThanOrEqual(0.5);
       expect(found.clock).toBeLessThan(0.85);
-      // Where no evening gives enough light, the star stands as high as it may.
       expect(found.degrees).toBeLessThan(20);
-      expect(found.lux > 100 || found.degrees > 18 || found.clock < 0.51).toBe(true);
+      // The eye opens for a dim sky, but not for none.
+      expect(found.lux).toBeGreaterThan(10);
     }
     expect(counted).toBeGreaterThan(8);
     expect(Math.max(...heights) - Math.min(...heights)).toBeGreaterThan(8);

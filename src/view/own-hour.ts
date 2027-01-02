@@ -13,7 +13,7 @@ import type { PlanetFacts } from '../core/planet/physics.ts';
 import { lightAtSite } from './air.ts';
 import { horizonFrom, lastLightOn, type Watcher } from './last-light.ts';
 import { luxOf } from './lid.ts';
-import { eclipseClock, starDirection, trueDirection } from './sky.ts';
+import { eclipseClock, trueDirection } from './sky.ts';
 import type { WorldData } from './world.ts';
 
 const sineOf = (degrees: number): number => Math.sin((degrees * Math.PI) / 180);
@@ -29,10 +29,10 @@ const DUST = { from: 0.15, to: 0.55 } as const;
 /** Light that the sky alone gives, as a share of the light at noon, between which a world has a dusk. */
 const DUSK = { none: 1e-5, whole: 1e-3 } as const;
 /**
- * Level ground gets at least so many lux, or the picture would be black. Where a faint star or thick smog
- * never give that much, the star stands as high as it may. Lamps stand out against it, see `lid.ts`.
+ * Lux on level ground at noon between which a day is faint. Far from a star or under thick smog, noon itself is
+ * as dim as an evening elsewhere, and lamps stand out at any hour. So the star may stand as high as any.
  */
-const LEAST_LUX = 120;
+const FAINT = { from: 10_000, whole: 1000 } as const;
 /** No world opens with its star higher than this, in degrees, or it would be no evening. */
 const HIGHEST = 19;
 
@@ -98,11 +98,8 @@ export function openingClock(place: Place): number | null {
     const ridge = horizonFrom(watcher, [x, y, z], towardAt(dusty));
     dusty = clamp(ridge + sineOf(ON_RIDGE.above), dusty, sineOf(ON_RIDGE.highest));
   }
-  let sine = Math.min(noon, lerp(airless, lerp(sineOf(OPENS.clean), dusty, dust), dusk));
-  // The picture lets a star sink faster than it does, so the light is asked for where it has it.
-  const isBlack = (at: number): boolean =>
-    luxOf(look, air, starDirection(parameters, facts, clockAt(at)).y, 0, 1) < LEAST_LUX;
-  const most = Math.min(noon, sineOf(HIGHEST));
-  while (sine < most && isBlack(sine)) sine = Math.min(most, sine + 0.01);
-  return clockAt(sine);
+  const byAir = lerp(airless, lerp(sineOf(OPENS.clean), dusty, dust), dusk);
+  const noonLux = Math.max(1, luxOf(look, air, noon, 0, 1));
+  const faint = smoothstep(Math.log(FAINT.from), Math.log(FAINT.whole), Math.log(noonLux));
+  return clockAt(Math.min(noon, lerp(byAir, sineOf(HIGHEST), faint)));
 }
