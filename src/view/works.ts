@@ -461,6 +461,11 @@ export class Works {
     );
   }
 
+  /** Whether somebody stands in the yard now. */
+  get isYardAttended(): boolean {
+    return this.atYard.size > 0;
+  }
+
   /** What the state says about the yard, with all that people here have not fetched yet. */
   private get wanted(): number {
     const owed = [...this.sites.values()].reduce((sum, one) => sum + one.brought - one.picked, 0);

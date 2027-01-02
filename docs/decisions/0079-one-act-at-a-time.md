@@ -51,7 +51,7 @@ A real hour in front of the quiet window is a week there. A scaffold that follow
 
 - The carts, the porch, a loose panel, the bars, the rolls, and the tools are made on the page. Nothing has to be baked for them.
 - Seven worlds after 30 years, the finished trial on days 0 and 2,000, and the founding on days 1,500 and 4,000 agree with the commit before in plan, ways, errands, growth, wear, marks, lamps, and people, by a hash.
-- **Only houses are built like this,** and only while the ship is a home. Greenhouses, the oxygen plant, the clinic, the foundry, and wells follow the labor as before. Of the later houses, no act of a roof has been watched.
+- **Only houses are built like this,** and only while the ship is a home. Since [0095](0095-one-table-for-all-that-is-built-by-hand.md), that holds for all that goes up behind cloth, and only wells and fields of film follow the labor as before. Of the later houses, no act of a roof has been watched.
 - **Bars stand a little above the ground** when they are short, because a fork cannot be shorter than 1.95 m.
 - **Cloth begins to rise** while whoever pulls it takes their last step.
 - **Whoever empties the hold has empty hands.** The yard and the shelves change by themselves when these people bring something.

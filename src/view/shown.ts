@@ -14,7 +14,7 @@ import {
   type Site,
 } from '../core/colony/types.ts';
 import { lightShip, loadOn, unloadedBy } from './aboard.ts';
-import { doneOn, isByHand, partAt, tentsIn, type Tent } from './by-hand.ts';
+import { doneOn, inWalls, isByHand, partAt, tentsIn, type Tent } from './by-hand.ts';
 import {
   companyOf,
   lifeAtHome,
@@ -173,7 +173,7 @@ const PART_LASTS = 1.8;
 /** Whoever is as close as this to the middle of a plot puts up its stakes and racks, in meters. */
 const AT_STAKES = 24;
 /** In so many seconds they stand, or people have pulled them out. */
-const SETS_UP = 10;
+const SETS_UP = 8;
 /** Homes and works: what makes a town, for whoever wants to see it. */
 const LIVED_IN: ReadonlySet<string> = new Set([
   'house',
@@ -569,7 +569,7 @@ export class ShownColony {
     const done = this.laborOn(project);
     // Nobody puts up stakes or racks where nobody is, and nobody leaves racks behind.
     if (this.isSurveyedByHand(project) && !this.attended.has(plot)) return 0;
-    if (kind === 'panels') return this.works.isPileUsed(plot) ? 0 : 1;
+    if (kind === 'panels') return this.isPileUsed(project) ? 0 : 1;
     if (kind === 'stakes' && this.works.has(plot)) return this.works.hasBegun(plot) ? 0 : 1;
     if (kind === 'stakes') return done < STAKES_UNTIL || !isCovered(project.kind) ? 1 : 0;
     if (this.isInActs(placement)) {
@@ -613,18 +613,30 @@ export class ShownColony {
     return part < finished ? 1 : part === finished ? CLOSED : 0;
   }
 
+  /** How many racks stand in the yard, or null as long as nobody has looked. */
+  private racksOut: number | null = null;
   /** Whether a rack stands in the yard on this day. */
   private isOut(rack: Placement): boolean {
     const racks = (this.racks ??= this.plan.placements.filter(
       ({ kind, plot }) => kind === 'panels' && plot === undefined,
     ));
     const out = racksInYard(panelsInYard(this.state, this.day), racks.length);
-    return racks.indexOf(rack) < out;
+    // Where people build by hand, somebody has to be there who brings a rack or takes one along.
+    const mayWait = !this.isPlaying && !this.isJump && this.works.isUnderWay;
+    if (this.racksOut === null || !mayWait || this.works.isYardAttended) this.racksOut = out;
+    return racks.indexOf(rack) < this.racksOut;
   }
 
   /** Whether people stake out a building while somebody watches. */
   private isSurveyedByHand(project: Project): boolean {
     return !this.isPlaying && isByHand(this.state, project);
+  }
+
+  /** Whether the last panel of a building is in its walls, so that people have taken the racks along. */
+  private isPileUsed(project: Project): boolean {
+    if (!this.isSurveyedByHand(project)) return false;
+    if (this.works.has(project.plot)) return this.works.isPileUsed(project.plot);
+    return inWalls(project.kind, this.doneOf(project)) >= 1;
   }
 
   /** Plots on which somebody has been since people staked them out, or that were there already. */
