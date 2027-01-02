@@ -112,11 +112,12 @@ const GATHERED = /* glsl */ `      // Rain that finds no way into the ground run
  */
 const GATHERS = /* glsl */ `      float stands_ = max(told - SKIN, 0.0);
       float full = 1.0 - exp(-stands_ / 3.5);
-      rained = basin - 0.085 * mix(0.62, -0.3, full) - 0.14 * exp(-stands_ / 0.6);
+      rained = basin - 0.085 * mix(0.62, -0.08, full) - 0.14 * exp(-stands_ / 0.6);
       // Down a slope it runs in threads a hand wide, which wind around clods.
       vec2 bends = vec2(texture(uNoise, cutAt(at / 1.9 + 7.0)).r, texture(uNoise, cutAt(at / 1.9 + 21.0)).g) - 0.5;
       float thread = smoothstep(0.05, 0.14, length(tilted)) * runnels(at * 11.0 + 9.0 * bends, -tilted);
-      rained = max(rained, 0.024 * thread - 0.012 - 0.03 * exp(-stands_ / 1.5));
+      // They end with the rain, or they would lie on the slope like worms.
+      rained = max(rained, 0.024 * thread * mix(0.3, 1.0, falls) - 0.012 - 0.03 * exp(-stands_ / 1.5));
 `;
 /** How much of the ground is dark with rain, as it was told at first. */
 const DRIED = /* glsl */ `    // Later, the highest places turn pale first, long before the puddles are gone.
@@ -605,7 +606,7 @@ ${ifAnswers(GATHERS, GATHERED)}      soft += 0.012 * smoothstep(0.05, 0.5, wide)
       float runs = smoothstep(0.03, 0.12, length(tilted)) * runnels(at * 4.0, -tilted);
       float speckled = texture(uNoise, cutAt(at / 0.13 + 2.0)).r;
       coats = soak * mix(1.0 - exp(-told / 3.0), 1.0, falls) * lies * min(0.06 + 0.7 * smoothstep(-0.25, 0.55, lower) + 0.6 * runs, 0.75) * mix(0.75, smoothstep(0.15, 0.6, speckled), 1.0 - smoothstep(0.004, 0.03, skin.foot));
-      // On a mound, water finds nothing to stand in. All that is left is a dark, even sheen.
+${ifAnswers('      // The ground between the puddles turns dull at once, so that one sees where each of them ends.\n      coats *= mix(0.4, 1.0, falls);\n')}      // On a mound, water finds nothing to stand in. All that is left is a dark, even sheen.
       coats *= 1.0 - 0.85 * max(smoothstep(0.05, 0.16, length(tilted)), smoothstep(0.02, 0.09, lifted));
       float close = lies * soak * (1.0 - cover) * (1.0 - stone) * (1.0 - smoothstep(0.003, 0.018, skin.foot));
       if (close > 0.0) {
@@ -1474,7 +1475,7 @@ void main() {
       if (wetness.under > 0.01) level_ = calm;
       // Rain on mud stirs it up, so a puddle in a street hides its own ground until the mud has settled.
       // Whoever looks at it from far off sees that mud, and hardly his own image of the sky.
-      vec3 body = uPlain * ${ifAnswers('mix(0.17, 0.4', 'mix(0.3, 0.5')}, smoothstep(0.12, 0.5, pixel));
+      vec3 body = uPlain * ${ifAnswers('mix(0.25, 0.46', 'mix(0.3, 0.5')}, smoothstep(0.12, 0.5, pixel));
       vec3 swallow = vec3(mix(9.0, 45.0, smoothstep(0.0, 1.5, told)));
 #ifdef BARED
       level_.beam *= mix(1.0, starFree(), bedShare(vPosition.xz));

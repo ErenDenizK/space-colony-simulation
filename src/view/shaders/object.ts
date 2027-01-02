@@ -445,7 +445,8 @@ const ROOFS = /* glsl */ `  float runsOff = length(uRainUp.xyz) - 1.0;
 `;
 const SHEDS = /* glsl */ `#ifndef BAR
     float steep = sqrt(max(1.0 - level * level, 0.0));
-    if (runsOff > 0.01 && steep > 0.1 && level > -0.05 && away < 90.0 && finish != 3 && finish != 4) {
+    if (runsOff > 0.01 && steep > 0.1 && level > -0.05 && away < 90.0 && finish != 3 && finish != 4
+      && (uAfloat.z < 0.5 || aboveGround(vPosition) > 0.05)) {
       vec3 runs_ = threads(n, steep, runsOff, away / uPixelsPerRadian);
       // Little of it reaches a wall, and nothing what stands below a roof.
       runs_.yz *= smoothstep(0.35, 0.7, vTrait.z) * mix(0.55, 1.0, smoothstep(0.1, 0.4, level));
