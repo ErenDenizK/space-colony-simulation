@@ -81,17 +81,18 @@ describe('the hold of a ship that people empty', () => {
         for (const by of living.people) {
           if (by.errand?.kind !== 'carry' || !by.leg || by.there) continue;
           const { from, to } = by.leg;
-          // Beside a pallet, those that stand there are as near, and so is what others carry past.
-          if (pallets.some((one) => Math.hypot(one.x - by.x, one.z - by.z) < 1.3)) continue;
-          if (living.people.some((one) => one !== by && Math.hypot(one.x - by.x, one.z - by.z) < 1))
-            continue;
-          const has = crates.some((one) => Math.hypot(one.x - by.x, one.z - by.z) < 0.45);
+          // Another one who carries something may pass close by, so this asks whose hands hold it.
+          const own = living.crateOf(by.person);
+          const drawn = crates.find(({ figure }) => figure === own?.id);
+          if (own && !(drawn && Math.hypot(drawn.x - by.x, drawn.z - by.z) < 0.45))
+            problems.add(`${by.person} has crate ${own.id} beside their hands`);
           if (from.startsWith('hold') && to.includes('pallet')) {
             carried += 1;
-            if (!has) problems.add(`${by.person} carries nothing`);
+            if (own?.folded !== 0) problems.add(`${by.person} carries no whole crate`);
           } else if (from.includes('pallet') && to.startsWith('hold')) {
             empty += 1;
-            if (has && !crates.some(isFlat)) problems.add(`${by.person} takes one back`);
+            if (own && !(own.folded === 1 && isFlat(drawn!)))
+              problems.add(`${by.person} takes a whole crate back`);
           }
         }
         // On the ramp and in the hold, one waits for the other.
