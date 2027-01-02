@@ -2200,8 +2200,15 @@ export class ShownColony {
       const body = walks && this.walkers.rehearse(thing, walks, walked, this.floor);
       const ground = over ?? thing;
       const y = this.floor(ground.x, ground.z) + up;
+      const version = walks ? { variant: this.walkers.versionFor(walks) } : {};
       const shade = body && isNewLook() ? { shade: dressedFor(walks!, thing.shade) } : {};
-      moving.push({ ...thing, ...body, ...shade, y: body ? this.openAt({ ...thing, y }) : y });
+      moving.push({
+        ...thing,
+        ...version,
+        ...body,
+        ...shade,
+        y: body ? this.openAt({ ...thing, y }) : y,
+      });
     }
     this.seated = [];
     const isByDay = this.hour !== null && this.hour > 0.27 && this.hour < 0.7;

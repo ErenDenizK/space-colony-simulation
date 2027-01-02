@@ -192,6 +192,9 @@ vec3 dyeOf(int part, float packed) {
 /** The gloss by which the fragments of a wall of earth know it. Nothing else has just this one. */
 const EARTHEN = 'const float EARTHEN = 0.0305;';
 
+/** Gloss of the dyed cloth of people, as that of any other cloth that was designed. */
+const CLOTH_GLOSS = '0.096';
+
 export const OBJECT_VERTEX = /* glsl */ `
 ${BARS}
 precision highp float;
@@ -359,6 +362,7 @@ void main() {
   }
 #endif
   float worn = 0.0;
+  bool isCloth = false;
 #ifndef HOSTED
   if (uSuited > 1.5 && finish >= ${FINISH.skin}) {
     // The cloth of the household, or the color that somebody brings along. Skin and hair are behind a
@@ -366,8 +370,9 @@ void main() {
     int part = finish - ${FINISH.skin};
     vec3 dye = part == 2 ? dyeFor(fract(state.z)) : dyeOf(min(part, 2), floor(state.z));
     // The colors of clothes were mixed for the bright lamps of a room. By day they would all be brown.
-    if (part == 3) dye = max(mix(vec3(dot(dye, vec3(0.3333))), dye, 1.25) * 1.7, vec3(0.01));
+    if (part == 3) dye = max(mix(vec3(dot(dye, vec3(0.3333))), dye, 1.12) * 1.4, vec3(0.01));
     vColor *= dye;
+    isCloth = part > 1;
     finish = part < 2 ? ${FINISH.room} : ${FINISH.solid};
     // The lamp of the helmet shines down on it.
     vec3 toLamp = uLamps[0].xyz - at;
@@ -381,6 +386,8 @@ void main() {
   float spill = finish == 0 || finish == 1 ? trait.y * trait.y * ${SPILL_MOST}.0 : 0.0;
   vTrait = vec4(trait.x, trait.z * ${SOILED_MOST}, max(normal.w, 0.0),
     spill + worn > 0.0 && uOutside >= 0.0 ? (spill + worn) * roomLevel(int(uOutside + 0.5), int(state.x + 0.5)) : 0.0);
+  // For what is indoors, this says how free it stands. Outside, it would make cloth shine.
+  if (isCloth) vTrait.x = ${CLOTH_GLOSS};
   if (deck) vKind.x = ${DECK_FINISH}.0;
   if (earth) {
     // Whoever built this wall took the soil that lay here.

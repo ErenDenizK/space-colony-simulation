@@ -10,7 +10,14 @@ import { Matrix4, Vector3 } from 'three';
 import { FLESH } from '../../objects/src/body/bones.ts';
 import { habitsOf } from '../../objects/src/body/gait.ts';
 import { windOn } from '../../objects/src/body/gusts.ts';
-import { girthOf, GROWN, heightOf, outlineOf, STATURES } from '../../objects/src/body/stature.ts';
+import {
+  girthOf,
+  GROWN,
+  heightOf,
+  outlineOf,
+  statureAt,
+  STATURES,
+} from '../../objects/src/body/stature.ts';
 import { tiredness, type BodySelf, type BodyWorld } from '../../objects/src/body/traits.ts';
 import { lot, type Triple } from '../../objects/src/body/skeleton.ts';
 import { treadOf } from '../../objects/src/body/walk.ts';
@@ -353,6 +360,11 @@ export class Walkers {
       : pose!;
     this.write(place, variant, shown, girth * buildOf(lot(self.key, 92)), standing, height);
     return { motion: { live: place }, scale: size, variant };
+  }
+
+  /** The mesh that `rehearse` needs for somebody. It comes once something of it is drawn. */
+  versionFor({ self: { ageYears = 34 } }: Rehearsal): number {
+    return figureAt(statureAt(ageYears).version, ageYears);
   }
 
   /** Before the next rehearsal: all places can be taken again. */

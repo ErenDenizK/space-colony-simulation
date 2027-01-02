@@ -64,7 +64,7 @@ const HOUSEHOLD = new Color(0.075, 0.15, 0.46);
 /** Gives each group of parts a plain material in the color that the picture would give it. */
 function dress(root: Group, key: number, night: boolean): void {
   const tints: Record<string, Color> = {
-    ...{ skin: dye(0, key % 8), hair: key === 31 ? dye(1, 7) : dye(1, key % 3), own: dye(2, key).multiplyScalar(1.7) },
+    ...{ skin: dye(0, key % 8), hair: key === 31 ? dye(1, 7) : dye(1, key % 3), own: dye(2, key).multiplyScalar(1.4) },
     ...{ cloth: HOUSEHOLD, face: new Color(1, 1, 1) },
   };
   root.traverse((one) => {
