@@ -10,10 +10,13 @@
 /** What a visitor gets who asks for nothing. */
 const BY_DEFAULT = false;
 
+const around = globalThis as {
+  location?: { search?: string };
+  process?: { env: Record<string, string | undefined> };
+};
 const asked =
-  new URLSearchParams(
-    (globalThis as { location?: { search?: string } }).location?.search ?? '',
-  ).get('water') ??
+  new URLSearchParams(around.location?.search ?? '').get('water') ??
+  around.process?.env.VITE_WATER ??
   (import.meta as { env?: Record<string, string | undefined> }).env?.VITE_WATER ??
   null;
 

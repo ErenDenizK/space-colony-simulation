@@ -1504,7 +1504,8 @@ void main() {
     }
 #endif
     // A film of water is left on the beach for a moment and shines.
-${ifAnswers(`    // Sand that is still full of water shines too, in patches, as long as waves come back to it. Near the
+${ifAnswers(
+  `    // Sand that is still full of water shines too, in patches, as long as waves come back to it. Near the
     // eye, all of it shows the picture itself: sky, houses, lamps, and whoever walks there.
     float shines = cover.damp * (1.0 - wet) * (1.0 - ice) * smoothstep(0.55, 0.88, cover.damp);
     shines *= 0.5 * smoothstep(0.3, 0.62, textureLod(uNoise, cutAt(vPosition.xz / 7.3 + 3.0), log2(max(foot / 7.3 * 64.0, 1.0))).g);
@@ -1519,8 +1520,10 @@ ${ifAnswers(`    // Sand that is still full of water shines too, in patches, as 
       result += film * mix(whole, star, smoothstep(900.0, 500.0, away));
       mirrors = max(mirrors, imagedFilm);
     }
-`, `    if (soaked > 0.01) result += soaked * filmLight(vPosition, up, eye, calm);
-`)}#endif
+`,
+  `    if (soaked > 0.01) result += soaked * filmLight(vPosition, up, eye, calm);
+`,
+)}#endif
   }
 #ifdef SEA
   if (wet * (1.0 - ice) > 0.0) {
