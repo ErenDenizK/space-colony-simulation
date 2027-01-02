@@ -37,6 +37,14 @@ it('stands still at a moment that the address asks for', async () => {
   expect(visit.playing || visit.awaited).toBe(false);
 });
 
+it('goes on with a life in the year in which the page was loaded anew', async () => {
+  const { visit, landed } = visitAt('planet=mars&seed=3&settle=yes&still=2&life=5');
+  visit.open();
+  await landed();
+  expect(visit.followed!.life.from).toBeLessThan(600);
+  expect(visit.day).toBe(730);
+});
+
 describe('what the address wants done', () => {
   const WORDS = 'planet=mars&seed=3&settle=yes&did=0_people_40&life=5';
 

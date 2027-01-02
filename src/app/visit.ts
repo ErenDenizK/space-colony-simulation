@@ -1752,7 +1752,12 @@ export class Visit {
     this.toldSeconds = 0;
     this.face.showActions();
     if (question) await this.ask(question, this.day);
-    if (person && !question) this.follow(lifeOf(now, person));
+    if (person && !question) {
+      const { day } = this;
+      this.follow(lifeOf(now, person));
+      // A page that is loaded anew goes on with that life where somebody was in it.
+      if (options.has('still') && day > this.day) this.moveTo(day);
+    }
     this.hasArrived = true;
   }
 
