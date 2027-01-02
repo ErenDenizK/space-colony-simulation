@@ -17,8 +17,6 @@ export interface Handling {
   stoop: number;
   /** Their arms are behind them, for what they pull. */
   isBehind?: boolean;
-  /** Their arm hangs beside them, in the hand of somebody else. */
-  isBeside?: boolean;
 }
 
 /** How far somebody has taken hold of something. */
@@ -66,26 +64,12 @@ const mixedArm = (a: ArmPose, b: ArmPose, t: number): ArmPose => ({
   back: mixed(a.back, b.back, t),
 });
 
-/** An arm that hangs down to the hand of somebody beside it, with the elbow behind. */
-function hangingTo(sign: number, shoulder: Triple, along: Triple, far: number): ArmPose {
-  const reach = Math.min(SHOULDER.reach, far) - PALM.along;
-  return {
-    wrist: [
-      shoulder[0] + along[0] * reach,
-      shoulder[1] + along[1] * reach,
-      shoulder[2] + along[2] * reach,
-    ],
-    pole: [sign * 0.1, 0, -1],
-    ...{ fingers: along, back: [-sign * 0.3, 0, 0.95] },
-  };
-}
-
 /** An arm whose palm lies at a place in the world, in the space of a figure that looks along z. */
 function armTo(
   side: Side,
   grip: Triple,
   { x, y, z, heading, scale }: Standing,
-  { stoop, isBehind = false, isBeside = false }: Handling,
+  { stoop, isBehind = false }: Handling,
 ): ArmPose {
   const sign = side === 'L' ? 1 : -1;
   const [sin, cos] = [Math.sin(heading), Math.cos(heading)];
@@ -103,7 +87,6 @@ function armTo(
   const out: Triple = [at[0] - shoulder[0], at[1] - shoulder[1], at[2] - shoulder[2]];
   const far = Math.hypot(...out);
   const along = unit(out);
-  if (isBeside) return hangingTo(sign, shoulder, along, far);
   // Fingers go on in the direction of the arm and close around what is there.
   const fingers = unit([
     along[0] - sign * 0.35,

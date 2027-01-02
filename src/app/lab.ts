@@ -13,7 +13,6 @@ import { deriveUnseen } from '../core/planet/unseen.ts';
 import { PRESETS } from '../core/planet/presets.ts';
 import type { CameraTarget } from '../view/camera/camera.ts';
 import type { ErrandKind } from '../view/errands.ts';
-import { chooseFigures } from '../view/figures.ts';
 import type { Placement } from '../view/settlement.ts';
 import type { Staged } from '../view/shown.ts';
 import { allArrived, meshesOnTheWay } from '../view/objects/library.ts';
@@ -33,8 +32,6 @@ import { FilmedPage, type PageRequest, type PageShot } from './lab-page.ts';
 import { find, plainEye, type Found, type Look } from './lab-places.ts';
 
 interface LabRequest {
-  /** The look of people outside, as in `src/view/figures.ts`. Counts in the first call. */
-  people?: string;
   /** Opens the page itself instead of one world, for a film of what a visitor sees. */
   page?: PageRequest;
   /** A preset's id, or `r` and a number for an imagined planet. */
@@ -66,6 +63,8 @@ interface LabRequest {
   foresees?: boolean;
   /** Samples for each pixel of the scene, instead of what the quality says. Counts in the first call. */
   samples?: number;
+  /** Small stones near the eye are bodies that stand on the ground, with crumbs between them. */
+  standing?: boolean;
   /** Leaves the planet to itself, as whoever opens the page finds it. */
   empty?: boolean;
   /** The moment that decides which window the pictures are about. */
@@ -107,8 +106,6 @@ export interface LabShot {
   scale?: number;
   /** False takes away the lamps of dull days and the dark lid of a closed deck, to compare. */
   grayDay?: boolean;
-  /** Clouds are bodies for an eye below them. Without it, the picture as before. A trial. */
-  cloudBodies?: boolean;
   /** Without it, the finest map of shadows lies where it did before it reached toward the eye. */
   nearShadows?: boolean;
   /** Rain that falls, or that has fallen. A trial. */
@@ -150,16 +147,7 @@ export interface LabShot {
     Partial<
       Pick<
         Staged,
-        | 'variant'
-        | 'heading'
-        | 'scale'
-        | 'motion'
-        | 'walks'
-        | 'up'
-        | 'dark'
-        | 'fixed'
-        | 'lit'
-        | 'shade'
+        'variant' | 'heading' | 'scale' | 'motion' | 'walks' | 'up' | 'dark' | 'fixed' | 'lit'
       >
     > & {
       at: [x: number, z: number];
@@ -298,7 +286,6 @@ export const lab = {
         filmed = opened;
         return { page: request.page!.address };
       });
-    if (!view) chooseFigures(request.people);
     const known = QUALITIES[request.quality ?? 'high'];
     const { samples = known.samples } = request;
     // For three.js, a single one is an image that is never mixed, which it calls 0.
@@ -333,6 +320,7 @@ export const lab = {
     // A picture that is compared with another one waits for all of its pages.
     view.stage.keepLand(request.land !== 'pixels', true);
     if (request.foresees) view.stage.foresee();
+    view.stage.hasStandingGround = request.standing ?? false;
     wind = world.surface;
     view.setWorld(planet, world, drawn);
     view.setStormAir(planet, buildStormAir(world.look));
@@ -499,7 +487,6 @@ export const lab = {
     const gone = (shot.blown ?? 0) * 3600 * wind.windMetersPerSecond;
     const hand_ = view as unknown as { drift: Vector3 };
     hand_.drift.set(-Math.sin(wind.wind) * gone, 0, -Math.cos(wind.wind) * gone);
-    view.stage.hasCloudBodies = shot.cloudBodies ?? false;
     view.stage.hasNearShadows = shot.nearShadows ?? true;
     if (shot.storm !== undefined) view.stage.setStorm(view.stage.town, shot.storm);
     const { liquid } = wind.footing;

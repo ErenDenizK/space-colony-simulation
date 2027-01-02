@@ -17,6 +17,7 @@ import { NEAR_AIR, RAY } from './passes.ts';
 import { RIDING } from './riding.ts';
 import { ROCK } from './rock.ts';
 import { DECK } from './deck.ts';
+import { LOOSE } from './standing.ts';
 import { BLACKENED, CRACK_LINE, SETTLED_MAP } from './settled.ts';
 import { GROUND } from './terrain.ts';
 
@@ -192,9 +193,6 @@ vec3 dyeOf(int part, float packed) {
 /** The gloss by which the fragments of a wall of earth know it. Nothing else has just this one. */
 const EARTHEN = 'const float EARTHEN = 0.0305;';
 
-/** Gloss of the dyed cloth of people, as that of any other cloth that was designed. */
-const CLOTH_GLOSS = '0.096';
-
 export const OBJECT_VERTEX = /* glsl */ `
 ${BARS}
 precision highp float;
@@ -229,7 +227,7 @@ uniform float uPixelsPerRadian;
 uniform vec3 uLens;
 uniform vec3 uPlain;
 uniform float uOutside; // room of the lamps outside, or -1
-uniform float uSuited; // 1 for people in suits, and 2 for those of a look whose colors are their own
+uniform float uSuited; // 1 for people in suits
 uniform vec2 uHood; // number of the joint that carries the hood, and where it begins on who sits
 uniform vec3 uDyes[2]; // of the suits here: the usual one, and the other
 ${WEAR}
@@ -238,24 +236,23 @@ ${GOING_UP}
 ${LAY}
 ${MOTION}
 ${RIDING}
+#ifdef HOSTED
 ${DYE}
+#endif
 #if !defined(BAR) && !defined(FILM) && !defined(HOSTED)
 #define SOILED
 ${SETTLED_MAP}
+${LOOSE}
 #endif
-/** The dye of a household. One in four prefers the other one, and its suits are faded alike. */
-vec3 dyeFor(float luck) {
-  float faded = fract(luck * 7.0);
-  return mix(luck > 0.75 ? uDyes[1] : uDyes[0], vec3(0.6, 0.5, 0.36), 0.05 + 0.2 * faded);
-}
 /**
  * The cloth of a suit in its dye. Canvas is the only thing on it that is light and a little yellow.
- * \`luck\` tells who wears it.
+ * \`luck\` tells who wears it: one household in four prefers the other dye, and its suits are faded alike.
  */
 vec3 dyed(vec3 paint, float luck) {
   float yellow = paint.b / max(paint.r, 1e-3);
   float cloth = smoothstep(0.1, 0.22, paint.r) * smoothstep(0.36, 0.46, yellow) * smoothstep(0.84, 0.74, yellow);
-  vec3 dye = dyeFor(luck);
+  float faded = fract(luck * 7.0);
+  vec3 dye = mix(luck > 0.75 ? uDyes[1] : uDyes[0], vec3(0.6, 0.5, 0.36), 0.05 + 0.2 * faded);
   // Folds and seams keep the shade that the design gave them.
   return mix(paint, dye * paint.r / 0.81, cloth);
 }
@@ -335,6 +332,7 @@ void main() {
 #ifdef SOILED
   // Their steps know the open ground. This is what wind and feet have made of it since.
   if (isAfoot()) world.y += settledLift(instanceMatrix[3].xz);
+  else if (liesLoose(state.x)) world.xyz = strewnAt(world.xyz, instanceMatrix, state.x);
 #endif
   if (finish == 1 && uLayHalf > 0.0) {
     // Soil lies on the ground as it is, uphill and downhill.
@@ -361,33 +359,12 @@ void main() {
     finish = ${FINISH.room};
   }
 #endif
-  float worn = 0.0;
-  bool isCloth = false;
-#ifndef HOSTED
-  if (uSuited > 1.5 && finish >= ${FINISH.skin}) {
-    // The cloth of the household, or the color that somebody brings along. Skin and hair are behind a
-    // pane, so they are lit like a room.
-    int part = finish - ${FINISH.skin};
-    vec3 dye = part == 2 ? dyeFor(fract(state.z)) : dyeOf(min(part, 2), floor(state.z));
-    // The colors of clothes were mixed for the bright lamps of a room. By day they would all be brown.
-    if (part == 3) dye = max(mix(vec3(dot(dye, vec3(0.3333))), dye, 1.12) * 1.4, vec3(0.01));
-    vColor *= dye;
-    isCloth = part > 1;
-    finish = part < 2 ? ${FINISH.room} : ${FINISH.solid};
-    // The lamp of the helmet shines down on it.
-    vec3 toLamp = uLamps[0].xyz - at;
-    if (part > 1 && uOutside >= 0.0)
-      worn = 0.2 * max(dot(n, normalize(toLamp)), 0.0) / (dot(toLamp, toLamp) + 0.06);
-  }
-#endif
   // The hood keeps the color of its canvas, so that a head can be told from a back.
-  if (uSuited > 0.5 && uSuited < 1.5 && finish == 0 && abs(joint.x - uHood.x) > 0.5 && position.y < uHood.y) vColor = dyed(vColor, state.z);
+  if (uSuited > 0.5 && finish == 0 && abs(joint.x - uHood.x) > 0.5 && position.y < uHood.y) vColor = dyed(vColor, state.z);
   vKind = vec3(float(finish), room, finish == 3 || finish == 4 || finish == 6 ? roomLevel(int(room + 0.5), int(state.x + 0.5)) : 0.0);
   float spill = finish == 0 || finish == 1 ? trait.y * trait.y * ${SPILL_MOST}.0 : 0.0;
   vTrait = vec4(trait.x, trait.z * ${SOILED_MOST}, max(normal.w, 0.0),
-    spill + worn > 0.0 && uOutside >= 0.0 ? (spill + worn) * roomLevel(int(uOutside + 0.5), int(state.x + 0.5)) : 0.0);
-  // For what is indoors, this says how free it stands. Outside, it would make cloth shine.
-  if (isCloth) vTrait.x = ${CLOTH_GLOSS};
+    spill > 0.0 && uOutside >= 0.0 ? spill * roomLevel(int(uOutside + 0.5), int(state.x + 0.5)) : 0.0);
   if (deck) vKind.x = ${DECK_FINISH}.0;
   if (earth) {
     // Whoever built this wall took the soil that lay here.
@@ -398,7 +375,7 @@ void main() {
   if (finish == 1 && toneOf(state.w) > 1.5) vTrait.x = 1.0;
   vState = state;
   // Below 0 on people, who brush off the dust that stays on homes. Their suits tell them apart.
-  if (uSuited > 0.5) vState.z = -fract(state.z) - 0.001;
+  if (uSuited > 0.5) vState.z = -state.z - 0.001;
 #ifdef HOSTED
   // People bear no marks, and their colors are done.
   vState.w = 1.0;
@@ -457,8 +434,8 @@ float hoar; // frost on the walls
 
 float grayOf(vec3 color) { return dot(color, vec3(0.3, 0.55, 0.15)); }
 
-/** How high the foot of this copy stands above the ground, in meters. See raised.ts. */
-float standsAt() { return (vState.x - floor(vState.x + 0.5)) * ${RAISED_ROW.toFixed(1)}; }
+/** How high the foot of this copy stands above the ground, in meters. See raised.ts. Loose stones lie on it. */
+float standsAt() { return max(vState.x - floor(vState.x + 0.5), 0.0) * ${RAISED_ROW.toFixed(1)}; }
 
 /** Whether people have carried this part of a building away. The walls go sheet by sheet. */
 bool isCarriedOff() {
@@ -1174,6 +1151,7 @@ ${GOING_UP}
 ${LAY}
 ${MOTION}
 ${SETTLED_MAP}
+${LOOSE}
 void main() {
   // Heaped soil keeps its first height here. Its shadow hardly differs.
   float wreck = wearOf(state.y).y;
@@ -1194,6 +1172,7 @@ void main() {
   if (apron < 1.0) at = putOut(at, finishOf() == 1, apron);
   vec4 world = instanceMatrix * vec4(at, 1.0);
   if (isAfoot()) world.y += settledLift(instanceMatrix[3].xz);
+  else if (liesLoose(state.x)) world.xyz = strewnAt(world.xyz, instanceMatrix, state.x);
   float lies = instanceMatrix[3].y;
   // A thin skirt of soil lies below the ground that wind and feet have shaped since.
   if (finishOf() == 1) world.y += layAt(world.xz, lies) - layAt(instanceMatrix[3].xz, lies) - 0.7 * (1.0 - smoothstep(0.1, 0.6, at.y));
