@@ -60,6 +60,20 @@ describe('what the address wants done', () => {
     expect(visit.followed).toBeNull();
     expect(address().get('did')).toBeNull();
   });
+
+  // The plain sheet writes addresses that do not land by themselves, and an old link waits as well.
+  it.each(['luck', 'world'])('is not done either if nobody had landed yet (%s)', async (what) => {
+    const { visit, landed } = visitAt('planet=mars&seed=3&did=0_people_40&life=5');
+    visit.open();
+    await aMoment();
+    expect(visit.run).toBeNull();
+    if (what === 'luck') visit.changeColony(visit.colony, 7);
+    else void visit.showPlanet(findPreset('titan'));
+    visit.act();
+    await landed();
+    expect(visit.run!.deeds).toEqual([]);
+    expect(visit.followed).toBeNull();
+  });
 });
 
 describe('the years during the opening', () => {

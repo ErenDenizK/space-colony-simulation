@@ -1057,15 +1057,16 @@ export class Visit {
     this.playing = !still && !this.awaited;
   }
 
+  /** What the address wants done belongs to its own colony, whether that one has landed or not. */
+  private forgetWishes(): void {
+    this.sharedDeeds = [];
+    this.sharedQuestion = null;
+    this.sharedLife = null;
+  }
+
   /** Stops a run that nobody waits for any more. */
   private stopRunning(): void {
-    if (this.running) {
-      this.landsOn = null;
-      // They belong to the colony of the address, which does not land any more.
-      this.sharedDeeds = [];
-      this.sharedQuestion = null;
-      this.sharedLife = null;
-    }
+    if (this.running) this.landsOn = null;
     this.runTicket += 1;
     this.running = false;
     this.curtain?.promise(null);
@@ -1306,6 +1307,7 @@ export class Visit {
 
   /** Forgets the run, because its conditions no longer hold. */
   private forget(): void {
+    this.forgetWishes();
     if (this.running) {
       this.stopRunning();
       this.face.showActions();
@@ -1490,7 +1492,10 @@ export class Visit {
     this.drift = 0;
     this.rememberInAddress();
     this.face.showPlanet(words);
-    if (this.worldShown) this.forgetMoment();
+    if (this.worldShown) {
+      this.forgetMoment();
+      this.forgetWishes();
+    }
     this.slidesIn = this.worldShown;
     this.gone = this.worldShown ? this.leave() : Promise.resolve();
     this.worldShown = true;
