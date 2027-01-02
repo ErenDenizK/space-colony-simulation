@@ -53,7 +53,7 @@ What they still hold against them: the inside seen from the hill is nearly empty
 
 ![The brown wall: Mars above, a pale world below it, and both from the air and from space](../look/dust-wall.jpg)
 ![The black wall](../look/dust-night.jpg)
-![The river of sand, drawn small and without a graphics card](../look/dust-river.jpg)
+![The river of sand](../look/dust-river.jpg)
 
 An independent checker then found six faults in the code, all with the switch on, and they are repaired.
 
