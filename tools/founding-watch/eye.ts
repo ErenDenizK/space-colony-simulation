@@ -34,7 +34,10 @@ const BRUSHES = 0.13;
 /** Whoever works on a site, a building, or a rack is no farther from its edge than this, in meters. */
 const BESIDE = 2;
 /** The share of a scaffold or a building that is one act. What takes longer creeps. */
-const ONE_ACT = 1 / MOST_ACTS;
+const ONE_ACT = 1 / 31;
+/** From the middle of a pallet to the crates on it, and from that of the ship to those in its hold. */
+const ON_PALLET = 0.6;
+const IN_HOLD = 9;
 /** So much of a change is only rounding. */
 const NOTHING = 1e-6;
 /** A lower end that is higher above the ground than this floats, in meters. */
@@ -385,6 +388,11 @@ export class Eye {
       const isOnSomething =
         now.some((other) => other !== one && !isLight(other) && isTouching(one, other)) ||
         now.some((other) => other !== one && isAtHand(other, people) && isTouching(one, other)) ||
+        // Crates stand on a pallet, and on each other.
+        (one.kind === 'small-crate' &&
+          now.some(
+            ({ kind, x, z }) => kind === 'pallet' && Math.hypot(one.x - x, one.z - z) < ON_PALLET,
+          )) ||
         colony.covers.some((cover) => isIn(boxOfFrame(cover), [one.x, one.z], 0.5));
       if (!isOnSomething) this.note('floats', `${one.kind} in the air, in meters`, one, up);
     }
@@ -397,7 +405,12 @@ export class Eye {
     const before = this.walkers;
     const isFirst = before.size === 0;
     this.walkers = new Map(people.map((one) => [one.figure, one]));
-    const isAtDoor = ({ x, z }: Placement): boolean =>
+    const ship = this.walls.find(({ one }) => one.kind === 'home-ship')?.one;
+    /** Nobody sees from outside where the crates stand in the hold, and people fetch them there. */
+    const isInHold = ({ x, z }: Placement): boolean =>
+      !!ship && Math.hypot(ship.x - x, ship.z - z) < IN_HOLD;
+    const isAtDoor = (one: Placement): boolean => isInHold(one) || isAtAnyDoor(one);
+    const isAtAnyDoor = ({ x, z }: Placement): boolean =>
       this.doors.some((way) => way.some(([dx, dz]) => Math.hypot(dx - x, dz - z) < AT_DOOR));
     if (!isFirst) {
       for (const [figure, one] of this.walkers) {
@@ -422,7 +435,8 @@ export class Eye {
       for (const thing of things)
         if (CARTS.has(thing.kind) && isIn(CART_BOX(thing), [x, z], -BRUSHES))
           this.note('inside', `somebody in a ${thing.kind}`, one, 0);
-      this.lookIntoWalls(one);
+      const isFetching = one.leg?.from.startsWith('hold') || one.leg?.to.startsWith('hold');
+      if (!isFetching || !isInHold(one)) this.lookIntoWalls(one);
     }
   }
 
@@ -586,7 +600,7 @@ export class Eye {
 
 /** How many acts of a scaffold stand, when so much of it does. See `afterActs` in `raising.ts`. */
 export const actsIn = (share: number, all: number): number =>
-  share >= 1 ? all : Math.round((share * (2 * MOST_ACTS + 1)) / 2);
+  share >= 1 ? all : Math.round(share * (MOST_ACTS + 1));
 
 const isNear = (a: { x: number; z: number }, b: { x: number; z: number }): boolean =>
   Math.hypot(a.x - b.x, a.z - b.z) < 12;
