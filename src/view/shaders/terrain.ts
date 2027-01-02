@@ -109,9 +109,10 @@ const GATHERED = /* glsl */ `      // Rain that finds no way into the ground run
 const GATHERS = /* glsl */ `      float stands_ = max(told - SKIN, 0.0);
       float full = 1.0 - exp(-stands_ / 3.5);
       rained = basin - 0.085 * mix(0.62, -0.3, full) - 0.14 * exp(-stands_ / 0.6);
-      // Down a slope it runs in threads, which join below.
-      float thread = smoothstep(0.03, 0.1, length(tilted)) * runnels(at * 4.0, -tilted);
-      rained = max(rained, 0.03 * thread - 0.012 - 0.03 * exp(-stands_ / 1.5));
+      // Down a slope it runs in threads a hand wide, which wind around clods.
+      vec2 bends = vec2(texture(uNoise, cutAt(at / 1.9 + 7.0)).r, texture(uNoise, cutAt(at / 1.9 + 21.0)).g) - 0.5;
+      float thread = smoothstep(0.05, 0.14, length(tilted)) * runnels(at * 11.0 + 9.0 * bends, -tilted);
+      rained = max(rained, 0.024 * thread - 0.012 - 0.03 * exp(-stands_ / 1.5));
 `;
 /** How much of the ground is dark with rain, as it was told at first. */
 const DRIED = /* glsl */ `    // Later, the highest places turn pale first, long before the puddles are gone.
