@@ -115,6 +115,16 @@ describe('the way back', () => {
     }
   });
 
+  it('counts all the deaths that were taken out together', () => {
+    const death = found(state, '4 people die of cold.', 0, 15);
+    const count = death.undoing.intervention.people!.length;
+    expect(count).toBeGreaterThan(4);
+    const findings: Findings = { chances, causes: [death], landings: [] };
+    const { turn } = wayBackOf(state, report, findings, true);
+    expect(turn!.text).toBe(`Within a year, ${count} people die of cold.`);
+    expect(turn!.counts[0]).toContain(`With ${count} of them alive`);
+  });
+
   it('passes by what came when most such towns were lost already', () => {
     const causes = [
       found(state, 'A great dust storm', 2, 18),

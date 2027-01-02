@@ -187,10 +187,18 @@ function countsOf({ undoing, was, now }: TriedCause, name: string): string {
   return `${undoing.label}, ${after.livedOn} of ${after.of} such towns lived ${longer} longer than ${name} did. As it was, ${few(before.livedOn)} did.`;
 }
 
+/** An event as it is taken out: with all machines, or all deaths of a year, that go with it. */
+function whatWasTaken(state: ColonyState, { event, undoing }: TriedCause): string {
+  const { length } = undoing.intervention.people ?? [];
+  const cause = state.people[event.people[0] ?? -1]?.end?.cause;
+  return event.kind === 'death' && cause && length > event.people.length
+    ? `Within a year, ${length} people die ${HOW_THEY_DIE[cause]}.`
+    : waveOf(state, event);
+}
+
 const turnOf = (state: ColonyState, cause: TriedCause, head: string, name: string): Turn => ({
   day: cause.event.day,
-  // Where many machines of a kind went together, they are taken out together.
-  text: waveOf(state, cause.event),
+  text: whatWasTaken(state, cause),
   event: cause.event.id,
   head,
   counts: [countsOf(cause, name)],
