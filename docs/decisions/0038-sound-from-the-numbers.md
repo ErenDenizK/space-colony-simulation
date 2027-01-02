@@ -19,15 +19,18 @@ Eren asked for sound. There was none. The picture follows from the numbers of a 
 
 ## Handover to the page
 
-The page needs these lines. Nothing in `src/app/` has been changed for them.
+The new interface plays it: `src/app/edges/sound.ts` holds the key, and a click or the letter M begins it. It comes down to these lines.
 
 ```ts
-const sound = new Sound(); // from '../sound/sound.ts'; it is silent and costs nothing yet
-button.addEventListener('click', () => sound.set(!sound.on)); // a gesture, or browsers refuse
-sound.hear(() => view.heard()); // after each picture, or on any timer
+// In the click itself, or browsers refuse. Only then the rest is loaded.
+const context = new AudioContext({ latencyHint: 'playback' });
+const { Sound } = await import('../../sound/sound.ts');
+const sound = new Sound(context);
+sound.set(true);
+sound.hear(() => view.heard()); // after each picture, and as often while the picture stands still
 ```
 
-`hear` takes a function, so that nothing is worked out while sound is off or between two looks. It looks about ten times in a second, however often it is called. One look costs 0.03 to 0.16 ms of the main thread, also in a town of 944 parts, and nothing while sound is off. While years pass, it cost 0.8 ms in the page, on a very busy machine. The first look at a world costs more, once: up to about a third of a second there. That still has to be measured on a quiet machine. The page draws only when something changes, but sound goes on. So `hear` has to be called while the picture stands still too, a few times in a second.
+`hear` takes a function, so that nothing is worked out while sound is off or between two looks. It looks about ten times in a second, however often it is called. At most one finished sample is handed to the browser with each call. One look costs 0.03 to 0.16 ms of the main thread, also in a town of 944 parts, and nothing while sound is off. While years pass, it cost 0.8 ms in the page, on a very busy machine. The first look at a world costs more, once: up to about a third of a second there. That still has to be measured on a quiet machine. The page draws only when something changes, but sound goes on. So `hear` has to be called while the picture stands still too, a few times in a second. `node tools/listen-page.ts` measures in the built page what turning it on costs.
 
 ## Reasons for the details
 

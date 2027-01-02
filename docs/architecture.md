@@ -376,7 +376,7 @@ Between orbit and the window there is one place to stand: the heap of soil that 
 
 ### Sound
 
-`ColonyView.heard()` gives a `Moment` in plain numbers: air, wind, where the ear is, what runs, who is awake, the next waves. `Hearing` in `src/view/heard.ts` writes it from the same records that light windows and turn rotors. `Listening` in `src/sound/listening.ts` turns it into a score, and `Player` plays that with Web Audio. `Sound` in `src/sound/sound.ts` is the only thing that the page needs. `node tools/listen.ts <folder> <json>` writes scenes to files. Record [0038](decisions/0038-sound-from-the-numbers.md) tells why.
+`ColonyView.heard()` gives a `Moment` in plain numbers: air, wind, where the ear is, what runs, who is awake, the next waves. `Hearing` in `src/view/heard.ts` writes it from the same records that light windows and turn rotors. `Listening` in `src/sound/listening.ts` turns it into a score, and `Player` plays that with Web Audio. `Sound` in `src/sound/sound.ts` is the only thing that the page needs. The key in `src/app/edges/sound.ts` loads it with the first click or letter that asks for it. `node tools/listen.ts <folder> <json>` writes scenes to files. Record [0038](decisions/0038-sound-from-the-numbers.md) tells why.
 
 ### Limits of a graphics card
 

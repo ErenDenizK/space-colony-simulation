@@ -17,6 +17,7 @@ Scripts that run the same code without a visitor. Each one says at its top how t
 | Another town for the tests of the picture to look at | `node tools/picture-towns.ts` |
 | What decided an end, or which kinds of events cost towns | `node tools/causes.ts ends`, or `kinds` |
 | That a change alters no colony | `node tools/same.ts <worktree of the commit before>` |
+| What turning sound on costs the page, and that it is quiet when it should be | `node tools/listen-page.ts` |
 | A letter between the lead and the Mac | `node tools/letters.ts wait <lead\|mac>`, in the background |
 | Unfinished work of the lead's machine to GitHub, not for the owner's Mac | `node tools/backup.ts` |
 
