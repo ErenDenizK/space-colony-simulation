@@ -57,9 +57,12 @@ void across(vec3 facing, out vec3 a, out vec3 b) {
   b = cross(facing, a);
 }
 
-/** A line of so many pixels, as far as its middle is from here in the same unit as \`pixel\`. */
+/**
+ * A line of so many pixels. Where one pixel reaches over much of its plane, as at the edge of it, there is none.
+ * \`off\` is as far as its middle is from here, in the same unit as \`pixel\`.
+ */
 float line(float off, float pixel, float wide) {
-  return 1.0 - smoothstep(wide * uPixelRatio * 0.5, wide * uPixelRatio * 0.5 + 1.0, abs(off) / max(pixel, 1e-7));
+  return step(pixel, 0.15) * (1.0 - smoothstep(wide * uPixelRatio * 0.5, wide * uPixelRatio * 0.5 + 1.0, abs(off) / max(pixel, 1e-7)));
 }
 
 /** Share of the light that balls before a place leave to it, as the star sees it. */
@@ -198,7 +201,7 @@ void main() {
       float dark = behind < 0.0 ? 1.0 - smoothstep(uGiant.w - foot, uGiant.w + foot, aside) : 0.0;
       float trail = mix(0.22, 1.0, exp(-passed * 0.7));
       vec3 tint = mix(mix(vec3(1.0, 0.86, 0.62), uTint, 0.3), vec3(0.16, 0.30, 0.85), dark);
-      light += (0.8 * line(off, foot, 2.0) + 0.12 * exp(-abs(off) / (foot * 5.0))) * max(trail, 0.9 * dark) * tint;
+      light += (0.8 * line(off, foot, 2.0) + 0.12 * exp(-abs(off) / (foot * 5.0)) * step(foot, 0.15)) * max(trail, 0.9 * dark) * tint;
     }
   }
 
@@ -276,7 +279,7 @@ void main() {
       float front = t < own ? 1.0 : 0.10;
       float trail = mix(0.34, 1.0, exp(-passed * 0.8));
       vec3 tint = mix(vec3(0.22, 0.42, 1.0), vec3(1.0, 0.80, 0.42), isDay);
-      float ring = line(off, foot, 2.0) + 0.14 * exp(-abs(off) / (foot * 5.0));
+      float ring = line(off, foot, 2.0) + 0.14 * exp(-abs(off) / (foot * 5.0)) * step(foot, 0.15);
       // A short stroke for every hour of ours, as long as an eye can tell them apart.
       float hours = uPole.w;
       float stroke = 0.0;

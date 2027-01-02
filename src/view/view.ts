@@ -1199,13 +1199,26 @@ export class ColonyView {
     turned.over = clamp(turned.over + over, -1.5, 1.05);
   }
 
-  /** Moves the planet before its land is made anew, so that a hand sees at once what it does. */
-  tryOn(planet: Planet, facts: PlanetFacts): void {
+  /** Moves the planet before its land is made anew, so that a hand sees at once what it does. Returns whether anything has changed. */
+  moveTo(planet: Planet, facts: PlanetFacts): boolean {
     const { place, around } = this;
-    if (!place || !around) return;
+    if (!place || !around || place.planet.id !== planet.id) return false;
+    if (around.facts === facts) return false;
     this.around = new Surroundings(planet, facts, place.world.look);
     this.around.isCloser = around.isCloser;
     this.around.goOnFrom(around);
+    return true;
+  }
+
+  /** Whether only the film knows the way to the system, and no free eye flies there. */
+  get filmsSystem(): boolean {
+    return this.around?.isCloser === true;
+  }
+
+  /** Whether a free eye is as far from the planet as it can go. */
+  get isFarOut(): boolean {
+    const { isFree, at } = this.camera;
+    return isFree && this.place !== null && at.size > 2.3 * this.place.world.look.radius;
   }
 
   private ways(): OutwardPath {

@@ -145,7 +145,7 @@ export class Surroundings {
   readonly system: System;
   private readonly look: Look;
   private readonly planet: Planet;
-  private readonly facts: PlanetFacts;
+  readonly facts: PlanetFacts;
   private readonly color: Rgb;
   private readonly names: { home: string };
   private angles: Angles;
@@ -534,7 +534,8 @@ export class Surroundings {
       return {
         ...body,
         position: nearStar!.clone().multiplyScalar(radius),
-        radius: closer.star!.radius * radius,
+        // Its face is drawn over it, and the plain disc would shine out around that.
+        radius: closer.star!.radius * radius * (1 - 0.05 * closer.share),
       };
     const at = body.position.clone().divideScalar(radius);
     const isOwnGiant = giant !== null && at.distanceTo(this.ownGiant!) < 1e-3 * at.length();

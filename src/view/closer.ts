@@ -41,8 +41,9 @@ const ABOVE = (21 * Math.PI) / 180;
 const APART = (41 * Math.PI) / 180;
 /** Least and most of the angle star, world, eye. Within it, both day and night are seen. */
 const PHASE = [(78 * Math.PI) / 180, (138 * Math.PI) / 180] as const;
-/** The same around a giant, whose moon stands near the eye. */
-const GIANT_PHASE = (125 * Math.PI) / 180;
+/** The same around a giant, whose moon stands near the eye, and the angle between it and the star. */
+const GIANT_PHASE = [(122 * Math.PI) / 180, (150 * Math.PI) / 180] as const;
+const GIANT_APART = (31 * Math.PI) / 180;
 /** Where that moon stands on its way, from the star on. At half a turn, the giant takes its star away. */
 export const MOON_AT = (150 * Math.PI) / 180;
 /** Where a town stands when the eye arrives: in its afternoon, an hour or so before its evening. */
@@ -111,31 +112,45 @@ function endOf(path: CloserPath, aspect: number): End {
       .applyAxisAngle(plane, turned.round);
   };
   // On a narrow screen, the same things need more room from side to side.
-  const wider = aspect < 1 ? Math.pow(1 / aspect, 0.45) : 1;
+  const wider = aspect < 1.5 ? Math.pow(1.5 / aspect, 0.4) : 1;
   const toward = (from: Vector3, to: Vector3): Vector3 => to.clone().sub(from).normalize();
   let position: Vector3;
   let look: Vector3;
-  if (giant) {
-    position = at(GIANT_PHASE, AWAY.giant * wider).add(giant.at);
-    look = toward(position, giant.at);
-    if (star) look = swing(look, toward(position, star), 0.16);
-    look = swing(look, toward(position, new Vector3()), 0.3);
-  } else if (star) {
-    let [low, high] = PHASE;
-    const still = ahead.clone().multiplyScalar(star.length() - moved);
+  /** The place from which two things stand so far apart in the picture, or as near to that as it goes. */
+  const phaseFor = (
+    [low, high]: readonly [number, number],
+    away: number,
+    middle: Vector3,
+    other: Vector3,
+    wanted: number,
+  ): number => {
     for (let i = 0; i < 20; i += 1) {
-      const middle = (low + high) / 2;
+      const phase = (low + high) / 2;
       const eye = ahead
         .clone()
-        .multiplyScalar(Math.cos(middle))
-        .addScaledVector(aside, Math.sin(middle))
-        .multiplyScalar(AWAY.world * wider);
-      const apart = Math.acos(clamp(toward(eye, still).dot(toward(eye, new Vector3())), -1, 1));
+        .multiplyScalar(Math.cos(phase))
+        .addScaledVector(aside, Math.sin(phase))
+        .multiplyScalar(away)
+        .add(middle);
+      const apart = Math.acos(clamp(toward(eye, other).dot(toward(eye, middle)), -1, 1));
       // The further behind the world the eye stands, the closer together are both.
-      if (apart > APART) low = middle;
-      else high = middle;
+      if (apart > wanted) low = phase;
+      else high = phase;
     }
-    const phase = (low + high) / 2;
+    return (low + high) / 2;
+  };
+  if (giant) {
+    const away = AWAY.giant * wider;
+    const phase = star ? phaseFor(GIANT_PHASE, away, giant.at, star, GIANT_APART) : GIANT_PHASE[0];
+    position = at(phase, away).add(giant.at);
+    const toWorld = toward(position, new Vector3());
+    // The giant stands between its moon and the star.
+    look = star
+      ? swing(toWorld, toward(position, star), 0.5)
+      : swing(toward(position, giant.at), toWorld, 0.24);
+  } else if (star) {
+    const still = ahead.clone().multiplyScalar(star.length() - moved);
+    const phase = phaseFor(PHASE, AWAY.world * wider, new Vector3(), still, APART);
     position = at(phase, AWAY.world * wider);
     look = swing(toward(position, new Vector3()), toward(position, still), 0.5);
     position.addScaledVector(ahead, moved * STAYS);
@@ -145,8 +160,8 @@ function endOf(path: CloserPath, aspect: number): End {
     look = toward(position, right.multiplyScalar(-1.1));
   }
   const upright = up.clone().addScaledVector(look, -up.dot(look)).normalize();
-  if (aspect < 1.15 && star) {
-    const lean = LEANS * smoothstep(1.15, 0.7, aspect);
+  if (aspect < 1.5 && star) {
+    const lean = LEANS * smoothstep(1.5, 0.8, aspect);
     const right = look.clone().cross(upright);
     const isRight = star.clone().sub(position).dot(right) > 0;
     upright.applyAxisAngle(look, isRight ? lean : -lean);
@@ -170,7 +185,8 @@ export function closerPose(path: CloserPath, start: EyePose, u: number, aspect: 
   const toWorld = center.clone().sub(position).normalize();
   const look = swing(swing(first, toWorld, smoothstep(0, 0.55, s)), end.look, s);
   const tangent = (degrees: number): number => Math.tan((degrees * Math.PI) / 360);
-  const high = Math.pow(tangent(start.fieldOfView), 1 - s) * Math.pow(tangent(FIELD), s);
+  const wide = aspect < 1.5 ? Math.pow(1.5 / aspect, 0.3) : 1;
+  const high = Math.pow(tangent(start.fieldOfView), 1 - s) * Math.pow(tangent(FIELD) * wide, s);
   return {
     position,
     target: position.clone().addScaledVector(look, distance * radius),
