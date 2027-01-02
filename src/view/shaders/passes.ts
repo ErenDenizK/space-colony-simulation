@@ -5,6 +5,7 @@ import { GRAZED, SHEET_BELOW } from '../rim.ts';
 import { AIR, CLOUDS, LAY, SKY_SIDE, STAR_SHADOW } from './air.ts';
 import { CLOUD_BODY } from './cloud-body.ts';
 import { CLOUD_DECK } from './cloud-deck.ts';
+import { FRONT_BODY, FRONT_SHADE } from './dust-front.ts';
 import { RAINED } from './rained.ts';
 import { GLINT, TREMBLE } from './wet.ts';
 
@@ -926,6 +927,8 @@ Cloud marchCloud(vec3 from, vec3 ray, float t0, float t1, float cosine) {
 }
 
 ${CLOUD_BODY}
+${FRONT_SHADE}
+${FRONT_BODY}
 
 #ifdef CLOUD_DECK
 ${CLOUD_DECK}
@@ -1462,6 +1465,21 @@ void main() {
     first.kept *= shower.kept;
   }
 
+  if (uFront.w > 0.0) {
+    // Whatever stands nearer hides the other, and both are one cloud from here on.
+    Cloud front = marchFront(from, ray, t0, t1, cosine);
+    if (front.kept < 1.0) {
+      bool isNearer = front.at < first.at;
+      float behind = isNearer ? front.kept * (1.0 - first.kept) : first.kept * (1.0 - front.kept);
+      float nearer = 1.0 - (isNearer ? front.kept : first.kept);
+      vec2 places = isNearer ? vec2(front.at, first.at) : vec2(first.at, front.at);
+      first.at = (nearer * places.x + behind * places.y) / max(nearer + behind, 1e-4);
+      first.light = isNearer ? front.light + front.kept * first.light : first.light + first.kept * front.light;
+      first.kept *= front.kept;
+      t1 = mix(min(t1, first.at + 300.0), t1, first.kept);
+    }
+  }
+
 #ifdef CLOUD_DECK
   gatherTown();
   first = marchDeck(from, ray, t0, t1, cosine);
@@ -1621,7 +1639,7 @@ void main() {
       grays = roofed * smoothstep(-0.06, 0.2, cloudWeather(p, 700.0).x - 1.0 + uCloud.x);
       dims *= mix(1.0, uShower.w, grays);
     }
-    vec3 direct = starlightAt(height, sine) * farShadow(site) * (1.0 - hides);
+    vec3 direct = starlightAt(height, sine) * farShadow(site) * (1.0 - hides) * pastFront(site);
     vec3 many = scatteredAt(height, sine, bright) * filtered * dims;
     many = mix(many, vec3(dot(many, vec3(0.33, 0.45, 0.22))), 0.8 * grays);
     // What haze throws straight on is neither scattered nor lost.
