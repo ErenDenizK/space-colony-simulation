@@ -23,7 +23,7 @@ import { Find } from './find.ts';
 import { Layers } from './layers.ts';
 import { key, mark } from './parts.ts';
 import { ReadAccount, ReadMoments, type StillNew } from './read-before.ts';
-import { BAR, type Room, edge, isNarrow, newsRow } from './room.ts';
+import { BAR, KEY, type Room, edge, isNarrow, newsRow } from './room.ts';
 import { whileAway } from './while-away.ts';
 
 /** Seconds that the land has for itself, once the eye has arrived, before the account comes. */
@@ -44,12 +44,13 @@ export class News {
   private readonly visit: Visit;
   private readonly room: Room;
   /** The note and the story share one piece of glass, so that one grows out of the other. */
-  private readonly layers = new Layers('news', BAR, () => this.pane.measure());
+  private readonly layers = new Layers('news', BAR, () => this.pane.measure(), BAR + KEY);
   private readonly storyKey: HTMLButtonElement;
   private readonly findKey: HTMLButtonElement;
   private readonly find: Find;
   /** Whether somebody looks for something. */
   private isFinding = false;
+  private isHushed = false;
   private readonly page: HTMLElement;
   private readonly story: Story;
   private readonly ways: NewsWays;
@@ -276,11 +277,19 @@ export class News {
     if (!pane.isOpen) pane.stand(this.place);
   }
 
+  /** Folds the note into its sign, for as long as something else needs its room in a narrow window. */
+  hush(isHushed: boolean): void {
+    if (isHushed === this.isHushed) return;
+    this.isHushed = isHushed;
+    if (this.pane.isOpen) this.draw();
+  }
+
   private draw(): void {
     const { layers, storyKey, findKey, find, page, isStory, isFinding, account, told } = this;
     const isTold = this.isEnd || !this.isRead;
     const [, failure] = told;
-    const note = account && !failure ? account.node : isTold ? this.note : null;
+    const words = account && !failure ? account.node : isTold ? this.note : null;
+    const note = this.isHushed ? null : words;
     layers.show(isStory ? page : isFinding ? find.node : note);
     mark(storyKey, 'aria-expanded', String(isStory));
     mark(findKey, 'aria-expanded', String(isFinding));

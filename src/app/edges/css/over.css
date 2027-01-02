@@ -169,7 +169,7 @@
 }
 
 .fingers .moment.known {
-  min-height: 44px;
+  min-height: 38px;
 }
 
 .fingers .story .if {
@@ -232,6 +232,20 @@
     overflow: hidden auto;
     overscroll-behavior: contain;
     scrollbar-width: none;
+  }
+
+  /* A card is wide before it is high, and its names stand closer together. */
+  .fingers .about.is-card {
+    width: 300px;
+  }
+
+  .fingers .about .more {
+    width: 276px;
+  }
+
+  .fingers .about :is(.name, .kin) {
+    height: 32px;
+    line-height: 32px;
   }
 
   /* The world itself and its hour stand beside its values, which would begin below the glass. */

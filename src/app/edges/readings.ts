@@ -34,6 +34,8 @@ const SIZE: Size = { width: 240, row: 24, small: 18, number: 72 };
 const DOUBLE: Partial<Size> = { width: 300, number: 128 };
 /** For a finger. */
 const LARGE: Partial<Size> = { row: 44, small: 36 };
+/** Width that the larger questions need beside the key that closes them. */
+const WIDE = 300;
 const WIDEST = 420;
 /** Height of the questions above the rows, for a mouse, and room below the rows. */
 const HEAD = 32;
@@ -341,7 +343,7 @@ export class Readings {
     const size = {
       ...SIZE,
       ...(isDouble && DOUBLE),
-      ...(HAS_FINGERS && LARGE),
+      ...(HAS_FINGERS && { ...LARGE, width: WIDE }),
       ...(isNarrow() && { ...LARGE, width }),
     };
     this.size = size;
