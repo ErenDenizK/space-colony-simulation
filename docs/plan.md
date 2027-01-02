@@ -55,7 +55,7 @@ The direction is a colony of one's own that lives on while its owner is away ([d
 A new lead read the code with four readers and a doubter ([0088](decisions/0088-enter-first-then-leap.md)). The rows below keep their numbers and their goals, and this is the order in which they are worked on. A step begins when the one before it is merged, or waits for a person.
 
 1. **A build that Eren can enter** (R3). One frozen commit, two walks on the Mac, and then his yes to publish and to the small stops that are left.
-2. **Lamps by day, and light that arrives** (R2). Done: lamps follow the light on the ground ([0089](decisions/0089-lamps-on-a-dull-day.md)). Next is the blue evening (`8bb08286`). Splitting `adapt` comes only when it blocks something, because it changes no picture.
+2. **Lamps by day, and light that arrives** (R2). Done: lamps follow the light on the ground ([0089](decisions/0089-lamps-on-a-dull-day.md)). The blue evening is a leap toward the star and a loss everywhere else, so `work/lamps` now tries it around the star alone. Splitting `adapt` comes only when it blocks something, because it changes no picture.
 3. **Shadows that reach the ground** (R10), for worlds without cloud, where step 2 does not help. Then lamps and lava that light the ground by night (R53).
 4. **One rough sketch each on three worlds** of clouds with volume (R7) and depth of the ground (R50). Only what leaps is built.
 5. **Coming back** (R6). First the account of what happened in the new interface, with the trial colony. Then a colony of one's own, kept in the browser, without deeds at first.
@@ -111,7 +111,7 @@ Wanted, and in no strict order inside a group.
 | R17 | **An end that stays with you:** a town that fights, and a sky that turns | Steps 7, 9, and 10 there. The first part is R13 |
 | R18 | **A winter as long as a generation** | Step 5 there. Tried: the date of the landing decides lives, and the ice does not |
 | R19 | **Two suns** | Step 13 there |
-| R20 | **A whole system to arrive in,** and causes that one can see | Step 11 there and [scene 5](scenes.md#5-the-planet-in-its-system). Orbit, moons, and star explain day, cold, tides, and storms. One can move the orbit before the landing. The view of the system is almost black today |
+| R20 | **A whole system to arrive in,** and causes that one can see | Merged ([0098](decisions/0098-a-system-drawn-together.md)): one move from the planet to its star, dust with shadows, the day and its cause, and an orbit that one can pull before the landing. Left: its cost on a graphics card, a phone held upright, and the wheel that should lead there ([scene 5](scenes.md#5-the-planet-in-its-system))
 | R21 | **A sea under the ice** | Step 16 there |
 | R22 | **Life of its own on the planet** | Step 15 there |
 | R23 | **A town that follows the dawn,** and two towns under one star | Steps 14 and 17 there, with [two towns](working/two-towns.md) |
@@ -156,7 +156,7 @@ Wanted, and in no strict order inside a group.
 | | Work | What it means, and where it stands |
 |---|---|---|
 | R49 | **Judge the 48 views again,** and more by lot | Blind, after R2 and R10, against the new floor. It says what to do next. Every picture that Eren loved is kept as a frame that no merge may spoil |
-| R51 | **The planet from space** (C16) | Coasts, shallows, rivers, regions of dust, cracks in ice, and belts in haze are built and wait for the merge ([0100](decisions/0100-what-only-orbit-sees.md)). Left: more to see on worlds of sea alone, clouds whose edges look blocky, a round edge without air ([design](look/planet-from-space.md)). Land of true size was tried and lost, 1 to 5 |
+| R51 | **The planet from space** (C16) | Coasts, shallows, rivers, regions of dust, cracks in ice, and belts in haze are merged ([0100](decisions/0100-what-only-orbit-sees.md)). Left: more to see on worlds of sea alone, clouds whose edges look blocky, a round edge without air ([design](look/planet-from-space.md)). Land of true size was tried and lost, 1 to 5 |
 | R52 | **The same place agrees from near and from afar** (C28, C29) | One look at several worlds from space, from the air, and from the street, with a list of what does not agree |
 | R53 | **Night close to the ground** (C26) | Without a lamp, near ground stays the weakest |
 | R54 | **Small things that look careless** (C17, C18) | Heat wells that hang on slopes, plates of rock, dots along a strap, cloth and metal that answer to light, snow on TRAPPIST-1e from above, coarse stalagmites, the door of a shelter, the corner in the coast of Maren, and [what a stranger saw](working/board.md#what-a-stranger-saw-in-the-first-build) |
