@@ -442,6 +442,11 @@ const FOCAL_LENGTH = 0.037;
 const NIGHT_BLUE: Rgb = [0.27, 0.48, 1.05];
 /** Strength of a lamp over a door or in a store, next to one in a room that has a window. */
 const PASSAGE_LAMP = 0.1;
+/**
+ * Light of the night from one side and from everywhere, for an eye near the ground that asks for shape
+ * (chosen by eye). Level ground gets about as much as before, and ridges part from hollows.
+ */
+const NEAR_NIGHT = { beam: 2.1, dome: 0.5 };
 /** Contrast that the picture has at dusk in clear air, where lamps look as they should. */
 const CLEAR_CONTRAST = 1.32;
 /** Steam above molten rock, lit from below. */
@@ -3686,10 +3691,12 @@ export class Stage {
     if (!hides || !blackDrawn) return;
     const night = shared.uNight!.value as Vector3;
     // The band is as bright by night as it was. By day the eye has closed, and only a way can show it.
-    const band = Math.max((night.x + night.y + night.z) * 0.36, black.band / exposure);
+    const dark = (1 - this.daylight) ** 2;
+    const band = Math.max((night.x + night.y + night.z) * 0.36 * dark, black.band / exposure);
     const stars = (this.stars.material as RawShaderMaterial).uniforms.uStars!;
-    stars.value = Math.max(stars.value as number, black.stars / exposure);
+    stars.value = Math.max((stars.value as number) * dark, black.stars / exposure);
     const light = shared.uStarLight!.value as Vector3;
+    light.multiply(vector(adaptedBy(WARM, black.cools)));
     blackDrawn.show({
       band,
       star: look.star && {
@@ -3716,7 +3723,10 @@ export class Stage {
     );
     if (!lamp) return;
     const beam = shared.uNightBeam!.value as Vector4;
-    const [r, g, b] = lamp.tint.map((c) => c * lamp.beam * level);
+    // Near the ground, what comes from one side tells its shape, and what comes from everywhere hides it.
+    const near = this.hasNearNight ? NEAR_NIGHT : { beam: 1, dome: 1 };
+    (shared.uNightFrom!.value as Vector4).y *= near.dome;
+    const [r, g, b] = lamp.tint.map((c) => c * lamp.beam * level * near.beam);
     beam.set(r!, g!, b!, Math.max(beam.w, this.town.shadesNight ? 1e-6 : 0));
     (shared.uNightSide!.value as Vector3).copy(lamp.side);
   }

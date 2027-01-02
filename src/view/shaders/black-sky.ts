@@ -8,7 +8,7 @@ import { RAY } from './passes.ts';
  * it is as bright as dark ground under that star, and four radii out a hundredth of that.
  */
 const CROWN = /* glsl */ `
-uniform vec4 uCrown; // radius of the star as a tangent, light of its crown close to the disc, light of a veil in the eye, and how far the crown has poles without streamers
+uniform vec4 uCrown; // radius of the star as a tangent, light of its crown close to the disc, light of a veil in the eye, and the power by which it sees the crown fall off
 uniform vec3 uCrownColor;
 uniform vec3 uStarAxis; // way to its pole
 float crownAt(float x) {
@@ -27,10 +27,25 @@ vec3 crown(vec3 ray) {
   float rays = textureLod(uNoise, way * 0.55 + 0.17, 0.0).r * 0.6 + textureLod(uNoise, way * 1.9 + 0.61, 0.0).g * 0.4;
   float stream = mix(0.25, 1.9, smoothstep(0.36, 0.64, rays)) * mix(1.25, 0.45, pole * pole);
   float out_ = smoothstep(1.0, 2.2, x);
-  // An eye tells light apart by powers, so the far crown counts for more than its light.
-  float seen = pow(crownAt(x / mix(1.0, mix(0.72, 1.5, clamp(stream - 0.3, 0.0, 1.0)), out_)), 0.62) * mix(1.0, stream, out_);
+  // The crown falls off over seven powers of ten, far more than any screen or eye holds at once. So its
+  // light counts by a power, as when somebody lays many exposures of an eclipse over each other.
+  float seen = pow(crownAt(x / mix(1.0, mix(0.72, 1.5, clamp(stream - 0.3, 0.0, 1.0)), out_)), uCrown.w) * mix(1.0, stream, out_);
   float veil = uCrown.z / (1.0 + 0.02 * x * x);
   return uCrownColor * (uCrown.y * seen * smoothstep(60.0, 12.0, x) + veil);
+}
+`;
+
+/** A star as a round point with a soft edge, however bright it is. */
+export const BLACK_STAR_FRAGMENT = /* glsl */ `
+precision highp float;
+uniform float uStars;
+in vec3 vTint;
+layout(location = 0) out vec4 outColor;
+void main() {
+  vec2 p = gl_PointCoord * 2.0 - 1.0;
+  float r2 = dot(p, p);
+  float edge = max(1.0 - r2, 0.0);
+  outColor = vec4(vTint * uStars * edge * edge * (exp(-r2 * 9.0) + 0.06), 0.0);
 }
 `;
 
@@ -45,7 +60,13 @@ uniform float uBand; // light of its brightest place
 ${CROWN}
 in vec2 vUv;
 layout(location = 0) out vec4 outColor;
-float soft(vec3 p) { return textureLod(uNoise, p, 0.0).r; }
+/** Noise without the corners of its grid: read with a bent step between two points, as Quilez does. */
+float soft(vec3 p) {
+  float size = float(textureSize(uNoise, 0).x);
+  vec3 at = p * size + 0.5;
+  vec3 part = fract(at);
+  return textureLod(uNoise, (floor(at) + part * part * (3.0 - 2.0 * part) - 0.5) / size, 0.0).r;
+}
 vec3 band(vec3 ray) {
   const vec3 POLE = normalize(vec3(-0.657, 0.5026, 0.5619));
   const vec3 CORE = normalize(vec3(-0.628, 0.05, -0.777));
@@ -60,9 +81,9 @@ vec3 band(vec3 ray) {
   vec3 from = ray - CORE;
   float bulge = exp(-(dot(from, from) + 2.5 * off * off) / 0.09);
   // Clouds of stars, finer and finer.
-  float heaps = soft(ray * 3.1 + 0.4) * 0.5 + soft(ray * 7.9 + 0.2) * 0.3 + soft(ray * 21.0) * 0.2;
+  float heaps = soft(ray * 1.9 + 0.4) * 0.45 + soft(ray * 4.3 + 0.2) * 0.3 + soft(ray * 9.7) * 0.25;
   // Lanes of dust lie before them, split the band along its middle, and send arms out of it.
-  float arms = soft(ray * 2.3 + 0.7) * 0.45 + soft(ray * 6.1 + 0.3) * 0.33 + soft(ray * 15.0 + 0.5) * 0.22;
+  float arms = soft(ray * 1.1 + 0.7) * 0.42 + soft(ray * 2.7 + 0.3) * 0.32 + soft(ray * 6.9 + 0.5) * 0.26;
   float lane = smoothstep(0.075, 0.0, abs(bent + (arms - 0.5) * 0.16));
   float dust = clamp(smoothstep(0.40, 0.62, arms) * 0.75 + lane * smoothstep(0.34, 0.56, arms), 0.0, 1.0) * around;
   float light = disc * (0.15 + 0.75 * core) * smoothstep(0.28, 0.72, heaps) * 1.5 + around * (0.05 + 0.12 * core) + 0.8 * bulge;

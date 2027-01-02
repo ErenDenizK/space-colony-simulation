@@ -152,6 +152,7 @@ export function variantsOf(source: string): Defines[] {
  */
 const CORNERS: Readonly<Record<string, readonly string[]>> = {
   BLACK_SKY_FRAGMENT: ['GALAXY_VERTEX'],
+  BLACK_STAR_FRAGMENT: ['STAR_VERTEX'],
   DEPTH_FRAGMENT: ['TERRAIN_DEPTH_VERTEX', 'OBJECT_DEPTH_VERTEX'],
   GROUND_EYE_FRAGMENT: ['TERRAIN_VERTEX'],
   LAND_FRAGMENT: ['TERRAIN_VERTEX'],

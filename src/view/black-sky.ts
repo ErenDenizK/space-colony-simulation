@@ -47,22 +47,24 @@ export interface BlackDay {
   /** How many times brighter lamps are against the eye, and whether people have them on by day. */
   lamps: number;
   burns: number;
+  /** Share of the color of lamps that the eye has got used to, so that a white star looks blue to it. */
+  cools: number;
   /** Share of the light on level ground that walls, slopes, and hills send on into a shadow. */
   thrown: number;
 }
 
 export const NO_BLACK_DAY: BlackDay = {
   ...{ stops: 0, contrast: 0, stars: 0, band: 0, crown: 0 },
-  ...{ lamps: 1, burns: 0, thrown: 0 },
+  ...{ lamps: 1, burns: 0, thrown: 0, cools: 0 },
 };
 
 /** All of these are chosen by eye, on two worlds. */
 const WAYS: Record<BlackSky, BlackDay> = {
-  glare: { ...NO_BLACK_DAY, stops: 1, contrast: 0.12, crown: 0.25, thrown: 0.05 },
-  stars: { ...NO_BLACK_DAY, stops: -0.35, stars: 5, band: 0.2, crown: 1, thrown: 0.03 },
+  glare: { ...NO_BLACK_DAY, stops: 1.45, contrast: 0.14, crown: 0.2, thrown: 0.06 },
+  stars: { ...NO_BLACK_DAY, stops: 0.1, stars: 8, band: 0.8, crown: 1, thrown: 0.03 },
   lamps: {
-    ...{ stops: -1.7, contrast: 0.06, stars: 1.6, band: 0.012, crown: 0.5 },
-    ...{ lamps: 5, burns: 1, thrown: 0.04 },
+    ...{ stops: -1.25, contrast: 0.04, stars: 2, band: 0.03, crown: 0.5 },
+    ...{ lamps: 9, burns: 1, thrown: 0.05, cools: 0.3 },
   },
 };
 
@@ -75,7 +77,7 @@ export function blackDay(way: BlackSky | null, bare: number, daylight: number): 
   return {
     ...{ stops: part('stops'), contrast: part('contrast'), stars: part('stars') },
     ...{ band: part('band'), crown: part('crown'), lamps: part('lamps') },
-    ...{ burns: whole.burns * bare, thrown: part('thrown') },
+    ...{ burns: whole.burns * bare, thrown: part('thrown'), cools: part('cools') },
   };
 }
 

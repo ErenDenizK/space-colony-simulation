@@ -20,8 +20,8 @@ import { clamp } from '../core/math.ts';
 import { blackBodyColor } from '../core/planet/physics.ts';
 import { RandomStream } from '../core/random.ts';
 import type { Rgb } from './look.ts';
-import { BLACK_SKY_FRAGMENT } from './shaders/black-sky.ts';
-import { STAR_FRAGMENT, STAR_VERTEX } from './shaders/object.ts';
+import { BLACK_SKY_FRAGMENT, BLACK_STAR_FRAGMENT } from './shaders/black-sky.ts';
+import { STAR_VERTEX } from './shaders/object.ts';
 import { GALAXY_VERTEX } from './shaders/passes.ts';
 
 const COUNT = 14_000;
@@ -29,8 +29,8 @@ const COUNT = 14_000;
 const IN_BAND = 0.62;
 const BAND_HALF = 0.13;
 /** Brightness of the faintest star, and how steeply their number falls as they get brighter. */
-const FAINTEST = 0.02;
-const FALLS = 0.82;
+const FAINTEST = 0.014;
+const FALLS = 0.78;
 
 /** What the sky needs to know for one picture. Light is before the exposure. */
 export interface BlackSkyShown {
@@ -63,7 +63,7 @@ function starField(): BufferGeometry {
     const color = blackBodyColor(kelvin);
     const most = Math.max(...color);
     const [r, g, b] = color.map((c) => bright * (0.35 + (0.65 * c) / most));
-    tints.set([r!, g!, b!, 1.9 + 2.1 * Math.sqrt(bright)], i * 4);
+    tints.set([r!, g!, b!, 2.6 + 4.4 * Math.sqrt(bright)], i * 4);
   }
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new BufferAttribute(positions, 3));
@@ -106,7 +106,7 @@ export class BlackSkyDrawn {
     const points = new RawShaderMaterial({
       ...plain,
       vertexShader: STAR_VERTEX,
-      fragmentShader: STAR_FRAGMENT,
+      fragmentShader: BLACK_STAR_FRAGMENT,
       uniforms: { ...shared, uRotation: { value: new Matrix4() }, uStars: { value: 1 } },
       blendSrc: OneFactor,
       transparent: true,
@@ -136,7 +136,7 @@ export class BlackSkyDrawn {
     // A disc sends its light through the angle that it takes, so the smaller it is, the brighter it has to be.
     const disc = 1 / (Math.PI * star.radius * star.radius);
     const close = CROWN_SHARE * disc * star.crown;
-    uCrown!.value = [star.radius, close, VEIL * star.crown, 1];
+    uCrown!.value = [star.radius, close, VEIL * star.crown, CROWN_SEEN];
     uCrownColor!.value = star.light;
   }
 
@@ -150,5 +150,7 @@ export class BlackSkyDrawn {
 
 /** Light of a crown close to the disc, against that of the disc. Baumbach's law at its edge, from memory. */
 const CROWN_SHARE = 4.04e-6;
+/** Power by which its light is seen. Chosen: at 1, nothing is left of it three radii out. */
+const CROWN_SEEN = 0.42;
 /** What an eye spreads around a light that is too bright for it, against a surface that faces that light. */
 const VEIL = 0.004;

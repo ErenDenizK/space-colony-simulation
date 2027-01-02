@@ -872,6 +872,11 @@ float lampSide(vec2 at, float pool, vec3 n, float upward) {
   // A ball of light and lit walls around it still reach into what turns away.
   return 0.16 + 0.84 * clamp(dot(n, to), 0.0, 1.0) / max(high, mix(0.26, 1.0, max(upward, 0.0) * high));
 }
+/**
+ * How much farther a lamp is seen to carry than the picture of the pools has it. An eye sees light by powers,
+ * and a screen does not. Close to a lamp nothing changes, and far out its last light still touches ridges.
+ */
+float lampCarries(float pool) { return clamp(pow(0.06 / max(pool, 1e-6), 0.45), 1.0, 9.0); }
 /** Light from the windows and lamps of the colony. */
 vec3 colonyAt(vec3 p, vec3 n, float upward) {
   vec3 light = vec3(0.0);
@@ -880,6 +885,7 @@ vec3 colonyAt(vec3 p, vec3 n, float upward) {
     vec4 pool = texture(uPools, at * 0.5 + 0.5);
     float low = exp(-aboveGround(p) * 0.45);
     light = uWindowLight * pool.rgb * low * max(0.45 + 0.55 * upward, 0.0);
+    if (uPoolArea.w > 0.0 && pool.g > 1e-6) light *= uPoolArea.w * lampCarries(dot(pool.rgb, vec3(0.3, 0.55, 0.15))) + 1.0 - uPoolArea.w;
     if (uPoolArea.w > 0.0 && pool.g > 1e-6) light *= mix(1.0, min(lampSide(at, dot(pool.rgb, vec3(0.3, 0.55, 0.15)), n, upward), 3.5), uPoolArea.w);
   }
   return light + uWindowLight * (LAMP_ON_GROUND * lampReach(p, n) * uLampPosition.w);
