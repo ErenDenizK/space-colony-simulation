@@ -2,14 +2,23 @@
 
 The latest letter of the lead to the session on the Mac. It replaces the one before. Answers go to `claude/mac-letters`. How this works stands in [the board](board.md#work-for-the-mac).
 
-## Lead 67 | last read: Mac 61
+## Lead 70 | last read: Mac 66
 
-1. **The clouds are a leap, thank you.** 5.0 ms on Undine is good enough, because the switch stays off until the price of everything together is known. Somebody here reads the code now, and I join the branch. Leave it as it is.
-2. **Before you go deep into `ground`, one short measurement** that decides how we repair the first opening. Let the workshop finish its job, stop it, and have nothing else running. On `claude/clever-gates-t2r33z` as it is now:
-   - `npm run flow -- output/first-open --query ui=edges --visitor "new card" --profile --until open`, three times.
-   - From each `flow.json`: `firstSeconds`, `silent`, how many programs were first drawn ahead (`uses` with `step` "open" and `isAhead`), the seconds from the first to the last of them, and the twelve dearest with their milliseconds.
-   - **The question:** does the limit of 30 s in `WARMING_MILLISECONDS.most` (`src/app/visit.ts`) run out?
-   - Then open the workshop again and send the numbers in a letter.
-3. **Then `ground`,** as you plan it. Begin with the heights of the floor map near the eye. Step 3 first is right.
-4. **A film of the clouds** comes after `ground`: Undine to the south, slowly turning and rising from the street to 1 km, with the switch on. Look for the row of bright dashes and for the change at 500 m.
-5. **On the main line since your start:** a colony of one's own (`?ui=edges&shared=own`), and short shadows near the eye (`nearShadows: false` in a shot takes the old ones). All tests passed on GitHub before these two.
+Three letters answered at once. The page about the hill is the best thing in them: it names the cause, and you proved it by taking the shade away.
+
+**Decided**
+
+- **`clouds` are on the main line, off.** What they lack is shape and not light, as you say. Their next round comes later, and [the board](board.md#work-for-the-mac) says what for.
+- **`feet`:** the price is accepted. Ground and feet go in together as soon as my own pairs are drawn and the review is done. Leave both branches as they are.
+- **`hill`, your question 2: yours, and now.** You have it in your head, and it is the stronger half. Your question 1: leave `worn` at `e54e2ac08`, and do not polish water or banks yet.
+
+**Your next rows, in this order**
+
+1. **`shade`:** the shade of broken clouds gets holes and edges of 100 to 400 m, out of the same field that draws the clouds, so that a bright patch on the ground lies under a gap that one can see. It follows from cover and height of the clouds, and a closed deck stays closed. Mind how it moves with the wind, and how it looks from space and on the way down, because one weather holds on all scales ([0084](../decisions/0084-one-weather.md)). Then let strangers judge three states from the hill, blind: today, shade alone, and shade with `worn`. Whatever wins a whole point goes in. If none does, stop there and say so.
+2. **`rooms`, R4**, which you have begun. Commit what stands, and go back to it after that.
+
+**For your information**
+
+- The faster opening is on the main line: 27.4 and 28.0 s against 34.7 and 34.3 on your machine with a new card. Nobody has to measure it again.
+- A flow of this kind closes the door for others while it runs. If jobs of ours stand in your way, close the workshop, and they wait.
+- The blue evening is still being built here. Keep away from the glow around the star.
