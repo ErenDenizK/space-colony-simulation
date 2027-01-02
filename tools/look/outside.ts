@@ -1,7 +1,7 @@
 /**
  * Writes the job with which the looks of people outside are judged, for `tools/shoot.ts`.
  *
- *   node tools/look/outside.ts <file> [today,weight,drawn,seen] [mars,maren,r123] [m4-day,m15-day,m4-lamps,m15-lamps]
+ *   node tools/look/outside.ts <file> [today,weight,drawn,seen] [mars,maren,titan] [m4-day,m15-day,m4-lamps,m15-lamps]
  *
  * In each picture, the same people stand in the same places before the same house: a couple, somebody
  * who tells an old neighbor something, a child of ten, somebody who walks past, and one with a small
@@ -96,8 +96,11 @@ function standing(look: string): Stand[] {
   });
 }
 
-/** Lucks with which a town still lives after twenty years, so that its lamps burn. */
-const SEEDS: Readonly<Record<string, number>> = { mars: 3, maren: 1, r123: 4 };
+/**
+ * Lucks with which a town still lives after twenty years, so that its lamps burn. On
+ * `r123` the hour never changes, so its pictures by day and by lamps are the same.
+ */
+const SEEDS: Readonly<Record<string, number>> = { mars: 3, maren: 1, titan: 2, r123: 4 };
 
 /** Day and lamps are hours as shares of the day. */
 const SHOTS: Readonly<Record<string, { away: number; fov: number; x: number; clock: number }>> = {
@@ -110,7 +113,7 @@ const SHOTS: Readonly<Record<string, { away: number; fov: number; x: number; clo
 const [
   file,
   looks = FIGURE_LOOKS.join(),
-  worlds = 'mars,maren,r123',
+  worlds = 'mars,maren,titan',
   shots = Object.keys(SHOTS).join(),
 ] = process.argv.slice(2);
 if (!file) throw new Error('Usage: node tools/look/outside.ts <file> [looks] [worlds] [shots]');
