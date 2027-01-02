@@ -1,0 +1,105 @@
+/**
+ * How an ear finds what people do in the noise of a world.
+ *
+ * Noise hides only what lies in the same narrow band (Fletcher 1940). Two ears find a sound that
+ * comes from another side up to 15 decibels below that (Hirsh 1948, for deep tones), and a mind that
+ * has settled on a place follows a voice through a crowd (Cherry 1953). One loudspeaker takes all of
+ * that away. So this law gives it back: what a real ear would still find there is played so that it
+ * can be found here as well. It adds nothing that the air did not carry. What lies deeper in the
+ * noise, or below the threshold of hearing, stays lost.
+ */
+
+import { clamp, lerp, smoothstep } from '../core/math.ts';
+import { BANDS, LASTING, hitIn, voiceIn, type Lasting } from './recipes.ts';
+import type { HitName } from './samples.ts';
+
+/** What the filters of a sound are set to, and how loud it is played. */
+interface State {
+  gain: number;
+  hertz: number;
+  rate: number;
+}
+
+/** Decibels below the noise of its band at which an ear still finds something (see above). */
+const FINDS = { passing: 6, settled: 18 };
+/** Decibels above the noise of its band at which a loudspeaker shows it plainly (estimate). */
+const PLAIN = 13;
+/** What is just found is played this far above the noise, so near and far stay apart (invented). */
+const FAINT = 6;
+/** Sounds of a few hundredths of a second need more, because an ear adds up over a fifth (Plomp). */
+const SHORT = 4;
+/** Steps belong to the street. They are found, but never stand in front of everything else. */
+const ASIDE: Partial<Record<HitName, number>> = { string: 0, step: -7 };
+/** Seconds in which an ear settles on a place, and in which it loses it on the way. */
+const SETTLES_SECONDS = 3;
+const LEAVES_SECONDS = 0.8;
+/** Meters per second at which an ear is on its way and no longer at a place. */
+const ON_ITS_WAY = [2, 6] as const;
+/** Meters up to which a mind settles on what somebody does, and from which it does not. */
+const REACH = [25, 55] as const;
+
+const decibelsOf = (gain: number): number => 20 * Math.log10(Math.max(gain, 1e-9));
+
+/** The noise that is played in each band. */
+export type Noise = readonly number[];
+
+/** Adds up what the lasting voices play in each band, but for those that are left out. */
+export function noiseOf(
+  voices: Readonly<Record<Lasting, State>>,
+  without: readonly Lasting[] = [],
+): Noise {
+  return BANDS.map((band) => {
+    let sum = 1e-12;
+    for (const name of LASTING) {
+      const voice = voices[name];
+      if (voice.gain <= 0 || without.includes(name)) continue;
+      sum += 10 ** ((decibelsOf(voice.gain) + voiceIn(name, voice, band)) / 10);
+    }
+    return 10 * Math.log10(sum);
+  });
+}
+
+/** How far a share of a sound stands above the noise in the band where it does so most. */
+const above = (noise: Noise, gain: number, share: (band: number) => number): number =>
+  Math.max(...BANDS.map((band, i) => decibelsOf(gain) + share(band) - noise[i]!));
+
+/** An ear that settles on a place, and finds there what people do. */
+export class Attention {
+  private settled = 0;
+  private last: { x: number; y: number; z: number } | null = null;
+
+  /** Takes in where the ear is, some seconds after the last time. */
+  at({ x, y, z }: { x: number; y: number; z: number }, seconds: number): void {
+    const { last } = this;
+    this.last = { x, y, z };
+    if (!last || seconds <= 0) return;
+    const speed = Math.hypot(x - last.x, y - last.y, z - last.z) / seconds;
+    const target = smoothstep(ON_ITS_WAY[1], ON_ITS_WAY[0], speed);
+    const slow = target > this.settled ? SETTLES_SECONDS : LEAVES_SECONDS;
+    this.settled += (target - this.settled) * (1 - Math.exp(-seconds / slow));
+  }
+
+  /** How loud a single sound that somebody makes is played. */
+  hit(name: HitName, state: State, meters: number, noise: Noise): number {
+    const stands = above(noise, state.gain, (band) => hitIn(name, state, band));
+    return state.gain * this.lift(stands, meters, ASIDE[name] ?? SHORT);
+  }
+
+  /** The same for a voice that lasts. `noise` has to be without it. */
+  voice(name: Lasting, state: State, meters: number, noise: Noise): number {
+    const stands = above(noise, state.gain, (band) => voiceIn(name, state, band));
+    return state.gain * this.lift(stands, meters, 0);
+  }
+
+  /** Factor that brings what stands so far above the noise to where a loudspeaker shows it. */
+  private lift(stands: number, meters: number, short: number): number {
+    const plain = PLAIN + short;
+    if (stands >= plain) return 1;
+    const near = smoothstep(REACH[1], REACH[0], meters);
+    const finds = lerp(FINDS.passing, FINDS.settled, this.settled * near);
+    const share = clamp((stands + finds) / (plain + finds), 0, 1);
+    const wanted = lerp(FAINT + short, plain, share);
+    // Somebody far away is not brought closer than an ear that passes would have them.
+    return 10 ** ((Math.max(0, wanted - stands) * smoothstep(-finds - 6, -finds, stands)) / 20);
+  }
+}

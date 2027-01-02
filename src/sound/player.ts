@@ -6,14 +6,8 @@
  * for a while is taken out, so that a quiet world costs nothing.
  */
 
-import {
-  LASTING,
-  type Lasting,
-  type Score,
-  type Single,
-  type Stroke,
-  type VoiceState,
-} from './listening.ts';
+import type { Score, Single, Stroke, VoiceState } from './listening.ts';
+import { LASTING, RECIPES, type Lasting, type Recipe } from './recipes.ts';
 import { USUAL, VERSIONS, type HitName, type LoopName, type Sample } from './samples.ts';
 
 /** Gets the numbers of a sound. They may take a while, if somebody else works them out. */
@@ -21,43 +15,6 @@ export type Maker = (name: LoopName | HitName, version: number) => Sample | Prom
 
 /** Decibels that the guard adds by itself: 0.6 of what it takes from the loudest sound (Web Audio). */
 const MAKES_UP = 4.9;
-
-interface Recipe {
-  loop: LoopName;
-  filter: 'lowpass' | 'bandpass';
-  /** How narrow the filter is. */
-  q: number;
-  /** Filters in a row, each like the first. */
-  times: number;
-  /** Makes up for what a narrow filter takes from noise. */
-  lift: number;
-  /** Seconds in which it follows a change. */
-  follows: number;
-}
-
-const lasting = (
-  loop: LoopName,
-  filter: Recipe['filter'],
-  { q = 0.5, times = 1, lift = 1, follows = 0.15 } = {},
-): Recipe => ({ loop, filter, q, times, lift, follows });
-
-const RECIPES: Record<Lasting, Recipe> = {
-  rush: lasting('wind', 'lowpass', { times: 2, follows: 0.25 }),
-  left: lasting('pink', 'bandpass', { q: 0.75, lift: 1.8, follows: 0.25 }),
-  right: lasting('pink', 'bandpass', { q: 0.75, lift: 1.8, follows: 0.25 }),
-  rope: lasting('pink', 'bandpass', { q: 14, times: 2, lift: 10, follows: 0.3 }),
-  kite: lasting('pink', 'bandpass', { q: 26, times: 2, lift: 14, follows: 0.5 }),
-  grains: lasting('grains', 'lowpass', { follows: 0.12 }),
-  rain: lasting('rain', 'lowpass', { follows: 0.6 }),
-  surf: lasting('pink', 'lowpass', { q: 0.4, follows: 0.6 }),
-  fans: lasting('fans', 'lowpass', { follows: 0.12 }),
-  pumps: lasting('pumps', 'lowpass', { follows: 0.12 }),
-  works: lasting('works', 'lowpass', { follows: 0.12 }),
-  rotor: lasting('pink', 'bandpass', { q: 0.9, lift: 1.9, follows: 0.07 }),
-  talk: lasting('talk', 'lowpass', { times: 2, follows: 0.4 }),
-  ship: lasting('ship', 'lowpass', { follows: 0.4 }),
-  suit: lasting('suit', 'lowpass', { follows: 0.8 }),
-};
 
 /** Change of a filter or a pitch that is worth telling the browser, as a share. */
 const WORTH = 0.01;

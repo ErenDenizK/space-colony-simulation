@@ -18,6 +18,7 @@ const WORLD: SoundWorld = {
   rain: null,
   seaDensity: null,
   highWind: null,
+  breathes: true,
   footing: 'ground',
 };
 const PUMP: Machine = { kind: 'oxygen-plant', x: 0, y: 0, z: 9, radius: 4, runs: 1 };
@@ -32,6 +33,7 @@ const momentOf = (change: Partial<Moment> = {}, world: Partial<SoundWorld> = {})
   atWork: false,
   machines: [PUMP],
   rooms: [],
+  outside: [],
   breakers: [],
   swell: null,
   doors: [],
@@ -174,6 +176,69 @@ describe('sides', () => {
     expect(sideOf(ear, { x: -10, y: 0, z: 0 })).toBeGreaterThan(0.7);
     expect(sideOf(ear, { x: 10, y: 0, z: 0 })).toBeLessThan(-0.7);
     expect(sideOf(ear, { x: 0, y: 0, z: 10 })).toBeCloseTo(0);
+  });
+});
+
+describe('people', () => {
+  const room = { key: 3, people: 2, x: 0, y: 1.7, z: 6 };
+  const evening = { machines: [], hour: 0.82, rooms: [room] };
+  const talkOf = (change: Partial<Moment>, world: Partial<SoundWorld> = {}): number =>
+    meanOf(listen(12, () => momentOf({ ...evening, ...change }, world)).slice(60), 'talk');
+  const overWind = (change: Partial<Moment>): number => {
+    const scores = listen(12, () => momentOf({ ...evening, ...change })).slice(60);
+    return meanOf(scores, 'talk') / meanOf(scores, 'rush');
+  };
+
+  it('are heard better through an open door, and best in their room', () => {
+    const open = [{ key: 3, open: 1, x: 0, y: 1, z: 6 }];
+    const home: Machine = { kind: 'house', x: 0, y: 0, z: 0, radius: 5, runs: 1 };
+    expect(overWind({ doors: open })).toBeGreaterThan(overWind({}) * 1.2);
+    expect(overWind({ machines: [home] })).toBeGreaterThan(overWind({ doors: open }) * 1.2);
+  });
+
+  it('are lost outside where no air carries them, and not at home', () => {
+    const home: Machine = { kind: 'house', x: 0, y: 0, z: 0, radius: 5, runs: 1 };
+    expect(talkOf({}, { air: NO_AIR })).toBe(0);
+    expect(talkOf({ machines: [home] }, { air: NO_AIR })).toBeGreaterThan(0);
+  });
+
+  it('talk in a street only in company and without a helmet', () => {
+    const one = { key: 1, x: 2, y: 1.5, z: 5, walks: true };
+    const streetOf = (outside: Moment['outside'], breathes = true): number =>
+      meanOf(
+        listen(3, () => momentOf({ outside }, { breathes })),
+        'street',
+      );
+    expect(streetOf([one, { ...one, key: 2, x: 3 }])).toBeGreaterThan(0);
+    expect(streetOf([one])).toBe(0);
+    expect(streetOf([one, { ...one, key: 2, x: 3 }], false)).toBe(0);
+  });
+
+  it('slam a door harder in a storm', () => {
+    const shutIn = (storm: number): number =>
+      strokesOf(
+        listen(9, (second) =>
+          momentOf({
+            machines: [],
+            storm,
+            doors: [{ key: 1, x: 3, y: 1, z: 4, open: second > 6 && second < 8 ? 1 : 0 }],
+          }),
+        ),
+        'shut',
+      )[0]!.gain;
+    expect(shutIn(1)).toBeGreaterThan(shutIn(0));
+  });
+});
+
+describe('a storm', () => {
+  it('is heard from where it comes, before it is here', () => {
+    // The wind blows along x, so the storm comes from -x, which is the right side of this ear.
+    const world = { wind: Math.PI / 2 };
+    const coming = listen(3, () => momentOf({ machines: [], storm: 0.3 }, world)).at(-1)!;
+    const here = listen(3, () => momentOf({ machines: [], storm: 1 }, world)).at(-1)!;
+    expect(coming.voices.front.gain).toBeGreaterThan(0);
+    expect(coming.voices.front.pan).toBeGreaterThan(0.5);
+    expect(here.voices.front.gain).toBe(0);
   });
 });
 

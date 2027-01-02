@@ -43,6 +43,8 @@ export interface SoundWorld {
   seaDensity: number | null;
   /** The wind that pulls at the ropes of kites, in meters per second, and the air up there. */
   highWind: { metersPerSecond: number; airDensity: number } | null;
+  /** Whether people go without a helmet, so that they can talk outside. */
+  breathes: boolean;
   /** What carries the town: ground, water, or air. */
   footing: 'ground' | 'sea' | 'air';
 }
@@ -74,6 +76,13 @@ export interface Room extends Spot {
   key: number;
   /** How many are awake in it. */
   people: number;
+}
+
+/** Somebody outside. */
+export interface Passer extends Spot {
+  /** Number of the person, for a rhythm of their own. */
+  key: number;
+  walks: boolean;
 }
 
 /** A place on the shore, and the next wave that breaks there. */
@@ -121,9 +130,10 @@ export interface Moment {
   atWork: boolean;
   machines: readonly Machine[];
   rooms: readonly Room[];
+  outside: readonly Passer[];
   breakers: readonly Breaker[];
   swell: Swell | null;
-  /** Doors that stand open just now, from 0 to 1, by a number of their own. */
+  /** Doors that stand open just now, from 0 to 1, by the number of their building. */
   doors: readonly (Spot & { key: number; open: number })[];
   /** The bell in the middle of the town, where somebody is left to strike it. */
   bell: Spot | null;

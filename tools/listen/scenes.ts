@@ -49,6 +49,12 @@ export interface SceneWish {
   returns?: number;
   /** Second at which something happens: a quake, an impact, a landing, or an alarm. */
   happens?: { kind: Moment['happened'][number]['kind']; at: number; force?: number }[];
+  /** A storm that comes or goes: from one second to another, and from one strength to another. */
+  storms?: { from: number; to: number; before: number; after: number };
+  /** Seconds at which two people come out of a door 14 m away and walk past the ear. */
+  street?: number;
+  /** Leaves out what happens, who plays, and who walks by, to measure what they add. */
+  without?: boolean;
   /** Doors that somebody goes through, as the seconds at which they open. */
   doors?: number[];
   /** Way of the ear from orbit down, in meters above the ground at the beginning. */
@@ -149,10 +155,14 @@ export function sceneOf(wish: SceneWish): Scene {
   const { facts, world, terrain, hearing } = built;
   const { seconds = 25, at = 'house', nth = 0, meters = 6, up = 1.7, turned = 0 } = wish;
   const town = townOf(wish, built);
-  const depth =
-    wish.storm === undefined
-      ? stormDepthOn(town.state, town.day)
-      : wish.storm * Math.max(facts.stormOpticalDepth, 0.1);
+  const usual = Math.max(facts.stormOpticalDepth, 0.1);
+  const stormAt = (second: number): number | null => {
+    if (!wish.storms) return null;
+    const { from, to, before, after } = wish.storms;
+    const share = Math.max(0, Math.min(1, (second - from) / (to - from)));
+    return (before + (after - before) * share) * usual;
+  };
+  const depth = wish.storm === undefined ? stormDepthOn(town.state, town.day) : wish.storm * usual;
   const flat = world.look.cloudWorld || world.look.landless;
   const eyeAt = (): { x: number; y: number; z: number; facing: number } => {
     if (at === 'shore') {
@@ -202,7 +212,7 @@ export function sceneOf(wish: SceneWish): Scene {
       town: { ...town, walked: now },
       eye: { x: eye.x, y: eye.y + height, z: eye.z },
       facing: eye.facing + turned,
-      storm: depth,
+      storm: stormAt(now) ?? depth,
       seaSeconds: now + 40,
       playing: false,
     });
@@ -211,11 +221,24 @@ export function sceneOf(wish: SceneWish): Scene {
     const heard: Moment = {
       ...moment,
       machines: isDark ? (dark ??= stopped(moment.machines)) : moment.machines,
-      rooms: isDark ? [] : moment.rooms,
-      happened: (wish.happens ?? []).flatMap(({ kind, at: second, force = 0.7 }, id) =>
-        now >= second ? [{ id, kind, force, at: null }] : [],
+      rooms: isDark
+        ? []
+        : moment.rooms.filter(({ key }) => !wish.without || !wish.strings || !playsStrings(key)),
+      outside: [0, 1].flatMap((key) => {
+        const past = now - (wish.street ?? Infinity);
+        if (past < 0 || wish.without) return [];
+        // They come from ahead and walk past the right side.
+        const ahead = 14 - 1.3 * past;
+        const aside = 3 + 0.8 * key;
+        const [sin, cos] = [Math.sin(eye.facing), Math.cos(eye.facing)];
+        const [x, z] = [eye.x + sin * ahead - cos * aside, eye.z + cos * ahead + sin * aside];
+        return [{ key, x, y: eye.y, z, walks: true }];
+      }),
+      happened: (wish.without ? [] : (wish.happens ?? [])).flatMap(
+        ({ kind, at: second, force = 0.7 }, id) =>
+          now >= second ? [{ id, kind, force, at: null }] : [],
       ),
-      doors: (wish.doors ?? []).flatMap((second, key) => {
+      doors: (wish.without ? [] : (wish.doors ?? [])).flatMap((second, key) => {
         const past = now - second;
         if (past < -1 || past > 5 || !door) return [];
         const open = Math.max(0, Math.min(1, past / 0.8, (3.4 - past) / 0.8));

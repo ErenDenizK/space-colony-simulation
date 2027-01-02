@@ -493,6 +493,7 @@ export class ShownColony {
       populated: day < neglect.endedDay,
       walked,
       doors: this.traffic.doorsAt(walked),
+      outside: this.outside,
       stands: (placement) => this.wantedOf(placement) >= 1,
     };
   }

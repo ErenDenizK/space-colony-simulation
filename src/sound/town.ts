@@ -86,6 +86,13 @@ export function rotorLevel(density: number, turnsPerSecond: number, meters: numb
 export const talkLevel = (people: number): number => 40 + 6 * Math.log10(Math.max(people, 1));
 /** Somebody who plucks strings there. */
 export const STRING_LEVEL = 47;
+/** A door that stands open lets out what its wall keeps in, in decibels (estimate). */
+export const OPEN_DOOR = 16;
+/** What walls of a home keep out of the weather, and keep in of its people (estimates). */
+export const INDOORS = { keepsOut: 24, keepsIn: 20 };
+/** People who talk outside without a helmet, and a boot on loose ground, one meter away (estimates). */
+export const STREET_LEVEL = 60;
+export const STEP_LEVEL = 50;
 /** A blow in a workshop outside of its wall, a door that falls shut, and a bell in the open. */
 export const BLOW_LEVEL = 58;
 export const DOOR_LEVEL = 56;
@@ -99,3 +106,16 @@ export const SUIT_LEVEL = 40;
 
 /** Turns to dB what a machine loses while it runs down: a fan at half its speed is 15 dB weaker. */
 export const runDown = (spin: number): number => 50 * Math.log10(Math.max(spin, 1e-3));
+
+/** Steps in a second. A leg swings like a pendulum, but muscles even out half of it (estimate). */
+export const paceOf = (gravity: number): number => 1.8 * (gravity / 9.81) ** 0.25;
+
+/** Energy with which an arm shuts a heavy door, in joules, and the way of the wind with its leaf. */
+const ARM_JOULES = 10;
+const LEAF_CUBIC_METERS = 1.6;
+
+/** What a wind adds to a door that falls shut, in decibels. Its push on the leaf becomes the blow. */
+export function slammed(density: number, metersPerSecond: number): number {
+  const push = 0.5 * density * metersPerSecond ** 2 * LEAF_CUBIC_METERS;
+  return 10 * Math.log10(1 + push / ARM_JOULES);
+}

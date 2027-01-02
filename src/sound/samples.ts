@@ -227,17 +227,32 @@ function ping(
   }
 }
 
+/** Somebody who talks: how high, and how long the throat and mouth are against those of a man. */
+interface Speaker {
+  hertz: number;
+  /** How high the tones of the mouth lie against those of a tall person. */
+  mouth: number;
+}
+
 /**
- * Two people who talk behind a wall. Only the tone of their voices, its steps, and the pauses are
- * left of it, and no word was ever in it.
+ * People who talk, without any word. Behind a wall, only the tone of their voices, its steps, and
+ * the pauses are left. In a street, the open and closed mouth is heard too, and the breath of an S.
  */
-function talk(seconds: number): Float32Array<ArrayBuffer> {
-  const chance = chanceOf(noiseSource(91));
+function talk(
+  seconds: number,
+  seed: number,
+  speakers: readonly Speaker[],
+  highestHertz: number,
+  pauses: readonly [least: number, most: number],
+): Float32Array<ArrayBuffer> {
+  const noise = noiseSource(seed);
+  const chance = chanceOf(noise);
   const out = new Float32Array(Math.round(seconds * RATE));
+  const isOpen = highestHertz > 1_000;
   let at = 0.4;
   let speaker = 0;
   while (at < seconds - 3.2) {
-    const pitch = [112, 188][speaker]!;
+    const { hertz: pitch, mouth: size } = speakers[speaker]!;
     const syllables = Math.round(between(chance, 3, 13));
     const strong = between(chance, 0.6, 1);
     for (let k = 0; k < syllables; k += 1) {
@@ -245,12 +260,15 @@ function talk(seconds: number): Float32Array<ArrayBuffer> {
       const accent = chance() < 0.3 ? between(chance, 1.1, 1.3) : between(chance, 0.94, 1.05);
       // A sentence sinks toward its end.
       const from = pitch * accent * (1.12 - (0.26 * k) / syllables);
-      const mouth = between(chance, 280, 680);
+      const mouth = between(chance, 280, 680) * size;
+      // The tongue sets a second tone, higher where it lies in front.
+      const tongue = isOpen ? between(chance, 900, 2_200) * size : 0;
       const first = Math.round(at * RATE);
       const count = Math.round(lasts * RATE);
-      for (let h = 1; h * from < 900; h += 1) {
+      for (let h = 1; h * from < highestHertz; h += 1) {
         const near = Math.exp(-(((h * from - mouth) / 220) ** 2));
-        const share = (strong * (0.25 + near)) / h;
+        const front = isOpen ? 1.6 * Math.exp(-(((h * from - tongue) / 260) ** 2)) : 0;
+        const share = (strong * (0.25 + near + front)) / h ** (isOpen ? 0.7 : 1);
         let turn = h * 1.3;
         for (let i = 0; i < count && first + i < out.length; i += 1) {
           const past = i / count;
@@ -258,16 +276,37 @@ function talk(seconds: number): Float32Array<ArrayBuffer> {
           out[first + i]! += share * Math.sin(Math.PI * past) ** 1.3 * Math.sin(turn);
         }
       }
+      if (isOpen && chance() < 0.35) {
+        const long = Math.round(0.07 * RATE);
+        let held = 0;
+        for (let i = 0; i < long && first + i < out.length; i += 1) {
+          const hiss = noise();
+          out[first + i]! += 0.35 * strong * (hiss - held) * Math.sin((Math.PI * i) / long);
+          held = hiss;
+        }
+      }
       at += lasts * between(chance, 0.85, 1.15);
     }
-    at += between(chance, 0.25, 1.6);
-    if (chance() < 0.7) speaker = 1 - speaker;
+    at += between(chance, ...pauses);
+    if (chance() < 0.7)
+      speaker = (speaker + 1 + Math.floor(chance() * (speakers.length - 1))) % speakers.length;
   }
   return out;
 }
 
 export type LoopName =
-  'wind' | 'pink' | 'grains' | 'rain' | 'fans' | 'pumps' | 'works' | 'talk' | 'ship' | 'suit';
+  | 'wind'
+  | 'pink'
+  | 'grains'
+  | 'rain'
+  | 'roof'
+  | 'fans'
+  | 'pumps'
+  | 'works'
+  | 'talk'
+  | 'street'
+  | 'ship'
+  | 'suit';
 
 const LOOPS: Record<LoopName, () => Sample> = {
   wind: () => noiseLoop(11.3, 5 / 3, 11),
@@ -289,6 +328,17 @@ const LOOPS: Record<LoopName, () => Sample> = {
         ping(out, at, between(chance, 2_400, 6_800), 0.0011, 0.12 + 0.5 * large);
         // Where a drop falls into water, the air that it traps rings.
         if (chance() < 0.05) ping(out, at, between(chance, 700, 1_900), 0.009, 0.3 * chance(), 9);
+      }),
+    ]),
+  // A roof is a skin over a hollow: each drop makes it boom a little, and large ones knock.
+  roof: () =>
+    evened([
+      scattered(7.3, 210, 47, (out, at, chance, noise) => {
+        const large = 0.15 + chance() ** 4;
+        ping(out, at, between(chance, 240, 620), 0.016, 0.5 * large);
+        ping(out, at, between(chance, 900, 1_700), 0.005, 0.45 * large);
+        const last = Math.min(out.length, at + 50);
+        for (let i = at; i < last; i += 1) out[i]! += 0.3 * large * noise();
       }),
     ]),
   // The blades of several fans that are not quite equal, and the air that they push.
@@ -341,7 +391,31 @@ const LOOPS: Record<LoopName, () => Sample> = {
       loop[i]! *= 1 + 0.25 * Math.sin((2 * Math.PI * 5 * i) / loop.length);
     return evened([loop]);
   },
-  talk: () => evened([talk(29)]),
+  talk: () =>
+    evened([
+      talk(
+        29,
+        91,
+        [
+          { hertz: 112, mouth: 1 },
+          { hertz: 188, mouth: 1 },
+        ],
+        900,
+        [0.25, 1.6],
+      ),
+    ]),
+  street: () => {
+    const people = [
+      { hertz: 118, mouth: 1 },
+      { hertz: 205, mouth: 1.17 },
+      { hertz: 96, mouth: 0.97 },
+      { hertz: 262, mouth: 1.32 },
+    ];
+    const one = talk(23, 93, people, 3_600, [0.1, 0.7]);
+    const other = talk(23, 95, people.slice(1), 3_600, [0.4, 1.9]);
+    for (let i = 0; i < one.length; i += 1) one[i]! += 0.5 * other[i]!;
+    return evened([one]);
+  },
   // Shocks in a jet make it crackle: many short steps in one direction.
   ship: () => {
     const count = Math.round(6.1 * RATE);
@@ -370,10 +444,51 @@ const LOOPS: Record<LoopName, () => Sample> = {
 };
 
 export type HitName =
-  'slap' | 'creak' | 'blow' | 'grind' | 'door' | 'string' | 'bell' | 'quake' | 'thump';
+  | 'slap'
+  | 'creak'
+  | 'blow'
+  | 'grind'
+  | 'door'
+  | 'shut'
+  | 'step'
+  | 'string'
+  | 'bell'
+  | 'quake'
+  | 'thump';
 
 const blank = (seconds: number, rate = RATE): Float32Array =>
   new Float32Array(Math.round(seconds * rate));
+
+/** A heavy door: blows of the bolt and the leaf at some seconds, and the air at its seal. */
+function leaf(
+  blows: readonly (readonly [seconds: number, share: number])[],
+  heavy: number,
+  hiss: number,
+): Sample {
+  const noise = noiseSource(223);
+  const out = blank(0.85);
+  for (let i = 0; i < out.length; i += 1) {
+    const past = i / RATE;
+    out[i] = hiss * noise() * smoothstep(0, 0.05, past) * smoothstep(0.4, 0.1, past);
+  }
+  lowpass(out, 2_400);
+  const hit = blank(0.85);
+  for (const [at, share] of blows) {
+    const from = Math.floor(at * RATE);
+    ping(out, from, 84, 0.05, 0.3 * share * heavy);
+    ping(out, from, 173, 0.03, 0.3 * share * heavy);
+    for (let i = 0; i < 90; i += 1) hit[from + i]! += share * noise() * Math.exp(-i / 25);
+  }
+  // Metal on metal: this is what an ear finds in a wind, which is loud only below it.
+  for (const [hertz, long, share] of [
+    [640, 0.02, 0.5],
+    [1_180, 0.014, 0.6],
+    [2_050, 0.009, 0.6],
+    [3_100, 0.006, 0.4],
+  ] as const)
+    ring(out, hit, hertz, long, share);
+  return struck(out);
+}
 
 const HITS: Record<HitName, (version: number) => Sample> = {
   slap: (version) => {
@@ -451,25 +566,43 @@ const HITS: Record<HitName, (version: number) => Sample> = {
     }
     return struck(lowpass(withoutRumble(out, 500, RATE), 3_000));
   },
-  door: () => {
-    const noise = noiseSource(223);
-    const out = blank(0.85);
-    // The seal lets go, the bolt turns, the leaf stops.
+  // The seal lets go, and the bolt turns.
+  door: () =>
+    leaf(
+      [
+        [0.03, 0.5],
+        [0.3, 1],
+      ],
+      0.9,
+      0.12,
+    ),
+  // The leaf stops in its frame, and the bolt falls into place.
+  shut: () =>
+    leaf(
+      [
+        [0.02, 1],
+        [0.13, 0.55],
+      ],
+      1.7,
+      0.03,
+    ),
+  // A heel, and then the sole, on loose ground.
+  step: (version) => {
+    const noise = noiseSource(229 + version);
+    const chance = chanceOf(noise);
+    const out = blank(0.34);
+    const sole = between(chance, 0.07, 0.11);
     for (let i = 0; i < out.length; i += 1) {
       const past = i / RATE;
-      out[i] = 0.12 * noise() * smoothstep(0, 0.05, past) * smoothstep(0.4, 0.1, past);
+      const heel = Math.exp(-past / 0.016);
+      const roll = past < sole ? 0 : 0.6 * Math.exp(-(past - sole) / 0.045);
+      // Single stones give way under the boot.
+      const loose = chance() < 0.02 ? 1.5 : 0.7;
+      out[i] = noise() * (heel + roll) * loose;
     }
-    lowpass(out, 2_400);
-    for (const [at, share] of [
-      [0.03, 0.5],
-      [0.36, 1],
-    ] as const) {
-      const from = Math.floor(at * RATE);
-      ping(out, from, 84, 0.05, 0.5 * share);
-      ping(out, from, 173, 0.03, 0.35 * share);
-      ping(out, from, 640, 0.008, 0.16 * share);
-    }
-    return struck(out);
+    lowpass(out, 2_600);
+    ping(out, 0, 92, 0.03, 0.05);
+    return struck(withoutRumble(out, 60, RATE));
   },
   // What runs along a string loses its high tones at each end (Karplus and Strong 1983).
   string: () => {
@@ -496,7 +629,8 @@ const HITS: Record<HitName, (version: number) => Sample> = {
       out[i] = now;
       at = (at + 1) % long;
     }
-    const body = out.slice();
+    // What a body gives to the air goes with how fast it shakes, so high tones win (derived).
+    const body = out.map((value, i) => 8 * (value - (out[i - 1] ?? 0)));
     ring(body, out, 108, 0.02, 0.05);
     ring(body, out, 212, 0.012, 0.04);
     return struck(withoutRumble(body, 60, RATE));
@@ -567,6 +701,8 @@ export const VERSIONS: Record<HitName, number> = {
   blow: 3,
   grind: 2,
   door: 1,
+  shut: 1,
+  step: 4,
   string: 1,
   bell: 1,
   quake: 1,

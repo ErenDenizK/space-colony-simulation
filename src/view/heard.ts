@@ -15,6 +15,7 @@ import type {
   Happening,
   Machine,
   Moment,
+  Passer,
   Room,
   SoundWorld,
   Spot,
@@ -30,6 +31,7 @@ import { footprint, isSite, type Placement } from './settlement.ts';
 import { coastAt, surfOf, tallOf } from './shore.ts';
 import type { SignRecord } from './signs.ts';
 import type { Terrain } from './terrain.ts';
+import type { Outsider } from './traffic.ts';
 import { atWork, awakeAtHome, statusAt, type Stay } from './windows.ts';
 import { groundAt, type WorldData } from './world.ts';
 
@@ -51,6 +53,8 @@ export interface TownNow {
   walked: number;
   /** How far doors stand open, by the row of their building. */
   doors: ReadonlyMap<number, Movement>;
+  /** Everybody who is outside. Tools leave it out, where nobody is. */
+  outside?: readonly Outsider[];
   /** Whether something stands there already, and still. */
   stands: (placement: Placement) => boolean;
 }
@@ -155,6 +159,7 @@ export class Hearing {
         whitecaps: sea.whitecaps,
       },
       doors: town ? doorsOf(town) : [],
+      outside: town && !playing ? passersOf(town) : [],
       bell,
       happened,
     };
@@ -341,6 +346,7 @@ function soundWorldOf(facts: PlanetFacts, world: WorldData): SoundWorld {
       highWind.kilometers > 0
         ? { metersPerSecond: highWind.metersPerSecond, airDensity: highWind.airDensity }
         : null,
+    breathes: facts.breathable,
     footing: look.cloudWorld ? 'air' : look.landless ? 'sea' : 'ground',
   };
 }
@@ -371,6 +377,12 @@ function roomsOf({ placements, stays, lights, day, hour }: TownNow): Room[] {
   });
   return rooms;
 }
+
+/** People whom the picture shows outside. Somebody at a place stands there, and others walk. */
+const passersOf = ({ outside = [] }: TownNow): Passer[] =>
+  outside.flatMap(({ kind, person, x, y, z, there }) =>
+    kind === 'walker' && person >= 0 ? [{ key: person, x, y: y + 1.5, z, walks: !there }] : [],
+  );
 
 const doorsOf = ({ placements, doors }: TownNow): (Spot & { key: number; open: number })[] =>
   [...doors].map(([row, moved]) => {
