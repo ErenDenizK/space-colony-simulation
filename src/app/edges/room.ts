@@ -50,10 +50,18 @@ export const inset = {
 export const isNarrow = (): boolean => innerWidth < 760;
 /** Whether the tools stand over the line of the years, because there is no room beside it. */
 export const isStacked = (): boolean => innerWidth < (HAS_FINGERS ? 1100 : 760);
+/** Whether a phone lies on its side. It has no height for a column of keys, but width for a row. */
+export const isLying = (): boolean => HAS_FINGERS && innerHeight < 460;
+/** Whether the worlds have a row of their own over the keys of the landing, on a phone held upright. */
+export const isTwoRows = (): boolean => HAS_FINGERS && isNarrow();
 /** What the pieces at the lower edge take away, in one row or in two. */
 export const aboveBottom = (): number => inset.bottom() + (isStacked() ? BAR + GAP : 0);
-/** Where the distances end. Only on a phone held upright do the keys of time need the whole width. */
-export const aboveTime = (): number => edge.bottom + (HAS_FINGERS && isNarrow() ? BAR + GAP : 0);
+/**
+ * Where the distances end. Only on a phone held upright do the keys of time need the whole width, and
+ * before the landing the two rows of the landing.
+ */
+export const aboveTime = (isLanded: boolean): number =>
+  edge.bottom + (isTwoRows() ? BAR + GAP + (isLanded ? 0 : KEY) : 0);
 /** Where the news stands in a narrow window: under the state of the world. */
 export const newsRow = (): number => inset.top();
 /** Where a pane begins that opens from the upper edge. */
@@ -73,6 +81,8 @@ export class Room {
   private readonly calm: boolean;
   private readonly fades = new Set<Fade>();
   private waiting: (() => void)[] = [];
+  /** What a key has called last. */
+  private called: { close(): void } | null = null;
   private last = performance.now();
 
   constructor(calm: boolean) {
@@ -147,6 +157,12 @@ export class Room {
   /** Whether a key has called something that is still open. */
   get isAsked(): boolean {
     return this.flyouts.some(({ isOpen }) => isOpen);
+  }
+
+  /** A phone on its side has room for one thing that a key has called, and not for two. */
+  call(one: { close(): void }): void {
+    if (isLying() && this.called !== one) this.called?.close();
+    this.called = one;
   }
 
   /** Something that comes and goes by itself inside of a pane. */

@@ -34,29 +34,70 @@
 /* A narrow window has no room for the words of one's own colony. Its sign stays, and the worlds move
  * closer together. With a mouse, the column of distances stands in the same row. */
 @media (width < 760px) {
-  .landing {
+  :root:not(.fingers) .landing {
     --pitch: 24px;
     max-width: calc(100vw - var(--key) - 36px);
   }
 
-  .fingers .landing {
-    max-width: calc(100vw - 28px);
-  }
-
-  .landing .worlds {
+  :root:not(.fingers) .landing .worlds {
     min-width: 0;
   }
 
-  .landing .key:not(.globe-key) {
+  :root:not(.fingers) .landing .key:not(.globe-key) {
     flex-shrink: 0;
   }
 
-  .landing .key.own {
+  :root:not(.fingers) .landing .key.own {
     padding: 0;
   }
 
-  .landing .key.own > span {
+  :root:not(.fingers) .landing .key.own > span {
     display: none;
+  }
+}
+
+/* Fingers slide along the worlds and hear of each. */
+.fingers .worlds {
+  touch-action: none;
+}
+
+/*
+ * On a phone held upright, the worlds have the whole width, and the keys stand below them. So each
+ * world is as wide as a finger, and every key keeps its words.
+ */
+@media (width < 760px) {
+  .fingers .landing {
+    flex-wrap: wrap;
+    width: calc(100vw - var(--edge-left, 14px) - var(--edge-right, 14px));
+    height: calc(2 * var(--key) + 2px);
+    padding: 1px;
+  }
+
+  .fingers .landing .worlds {
+    flex: 0 0 100%;
+    justify-content: space-between;
+    padding: 0 3px;
+  }
+
+  .fingers .landing .globe-key {
+    flex: 1 1 0;
+    max-width: var(--key);
+  }
+
+  .fingers .landing .globe-key.being-born {
+    flex: none;
+  }
+
+  .fingers .landing .key.own {
+    order: 1;
+  }
+
+  .fingers .landing .key:not(.own, .globe-key) {
+    order: 2;
+  }
+
+  .fingers .landing .key.main {
+    margin: 0 4px 4px auto;
   }
 }
 
@@ -145,6 +186,14 @@
   height: 36px;
   padding: 0 16px;
   border-radius: 18px;
+  position: relative;
+}
+
+/* A finger may miss the white by as much as the glass reaches beyond it. */
+.fingers .key.main::after {
+  content: '';
+  position: absolute;
+  inset: -5px 0;
 }
 
 .key.main:hover {

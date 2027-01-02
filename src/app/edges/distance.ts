@@ -1,7 +1,8 @@
 /**
  * The lower right corner: where the eye is, and how it gets back. Four distances, from a window to
  * the whole system, and a light behind the one where the eye is. It stretches to the next one as
- * soon as somebody goes there. The sign of the town is home, from everywhere.
+ * soon as somebody goes there. The sign of the town is home, from everywhere. On a phone that lies on
+ * its side, the column lies down as well.
  *
  * Two things join it only while they are needed: a needle over the column once somebody has turned
  * the eye, and beside it the name of whoever lives at this window, or whom the eye goes along with.
@@ -18,7 +19,7 @@ import type { OfferName, Visit } from '../visit.ts';
 import { Drawer } from './drawer.ts';
 import { FirstSteps } from './first-steps.ts';
 import { key, mark, originOf, show } from './parts.ts';
-import { BAR, KEY, type Room, edge, inset, isStacked, aboveTime } from './room.ts';
+import { BAR, GAP, KEY, type Room, aboveTime, edge, inset, isLying, isStacked } from './room.ts';
 
 /** From far away to close by, as from above to below. */
 const ORDER = [...SCALES].reverse();
@@ -55,6 +56,7 @@ export class Distance {
   private readonly upper = new Spring(0, AHEAD);
   private readonly lower = new Spring(STEP, AHEAD);
   private written = '';
+  private isLanded = false;
 
   private readonly needle = needle();
   private readonly northKey: HTMLButtonElement;
@@ -146,19 +148,27 @@ export class Distance {
   }
 
   settle(): void {
-    this.pane.stand({ left: innerWidth - edge.right, top: innerHeight - aboveTime(), x: 1, y: 1 });
+    this.column.classList.toggle('lying', isLying());
+    this.drawLight();
+    this.pane.stand(this.place);
     if (this.tag.isOpen) this.tag.follow(this.beside(this.tagOf));
     this.firstSteps.settle();
   }
 
+  private get place(): Place {
+    const top = innerHeight - aboveTime(this.isLanded);
+    return { left: innerWidth - edge.right, top, x: 1, y: 1 };
+  }
+
   /** Beside a key of the column. The column stands still, so nothing has to be measured. */
   private beside(scale: Scale): Place {
+    const { left, top } = this.place;
+    if (isLying()) return { left, top: top - BAR - GAP, x: 1, y: 1 };
     // In a narrow window, the line of years takes the lowest row.
-    const lowest = isStacked() ? inset.bottom() + BAR / 2 : 0;
-    const fromBelow = Math.max(lowest, edge.bottom + 1 + STEP * (SCALES.indexOf(scale) + 0.5));
+    const lowest = isStacked() ? innerHeight - inset.bottom() - BAR / 2 : Infinity;
     return {
       left: innerWidth - inset.right(),
-      top: innerHeight - fromBelow,
+      top: Math.min(lowest, top - 1 - STEP * (SCALES.indexOf(scale) + 0.5)),
       x: 1,
       y: 0.5,
     };
@@ -170,6 +180,11 @@ export class Distance {
     const isLanded = visit.run !== null;
     // Where nobody has landed, there is no town and no window, and the planet is home.
     for (const scale of ['town', 'window'] as const) show(keys[scale], isLanded);
+    if (isLanded !== this.isLanded) {
+      this.isLanded = isLanded;
+      this.pane.measure();
+      this.pane.glide(this.place);
+    }
     mark(keys.town, 'data-letter', 'H');
     mark(keys.planet, 'data-letter', isLanded ? '' : 'H');
     for (const scale of SCALES) {
@@ -339,7 +354,7 @@ export class Distance {
 
   /** The eye can come somewhere else without anybody having touched a key. */
   advance(now: number, seconds: number): void {
-    const { play, upper, lower, light } = this;
+    const { play, upper, lower } = this;
     const stand = play.eye.now;
     if (`${stand.scale} ${stand.isAstray}` !== this.written) {
       this.writeStand(stand);
@@ -356,8 +371,17 @@ export class Distance {
     for (const spring of [upper, lower])
       if (this.visit.view.calm) spring.jump(spring.goal);
       else spring.advance(seconds, 0.05);
-    light.style.transform = `translateY(${upper.value.toFixed(1)}px)`;
-    light.style.height = `${Math.max(8, lower.value - upper.value).toFixed(1)}px`;
+    this.drawLight();
+  }
+
+  private drawLight(): void {
+    const { upper, lower, light } = this;
+    const from = `${upper.value.toFixed(1)}px`;
+    const length = `${Math.max(8, lower.value - upper.value).toFixed(1)}px`;
+    const lies = isLying();
+    light.style.transform = lies ? `translateX(${from})` : `translateY(${from})`;
+    light.style.width = lies ? length : '';
+    light.style.height = lies ? '' : length;
   }
 }
 

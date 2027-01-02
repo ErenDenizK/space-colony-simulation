@@ -119,9 +119,10 @@ export class Dock {
     this.pane = room.pane('piece dock');
     mark(this.pane.node, 'role', 'group');
     mark(this.pane.node, 'aria-label', 'What can be done here');
+    // Over the whole glass, which may have a row of worlds over the key.
     const over = (box: DOMRect): Place => ({
       left: isStacked() ? edge.left : Math.round(box.left + box.width / 2),
-      top: box.top - GAP - 1,
+      top: this.pane.itself.y - (this.pane.itself.height ?? 0) / 2 - GAP,
       x: isStacked() ? 0 : 0.5,
       y: 1,
     });
