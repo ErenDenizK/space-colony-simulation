@@ -291,7 +291,7 @@ const PROMISES: readonly (readonly [RegExp, string])[] = [
     'promised to build the town out of its trouble',
   ],
   [/and promises (.+)\./, 'promised $1'],
-  [/and calls the full stores a waste/, 'said that the stores were fuller than they had to be'],
+  [/and calls the full stores a waste/, 'said that the town was saving too much'],
   [
     /and wants the colony to stay as small as it is/,
     'said that the town should stay as small as it was',

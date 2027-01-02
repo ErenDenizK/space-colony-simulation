@@ -43,10 +43,10 @@ const HALF_TOLD_YEARS = 5;
 
 /** How much of a story it makes for the one to whom it happens (invented). */
 const WORTH: Record<TurnKind, number> = {
-  leads: 5,
+  leads: 4,
   'leads-again': 1,
-  unseated: 5,
-  asks: 4,
+  unseated: 3.5,
+  asks: 4.5,
   refuses: 0.5,
   gets: 2,
   yields: 0.5,
@@ -98,6 +98,8 @@ const isThere = ({ arrivedDay, end }: Person, day: number): boolean =>
 function worthOf(turn: Turn, on: number): number {
   const worth = WORTH[turn.kind];
   if (turn.kind === 'loses' || turn.kind === 'sees-off') return worth * LOSS_WORTH[turn.relation];
+  // Everybody repairs something one day. Whoever asks for a child or for somebody dead has a story.
+  if (turn.kind === 'asks') return worth * (/ had to repair /.test(turn.dispute.why) ? 0.5 : 1);
   if (turn.kind !== 'alone') return worth;
   return Math.min(turn.until ?? on, on) - turn.day < LONELY_DAYS ? 1 : worth;
 }
@@ -221,7 +223,8 @@ export function placesUntil(
     const others = (one: Place): Place[] => seated().filter((other) => other !== one);
     const [best] = news
       .filter(({ person, kind }) => isFree(person) && kind !== 'dies' && kind !== 'goes-home')
-      .filter((turn) => worthOf(turn, today) >= A_STORY)
+      // A wish is more than nothing, where somebody has no story at all.
+      .filter((turn) => turn.kind === 'asks' || worthOf(turn, today) >= A_STORY)
       .filter(({ person: id }) => {
         const person = state.people[id]!;
         return isThere(person, today) && today - person.bornDay >= LEAST_AGE * DAYS_PER_YEAR;
@@ -273,7 +276,8 @@ export function placesUntil(
     // In the first weeks, one hears of them one after the other: who leads, and who disagrees.
     for (const turn of byDay.get(today) ?? []) {
       if (turn.kind === 'leads') leader = turn.person;
-      const isOne = turn.kind === 'leads' || turn.kind === 'asks' || turn.kind === 'silent';
+      const isOne =
+        turn.kind === 'leads' || (worthOf(turn, today) >= A_STORY && turn.kind !== 'loses');
       if (!isOne || seated().length >= 3 || !isFree(turn.person)) continue;
       if (isThere(state.people[turn.person]!, today)) take(turn.person, today, null);
     }

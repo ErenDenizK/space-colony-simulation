@@ -11,6 +11,7 @@ import { ageYears, currentHome, listOf } from '../core/colony/colony.ts';
 import { HOUSE_CAPACITY, STRUCTURE_TYPES } from '../core/colony/content.ts';
 import { inWords } from '../core/colony/polar-night.ts';
 import { quarrelOf, tiesOf, wordFor } from '../core/colony/ties.ts';
+import { FIRST_VOTE_DAY } from '../core/colony/seat.ts';
 import { placesUntil, type Place } from '../core/colony/three.ts';
 import { turnsUntil, type Dispute, type Turn, type TurnKind } from '../core/colony/turns.ts';
 import { DAYS_PER_YEAR, type ColonyState, type Person } from '../core/colony/types.ts';
@@ -97,6 +98,19 @@ type Loss = Turn & { readonly kind: 'loses' };
 type Silence = Turn & { readonly kind: 'silent' | 'speaks-again' };
 type Seat = Turn & { readonly kind: 'leads' | 'unseated' };
 
+/** What happens to others that is worth telling of somebody close to them. */
+const THROUGH: ReadonlySet<TurnKind> = new Set<TurnKind>([
+  'asks',
+  'was-right',
+  'gets',
+  'silent',
+  'speaks-again',
+  'ill',
+  'stays',
+  'rule',
+  'leads',
+]);
+
 const pair = (a: number, b: number): string => `${Math.min(a, b)} ${Math.max(a, b)}`;
 
 class Storyteller {
@@ -111,6 +125,10 @@ class Storyteller {
   private current: Turn | null = null;
   /** Whether it has been said already that something is still missing. Once is enough. */
   private hasLack = false;
+  /** Somebody close to one of the three, while their news stands for that of the other. */
+  private through: { person: number; of: number; word: string } | null = null;
+  /** Those of whom there is nothing new, for one short sentence. */
+  private readonly quiet: number[] = [];
 
   constructor(state: ColonyState, from: number | null) {
     this.state = state;
@@ -153,7 +171,18 @@ class Storyteller {
   // Who somebody is
 
   private whoIs(id: number): string | null {
-    if (id === this.leader) return 'who leads the council';
+    if (this.through?.person === id) {
+      const { of, word } = this.through;
+      const name = this.voice.name(of);
+      return word === 'friend' ? `a friend of ${name}` : `${name}’s ${word}`;
+    }
+    if (id === this.leader) {
+      const since = this.turns.findLast(({ kind, person }) => kind === 'leads' && person === id);
+      const isNew = this.from !== null && since !== undefined && since.day > this.from;
+      return isNew
+        ? `who has led the council for ${lengthOf(this.today - since.day)}`
+        : 'who leads the council';
+    }
     const kin = this.newBondOf(id) ?? this.voice.kinOfNamed(id);
     if (kin) return kin;
     if (!this.isOne(id)) return null;
@@ -198,7 +227,9 @@ class Storyteller {
           break;
         case 'asks': {
           const isSame = wish !== null || isForHouseFirst(turn.dispute);
-          if (isSame || (dead !== null && this.wishOver(dead, id) === turn.dispute)) break;
+          const isSmall = repairedBy(turn.dispute) !== null;
+          const isOver = dead !== null && this.wishOver(dead, id) === turn.dispute;
+          if (isSame || isSmall || isOver || !isMissing(this.state, turn.dispute)) break;
           voice.tell(`wish ${turn.dispute.event}`);
           return `who once ${askedFor(turn.dispute)}`;
         }
@@ -292,9 +323,17 @@ class Storyteller {
         : dispute.asked === 'one more'
           ? this.withoutLabel(dispute)
           : 'another one';
-      this.say(
-        `${voice.begin(dispute.opponent)} had to repair ${broken}, and then asked for ${wish}.`,
-      );
+      const only = broken.replace(/^the only /, '');
+      if (only !== broken) {
+        voice.pause();
+        this.say(
+          `The town had only one ${only}, and ${voice.known(dispute.opponent)} had to repair it.`,
+          `Then ${she(this.person(dispute.opponent))} asked for ${wish}.`,
+        );
+      } else
+        this.say(
+          `${voice.begin(dispute.opponent)} had to repair ${broken}, and then asked for ${wish}.`,
+        );
     } else {
       const begin = voice.begin(dispute.opponent);
       const reason = this.reasonFor(dispute);
@@ -307,7 +346,15 @@ class Storyteller {
       const bed = this.bedOf(answer.event!);
       if (bed) this.say(`${after}, ${bed.who} moved into ${bed.house}.`);
       else if (isHouse) this.say(`${after}, the house was whole again.`);
-      else this.say(`${after}, ${dispute.kind ? 'it was there' : 'the town had that rule'}.`);
+      else if (!dispute.kind) this.say(`${after}, the town had that rule.`);
+      else {
+        const label = STRUCTURE_TYPES[dispute.kind].label.toLowerCase();
+        this.say(
+          dispute.asked === 'one more'
+            ? `${after}, there was one more.`
+            : `${after}, the ${label} stood as well.`,
+        );
+      }
     } else this.tellToday(dispute);
   }
 
@@ -325,6 +372,24 @@ class Storyteller {
     this.voice.tell(`refused by ${leader.id}`);
     const who = this.refuser(dispute);
     this.say(`But ${who} ${refusalOf(dispute)}${own}.`);
+    this.tellSameLoss(dispute);
+  }
+
+  /** Whoever refused had lost somebody on the same day, by the same blow. */
+  private tellSameLoss({ leader, opponent, reason }: Dispute): void {
+    const same = this.turns.find(
+      (turn): turn is Loss =>
+        turn.kind === 'loses' && turn.person === leader && turn.event === reason,
+    );
+    if (!same || !this.voice.tell(`loss ${leader} ${same.whom}`)) return;
+    const { cause } = this.person(same.whom).end!;
+    if (cause !== 'accident' && cause !== 'decompression') return;
+    const both = this.person(opponent).parents?.includes(leader) ? 'the same person' : null;
+    const lost = both ?? kinWord(this.person(leader), this.person(same.whom));
+    const who = this.voice.explain(leader).name(leader);
+    this.say(
+      `${who} had lost ${lost} ${cause === 'accident' ? 'in the same accident' : 'on the same day'}.`,
+    );
   }
 
   /** What somebody had feared has come, and people remembered what had been said. */
@@ -379,9 +444,12 @@ class Storyteller {
     }
     const wish = wishOf(dispute).replace(/^an? /, `${her(person)} `);
     const reason = this.reasonFor(dispute);
+    const isLong = this.today - answer.day > 120;
     this.say(
-      `${begin} has ${wish} now.`,
-      `${capital(she(person))} asked for it${reason || ` ${this.ago(dispute.day)}`}, ${this.refuser(dispute)} refused, and it took ${after}.`,
+      isLong
+        ? `${begin} got ${wish} ${this.ago(answer.day)}, ${after} after ${she(person)} had asked for it.`
+        : `${begin} has ${wish} now, ${after} after ${she(person)} asked for it.`,
+      `${this.refuser(dispute)} had refused it at first${reason && ', when'}${reason.replace(/^ (?:after|while|because|when) /, ' ')}.`,
     );
   }
 
@@ -407,18 +475,29 @@ class Storyteller {
     voice.tell(`refused by ${dispute.leader}`);
     if (isOverDead) {
       const begin = voice.begin(opponent);
-      this.say(`${begin} then ${askedFor(dispute)}, and ${this.refuser(dispute)} refused.`);
+      this.say(
+        `${begin} then ${askedFor(dispute)}, and ${this.refuser(dispute)} refused.`,
+        lack && `${lack}.`,
+      );
+    } else if (lack && standingOf(this.state, dispute) === 'missing') {
+      voice.pause();
+      const isKnown = opponent === this.leader || voice.kinOfNamed(opponent) !== null;
+      const name = isKnown ? voice.known(opponent) : voice.explain(opponent).name(opponent);
+      const reason = this.reasonFor(dispute);
+      const wish = wishOf(dispute);
+      this.say(
+        `${name} still has no ${wish.replace(/^an? /, '')}. ${capital(she(this.person(opponent)))} asked for it ${this.ago(dispute.day)}${reason && ','}${reason}, and ${this.refuser(dispute)} refused.`,
+      );
     } else {
       voice.pause();
       const isKnown = opponent === this.leader || voice.kinOfNamed(opponent) !== null;
       const name = isKnown ? voice.known(opponent) : voice.explain(opponent).name(opponent);
       const reason = this.reasonFor(dispute);
-      const [before, after] = /^ (?:after|while) /.test(reason) ? [`,${reason}`, ''] : ['', reason];
       this.say(
-        `${this.ago(dispute.day)}${before}, ${name} ${askedFor(dispute)}${after}, and ${this.refuser(dispute)} refused.`,
+        `${name} ${askedFor(dispute)} ${this.ago(dispute.day)}${reason && ','}${reason}, and ${this.refuser(dispute)} refused.`,
+        lack && `${lack}.`,
       );
     }
-    this.say(lack && `${lack}.`);
     this.hasLack ||= lack !== null;
   }
 
@@ -650,7 +729,9 @@ class Storyteller {
       const why = areWalls
         ? `had looked after the walls of the house in which ${kin} died`
         : `${how} ${kin} ${how === 'was beside' ? 'when' : 'before'} ${she(dead)} died`;
-      this.say(`${begin} still does not speak to ${name}, who ${why}.`);
+      this.say(
+        `${begin} has not spoken to ${name} for ${lengthOf(this.today - turn.day)}, because ${she(blamed)} ${why}.`,
+      );
       return;
     }
     if (!hasHeard)
@@ -688,11 +769,10 @@ class Storyteller {
       voice.explain(winner);
       const when = turn.day <= 30 ? 'soon after the landing' : this.ago(turn.day);
       if (!voice.named.has(winner) && turn.day <= 30) {
+        voice.pause();
+        voice.tell(`lead ${turn.event}`);
         this.tellArrival(winner);
-        if (voice.named.has(winner)) {
-          this.say(`Soon after, the others asked ${voice.object(winner)} to lead the council.`);
-          return;
-        }
+        if (voice.named.has(winner)) return;
       }
       voice.pause();
       this.say(`${when}, the others asked ${voice.name(winner)} to lead the council.`);
@@ -746,7 +826,7 @@ class Storyteller {
         `${begin} once ${askedFor(before)}${reason}, and ${voice.name(loser)}, who led the council then, ${refusalOf(before)}.`,
         died && `${capital(kinWord(this.person(winner), died))} died.`,
         isTaken
-          ? `${then}, more than half of the grown-ups wanted ${voice.object(winner)} to lead instead.`
+          ? `${then}, most of the grown-ups wanted ${voice.object(winner)} to lead instead.`
           : `${then}, the town elected ${voice.object(winner)} instead.`,
       );
       const lack = stillMissing(this.state, before);
@@ -763,7 +843,7 @@ class Storyteller {
     this.say(
       `${begin} no longer leads the council.`,
       isTaken
-        ? `${then}, more than half of the grown-ups wanted ${own}${voice.name(winner)} instead.`
+        ? `${then}, most of the grown-ups wanted ${own}${voice.name(winner)} instead.`
         : `${then}, the town elected ${own}${voice.name(winner)}.`,
     );
   }
@@ -795,8 +875,9 @@ class Storyteller {
     const reason = this.reasonFor(dispute);
     const who = voice.known(leader.id);
     this.say(
-      `${name} ${askedFor(dispute)} ${then}${reason && ','}${reason}, and ${who} refused${isAgain ? ` ${whom(opponent)} too` : ''}.`,
+      `${name} ${askedFor(dispute)} ${then}${reason && ','}${reason}, and ${who} ${refusalOf(dispute)}.`,
     );
+    this.tellSameLoss(dispute);
   }
 
   // -------------------------------------------------------------------------
@@ -1003,15 +1084,26 @@ class Storyteller {
     const isFamily = word !== '' && word !== 'friend';
     const isSilent = quarrelOf(state, a, b) !== null;
     const both = (): string => `${voice.name(a)} and ${voice.name(b)}`;
+    const between = this.disputes().findLast(
+      ({ leader, opponent }) =>
+        (leader === a && opponent === b) || (leader === b && opponent === a),
+    );
     const home = currentHome(one);
     if (home !== null && home === currentHome(other) && !isFamily) {
-      // One roof is enough to tell of.
-      if (voice.has('crowd') && !isSilent) return;
-      if (!voice.tell('same house')) return;
+      const began = Math.max(one.homes.at(-1)!.day, other.homes.at(-1)!.day);
+      if (!this.isNew(began) || (!isSilent && !between) || !voice.tell('same house')) return;
+      if (isSilent) {
+        this.say(`Today ${both()} sleep in the same house, and still do not speak.`);
+        return;
+      }
+      const { leader, opponent, kind } = between!;
+      const had = kind === 'house' ? 'had made' : 'had refused';
+      const end =
+        kind === 'house'
+          ? `${whom(this.person(opponent))} wait for one`
+          : `${whom(this.person(opponent))} ${wishOf(between!)}`;
       this.say(
-        isSilent
-          ? `Today ${both()} sleep in the same house, and still do not speak.`
-          : `Today ${both()} live in the same house.`,
+        `Today ${voice.name(opponent)} lives under one roof with ${voice.name(leader)}, who ${had} ${end}.`,
       );
       return;
     }
@@ -1031,14 +1123,10 @@ class Storyteller {
       return;
     }
     const isFriend = tiesOf(state, a).some((tie) => tie.person === b && tie.speaking);
-    const hasRefused = this.disputes().some(
-      (dispute) =>
-        voice.has(`wish ${dispute.event}`) &&
-        [dispute.leader, dispute.opponent].includes(a) &&
-        [dispute.leader, dispute.opponent].includes(b),
-    );
-    if (isFriend && hasRefused && voice.tell(`friends ${pair(a, b)}`))
-      this.say(`${both()} are still friends.`);
+    const isFresh = between !== undefined && this.isNew(between.day);
+    const isTold = between !== undefined && voice.has(`wish ${between.event}`);
+    if (isFriend && isFresh && isTold && voice.tell(`friends ${pair(a, b)}`))
+      this.say(`${both()} are friends all the same.`);
   }
 
   /** Somebody lives where a person of theirs has died. */
@@ -1093,12 +1181,51 @@ class Storyteller {
           )
         : []),
     ];
-    this.say(isAlone ? `${begin} landed alone.` : `${begin} landed with ${listOf(family)}.`);
+    const mate = person.partner;
+    const end =
+      isAlone && mate !== null && this.isOne(mate)
+        ? `, and found ${voice.explain(mate).name(mate)} here`
+        : '';
+    if (end) voice.tell(`couple ${pair(id, mate!)}`);
+    // Whoever they look to was asked to lead in the same weeks.
+    const isAsked = this.turns.some(
+      (turn) =>
+        turn.kind === 'leads' && turn.person === id && turn.how === 'asked' && turn.day <= 30,
+    );
+    const asked = isAsked && id === this.leader && !end;
+    if (asked) {
+      const lead = this.turns.find(({ kind, person: one }) => kind === 'leads' && one === id)!;
+      voice.tell(`lead ${lead.event}`);
+    }
+    this.say(
+      `${begin} landed ${isAlone ? 'alone' : `with ${listOf(family)}`}${end}${asked ? `, and soon the others asked ${whom(person)} to lead the council` : ''}.`,
+    );
   }
 
   private isFounder(id: number): boolean {
     const { bornHere, arrivedDay } = this.person(id);
     return !bornHere && arrivedDay <= 0;
+  }
+
+  /**
+   * What has happened to somebody close to one of the three, where nothing has happened to them.
+   * Returns whether there was anything.
+   */
+  private tellThrough(of: number): boolean {
+    if (this.from === null) return false;
+    const person = this.person(of);
+    const near = new Set(tiesOf(this.state, of).map((tie) => tie.person));
+    const [best] = this.turns
+      .filter((turn) => near.has(turn.person) && !this.isOne(turn.person))
+      .filter((turn) => THROUGH.has(turn.kind) && turn.day > this.from!)
+      .filter((turn) => !this.isTold(turn) && !this.voice.named.has(turn.person))
+      .sort((a, b) => this.worthOf(b) - this.worthOf(a) || a.person - b.person);
+    if (!best) return false;
+    this.through = { person: best.person, of, word: wordFor(person, this.person(best.person)) };
+    this.voice.pause();
+    this.tellTurn(best);
+    this.through = null;
+    return this.voice.named.has(of);
   }
 
   /** What there is to say of somebody to whom nothing has happened. */
@@ -1117,6 +1244,7 @@ class Storyteller {
       this.say(`${voice.begin(id)} still sleeps in the ship${family && ` with ${family}`}.`);
       return;
     }
+    if (!voice.named.has(id) && this.tellThrough(id)) return;
     const youngest = person.children
       .map((one) => this.person(one))
       .filter((one) => !one.end && ageYears(state, one) < 16)
@@ -1126,24 +1254,15 @@ class Storyteller {
       youngest && this.from !== null ? (this.from - youngest.bornDay) / DAYS_PER_YEAR : 0;
     if (youngest && age >= 1 && age > then && voice.tell(`age ${youngest.id}`)) {
       const word = youngest.female ? 'daughter' : 'son';
-      this.say(`${voice.begin(id)} has a ${word}, ${first(youngest)}, who is ${inWords(age)} now.`);
+      voice.pause();
+      this.say(
+        `${voice.explain(id).name(id)}’s ${word} ${first(youngest)} is ${inWords(age)} now.`,
+      );
       return;
     }
     if (this.tellCrowd(id, false)) return;
-    const mate = person.partner === null ? null : this.person(person.partner);
-    const since = person.partners.at(-1)?.from ?? 0;
-    if (mate && !voice.named.has(mate.id) && since > 0) {
-      const begin = voice.begin(id);
-      const other = voice.name(mate.id);
-      this.say(`${begin} and ${other} have been together for ${lengthOf(this.today - since)}.`);
-      return;
-    }
-    if (voice.named.has(id)) return;
-    const begin = voice.begin(id);
-    const family = this.familyAt(person);
-    this.say(
-      `${begin} ${family ? `lives with ${family}` : `is ${Math.floor(ageYears(state, person))} now`}.`,
-    );
+    // Nothing has happened to them that the record knows of.
+    if (!voice.named.has(id)) this.quiet.push(id);
   }
 
   // -------------------------------------------------------------------------
@@ -1165,8 +1284,11 @@ class Storyteller {
     if (isShort) return 0;
     const age = (this.today - turn.day) / DAYS_PER_YEAR;
     const near = turn.kind === 'loses' || turn.kind === 'sees-off' ? NEAR[turn.relation] : 1;
+    const isSmall = turn.kind === 'asks' && repairedBy(turn.dispute) !== null ? 0.6 : 1;
     const isArc = turn.kind === 'loses' && this.refusedBefore(turn) !== undefined ? 1.5 : 1;
-    return (WEIGHT[turn.kind] * near * isArc * (this.isNews(turn) ? 3 : 1)) / (1 + age / 6);
+    return (
+      (WEIGHT[turn.kind] * near * isSmall * isArc * (this.isNews(turn) ? 3 : 1)) / (1 + age / 6)
+    );
   }
 
   private bestOf(id: number): { turn: Turn | null; worth: number } {
@@ -1191,7 +1313,7 @@ class Storyteller {
       case 'asks':
         if (isRecent) return true;
         // Nobody talks for years of a machine that runs again.
-        if (wantsAnother(turn.dispute) && this.today - turn.day > 2 * DAYS_PER_YEAR) return false;
+        if (repairedBy(turn.dispute) && this.today - turn.day > DAYS_PER_YEAR) return false;
         return isMissing(this.state, turn.dispute);
       case 'refuses':
         // A list of all that somebody refused would tell of nobody.
@@ -1298,10 +1420,33 @@ class Storyteller {
 
   /** The vote is near, and everybody there knows the day. */
   private tellVote(): void {
+    const { voice } = this;
     const { nextVoteDay, leader } = this.state.society.council;
     const days = nextVoteDay - this.today;
     if (leader === null || !this.isOne(leader) || days > VOTE_IS_NEAR || days < 10) return;
-    this.say(`In ${lengthOf(days)}, the town votes on who leads.`);
+    const name = voice.named.has(leader) ? voice.name(leader) : voice.known(leader);
+    // Whoever was only asked to lead can be voted for, and whoever was elected cannot a second time.
+    const isFirst = nextVoteDay <= FIRST_VOTE_DAY;
+    this.say(
+      isFirst
+        ? `In ${lengthOf(days)}, the town votes on whether ${name} goes on leading.`
+        : `In ${lengthOf(days)}, the town elects somebody else in the place of ${name}.`,
+    );
+  }
+
+  /** Where little has happened, what there was before is worth a sentence more than that all is well. */
+  private remindOfOld(): void {
+    const { from, voice } = this;
+    if (from === null || voice.words > ENOUGH_WORDS / 2) return;
+    const [best] = this.turns
+      .filter((turn) => this.isOne(turn.person) && !this.isNews(turn) && !this.isTold(turn))
+      .filter((turn) => turn.kind === 'asks' || turn.kind === 'silent' || turn.kind === 'loses')
+      .filter((turn) => turn.kind !== 'loses' || turn.relation !== 'friend')
+      .filter((turn) => turn.kind !== 'asks' || repairedBy(turn.dispute) === null)
+      .sort((a, b) => this.worthOf(b) - this.worthOf(a) || a.person - b.person);
+    if (!best) return;
+    voice.pause();
+    this.tellTurn(best);
   }
 
   tellAll(): ThreeNews {
@@ -1342,6 +1487,13 @@ class Storyteller {
       for (const before of this.three)
         if (before !== person && voice.named.has(before) && voice.named.has(person))
           this.tellBetween(before, person);
+    }
+    this.remindOfOld();
+    if (this.quiet.length > 0) {
+      const names = this.quiet.filter((id) => !voice.named.has(id)).map((id) => voice.known(id));
+      voice.pause();
+      if (names.length > 0)
+        this.say(`${listOf(names)} ${names.length === 1 ? 'is' : 'are'} still there.`);
     }
     if (voice.words < ENOUGH_WORDS) this.tellVote();
     return { people: this.three, day: this.today, paragraphs: voice.parts() };
