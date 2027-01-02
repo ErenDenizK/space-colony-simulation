@@ -98,6 +98,7 @@ precision highp float;
 precision highp sampler2DShadow;
 ${AIR}
 ${CLOUDS}
+uniform vec3 uDrift; // meters by which the wind has carried mist and smoke
 ${SKY_SIDE}
 ${RAY}
 #define STEPS __STEPS__
@@ -361,10 +362,11 @@ float bendLevel() { return SMOOTH_BEND * lookingDown; }
  * How far the pattern of the clouds is bent at a place, in meters, so that they end in tatters.
  * \`lumps\` is the noise there, at 3,900 m. Right above the town, the map keeps its word about the gap
  * there: bent by more than its own size, a small cloud close by would fold into ripples.
+ * So would the gaps between clouds, and they would no longer stand over the ground that the star lights.
  */
 vec3 bentBy(vec3 lumps, vec3 from) {
   float free = smoothstep(1200.0, 6000.0, length(from + uCenter));
-  return vec3(lumps.r - 0.5, 0.5 - lumps.g, lumps.g - lumps.r) * mix(2600.0, 800.0, lookingDown) * free;
+  return vec3(lumps.r - 0.5, 0.5 - lumps.g, lumps.g - lumps.r) * mix(mix(2600.0, 800.0, lookingDown), 400.0, gapsAt(from)) * free;
 }
 
 /** How far heaps rise above a cloud and hollows sink into it, as a share of the layer. */
@@ -444,7 +446,7 @@ Spot cloudSpot(vec3 from, float grain) {
   // Curls and lumps move the border by no more than this. See \`cloudBorder\` and \`cloudSides\`.
   float n = spot.weather.x + (spot.grain < CURLS.y ? 0.5 * CURLS.z : 0.0);
   float edge = 1.0 - uCloud.x;
-  float border = (n - edge + 0.06) / 0.46;
+  float border = (n - edge + 0.06) / 0.46 + gapsAt(spot.onSphere) * uGaps.z;
   if (uFair.x * uFair.y > 0.0) border = max(border, uFair.y - 0.28 - 2.0 * smoothstep(900.0, 5200.0, length(spot.onSphere + uCenter)));
   border += (0.5 - TORN_AWAY) * TORN * tearing();
   if (uCloud.x > 0.98) border = 1.0;

@@ -1,4 +1,4 @@
-import { Vector2, Vector4, type IUniform } from 'three';
+import { Vector2, Vector3, Vector4, type IUniform } from 'three';
 import { describe, expect, it } from 'vitest';
 import { CloudShade } from '../../src/view/cloud-shade.ts';
 
@@ -11,6 +11,7 @@ function worstLag(metersEach: number, frontEach = 0): { lag: number; strips: num
     uCloud: { value: new Vector4(0.5, 0, 0, 0) },
     uCloudMap: { value: null },
     uFair: { value: new Vector2(1, 1) },
+    uGaps: { value: new Vector3(1, 1000, 0.5) },
     // A front whose reach is half of the radius of its planet.
     uVeil: { value: new Vector4(0, 0, 2, 1) },
     uShadeLeft: { value: weather },

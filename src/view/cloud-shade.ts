@@ -7,6 +7,7 @@ import {
   HalfFloatType,
   LinearFilter,
   RGBAFormat,
+  Vector3,
   Vector4,
   WebGLRenderTarget,
   type IUniform,
@@ -37,6 +38,8 @@ interface Weather {
   /** Share of the small clouds that is left for an eye as high as this one. */
   fairLeft: number;
   veil: number;
+  /** How far the gaps in the clouds have opened. */
+  gaps: number;
   /** Share of the second moment on the map of the weather. */
   share: number;
   /** How much of a band of rain there is, and how far that has moved, in meters. */
@@ -84,6 +87,7 @@ export class CloudShade {
       fair: fair.x,
       fairLeft: fair.y,
       veil: veil.x,
+      gaps: (shared.uGaps!.value as Vector3).x,
       share: weather.w % 2,
       band,
       moved: band > 0 ? (turned / Math.abs(veil.z)) * (shared.uRadius!.value as number) : 0,
@@ -125,6 +129,7 @@ function hasJumped(before: Weather, now: Weather): boolean {
   return (
     before.clouds !== now.clouds ||
     before.veil !== now.veil ||
+    Math.abs(before.gaps - now.gaps) > JUMP.cover ||
     Math.abs(before.layer.x - now.layer.x) > JUMP.cover ||
     Math.abs(before.fair - now.fair) > JUMP.cover ||
     Math.abs(before.fairLeft - now.fairLeft) > JUMP.left ||
@@ -139,6 +144,7 @@ function isSame(before: Weather, now: Weather): boolean {
     before.layer.x === now.layer.x &&
     before.fair === now.fair &&
     before.fairLeft === now.fairLeft &&
+    before.gaps === now.gaps &&
     before.share === now.share &&
     before.band === now.band &&
     carriedOn(before, now) === 0

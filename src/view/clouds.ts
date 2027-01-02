@@ -155,6 +155,26 @@ export const TORN = { share: 0.6, left: 0.6 } as const;
 export const tornRank = (rank: number, coverage: number, torn: number): number =>
   lerp(rank, (1 - coverage) * (TORN.share + TORN.left * (rank - 0.5)), torn);
 
+/** Cover from which a deck has no gaps any more. */
+const CLOSED_FROM = [0.9, 0.97] as const;
+/**
+ * Meters after which the pattern of the gaps repeats, in heights of the base. Air turns over in cells
+ * about a third as wide as it is deep, and five of them fit into the pattern.
+ */
+const CELLS = 1.8;
+/** Value of the pattern, 0.5 on average, from which on air sinks, and how fast that thins a cloud. */
+export const SINKS = { from: 0.42, by: 8 } as const;
+
+/**
+ * Gaps in the clouds near the town: how far they open, the meters after which they repeat, and how much
+ * the clouds grow in return. Without that, half of the cover that the simulation counts on would be
+ * gone. The last number fits a count over the spread of the pattern. See `cloudBorder`.
+ */
+export function gapsIn({ coverage, base }: Look['cloud'], isOn: boolean): [number, number, number] {
+  const broken = 1 - smoothstep(...CLOSED_FROM, coverage);
+  return [isOn && coverage > 0 ? broken : 0, CELLS * base, 1.17 * coverage];
+}
+
 /** Directions from which the light of a star comes in between clouds: straight, and from just beside. */
 const BESIDE = [
   [0, 0],

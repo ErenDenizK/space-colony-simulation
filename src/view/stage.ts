@@ -71,7 +71,7 @@ import { AIR_TABLES, lightAtSite, lightOnClouds, sidesOf, type AirTables } from 
 import { Eyes, type EyeName } from './eyes/eyes.ts';
 import { towersAround } from './aloft.ts';
 import { Bodies, type BodySight, type ShownBody } from './bodies.ts';
-import { cloudGrowth, openToward, tornRank } from './clouds.ts';
+import { cloudGrowth, gapsIn, openToward, tornRank } from './clouds.ts';
 import type { ModelMaterials } from './copies.ts';
 import {
   adaptedBy,
@@ -1146,6 +1146,7 @@ export class Stage {
       uPageBias: value(0),
       uShadeFrom: value(new Vector4()),
       uFair: value(new Vector4(0, 1, 1, 1)),
+      uGaps: value(new Vector3(0, 1000, 0)),
       uLit: value<Texture | null>(null),
       uPlaces: value<Texture | null>(null),
       uFirstGuest: value(0),
@@ -2973,6 +2974,8 @@ export class Stage {
   private lid: Lid = NO_LID;
   /** Whether clouds are bodies for an eye below them, see `shaders/cloud-body.ts`. A trial. */
   hasCloudBodies = false;
+  /** Broken clouds near the town have gaps, in the sky and in their shade. A trial. */
+  hasGaps = false;
   /** Whether dark days look dark and have lamps, see `lid.ts`. To compare pictures and their cost. */
   get hasGrayDays(): boolean {
     return this.grayDays;
@@ -3868,6 +3871,7 @@ export class Stage {
     spread(this.cloudsFromGround, layer);
     (this.shared.uCloudColor!.value as Vector4).w = cloudGrowth(cloud);
     (this.shared.uFair!.value as Vector4).x = cloud.fair;
+    (this.shared.uGaps!.value as Vector3).set(...gapsIn(cloud, this.hasGaps));
     (this.shared.uLow!.value as Vector4).set(
       low.extinction * (1 + 0.8 * wet),
       low.scaleHeight,

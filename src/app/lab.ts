@@ -104,6 +104,8 @@ export interface LabShot {
   scale?: number;
   /** False takes away the lamps of dull days and the dark lid of a closed deck, to compare. */
   grayDay?: boolean;
+  /** Broken clouds near the town have gaps, and so has their shade. A trial. */
+  gaps?: boolean;
   /** Clouds are bodies for an eye below them. Without it, the picture as before. A trial. */
   cloudBodies?: boolean;
   /** Without it, the finest map of shadows lies where it did before it reached toward the eye. */
@@ -487,6 +489,7 @@ export const lab = {
     const hand_ = view as unknown as { drift: Vector3 };
     hand_.drift.set(-Math.sin(wind.wind) * gone, 0, -Math.cos(wind.wind) * gone);
     view.stage.hasCloudBodies = shot.cloudBodies ?? false;
+    view.stage.hasGaps = shot.gaps ?? false;
     view.stage.hasNearShadows = shot.nearShadows ?? true;
     if (shot.storm !== undefined) view.stage.setStorm(view.stage.town, shot.storm);
     const { liquid } = wind.footing;

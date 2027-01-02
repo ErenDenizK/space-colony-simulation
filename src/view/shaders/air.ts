@@ -7,6 +7,7 @@ import {
   BEAM,
   HALFWAY,
   ROUGHNESS,
+  SINKS,
   TATTERED,
   THICKEST,
   TORN,
@@ -154,7 +155,6 @@ uniform vec4 uNightBeam; // its light on a surface that faces it, and share of i
 uniform vec4 uNightFrom; // 2 where it is always night, share of the night's light that still comes from everywhere, 1 where the lamp is the band of stars, and how silver the light of the sky is on land
 uniform sampler2D uAirTables; // see AIR_TABLES
 uniform highp sampler3D uNoise;
-uniform vec3 uDrift;
 uniform vec4 uCloud; // coverage, optical depth per meter, base, top
 uniform vec4 uCloudColor; // and how clouds grow from edge to core, see \`cloudGrowth\` in \`clouds.ts\`
 uniform vec4 uShadeLeft; // share of the shade of the clouds that reaches the ground, less than 1 where they have opened for a free eye, and 1 while the star flies over the sky, so that nobody could follow a shadow; and how far the clouds have turned around the planet; and the share of the second of the two moments that the map holds with 2 more for every eighth by which they differ, see \`WeatherMap.apart\`
@@ -293,6 +293,7 @@ vec3 hazePhase(float cosine) {
 /** Where clouds are, for programs that draw them or mirror them. Needs `AIR`. */
 export const CLOUDS = /* glsl */ `
 uniform sampler2D uCloudMap;
+uniform vec3 uGaps; // gaps in broken clouds near the town, see \`gapsIn\` in \`clouds.ts\`
 vec2 cloudPlace(vec3 onSphere) {
   vec3 d = normalize(onSphere);
   d = uTurn[0] * d.x + uTurn[1] * d.y + uTurn[2] * d.z;
@@ -393,6 +394,12 @@ float cloudThrough(float depth, float sine) {
  * apart than this, so nobody there does.
  */
 const vec3 CURLS = vec3(60.0, 140.0, 0.2);
+/** Meters from the town within which the gaps in a cloud end. Farther away, nobody could tell them apart. */
+const vec2 GAPS_END = vec2(6000.0, 14000.0);
+/** How far the clouds over a place are apart, from 0 to 1. The deck of a shower is whole. */
+float gapsAt(vec3 onSphere) {
+  return uGaps.x <= 0.0 ? 0.0 : uGaps.x * uFair.y * (1.0 - uShower.z) * (1.0 - smoothstep(GAPS_END.x, GAPS_END.y, length(onSphere + uCenter)));
+}
 vec2 cloudBorder(vec3 onSphere, float grain, float weather);
 /**
  * How far inside of a small cloud of a fair day the place lies that \`cloudBorder\` was last asked for: about
@@ -420,6 +427,26 @@ vec2 cloudBorder(vec3 onSphere, float grain, float weather) {
   vec3 q = normalize(onSphere) * uRadius;
   float free = smoothstep(900.0, 5200.0, length(q + uCenter));
   float fine = log2(max(grain, 1.0));
+  float curls = 1.0 - smoothstep(CURLS.x, CURLS.y, grain);
+  if (curls > 0.0) {
+    float curl = (noiseLevel(adrift(q) / 1500.0, fine - 4.5).a - 0.5) * CURLS.z;
+    n += curls * curl * (1.0 - 0.8 * smoothstep(edge + 0.1, edge + 0.45, n));
+  }
+  // The map is spread evenly between 0 and 1, so the cover matches the parameter.
+  // Thin veils surround thick cores.
+  float border = (n - edge + 0.06) / 0.46;
+  // Near the town, a cloud of the weather is no whole sheet. Air rises in cells and sinks between them,
+  // and there the star comes through. Thin parts open first, and few gaps reach through thick ones.
+  float apart = gapsAt(q);
+  border += apart * uGaps.z;
+  if (apart > 0.0 && border > 0.0) {
+    // From below, a ray meets a cloud every few hundred meters. Finer edges would come apart in lines.
+    float level = max(fine, 6.8) - log2(uGaps.y / 64.0);
+    vec3 along = adrift(q) / uGaps.y;
+    float cells = 0.5 * noiseLevel(along, level).g + 0.3 * noiseLevel(along / 0.42, level + 1.25).r + 0.2 * noiseLevel(along / 0.36, level + 1.47).a;
+    float sinks = max(cells - ${SINKS.from}, 0.0);
+    border -= apart * ${SINKS.by.toFixed(1)} * sinks * smoothstep(0.0, 0.1, sinks);
+  }
   float fair = -1.0;
   fairHeap = 1.0;
   if (uFair.x * uFair.y > 0.0 && free < 1.0) {
@@ -429,16 +456,9 @@ vec2 cloudBorder(vec3 onSphere, float grain, float weather) {
     float inside = puffs - 0.63 + 0.15 * uFair.x;
     fair = min(inside / 0.13, 0.72) - free * 2.0 - (1.0 - uFair.y);
     // Where the weather has a cloud of its own, that one counts.
-    fairHeap = max(inside, 0.5 * (n - edge + 0.06)) + 0.4 * free;
+    fairHeap = max(inside, mix(0.5 * (weather - edge + 0.06), 0.23 * border, apart)) + 0.4 * free;
   }
-  float curls = 1.0 - smoothstep(CURLS.x, CURLS.y, grain);
-  if (curls > 0.0) {
-    float curl = (noiseLevel(adrift(q) / 1500.0, fine - 4.5).a - 0.5) * CURLS.z;
-    n += curls * curl * (1.0 - 0.8 * smoothstep(edge + 0.1, edge + 0.45, n));
-  }
-  // The map is spread evenly between 0 and 1, so the cover matches the parameter.
-  // Thin veils surround thick cores.
-  float border = max((n - edge + 0.06) / 0.46, fair);
+  border = max(border, fair);
   // The thickest clouds close the last gaps. Left open, they would end like torn paper.
   float closed = smoothstep(0.98, 0.998, uCloud.x);
   border = mix(border, 1.0, closed);
