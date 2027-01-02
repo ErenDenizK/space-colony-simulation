@@ -7,6 +7,7 @@
 import { sayPhase } from '../../core/colony/cause-words.ts';
 import type { Findings } from '../../core/colony/causes.ts';
 import { DAYS_PER_YEAR } from '../../core/colony/types.ts';
+import { eveningClock } from '../../view/sky.ts';
 import { make } from '../dom.ts';
 import {
   lastLampOf,
@@ -21,6 +22,16 @@ import type { Lived, Visit } from '../visit.ts';
 import type { SecondLine } from './second-line.ts';
 
 const yearOf = (day: number): number => Math.floor(day / DAYS_PER_YEAR);
+
+/** Height of the star, as a sine, at which a lamp behind a window can be seen. */
+const DUSK = -0.1;
+
+/** Lets the star sink, so that the last lamp is seen. Where it never moves, nothing happens. */
+export function bringDusk(visit: Visit): void {
+  const { facts, planet, view, hasHours } = visit;
+  if (!hasHours || view.skyLength > 0) return;
+  visit.passTo(eveningClock(planet.parameters, facts, DUSK));
+}
 
 export class WayBack {
   readonly node: HTMLElement;

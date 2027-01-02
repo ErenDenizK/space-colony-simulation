@@ -264,8 +264,8 @@ function turnsOf(state: ColonyState, name: string, answer: ReturnType<typeof wha
         {
           day: from.day,
           event: null,
-          head: 'Until here, it could still have turned.',
-          text: `By year ${yearOf(to.day)}, ${name} was lost, and no single thing did it.`,
+          head: 'Here it could still have turned.',
+          text: `After this year, ${name} was lost little by little, and no single thing did it.`,
           counts: [
             `From here on, ${then.livedOn} of ${then.of} such towns lived ${longer} longer than ${name} did. From year ${yearOf(to.day)} on, ${few(later.livedOn)} of ${later.of} did.`,
           ],

@@ -64,6 +64,7 @@ import { Dock } from './dock.ts';
 import { Distance } from './distance.ts';
 import { isCornerHeld } from './flight.ts';
 import { thingsOf } from './leads.ts';
+import { bringDusk } from './last-lamp.ts';
 import { Marks } from './marks.ts';
 import { News } from './news.ts';
 import { pointerWith } from './pointer.ts';
@@ -162,6 +163,7 @@ export class Edges extends PlayFace {
             : { kind: 'structure', structure: house },
         );
         play.goThere();
+        bringDusk(visit);
       },
       goToStop: (stop) => this.goToNews(stop),
     });
