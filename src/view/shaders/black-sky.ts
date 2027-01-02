@@ -1,0 +1,77 @@
+/** The sky of a world without air: the band of the galaxy with its depth, and the crown of the star. */
+
+import { RAY } from './passes.ts';
+
+/**
+ * Light of the crown against the disc of a star, by the distance from its middle in radii. The law is that of
+ * Baumbach for the quiet Sun (from memory): 1e-6 (0.0532 x^-2.5 + 1.425 x^-7 + 2.565 x^-17). Close to the disc,
+ * it is as bright as dark ground under that star, and four radii out a hundredth of that.
+ */
+const CROWN = /* glsl */ `
+uniform vec4 uCrown; // radius of the star as a tangent, light of its crown close to the disc, light of a veil in the eye, and how far the crown has poles without streamers
+uniform vec3 uCrownColor;
+uniform vec3 uStarAxis; // way to its pole
+float crownAt(float x) {
+  float y = 1.0 / max(x, 1.0);
+  float y2 = y * y;
+  return (0.0532 * y2 * sqrt(y) + 1.425 * y2 * y2 * y2 * y + 2.565 * pow(y, 17.0)) / 4.04;
+}
+vec3 crown(vec3 ray) {
+  float ahead = dot(ray, uStarDirection);
+  if (ahead < 0.5 || uCrown.x <= 0.0) return vec3(0.0);
+  vec3 aside = ray / ahead - uStarDirection;
+  float x = length(aside) / uCrown.x;
+  vec3 way = aside / max(length(aside), 1e-6);
+  // Streamers leave along the equator, and short plumes stand over the poles.
+  float pole = abs(dot(way, normalize(uStarAxis - uStarDirection * dot(uStarAxis, uStarDirection) + 1e-5)));
+  float rays = textureLod(uNoise, way * 0.55 + 0.17, 0.0).r * 0.6 + textureLod(uNoise, way * 1.9 + 0.61, 0.0).g * 0.4;
+  float stream = mix(0.25, 1.9, smoothstep(0.36, 0.64, rays)) * mix(1.25, 0.45, pole * pole);
+  float out_ = smoothstep(1.0, 2.2, x);
+  // An eye tells light apart by powers, so the far crown counts for more than its light.
+  float seen = pow(crownAt(x / mix(1.0, mix(0.72, 1.5, clamp(stream - 0.3, 0.0, 1.0)), out_)), 0.62) * mix(1.0, stream, out_);
+  float veil = uCrown.z / (1.0 + 0.02 * x * x);
+  return uCrownColor * (uCrown.y * seen * smoothstep(60.0, 12.0, x) + veil);
+}
+`;
+
+/** Takes the place of \`GALAXY_FRAGMENT\`, along the same great circle. */
+export const BLACK_SKY_FRAGMENT = /* glsl */ `
+precision highp float;
+${RAY}
+uniform mat4 uSkyTurn;
+uniform vec3 uStarDirection;
+uniform highp sampler3D uNoise;
+uniform float uBand; // light of its brightest place
+${CROWN}
+in vec2 vUv;
+layout(location = 0) out vec4 outColor;
+float soft(vec3 p) { return textureLod(uNoise, p, 0.0).r; }
+vec3 band(vec3 ray) {
+  const vec3 POLE = normalize(vec3(-0.657, 0.5026, 0.5619));
+  const vec3 CORE = normalize(vec3(-0.628, 0.05, -0.777));
+  float off = dot(ray, POLE);
+  float toCore = 0.5 + 0.5 * dot(ray, CORE);
+  float core = toCore * toCore;
+  float wide = soft(ray * 1.3) - 0.5;
+  float bent = off + wide * 0.05;
+  // Far stars, which the disc is made of, and the bulge around its middle.
+  float disc = exp(-bent * bent / mix(0.006, 0.02, core));
+  float around = exp(-bent * bent / mix(0.05, 0.11, core));
+  vec3 from = ray - CORE;
+  float bulge = exp(-(dot(from, from) + 2.5 * off * off) / 0.09);
+  // Clouds of stars, finer and finer.
+  float heaps = soft(ray * 3.1 + 0.4) * 0.5 + soft(ray * 7.9 + 0.2) * 0.3 + soft(ray * 21.0) * 0.2;
+  // Lanes of dust lie before them, split the band along its middle, and send arms out of it.
+  float arms = soft(ray * 2.3 + 0.7) * 0.45 + soft(ray * 6.1 + 0.3) * 0.33 + soft(ray * 15.0 + 0.5) * 0.22;
+  float lane = smoothstep(0.075, 0.0, abs(bent + (arms - 0.5) * 0.16));
+  float dust = clamp(smoothstep(0.40, 0.62, arms) * 0.75 + lane * smoothstep(0.34, 0.56, arms), 0.0, 1.0) * around;
+  float light = disc * (0.15 + 0.75 * core) * smoothstep(0.28, 0.72, heaps) * 1.5 + around * (0.05 + 0.12 * core) + 0.8 * bulge;
+  vec3 tint = mix(vec3(0.74, 0.86, 1.12), vec3(1.2, 1.0, 0.76), clamp(core * disc + bulge, 0.0, 1.0));
+  // What shines through dust has lost its blue.
+  return tint * light * mix(vec3(1.0), vec3(0.16, 0.10, 0.07), dust);
+}
+void main() {
+  vec3 ray = rayAt(vUv);
+  outColor = vec4(uBand * band(transpose(mat3(uSkyTurn)) * ray) + crown(ray), 0.0);
+}
+`;

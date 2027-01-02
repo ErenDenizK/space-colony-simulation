@@ -659,7 +659,7 @@ uniform vec4 uShadowTexel; // size of one shadow texel in meters, per map
 /** The same as a share of a map. Four of them share the picture. */
 float shadowStep() { return 2.0 / float(textureSize(uShadow, 0).x); }
 uniform sampler2D uPools;
-uniform vec4 uPoolArea; // center x, center z, half width, unused
+uniform vec4 uPoolArea; // center x, center z, half width, and how far the light of lamps comes from a side, see lampSide
 uniform vec3 uWindowLight; // light that a lit window gives off
 uniform vec4 uLampPosition; // xyz, strength
 uniform mat4 uLampMatrix;
@@ -849,6 +849,29 @@ vec3 reflected(vec3 color, Light light) {
 }
 
 ${BY_NIGHT}
+/**
+ * How much more a slope gets of a pool of light than level ground, because the light comes from its lamp. The
+ * picture of the pools only says how much light arrives, but it grows toward the lamp, and the farther away
+ * that is, the slower. So its slope tells the way to the lamp, and how low above the ground it stands. Where
+ * two lamps reach a place alike, neither side wins.
+ */
+float lampSide(vec2 at, float pool, vec3 n, float upward) {
+  const float STRIDE = 0.9;
+  vec2 o = vec2(STRIDE / (2.0 * uPoolArea.z), 0.0);
+  vec2 uv = at * 0.5 + 0.5;
+  const vec3 GRAY = vec3(0.3, 0.55, 0.15);
+  vec2 more = vec2(
+    dot(texture(uPools, uv + o.xy).rgb - texture(uPools, uv - o.xy).rgb, GRAY),
+    dot(texture(uPools, uv + o.yx).rgb - texture(uPools, uv - o.yx).rgb, GRAY)
+  ) / (2.0 * STRIDE * max(pool, 1e-7));
+  float steep = length(more);
+  float sure = smoothstep(0.02, 0.16, steep);
+  // Light that falls with the third power of the way halves its height where it grows by a third per meter.
+  float high = mix(0.9, 0.26, sure);
+  vec3 to = vec3(more / max(steep, 1e-6) * sqrt(1.0 - high * high), high).xzy;
+  // A ball of light and lit walls around it still reach into what turns away.
+  return 0.16 + 0.84 * clamp(dot(n, to), 0.0, 1.0) / max(high, mix(0.26, 1.0, max(upward, 0.0) * high));
+}
 /** Light from the windows and lamps of the colony. */
 vec3 colonyAt(vec3 p, vec3 n, float upward) {
   vec3 light = vec3(0.0);
@@ -857,6 +880,7 @@ vec3 colonyAt(vec3 p, vec3 n, float upward) {
     vec4 pool = texture(uPools, at * 0.5 + 0.5);
     float low = exp(-aboveGround(p) * 0.45);
     light = uWindowLight * pool.rgb * low * max(0.45 + 0.55 * upward, 0.0);
+    if (uPoolArea.w > 0.0 && pool.g > 1e-6) light *= mix(1.0, min(lampSide(at, dot(pool.rgb, vec3(0.3, 0.55, 0.15)), n, upward), 3.5), uPoolArea.w);
   }
   return light + uWindowLight * (LAMP_ON_GROUND * lampReach(p, n) * uLampPosition.w);
 }

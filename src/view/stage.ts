@@ -120,6 +120,8 @@ import { askForPlainest, decodeWith, onArrival } from './objects/library.ts';
 import { MOTIONS } from './objects/motions.ts';
 import { MAX_LAMPS, type ObjectModel } from './objects/model.ts';
 import { Town, NO_ROOM } from './town.ts';
+import { bareShare, blackDay, NO_BLACK_DAY, thrownInto, type BlackSky } from './black-sky.ts';
+import { BlackSkyDrawn } from './black-sky-drawn.ts';
 import {
   OBJECT_DEPTH_VERTEX,
   OBJECT_FRAGMENT,
@@ -861,6 +863,11 @@ export class Stage {
   private readonly stars: Points;
   /** The disc of the galaxy, behind the stars. */
   private readonly galaxy: Mesh;
+  /** What takes the place of both where somebody asks for a black sky. */
+  private blackDrawn: BlackSkyDrawn | null = null;
+  private blackNow = NO_BLACK_DAY;
+  private way: BlackSky | null = null;
+  private bare = 0;
   private readonly bodies: Bodies;
   /** The settled world from far away. */
   private readonly point: Bodies;
@@ -1470,6 +1477,7 @@ export class Stage {
   /** Shows another planet. `isSurveyed` tells whether people build their town on it by a plan. */
   setWorld(world: WorldData, isSurveyed = false): void {
     this.world = world;
+    this.bare = bareShare(world.look);
     this.moltenShows = isSurveyed ? MOLTEN_SHOWS.surveyed : MOLTEN_SHOWS.usual;
     // Of all volcanoes, the nearest one lights the sea.
     const near = world.vents.reduce<WorldData['vents'][number] | null>(
@@ -2986,6 +2994,27 @@ export class Stage {
   private grayDays = true;
   /** How much brighter than in a night lamps are drawn now, see `brighterOn`. */
   private brighter = 1;
+  /** How one looks at the day of a world without air, see `black-sky.ts`. Null is the picture of today. */
+  get blackSky(): BlackSky | null {
+    return this.way;
+  }
+
+  set blackSky(way: BlackSky | null) {
+    if (way === this.way) return;
+    this.way = way;
+    this.isLidKnown = false;
+    if (way && !this.blackDrawn) {
+      this.blackDrawn = new BlackSkyDrawn(this.shared);
+      this.scene.add(...this.blackDrawn.meshes);
+    }
+  }
+
+  /**
+   * Whether lamps light the ground from their side by night, so that each ridge and print near the eye has a
+   * bright flank and a dark one. Without it, a pool of light lies on the ground like paint, as today.
+   */
+  hasNearNight = false;
+
   /** See `Town.hasNearShadows`. To compare pictures and their cost. */
   set hasNearShadows(has: boolean) {
     for (const town of this.towns) town.hasNearShadows = has;
@@ -3018,6 +3047,12 @@ export class Stage {
     this.isLidKnown = true;
     const { look, clouds, surface } = this.world;
     this.lid = NO_LID;
+    // No sky looks in at a window there, so a room that the star does not reach is dark at noon.
+    const burns = blackDay(this.way, this.bare, 1).burns;
+    if (burns > 0.5 && look.star) {
+      this.lid = { ...NO_LID, lamps: burns };
+      return;
+    }
     if (!this.hasGrayDays) return;
     if (!look.star) {
       this.lid = { ...NO_LID, lux: 0, lamps: lampsByDay(0, 0, false) };
@@ -3511,10 +3546,12 @@ export class Stage {
       (1 - this.daylight) *
       smoothstep(50, 450, altitude) *
       (1 - smoothstep(0.55, 0.95, height));
+    const black = blackDay(this.way, this.bare * (1 - toDay), this.daylight);
+    this.blackNow = black;
     const exposure =
       Math.exp(lerp(Math.log(near), Math.log(orbit), toDay)) *
       Math.exp(-2.6 * veil - 0.9 * smogged) *
-      2 ** this.stops;
+      2 ** (this.stops + black.stops);
     this.exposureNow = exposure;
     const develop = this.developMaterial.uniforms;
     const dusk = 0.8 * (1 - lowStar) * this.daylight;
@@ -3525,7 +3562,7 @@ export class Stage {
     );
     // Smog has lent its contrast already.
     const flat = closes * RAIN_CONTRAST * (1 - Math.min(1, smog));
-    const contrast = given + 2.7 * veil + flat * (1 - height);
+    const contrast = given + 2.7 * veil + flat * (1 - height) + black.contrast;
     const lowers = dusk * (1 - toDay);
     (develop.uContrast!.value as Vector2).set(contrast, lowers);
     // Contrast draws color out as well, except where a low star or smog has already given it enough.
@@ -3592,7 +3629,7 @@ export class Stage {
         );
     (this.shared.uNight!.value as Vector3).copy(vector(nightly, glow * gain));
     this.shareNight(Math.PI * level * gain);
-    const lampLight = 0.0073 * Math.pow(open, 0.9) * lerp(1, 1.5, height);
+    const lampLight = 0.0073 * Math.pow(open, 0.9) * lerp(1, 1.5, height) * black.lamps;
     // The eye settles for walls and slopes as well. This is what level ground gets, as the picture draws it.
     const { sky } = lightAtSite(look, this.world!.air, look.floatHeight, sine);
     const lets = letsBy(this.lid.deep);
@@ -3636,6 +3673,36 @@ export class Stage {
     // sky at dawn, and by day none of them is left.
     (this.stars.material as RawShaderMaterial).uniforms.uStars!.value =
       (7 / exposure) * Math.min(1.15, (2 * dark) / total);
+    this.blacken(exposure, sine);
+  }
+
+  /** Lets lit ground light the shade where no sky does, and tells the black sky how bright it is. */
+  private blacken(exposure: number, sine: number): void {
+    const { shared, way, blackNow: black, blackDrawn, bare } = this;
+    const { look } = this.world!;
+    const hides = way !== null && bare > 0;
+    this.stars.visible = this.galaxy.visible = !hides;
+    blackDrawn?.appear(hides);
+    if (!hides || !blackDrawn) return;
+    const night = shared.uNight!.value as Vector3;
+    // The band is as bright by night as it was. By day the eye has closed, and only a way can show it.
+    const band = Math.max((night.x + night.y + night.z) * 0.36, black.band / exposure);
+    const stars = (this.stars.material as RawShaderMaterial).uniforms.uStars!;
+    stars.value = Math.max(stars.value as number, black.stars / exposure);
+    const light = shared.uStarLight!.value as Vector3;
+    blackDrawn.show({
+      band,
+      star: look.star && {
+        radius: Math.tan(look.star.angularRadius),
+        light: light.toArray() as [number, number, number],
+        crown: black.crown,
+      },
+    });
+    if (black.thrown <= 0) return;
+    const ground = look.ground.plain;
+    night.add(vector(thrownInto(light.toArray(), ground, sine, black.thrown)));
+    // It has the color of the ground, and eyes that are used to the day see all of it.
+    (shared.uNightFrom!.value as Vector4).w *= 1 - this.daylight;
   }
 
   /** Shares out the light that level ground gets by night: to what throws shadows, and to all the sky. */
@@ -4283,6 +4350,8 @@ export class Stage {
     const stars = (this.stars.material as RawShaderMaterial).uniforms;
     stars.uStars!.value = lerp(stars.uStars!.value as number, 4.5 / this.exposureNow, outside);
     (stars.uRotation!.value as Matrix4).copy(sky);
+    const turnStars = (): void =>
+      this.blackDrawn?.turn(stars.uRotation!.value as Matrix4, stars.uStars!.value as number);
     const { company } = this;
     (shared.uSkyTurn!.value as Matrix4).identity();
     if (company) {
@@ -4301,6 +4370,7 @@ export class Stage {
       this.bodies.show(company.bodies, sight);
       this.point.show([company.own], sight, 1 - smoothstep(POINT.to, POINT.from, size));
     }
+    turnStars();
     this.point.mesh.visible = company !== null && size < POINT.from;
     this.terrain.visible = near;
     // From far away, spray is part of the white line along the shore.
@@ -4319,6 +4389,7 @@ export class Stage {
         target.scissorTest = parts.length > 1;
         target.scissor.set(left, 0, Math.round(to * target.width) - left, target.height);
         town.hold();
+        town.lampsLean = this.hasNearNight ? 1 - this.daylight : 0;
         this.breathe(town);
         if (this.world?.sea) this.mirroredSky.prepare(renderer);
         this.float(town);
