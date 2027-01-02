@@ -159,7 +159,14 @@ export class Walkers {
     );
   }
 
-  private selfOf(id: number): BodySelf {
+  /** The same world for somebody in a house that faces this way. */
+  worldIndoors(heading: number): BodyWorld {
+    const { world } = this;
+    return { ...world, windHeading: world.windHeading - heading, footing: 'deck' };
+  }
+
+  /** What a body is told about somebody on this day, in the suit that they wear outside. */
+  selfOf(id: number): BodySelf {
     const { state, day, hour, sample } = this;
     const person = state.people[id]!;
     const done = hour === null ? 0.5 : smoothstep(SHIFT[0], SHIFT[1], hour);

@@ -152,6 +152,7 @@ import {
 } from './shaders/terrain.ts';
 import { GROUND_PATCHES, LEAST_STEP } from './terrain-mesh.ts';
 import { Craters, RAYS, craterNumbers } from './craters.ts';
+import { Causes, type CausesShown } from './causes.ts';
 import { fieldOfViewFor } from './orbit-view.ts';
 import { isNewLook } from './figures.ts';
 import { footShadeMaterial } from './foot-shade.ts';
@@ -381,6 +382,8 @@ export interface Company {
   bodies: readonly ShownBody[];
   /** The settled world as the others see it. It takes over when the ground is too small to draw. */
   own: ShownBody;
+  /** What explains them for an eye that sees the whole system. Null anywhere else. */
+  causes: CausesShown | null;
   /** The star that lights them all, from the center of the world. Null without one. */
   star: Vector3 | null;
   /** Share of the star that nothing covers. */
@@ -866,6 +869,8 @@ export class Stage {
   private readonly bodies: Bodies;
   /** The settled world from far away. */
   private readonly point: Bodies;
+  /** Orbits, and the light and the shadows between the planets. */
+  readonly causes: Causes;
   /** Spray above the surf. */
   private readonly spray: Mesh<InstancedBufferGeometry, RawShaderMaterial>;
   /** Spray at the outer rafts of a town at sea. Each town brings its own places. */
@@ -1216,6 +1221,7 @@ export class Stage {
     this.stars = this.createStars();
     this.bodies = new Bodies(this.shared.uNoise!);
     this.point = new Bodies(this.shared.uNoise!);
+    this.causes = new Causes(this.shared, wholeScreen());
     // After the stars, which they hide, and before everything that is thin enough to see through.
     this.bodies.mesh.renderOrder = 12;
     this.spray = new Mesh(new InstancedBufferGeometry(), this.materials.spray);
@@ -1230,6 +1236,7 @@ export class Stage {
       this.galaxy,
       this.stars,
       this.bodies.mesh,
+      this.causes.mesh,
       this.terrain,
       this.nearGround.mesh,
       this.solids,
@@ -1918,7 +1925,7 @@ export class Stage {
       feet: tinySquares({ spot: 4, span: 4, lies: 4 }),
       floor: this.town.floor.tinyUses(),
       screen: tinyLike(wholeScreen()),
-      sky: [this.stars, this.galaxy, this.bodies.mesh].map((thing) => ({
+      sky: [this.stars, this.galaxy, this.bodies.mesh, this.causes.mesh].map((thing) => ({
         thing,
         corners: tinyLike(thing.geometry),
       })),
@@ -2168,7 +2175,9 @@ export class Stage {
       ...[this.shadeMaterial, this.composeMaterial, this.downMaterial, this.upMaterial],
       ...[this.lensMaterial, this.developMaterial, this.finishMaterial, this.gatherMaterial],
       this.sharpenMaterial,
-      ...[this.stars, this.galaxy, this.bodies.mesh].map((one) => one.material as Material),
+      ...[this.stars, this.galaxy, this.bodies.mesh, this.causes.mesh].map(
+        (one) => one.material as Material,
+      ),
       ...(sea ? [this.mirroredSky.material] : []),
       ...[own.terrainDepth, this.depthSample, own.pools],
       ...town.programs,
@@ -4307,6 +4316,7 @@ export class Stage {
       this.bodies.show(company.bodies, sight);
       this.point.show([company.own], sight, 1 - smoothstep(POINT.to, POINT.from, size));
     }
+    this.causes.show(company?.causes ?? null, center, look.radius, 0.62 / this.exposureNow);
     this.point.mesh.visible = company !== null && size < POINT.from;
     this.terrain.visible = near;
     // From far away, spray is part of the white line along the shore.

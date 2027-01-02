@@ -21,7 +21,7 @@ const MOST_HANDS = 6;
 /** Errands that a hand has got at once, so that it does not wait while a picture is drawn. */
 const AT_ONCE = 3;
 /** Pairs of lives that one question may cost here. Beyond them, a visitor would only wait. */
-const PAIRS = 40;
+export const PAIRS = 40;
 /**
  * Lives after which the open search tries nothing new. Most answers take 50 to 350. A town of
  * many people over many years takes seconds for each life, so it gets fewer of them.
