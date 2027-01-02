@@ -4,7 +4,7 @@
  */
 
 import type { Findings, TriedCause } from '../core/colony/causes.ts';
-import { LONGER_DAYS, oddsOf, whatDecided } from '../core/colony/causes.ts';
+import { LONGER_DAYS, oddsOf, shareOf, whatDecided } from '../core/colony/causes.ts';
 import { currentHome, listOf, spokenDays, structureName } from '../core/colony/colony.ts';
 import { HOW_THEY_DIE, waveOf, type Report } from '../core/colony/report.ts';
 import { wordFor } from '../core/colony/ties.ts';
@@ -55,6 +55,8 @@ export interface WayBack {
 
 /** So many stops stand between the end and the turn. Longer ways lose their middle. */
 const STOPS = 4;
+/** It could still turn where at least this share of such towns live on without what happened. */
+const TURNS = 0.5;
 /** As many of the last ones are named one by one. */
 const NAMED = 3;
 /** Whoever has lived this long was not lost on the first day, however few such towns go on. */
@@ -222,10 +224,12 @@ export function wayBackOf(
 /** The moments that decided it, the latest first. Exactly one where there was no single moment. */
 function turnsOf(state: ColonyState, name: string, answer: ReturnType<typeof whatDecided>): Turn[] {
   switch (answer.kind) {
-    case 'event':
-      return [...answer.causes]
-        .reverse()
-        .slice(0, 3)
+    case 'event': {
+      const causes = [...answer.causes].reverse();
+      // Where the town would have ended in most lives all the same, it was too late to turn.
+      const at = causes.findIndex(({ now }) => shareOf(now) >= TURNS);
+      return causes
+        .slice(Math.max(0, at), Math.max(0, at) + 3)
         .map((cause, i) =>
           turnOf(
             state,
@@ -234,6 +238,7 @@ function turnsOf(state: ColonyState, name: string, answer: ReturnType<typeof wha
             name,
           ),
         );
+    }
     case 'landing': {
       const { livedOn, of } = oddsOf(answer.chance.lives);
       const isLong = (state.outcome?.day ?? 0) >= LONG_DAYS;

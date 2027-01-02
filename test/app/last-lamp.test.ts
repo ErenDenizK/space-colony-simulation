@@ -101,6 +101,18 @@ describe('the way back', () => {
     }
   });
 
+  it('passes by what came when most such towns were lost already', () => {
+    const causes = [
+      found(state, 'A great dust storm', 2, 18),
+      found(state, 'The colony votes to go home', 0, 7),
+    ];
+    const findings: Findings = { chances, causes, landings: [] };
+    const { stops, turn, earlier } = wayBackOf(state, report, findings, true);
+    expect(turn!.text).toBe('A great dust storm rises and hides the sky.');
+    expect(earlier).toEqual([]);
+    expect(stops.some(({ text }) => text.includes('votes to go home'))).toBe(true);
+  });
+
   it('goes back to the landing where such towns hardly ever last', () => {
     const findings: Findings = {
       chances: [{ day: 0, lives: lives(1) }],
