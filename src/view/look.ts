@@ -319,6 +319,17 @@ function choosePattern(planet: Planet, facts: PlanetFacts): Pattern {
   return 0.5 * airDensity * wind * wind > PUSHING_WIND ? 'rows' : 'lanes';
 }
 
+/**
+ * Depth of the gas overhead in the picture. Beyond about one, a sky is pale all over and more gas
+ * hardly changes it. But the air of the picture is a tenth as high as real air, so a level look
+ * crosses ten times too much of it, and a town 200 m away would drown in 20 bar. In nature one sees
+ * for kilometers there.
+ */
+function skyDepth(real: number): number {
+  const { clear, most } = { clear: 1.2, most: 2.2 };
+  return real <= clear ? real : most - (most - clear) * exp((clear - real) / (most - clear));
+}
+
 export function createLook(planet: Planet, facts: PlanetFacts): Look {
   const parameters = planet.parameters;
   const kelvin = facts.surfaceKelvin;
@@ -340,10 +351,14 @@ export function createLook(planet: Planet, facts: PlanetFacts): Look {
   );
   const gasHeight = clamp(560 + 29 * facts.scaleHeightKilometers, 600, 1_500) * dense;
 
-  // Gas scatters blue light most. Its optical depth is the planet's own.
+  // Gas scatters blue light most. Its optical depth is the planet's own, as far as a sky can show it.
+  const overhead = facts.rayleighOpticalDepth[1];
   const gas: Medium = {
     scaleHeight: gasHeight,
-    extinction: scale(facts.rayleighOpticalDepth, 1 / gasHeight),
+    extinction: scale(
+      facts.rayleighOpticalDepth,
+      (floating ? 1 : skyDepth(overhead) / Math.max(overhead, 1e-9)) / gasHeight,
+    ),
     albedo: [1, 1, 1],
     forward: [0, 0, 0],
   };
@@ -401,8 +416,8 @@ export function createLook(planet: Planet, facts: PlanetFacts): Look {
     ])[0];
   // Level sight lines cross far more haze here than on a real planet for the same depth
   // overhead, because the picture's air is so shallow. A share of it is left out for that.
-  const overhead = floating ? 0.45 : 0.62;
-  const hazeDepth = facts.hazeOpticalDepth * overhead;
+  const shown = floating ? 0.45 : 0.62;
+  const hazeDepth = facts.hazeOpticalDepth * shown;
   const haze = withSmog(
     {
       scaleHeight: hazeHeight,
@@ -492,7 +507,7 @@ export function createLook(planet: Planet, facts: PlanetFacts): Look {
     scaleHeightKilometers: facts.scaleHeightKilometers,
     radiusKilometers: facts.radiusKilometers,
     smog: 1 - exp(-facts.site.smogAbove),
-    storm: scale(hazeSlope, overhead / haze.scaleHeight),
+    storm: scale(hazeSlope, shown / haze.scaleHeight),
     // `isDusty` in the colony's environment draws the same line.
     stormFog:
       floating || parameters.waterCoverage < 0.3
@@ -505,7 +520,11 @@ export function createLook(planet: Planet, facts: PlanetFacts): Look {
     climate: methane ? { ...climate, ice: climate.ice.map(() => 0) } : climate,
     sea: {
       kind: methane ? 'methane' : hasSea ? 'water' : 'none',
-      coverage: methane || hasSea ? parameters.waterCoverage : 0,
+      coverage: methane
+        ? Math.min(parameters.waterCoverage, MOST_METHANE)
+        : hasSea
+          ? parameters.waterCoverage
+          : 0,
       color: methane ? METHANE_SEA : seaColor(facts, ground.plain),
       iceColor: mix([0.3, 0.43, 0.53], ground.frostColor, 0.25),
       stormReach: stormReach({ kind: methane ? 'methane' : hasSea ? 'water' : 'none' }, facts),
@@ -728,6 +747,12 @@ function methaneRuns({ surfaceKelvin, surfacePressureBar, air }: PlanetFacts): b
   const saturated = 1.013 * exp(986 * (1 / 111.7 - 1 / surfaceKelvin));
   return air.ch4 * surfacePressureBar > 0.4 * saturated;
 }
+
+/**
+ * Largest share of a planet under methane. Starlight takes it apart within millions of years, so
+ * there is never enough of it to drown all land, and a town always finds a shore (invented).
+ */
+const MOST_METHANE = 0.75;
 
 /** Methane itself is clear. Titan's seas look black, stained by what the smog drops into them. */
 const METHANE_SEA: Rgb = [0.02, 0.013, 0.006];
