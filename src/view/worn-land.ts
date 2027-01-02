@@ -13,6 +13,7 @@
 
 import { DataUtils } from 'three';
 import { clamp, lerp, smoothstep } from '../core/math.ts';
+import { RandomStream } from '../core/random.ts';
 import { wearDown, type Wear } from './erosion.ts';
 import type { Look } from './look.ts';
 import { Noise } from './noise.ts';
@@ -69,8 +70,21 @@ const INLAND = { from: 3, to: 45 };
 /** Distance from one of the low hills to the next, in meters. */
 const HILL_APART = [2_900, 1_350] as const;
 
-/** How a world has worn its land, and how high the low hills on its plains are, in meters. */
-export function wearOf(look: Look): Wear & { hills: number } {
+/** Old craters of each size cover this share of a world without air. Younger ones are in `craters.ts`. */
+const BATTERED = 0.17;
+/** The smallest old crater that a round draws has this radius in cells, and the largest this many times more. */
+const LEAST_CRATER = 6;
+const LARGEST_CRATER = 6_500;
+
+export interface Ages extends Wear {
+  /** Height of the low hills on the plains, in meters. */
+  hills: number;
+  /** How much of the land shows old impacts, from 0 to 1, because nothing ever wiped them out. */
+  battered: number;
+}
+
+/** What has worn the land of a world, and how much. */
+export function wearOf(look: Look): Ages {
   // The same air that lets the light from far above show what has been cut. See `tonesOf`.
   const air = smoothstep(-3.3, -2, Math.log10(Math.max(look.surfaceBar, 1e-9)));
   const thick = smoothstep(0.02, 0.4, look.surfaceBar);
@@ -88,6 +102,7 @@ export function wearOf(look: Look): Wear & { hills: number } {
     rises: lerp(0.15, 0.1, thick * (1 - wet)),
     // Impacts have left the plains of a world without air uneven as well.
     hills: lerp(55, 24, wet) * (1 - 0.6 * shell),
+    battered: (1 - air) * look.craters,
   };
 }
 
@@ -163,11 +178,12 @@ function landOn(terrain: Terrain, frame: SiteFrame, half: number): [Float32Array
 export function wearLand(terrain: Terrain, frame: SiteFrame): WornLand | null {
   const { look } = terrain;
   if (look.cloudWorld || look.landless) return null;
-  const { hills, ...wear } = wearOf(look);
+  const { hills, battered, ...wear } = wearOf(look);
   const noise = new Noise(look.key, 'hills');
   const values = new Uint16Array(CELLS * CELLS * 4 * MAPS.length);
   const lifts: WornLand['lifts'] = [];
   let coarser: Sheet | null = null;
+  let smallest = LARGEST_CRATER;
   for (const [order, { half, rounds }] of MAPS.entries()) {
     const [began, above] = landOn(terrain, frame, half);
     let streams = new Float32Array(0);
@@ -196,6 +212,11 @@ export function wearLand(terrain: Terrain, frame: SiteFrame): WornLand | null {
           // Only these cells can show so small a dip, and water has to begin somewhere.
           start[at]! += open * wide * (0.09 * wave(wide * 7, 5) + 0.05 * wave(wide * 3.1, 7));
         }
+      if (battered > 0.01) {
+        const least = LEAST_CRATER * wide;
+        batter(start, { cells, half, key: look.key, from: least, to: smallest, share: battered });
+        smallest = least;
+      }
       const worn = wearDown(start, sea, cells, wide, { ...wear, steps });
       streams = worn.streams;
       const map = worn.heights;
@@ -211,6 +232,64 @@ export function wearLand(terrain: Terrain, frame: SiteFrame): WornLand | null {
     );
   }
   return { cells: CELLS, halves: MAPS.map(({ half }) => half).reverse(), values, lifts };
+}
+
+/**
+ * Lets craters fall on a land, between two radii in meters. The large ones come first, and each leaves little of
+ * what was there before it. Dust that creeps for billions of years has made the old ones shallow and round.
+ */
+function batter(
+  land: Float32Array,
+  {
+    cells,
+    half,
+    key,
+    from,
+    to,
+    share,
+  }: { cells: number; half: number; key: string; from: number; to: number; share: number },
+): void {
+  const random = new RandomStream(key, `old craters ${half} ${Math.round(from)}`);
+  const wide = (2 * half) / cells;
+  for (let most = to; most > from * 1.05; most /= Math.SQRT2) {
+    const least = Math.max(most / Math.SQRT2, from);
+    const count = Math.round((BATTERED * share * 4 * half * half) / (Math.PI * most * least) / 2);
+    for (let i = 0; i < count; i += 1) {
+      const radius = random.between(least, most);
+      const [x, z] = [random.between(-half, half), random.between(-half, half)];
+      const fresh = random.uniform() ** 3;
+      const away = Math.hypot(x, z) - 2 * radius;
+      const strength = smoothstep(HILLY.from, HILLY.to, away);
+      if (strength <= 0) continue;
+      const depth = radius * lerp(0.05, 0.26, fresh) * strength;
+      const reach = 2.1 * radius;
+      const range = (at: number): [number, number] => [
+        Math.max(0, Math.ceil(((at - reach) / (2 * half) + 0.5) * cells - 0.5)),
+        Math.min(cells - 1, Math.floor(((at + reach) / (2 * half) + 0.5) * cells - 0.5)),
+      ];
+      const [[left, right], [back, front]] = [range(x), range(z)];
+      // The floor lies level, whatever the land was before. So its mean height has to be known.
+      let [sum, places] = [0, 0];
+      for (let row = back; row <= front; row += 1)
+        for (let k = left; k <= right; k += 1) {
+          sum += land[row * cells + k]!;
+          places += 1;
+        }
+      if (places === 0) continue;
+      const level = sum / places;
+      for (let row = back; row <= front; row += 1)
+        for (let k = left; k <= right; k += 1) {
+          const at = row * cells + k;
+          const r = Math.hypot((k + 0.5) * wide - half - x, (row + 0.5) * wide - half - z) / radius;
+          if (r > 2.1) continue;
+          const wiped = strength * 0.75 * smoothstep(1.15, 0.7, r);
+          const ground = lerp(land[at]!, level, wiped);
+          const bowl = -depth * (1 - Math.min(r, 1) ** lerp(2, 3.4, fresh));
+          const edge = r < 1 ? smoothstep(0.55, 1, r) : ((2.1 - r) / 1.1) ** 3;
+          land[at] = ground + bowl + depth * lerp(0.2, 0.34, fresh) * edge;
+        }
+    }
+  }
 }
 
 /** Leaves the town and the coast as they are, and lets the widest map run out at its border. */
