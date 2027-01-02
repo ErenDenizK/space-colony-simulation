@@ -445,11 +445,8 @@ const waysOut = oncePerPlan(({ placements }) =>
     (p, row) => passageOf(p, row, () => p.y)?.points.map(([x, , z]) => [x, z] as const) ?? [],
   ),
 );
-const doorsOf = ({ colony, told }: Living): (readonly [number, number])[] => [
-  ...waysOut(colony.plan).flatMap((ways, row) => (told.growth[row]! > 0 ? ways : [])),
-  // In the hold of a ship, people go behind the load or behind the wall beside its door.
-  ...(colony.hold?.points.slice(-1).map(([x, , z]) => [x, z] as const) ?? []),
-];
+const doorsOf = ({ colony, told }: Living): (readonly [number, number])[] =>
+  waysOut(colony.plan).flatMap((ways, row) => (told.growth[row]! > 0 ? ways : []));
 
 /** Nothing that stands ever moves, so its place says which one it is. */
 const namesIn = oncePerPlan(({ placements }) => {
