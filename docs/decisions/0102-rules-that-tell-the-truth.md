@@ -106,11 +106,14 @@ Sealed reactors instead of spare parts in the first hold gave random-1 and rando
 ## What independent readers found
 
 1. A first reader judged 29 endings against the state and found 23 right. The reasons were repaired.
-2. A second reader judged 30 others and found 24 right. **The goal of 27 is missed.** The reasons were repaired once more, and the six wrong ones now name what the reader named, apart from one that still begins late. Nobody has judged a new set since.
+2. A second reader judged 30 others and found 24 right. The reasons were repaired once more.
 3. A checker tried to refute the rules on other seeds, and found that resting pumps emptied the reserve: 854 people died of thirst on four worlds, and 77 without the rest. Since then only the refill of the tanks waits. On the 940 towns, 747 people die of thirst, before 1,530.
+
+4. A third reader judged 30 new endings after the last repair and found 26 right. **The goal of 27 is missed by one,** and nothing was repaired after that.
 
 ## What stays open
 
+- **Four kinds of wrong reasons** that the third reader found. A fresh crop disease outranks years of lost greenhouses (`blameForHunger`). A storm inside a long lack of power is taken for its beginning (`tellWorse`). A vote to leave names the homes before the spares (`grievances`). And an old decision to build no more houses always comes first when food runs out (`noNewRooms` in `life-support.ts`).
 - **Random-29 ends sooner,** in year 4 instead of 10 in the middle. Cheaper pumps mean that it lands with fewer solar fields, and one flare can now burn out the last.
 - **Warnings about fuel reckon with today's load,** so a town that shrinks can outlive its warning by years.
 - A reactor ends only with its fuel. The wear of the machine itself is not modeled.

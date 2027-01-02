@@ -8,7 +8,7 @@ import {
   STRUCTURE_TYPES,
   WORKSHOP_OUTPUT,
 } from '../content.ts';
-import { longestOutage, outageCauses, updateShortage } from '../trouble.ts';
+import { lastLoss, longestOutage, outageCauses, updateShortage } from '../trouble.ts';
 import { ageYears, living as livingPeople, record } from '../colony.ts';
 import { heaviestBurden, mainLoss, raysAbove, shipTrouble } from '../burden.ts';
 import { hasOre, keepWorn, makeParts, metalCauses, mostParts, watchMetal } from '../metal.ts';
@@ -209,7 +209,8 @@ function partsCauses(context: ColonyContext): EventCause[] {
   const { works } = state;
   const output = (kind: StructureKind): number => generatorOutput(facts, kind);
   const empty = works.empty === null ? [] : [{ event: works.empty }];
-  const outages = outageCauses(state, ['workshop', 'foundry']);
+  const broken = outageCauses(state, ['workshop', 'foundry']);
+  const outages = broken.length > 0 ? broken : lastLoss(state, ['workshop', 'foundry']);
   const weighed: { lost: number; causes: EventCause[] }[] = [
     { lost: missedCargo(state), causes: shipTrouble(state) },
     { lost: works.missed.hands, causes: [...empty, ...(empty.length > 0 ? [] : outages)] },
@@ -310,7 +311,11 @@ export const industrySystem: ColonySystem = {
       begins: 'The last spare electronics are being shared out.',
       ends: 'There are spare electronics again.',
       causes: () => {
-        const causes = [...shipTrouble(state), ...outageCauses(state, ['electronics-works'])];
+        const broken = outageCauses(state, ['electronics-works']);
+        const causes = [
+          ...shipTrouble(state),
+          ...(broken.length > 0 ? broken : lastLoss(state, ['electronics-works'])),
+        ];
         if (structuresOf(state, 'electronics-works').length === 0) {
           const once = state.structures.some((item) => item.kind === 'electronics-works');
           return [
