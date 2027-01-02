@@ -507,8 +507,20 @@ function lampStrength(room: number, windows: ObjectModel['windows']): number {
   return windows.length === 0 || windows.some((one) => one.room === room) ? 1 : PASSAGE_LAMP;
 }
 
+/** Whether a program of the ground, or what an eye has made of it, can only draw land that is seen from orbit. */
+const isFromOrbit = ({ defines }: RawShaderMaterial): boolean =>
+  (defines as Record<string, unknown> | undefined)?.ALL_AFAR !== undefined;
+
+/** Something that is drawn by itself, once. */
+const alone = (material: Material, corners: BufferGeometry, into: WebGLRenderTarget): Use => ({
+  ...{ material, corners, into },
+  way: 'one',
+});
+
 /** Milliseconds that a first draw may take at most before the page goes on without it. */
 const LONGEST_DRAW = 10_000;
+/** So often the page asks whether the card is done, in milliseconds: behind a still picture, and with a live one. */
+const ASKS = { covered: 3, usual: 10 };
 /** A first draw that takes this long beside a live picture shows that the card is new. In milliseconds. */
 const STOPS = 200;
 /** So many pictures come between two first draws while somebody does something. */
@@ -829,6 +841,11 @@ export class Stage {
   private isWarming = false;
   /** Whether first draws go on behind a still picture. Whoever draws live ones meanwhile only holds them up. */
   warmsBehind = false;
+  /**
+   * The first draws behind a still picture that have begun before their world was there. `hasWorld` tells
+   * whether it has come since.
+   */
+  private ahead: { hasWorld: boolean } | null = null;
   private readonly front = new Front();
   /** Whether a first draw has shown that the card is new to these programs, so that each is a stop. */
   private isNewCard = false;
@@ -942,6 +959,7 @@ export class Stage {
       (one) => this.programs.isReady(one),
       (one) => this.programs.numberOf(one),
     );
+    this.firstDraws.onSlow = () => this.fitEyes();
     this.programs.onRefusal = (reason) => this.onRefusal(reason);
     this.prepareContext();
     this.renderer.autoClear = false;
@@ -1518,11 +1536,7 @@ export class Stage {
     set('uSeaColor', vector(look.sea.color));
     set('uIceColor', vector(look.sea.iceColor));
     if (world.sea) this.shared.uChop!.value ??= chopTexture();
-    if (!this.noise.image.data) {
-      // Not before the first world, because the page is still waiting for the worker that makes it.
-      this.noise.image.data = noiseBlock();
-      this.noise.needsUpdate = true;
-    }
+    this.takeNoise();
     const { footing, wind, windMetersPerSecond, middle } = world.surface;
     const [feel, snowFeel, windFeel] = feelUniforms(footing, look.surfaceBar);
     set('uFeel', feel);
@@ -1677,23 +1691,44 @@ export class Stage {
     rememberUnpacking(renderer.getContext() as WebGL2RenderingContext, renderer.state);
   }
 
+  /** Not before something is drawn, because the page is still waiting for the worker that makes it. */
+  private takeNoise(): void {
+    if (this.noise.image.data) return;
+    this.noise.image.data = noiseBlock();
+    this.noise.needsUpdate = true;
+  }
+
   /** Sends all programs of a world to the card, and has each of them draw once when it is done. */
   private getReadyFor(world: WorldData): void {
     // Asked for in the middle of a picture, that much room would hold it up.
     if (this.pages && world.pageMap && !this.pages.setUp()) this.keepLand(false);
-    this.warmsBehind = false;
-    this.isNewCard = false;
+    const { ahead } = this;
+    if (ahead) ahead.hasWorld = true;
+    else {
+      this.warmsBehind = false;
+      this.isNewCard = false;
+    }
     this.programs.isSeen = false;
     this.programs.prepare(this.allPrograms(world));
     this.firstDraws.expect(this.firstUses(world));
-    const { first, now, later } = this.groundPrograms(world);
-    this.eyes.expect([...first, ...now, ...later, ...this.samples, this.tornSample]);
+    this.fitEyes();
     this.eyesAsked = false;
     this.eyes.isReady = (one) => this.canTake(one);
     this.eyes.programOf = (one) => this.programs.numberOf(one);
     this.eyes.onWish = (kind) => this.askForEyes(kind);
     // An eye that is open goes over from one world to the next.
     if (this.eyes.wished) this.askForEyes(this.eyes.wished);
+    if (this.isNewCard) this.askForEyes();
+  }
+
+  /** Tells the eyes what the picture is drawn with. What a slow card is spared must not keep them shut for ever. */
+  private fitEyes(): void {
+    if (!this.world) return;
+    const { first, now, later } = this.groundPrograms(this.world);
+    const grounds = [...first, ...now, ...later].filter(
+      (one) => !this.isSlowCard || !isFromOrbit(one),
+    );
+    this.eyes.expect([...grounds, ...this.samples, this.tornSample]);
   }
 
   /**
@@ -1751,32 +1786,67 @@ export class Stage {
   /**
    * Does the same before the first picture of a world, while nobody sees it, and tells how far it has come on a
    * card that is new to these programs. See `FirstDraws.drawBehind`.
+   *
+   * Called before the world `isWhole`, it lets the card begin with what every world shares. It sends those
+   * programs at once, and draws with them as soon as `free` resolves: until then, the page lacks what they
+   * read, or does something that would be taken for the time of a draw.
    */
   async warmUpBehind(
     {
       isWanted,
+      free,
       ...behind
-    }: Pick<Behind, 'least' | 'most' | 'onBegin'> & { isWanted: () => boolean },
+    }: Pick<Behind, 'least' | 'most' | 'isWhole' | 'onIdle' | 'onBegin'> & {
+      isWanted: () => boolean;
+      free: Promise<unknown>;
+    },
     tell: (progress: Progress) => void,
   ): Promise<void> {
+    const { isWhole } = behind;
     // Another world has draws of its own, and needs a first picture before them.
-    const drawn = async (): Promise<boolean> => (await this.drawn(LONGEST_DRAW)) && isWanted();
+    const drawn = async (): Promise<boolean> => {
+      let isEarly: boolean;
+      do {
+        isEarly = !isWhole();
+        if (await this.drawn(LONGEST_DRAW)) return isWanted();
+        // While the land comes, the card may owe more than one draw. That must not cost the world its own.
+      } while (isEarly && isWanted() && !this.renderer.getContext().isContextLost());
+      return false;
+    };
     const isBusy = (): boolean => this.programs.isBusy;
+    const mine = { hasWorld: isWhole() };
+    this.ahead = mine;
     this.warmsBehind = true;
-    // No picture has given the shaders a town yet, and three.js cannot send what is not there.
-    this.town.hold();
+    if (!mine.hasWorld) {
+      this.isNewCard = false;
+      const uses = Object.values(this.sharedUses()).flat();
+      this.programs.prepare(uses.map(({ material }) => material));
+      this.firstDraws.expect(uses);
+    }
     try {
+      await free;
+      if (!isWanted()) return;
+      this.takeNoise();
       await this.firstDraws.drawBehind({
         ...{ ...behind, drawn, isBusy, tell },
+        isAlone: () => !mine.hasWorld || isWhole(),
+        shown: () => this.front.shows(),
+        // No picture has given the shaders a town yet, and three.js cannot send what is not there.
+        onDraw: () => this.town.hold(),
         inFront: () => this.front.comes(),
         wasInFront: (since) => this.front.wasSince(since),
         onNew: () => {
           this.isNewCard = true;
-          this.askForEyes();
+          // Before that, they would be those of the world that stood here last.
+          if (mine.hasWorld) this.askForEyes();
         },
       });
     } finally {
-      this.warmsBehind = false;
+      // Whoever has chosen another world meanwhile waits for the draws of that one.
+      if (this.ahead === mine) {
+        this.ahead = null;
+        this.warmsBehind = false;
+      }
     }
   }
 
@@ -1799,7 +1869,15 @@ export class Stage {
       for (const material of inside) {
         const isThing = material.vertexShader.includes('in vec4 trait;');
         const corners = isThing ? copies : this.tinyGround(material);
-        uses.push({ material, corners, way: isThing ? 'many' : 'one', into: eye, isLater });
+        const isSpare = isFromOrbit(material);
+        uses.push({
+          material,
+          corners,
+          way: isThing ? 'many' : 'one',
+          into: eye,
+          isLater,
+          isSpare,
+        });
       }
       for (const material of extra.materials)
         uses.push({ material, corners: extra.corners!, way: 'many', into: eye, isLater });
@@ -1847,58 +1925,81 @@ export class Stage {
   }
 
   /**
+   * How each program is used that is the same for every world, by what it is for. Nothing belongs here that
+   * `fitGround` changes, or that only some worlds need: the card would build it twice, or for nobody.
+   */
+  private sharedUses(): Record<
+    'sky' | 'light' | 'floor' | 'shade' | 'things' | 'settled' | 'lens' | 'torn',
+    Use[]
+  > {
+    const { scene, laid, composed, shadow, copies, screen, layers, ...tiny } = (this.tiny ??=
+      this.tinyThings());
+    const { terrainDepth, pools } = this.materials;
+    return {
+      sky: tiny.sky.map(({ thing, corners }) => ({
+        ...alone(thing.material as Material, corners, scene),
+        way: thing instanceof Points ? 'points' : 'one',
+      })),
+      light: [
+        ...[this.shadeMaterial, this.downMaterial, this.upMaterial],
+        ...[this.developMaterial, this.gatherMaterial],
+      ].map((one) => alone(one, screen, laid)),
+      floor: tiny.floor.map(({ material, corners }) => alone(material, corners, laid)),
+      shade: [
+        alone(terrainDepth, tiny.land, shadow),
+        { material: this.depthSample, corners: copies, way: 'many', into: shadow },
+      ],
+      things: this.samples.map((material) => ({
+        ...{ material, corners: copies, way: 'many' },
+        into: material.defines?.BAR === 'FAR' ? composed : scene,
+      })),
+      settled: [
+        ...[...layers].map(([material, corners]) => alone(material, corners, laid)),
+        alone(pools, tiny.pool, laid),
+      ],
+      lens: [alone(this.lensMaterial, screen, composed)],
+      torn: [
+        { material: this.tornSample, corners: copies, way: 'many', into: scene, isLater: true },
+      ],
+    };
+  }
+
+  /**
    * How each program of a world is used, in the order in which the eye comes to it. What is `isLater` has
    * something else that stands in for it until then, or belongs to a time that has not come yet.
    */
   private firstUses(world: WorldData): Use[] {
-    const { scene, laid, composed, shadow, copies, screen, layers, ...tiny } = (this.tiny ??=
-      this.tinyThings());
-    const { terrainDepth, pools, spray, rimSpray } = this.materials;
+    const { scene, laid, composed, screen, ...tiny } = (this.tiny ??= this.tinyThings());
+    const shared = this.sharedUses();
+    const { spray, rimSpray } = this.materials;
     const { shore, nearShore, mildShore, nearMildShore } = this.materials;
     const spare = [shore, nearShore, mildShore, nearMildShore];
-    const { pages, depthSample } = this;
+    const { pages } = this;
     const { look, pageMap, sea } = world;
-    const alone = (material: Material, corners: BufferGeometry, into: WebGLRenderTarget): Use => ({
-      ...{ material, corners, into },
-      way: 'one',
-    });
-    const placed = (material: RawShaderMaterial, into: WebGLRenderTarget): Use => ({
-      ...{ material, into, corners: copies },
-      way: 'many',
-    });
     const { first, now, later } = this.groundPrograms(world);
-    const onGround = (one: RawShaderMaterial): Use => alone(one, this.tinyGround(one), scene);
-    const inSky = tiny.sky.map(({ thing, corners }): Use => ({
-      ...alone(thing.material as Material, corners, scene),
-      way: thing instanceof Points ? 'points' : 'one',
-    }));
+    const onGround = (one: RawShaderMaterial): Use => ({
+      ...alone(one, this.tinyGround(one), scene),
+      // Its stand-in does the same, and it would take as long again.
+      isSpare: isFromOrbit(one),
+    });
     return [
       ...first.map(onGround),
       // The first picture of all is drawn with these. Met all at once, they would stop the page for seconds.
       alone(look.cloudWorld ? this.deckMaterial : this.airMaterial, screen, tiny.air),
       alone(this.composeMaterial, screen, composed),
-      ...inSky,
-      ...[this.shadeMaterial, this.downMaterial, this.upMaterial].map((one) =>
-        alone(one, screen, laid),
-      ),
-      ...[this.developMaterial, this.gatherMaterial].map((one) => alone(one, screen, laid)),
+      ...[...shared.sky, ...shared.light],
       ...(sea ? [alone(this.mirroredSky.material, screen, laid)] : []),
       // The pages wait until all of these are done, and the ground does without them until then.
       ...(pages && pageMap ? [alone(pages.materialFor(pageMap), tiny.land, tiny.page)] : []),
-      ...tiny.floor.map(({ material, corners }) => alone(material, corners, laid)),
+      ...shared.floor,
       ...now.map(onGround),
-      alone(terrainDepth, tiny.land, shadow),
-      placed(depthSample, shadow),
-      ...this.samples.map((one) => placed(one, one.defines?.BAR === 'FAR' ? composed : scene)),
-      ...[...layers].map(([material, corners]) => alone(material, corners, laid)),
-      alone(pools, tiny.pool, laid),
+      ...[...shared.shade, ...shared.things, ...shared.settled],
       ...(sea ? [spray, rimSpray].map((one) => alone(one, tiny.spray, scene)) : []),
-      alone(this.lensMaterial, screen, composed),
-      ...[placed(this.tornSample, scene), ...later.map(onGround)].map((use) => ({
-        ...use,
+      ...[...shared.lens, ...shared.torn],
+      ...later.map((one) => ({
+        ...onGround(one),
         isLater: true,
-        // Its stand-in does the same, and it would take as long again.
-        isSpare: spare.includes(use.material as RawShaderMaterial),
+        isSpare: isFromOrbit(one) || spare.includes(one),
       })),
       // Years may pass until the first shower.
       ...(this.mayRain ? this.rainfall.uses(composed, laid, screen) : []),
@@ -1938,8 +2039,9 @@ export class Stage {
     // down, and the finer ground around the eye shares the part that takes so long. Where only other parts
     // of the planet have ice, the shore of the town has a smaller program instead, and orbit waits for its own.
     const isApart = town !== whole;
+    // From orbit, `some` does for `all`, and a slow card has only that. See `drawersOf`.
     const now = [
-      ...[own.blocks, all, this.afar.get(far)!.some, far],
+      ...[own.blocks, some, all, ...(isPaged ? [this.afar.get(far)!.some] : []), far],
       ...(sea ? [isApart ? town : shore.all, own.surf, own.openSea] : []),
       ...[close, ...(sea ? [isApart ? nearTown : nearShore, own.nearSea] : [])],
     ];
@@ -1949,7 +2051,7 @@ export class Stage {
       ...(sea
         ? [...(isApart ? [shore.all, nearShore] : [town, nearTown]), ...others]
         : [this.afar.get(own.smooth)!.all]),
-      ...[ground, some, near],
+      ...[ground, near],
       ...(sea ? [] : [...smooth(own.smooth), own.nearSmooth]),
     ];
     // Behind the still picture of the opening, there is time for little more than the longest of them.
@@ -1992,7 +2094,8 @@ export class Stage {
     let isDone = false;
     const end = performance.now() + most;
     while (!isDone && performance.now() < end && !gl.isContextLost()) {
-      await new Promise((done) => setTimeout(done, 10));
+      // Behind a still picture, each of a hundred draws would wait for the next question.
+      await new Promise((done) => setTimeout(done, this.warmsBehind ? ASKS.covered : ASKS.usual));
       isDone = gl.getSyncParameter(mark, gl.SYNC_STATUS) === gl.SIGNALED;
     }
     gl.deleteSync(mark);
