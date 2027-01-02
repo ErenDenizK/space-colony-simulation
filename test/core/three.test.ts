@@ -45,16 +45,21 @@ describe('what happened to people', () => {
   });
 
   it('tells a greenhouse from a house', () => {
-    const kinds = lives.flatMap(({ state }) =>
-      turnsUntil(state, LAST).flatMap((turn) => (turn.kind === 'asks' ? [turn.dispute] : [])),
+    const wishes = lives.flatMap(({ state }) =>
+      state.log.filter((event) => disputeOf(event)?.asked === 'a house'),
     );
-    for (const { asked, kind } of kinds) {
-      if (asked === 'a greenhouse') expect(kind).toBe('greenhouse');
-      if (asked === 'a house') expect(kind).toBe('house');
-      if (asked.startsWith('a rule')) expect(kind).toBeNull();
+    expect(wishes.length).toBeGreaterThan(0);
+    for (const event of wishes) {
+      expect(disputeOf(event)!.kind).toBe('house');
+      const asksFor = (words: string) =>
+        disputeOf({
+          ...event,
+          text: event.text.replace('asked for a house.', `asked for ${words}.`),
+        })!;
+      expect(asksFor('a greenhouse').kind).toBe('greenhouse');
+      expect(asksFor('an electronics works').kind).toBe('electronics-works');
+      expect(asksFor('a rule that every house gets a second door').kind).toBeNull();
     }
-    expect(kinds.some(({ kind }) => kind === 'greenhouse')).toBe(true);
-    expect(kinds.some(({ kind }) => kind === 'house')).toBe(true);
   });
 
   it('names whoever was right, and whoever had decided against them', () => {
