@@ -31,6 +31,8 @@ const MACHINES: Partial<
 };
 /** From so many storms in a year on, whoever lives from panels has to expect them (invented). */
 const STORMY = 0.25;
+/** So much between the warmest and the coldest place is no small thing any more, in kelvin (invented). */
+const WARMTH_APART = 60;
 
 function celsius(kelvin: number): string {
   const value = Math.round(kelvin - 273.15);
@@ -100,11 +102,15 @@ export function rowsOf(places: readonly Prospect[]): Row[] {
 /** What people would live from at a place, as a sentence that follows its number. */
 function livesFrom(one: Prospect): string {
   const { source, sourceKilowatts, darkestShare, darkDays } = one;
+  const { supply } = derivePlanet(one.planet.parameters);
   const [from, machine] = (source && MACHINES[source]) ?? ['', ''];
-  if (!source)
-    return darkDays >= 1
-      ? `no machine carries them through the ${Math.round(darkDays)} days without a star`
-      : 'no machine gives enough all year';
+  if (!source) {
+    const lacks =
+      darkDays >= 1
+        ? `no machine that they can build carries them through the ${Math.round(darkDays)} days without a star`
+        : 'no machine that they can build gives enough all year';
+    return supply ? `${lacks}, so they hang on reactors that ships bring` : lacks;
+  }
   const gives = `${machine} gives ${Math.round(sourceKilowatts)} kW`;
   if (source !== 'solar-field') return `they live from ${from}: ${gives}`;
   const dark =
@@ -115,15 +121,17 @@ function livesFrom(one: Prospect): string {
 /** What decides between the places, in a few sentences. */
 export function verdictWords(places: readonly Prospect[]): string {
   const verdict = verdictOn(places);
+  const { stormsPerYear, supply } = derivePlanet(places[0]!.planet.parameters);
   if (verdict === 'none')
-    return 'No machine that people can build gives enough power at any of these places. They live from what they bring, and where they land changes little.';
+    return `No machine that people can build gives enough power at any of these places. They live from ${supply ? 'reactors that ships bring' : 'what they bring'}, and where they land changes little.`;
   if (verdict === 'alike') {
     const { source } = places.find((one) => one.source)!;
     const [from, machine] = MACHINES[source!]!;
-    return `Power comes from ${from} here, and ${machine} gives about as much at each place. Where people land hardly changes how they live. Choose the ground that you want to stand on.`;
+    const kelvins = places.map(({ kelvin }) => kelvin);
+    const apart = Math.max(...kelvins) - Math.min(...kelvins);
+    return `Power comes from ${from} here, and ${machine} gives about as much at each place. ${apart < WARMTH_APART ? 'Where people land hardly changes how they live. Choose the ground that you want to stand on.' : `But it is ${Math.round(apart)} °C warmer at one of them than at another, and that can decide as well.`}`;
   }
   const each = places.map((one, i) => `At ${i + 1}, ${livesFrom(one)}.`).join(' ');
-  const { stormsPerYear } = derivePlanet(places[0]!.planet.parameters);
   const risks = [
     ...(stormsPerYear > STORMY ? ['in storms'] : []),
     ...(places.some(({ nightHours }) => nightHours > 0) ? ['in long nights'] : []),

@@ -7,6 +7,8 @@
  * settler would ask on the first day: where is it level, where will the water run, what hangs above
  * me, what lies behind the hill? Distances are meters on the ground. Places are cells, row by row
  * from north to south, and from west to east in each row.
+ *
+ * No rule reads it yet. It is kept for the first one that does (`docs/working/landing-place.md`).
  */
 
 import { atan2, clamp, cos, lerp, PI, power, sin, smoothstep, TAU, DEGREES } from '../math.ts';

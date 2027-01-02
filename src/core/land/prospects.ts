@@ -12,7 +12,7 @@ import type { StructureKind } from '../colony/types.ts';
 import { createExperiment } from '../experiment.ts';
 import { log } from '../math.ts';
 import type { Planet } from '../planet/parameters.ts';
-import { landedAt } from './point.ts';
+import { landedAt, readPoint, writePoint } from './point.ts';
 import { proposePlaces, type Proposal } from './proposals.ts';
 
 export interface Prospect {
@@ -58,7 +58,8 @@ const OTHER_KIND = 0.15;
 const DIFFERS = 0.4;
 
 export function prospectAt(planet: Planet, proposal: Proposal): Prospect {
-  const landed = landedAt(planet, proposal.point);
+  // As an address says it. Else whoever loads the page anew would land a little beside it.
+  const landed = landedAt(planet, readPoint(writePoint(proposal.point)) ?? proposal.point);
   // What a council finds best does not depend on luck, so any seed will do.
   const context = foundColony(createExperiment(landed, 1));
   const { site, yearDays } = context.facts;

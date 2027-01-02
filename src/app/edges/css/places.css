@@ -2,7 +2,7 @@
 
 .places {
   box-sizing: border-box;
-  width: min(392px, calc(100vw - 28px));
+  width: min(344px, calc(100vw - 28px));
   max-height: calc(100vh - 3 * var(--bar) - 40px);
   padding: 10px 14px 12px;
   overflow-y: auto;
@@ -26,8 +26,26 @@
   text-wrap: pretty;
 }
 
-.places .why {
-  min-height: 3lh;
+.places summary {
+  display: inline-flex;
+  margin: 0 -7px;
+  padding: 0 7px;
+  font-weight: 640;
+  cursor: pointer;
+  list-style: none;
+}
+
+.places summary::-webkit-details-marker {
+  display: none;
+}
+
+.places summary::after {
+  margin-left: 6px;
+  content: '+';
+}
+
+.places [open] > summary::after {
+  content: '−';
 }
 
 .places .verdict {

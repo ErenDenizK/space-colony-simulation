@@ -143,3 +143,22 @@ describe('Ground that nobody has touched', () => {
     expect(spread(wild)).toBeGreaterThan(spread(town));
   });
 });
+
+describe('a value that is changed while a place is chosen', () => {
+  const mars = findPreset('mars');
+  const there = landedAt(mars, { latitude: -59.4, longitude: 20 });
+
+  it('lets go of the place on a globe that begins to face its star', () => {
+    const locked = editedPlanet(there, { ...there.parameters, tidallyLocked: true });
+    expect(locked.landing).toBeUndefined();
+    expect(locked.parameters.siteAngleDegrees).toBe(mars.parameters.siteAngleDegrees);
+  });
+
+  it('lets a giant be moved', () => {
+    const titan = landedAt(findPreset('titan'), { latitude: 20, longitude: 33 });
+    const moved = editedPlanet(titan, { ...titan.parameters, siteTurnDegrees: 60 });
+    expect(moved.landing).toBeUndefined();
+    expect(moved.parameters.siteTurnDegrees).toBe(60);
+    expect(moved.parameters.siteAngleDegrees).toBe(findPreset('titan').parameters.siteAngleDegrees);
+  });
+});

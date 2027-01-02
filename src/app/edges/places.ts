@@ -8,7 +8,7 @@
  */
 
 import { Vector3 } from 'three';
-import { directionOf } from '../../core/land/point.ts';
+import { directionOf, writePoint } from '../../core/land/point.ts';
 import { GROUND_WORDS, rowsOf, verdictWords } from '../../core/land/prospect-words.ts';
 import type { Prospect } from '../../core/land/prospects.ts';
 import { KIND_WORDS, whyWords } from '../../core/land/why.ts';
@@ -42,6 +42,9 @@ export class Places {
   private readonly page = make('section', { class: 'sheet places' });
   private readonly why = make('p', { class: 'why', attributes: { role: 'status' } });
   private readonly tabs = make('div', { class: 'places-head', attributes: { role: 'group' } });
+  private readonly comparison = make('details', {
+    on: { toggle: () => this.pane.measure() },
+  });
   private readonly dayKey: HTMLButtonElement;
   private readonly orbitKey: HTMLButtonElement;
   private readonly lights = make('div', { class: 'place-lights' });
@@ -123,6 +126,7 @@ export class Places {
       this.of = shown;
       this.places = [];
       this.darken();
+      this.lights.replaceChildren();
       void this.find(shown);
     }
     this.write();
@@ -143,7 +147,7 @@ export class Places {
   }
 
   private darken(): void {
-    this.lights.replaceChildren();
+    for (const light of this.lights.children) show(light as HTMLElement, false);
     const { frame, stage } = this.visit.view;
     if (frame) stage.setMarks([], frame);
     this.litIn = null;
@@ -156,7 +160,7 @@ export class Places {
   private choose(i: number): void {
     const { visit } = this;
     const place = this.places[i];
-    if (!place || !visit.worldReady || this.chosen === i) return;
+    if (!place || !visit.worldReady || (visit.isLooking && this.chosen === i)) return;
     void visit.lookAt(place);
     this.write();
   }
@@ -205,20 +209,27 @@ export class Places {
       make('td'),
       ...places.map((_, i) => make('th', { text: String(i + 1), attributes: { scope: 'col' } })),
     );
+    // Folded at first, so that the planet and the ground are seen, and not a table.
+    this.comparison.replaceChildren(
+      make('summary', { class: 'key', text: 'Compare them' }),
+      make('p', { class: 'verdict', text: `${verdictWords(places)} ${GROUND_WORDS}` }),
+      make('table', {}, make('thead', {}, head), body),
+    );
     page.replaceChildren(
       make('h2', { text: 'Where the ship comes down' }),
       this.tabs,
       this.why,
-      make('table', {}, make('thead', {}, head), body),
-      make('p', { class: 'verdict', text: `${verdictWords(places)} ${GROUND_WORDS}` }),
+      this.comparison,
       make('div', { class: 'deeds' }, this.dayKey, this.orbitKey),
     );
   }
 
-  /** The place at which somebody stands, or -1 in orbit. */
+  /** The place where the ship will come down, or -1 where nobody has chosen one of these. */
   private get chosen(): number {
-    const { planet, isLooking } = this.visit;
-    return isLooking ? this.places.findIndex((one) => one.planet === planet) : -1;
+    const point = this.visit.planet.landing?.point;
+    if (!point) return -1;
+    const at = writePoint(point);
+    return this.places.findIndex((one) => writePoint(one.planet.landing!.point) === at);
   }
 
   private write(): void {
@@ -230,24 +241,32 @@ export class Places {
     [...this.tabs.children, ...this.lights.children].forEach((node, i) =>
       mark(node, 'aria-pressed', String(i % places.length === chosen)),
     );
-    const isLooking = chosen >= 0;
+    const { isLooking, planet } = visit;
+    const isChosen = planet.landing !== undefined;
     const isBusy = isLooking && !visit.worldReady;
     say(
       this.why,
-      isLooking
+      isLooking && chosen >= 0
         ? `${isBusy ? 'On the way. ' : ''}${whyWords(places[chosen]!.proposal)}`
-        : 'Touch a light on the planet to go down and stand there. Nobody has landed yet.',
+        : isChosen
+          ? `The ship will come down at ${chosen >= 0 ? `place ${chosen + 1}` : 'a place of your own'}. Nobody has landed yet.`
+          : 'Nobody has landed yet. Choose a place to fall down to it and stand there. Turn the planet to find their lights.',
     );
-    show(this.orbitKey, isLooking);
+    say(
+      this.orbitKey.querySelector('span')!,
+      isLooking ? 'Back to orbit' : 'No place in particular',
+    );
+    show(this.orbitKey, isChosen);
     show(this.dayKey, isLooking && visit.hasHours);
     pane.fill(this.page);
     if (!pane.isOpen) pane.stand(this.place);
     pane.measure();
   }
 
-  /** Goes back into orbit. Returns whether somebody stood at a place. */
+  /** Lets go of the place, and goes back into orbit. Returns whether one was chosen. */
   leave(): boolean {
-    if (!this.visit.isLooking) return false;
+    const { planet, run, running } = this.visit;
+    if (!planet.landing || run || running) return false;
     void this.visit.lookAt(null);
     this.write();
     return true;

@@ -40,6 +40,25 @@ const facing = (from: Vector3, to: Vector3, up: Vector3): Quaternion =>
   new Quaternion().setFromRotationMatrix(new Matrix4().lookAt(from, to, up));
 
 /**
+ * What is up in the picture while the eye still looks down. It turns to where somebody will look in the
+ * end, but only once the eye is almost above the place. Earlier, it could pass along the line of sight, and
+ * the picture would whirl.
+ */
+function upOnTheWay(orbit: EyePose, turn: number, s: number): Vector3 {
+  const flat = orbit.up.clone().setY(0);
+  // Whoever looks along the ground has the far side of the place on top when they have come above it.
+  if (flat.length() < 0.2) flat.copy(orbit.position).setY(0).negate();
+  const from = Math.atan2(flat.x, -flat.z);
+  const way = turn - from - 2 * Math.PI * Math.round((turn - from) / (2 * Math.PI));
+  const angle = from + way * smoothstep(0.25, 0.75, s);
+  const level = new Vector3(Math.sin(angle), 0, -Math.cos(angle));
+  return orbit.up
+    .clone()
+    .lerp(level, smoothstep(0, 0.25, s))
+    .normalize();
+}
+
+/**
  * The picture on the way down, from 0 in orbit to 1 on the ground. The place is the origin, and `ground`
  * says how high the land beside it stands.
  */
@@ -67,10 +86,7 @@ export function standingPose(
   const [turn, fall] = [gaze.heading * DEGREES, gaze.down * DEGREES];
   const ahead = new Vector3(Math.sin(turn), 0, -Math.cos(turn));
   const look = ahead.clone().multiplyScalar(Math.cos(fall)).setY(-Math.sin(fall));
-  const upward = orbit.up
-    .clone()
-    .lerp(ahead, smoothstep(0, 0.5, s))
-    .normalize();
+  const upward = upOnTheWay(orbit, turn, s);
   const downward = facing(position, orbit.target.clone().multiplyScalar(part), upward);
   const level = facing(ORIGIN, look, new Vector3(0, 1, 0));
   const turned = downward.slerp(level, smoothstep(0.62, 0.98, s));

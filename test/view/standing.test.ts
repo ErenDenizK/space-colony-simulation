@@ -1,4 +1,4 @@
-import { Vector3 } from 'three';
+import { Matrix4, Quaternion, Vector3 } from 'three';
 import { expect, it } from 'vitest';
 import { EYE_METERS } from '../../src/core/land/outlook.ts';
 import { lookedAround, standingPose } from '../../src/view/standing.ts';
@@ -56,4 +56,27 @@ it('turns a head all around, and not over its own back', () => {
   expect(lookedAround({ heading: 350, down: 0 }, 20, 0).heading).toBe(10);
   expect(lookedAround({ heading: 10, down: 0 }, -20, 0).heading).toBe(350);
   expect(lookedAround({ heading: 0, down: 0 }, 0, 500).down).toBe(60);
+});
+
+it('never whirls, from whatever side it comes and wherever it looks in the end', () => {
+  const turnOf = ({ position, target, up }: EyePose): Quaternion =>
+    new Quaternion().setFromRotationMatrix(new Matrix4().lookAt(position, target, up));
+  let fastest = 0;
+  for (let side = 0; side < 360; side += 45)
+    for (let heading = 0; heading < 360; heading += 30) {
+      const around = new Vector3(0, 1, 0);
+      const from = orbit.position.clone().applyAxisAngle(around, (side * Math.PI) / 180);
+      const aside = new Vector3().crossVectors(from, around);
+      const up = new Vector3().crossVectors(aside, from).normalize();
+      const begins = { ...orbit, position: from, up };
+      // As many steps as pictures in 15 seconds.
+      let last = turnOf(begins);
+      for (let i = 1; i <= 900; i += 1) {
+        const now = turnOf(standingPose(begins, { heading, down: 5 }, i / 900, 1.6, () => 0));
+        fastest = Math.max(fastest, (now.angleTo(last) * 180 * 60) / Math.PI);
+        last = now;
+      }
+    }
+  // In degrees for each second. It was up to 1800 with an up that took the short way.
+  expect(fastest).toBeLessThan(70);
 });

@@ -14,6 +14,9 @@ import type { Vector } from './terrain.ts';
 /** No frame has a direction at a pole, and the year of the core ends one degree before it. */
 export const FARTHEST_NORTH = 88;
 
+/** Four decimals of a degree are about 8 cm on the planets of the picture, nearer than anybody looks. */
+const rounded = (degrees: number): number => Number(degrees.toFixed(4));
+
 /** The nearest place that can be entered. A locked planet has only its day side so far. */
 export function enterable(
   { latitude, longitude }: Point,
@@ -78,17 +81,25 @@ export function homeOf(planet: Planet): Planet {
 
 /**
  * A planet whose parameters somebody has changed while a place was chosen on it. The place stays, unless
- * they have asked for another angle.
+ * they have asked for another one.
  */
 export function editedPlanet(planet: Planet, parameters: PlanetParameters): Planet {
   const { landing, ...rest } = planet;
   if (!landing) return { ...rest, parameters };
-  const { siteAngleDegrees, tidallyLocked } = planet.parameters;
-  if (
-    parameters.siteAngleDegrees !== siteAngleDegrees ||
-    parameters.tidallyLocked !== tidallyLocked
-  )
-    return { ...rest, parameters: { ...parameters, siteTurnDegrees: landing.turnDegrees } };
+  const { siteAngleDegrees, siteTurnDegrees } = planet.parameters;
+  const isOtherAngle = parameters.siteAngleDegrees !== siteAngleDegrees;
+  const isOtherTurn = parameters.siteTurnDegrees !== siteTurnDegrees;
+  // A planet that begins to face its star has another globe, and no place on it is the same.
+  const isOtherGlobe = parameters.tidallyLocked !== planet.parameters.tidallyLocked;
+  if (isOtherAngle || isOtherTurn || isOtherGlobe)
+    return {
+      ...rest,
+      parameters: {
+        ...parameters,
+        siteAngleDegrees: isOtherAngle ? parameters.siteAngleDegrees : landing.angleDegrees,
+        siteTurnDegrees: isOtherTurn ? parameters.siteTurnDegrees : landing.turnDegrees,
+      },
+    };
   const home = {
     ...parameters,
     siteAngleDegrees: landing.angleDegrees,
@@ -105,7 +116,6 @@ export function readPoint(text: string): Point | null {
   return Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180 ? { latitude, longitude } : null;
 }
 
-/** Four decimals of a degree are about 8 cm on the planets of the picture, nearer than anybody looks. */
 export function writePoint({ latitude, longitude }: Point): string {
-  return [latitude, longitude].map((degrees) => String(Number(degrees.toFixed(4)))).join('_');
+  return [latitude, longitude].map((degrees) => String(rounded(degrees))).join('_');
 }

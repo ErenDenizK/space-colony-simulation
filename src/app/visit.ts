@@ -1025,7 +1025,7 @@ export class Visit {
    * From one place to the next it stays at the same hour, and the one melts over the other.
    */
   async lookAt(place: Prospect | null): Promise<void> {
-    if (this.running || this.run || this.shared || (!place && !this.isLooking)) return;
+    if (this.running || this.run || this.shared || (!place && !this.planet.landing)) return;
     const { view } = this;
     const stood = view.stands !== null;
     this.planet = place?.planet ?? homeOf(this.planet);
@@ -1730,6 +1730,8 @@ export class Visit {
   private async undo(): Promise<void> {
     if (!this.earlier) return;
     const old = this.earlier;
+    // It may have landed at the very place where somebody stands now. Its ground is leveled.
+    this.wild = null;
     this.earlier = null;
     this.stopRunning();
     this.run = null;
