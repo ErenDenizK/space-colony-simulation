@@ -38,7 +38,7 @@ export const definition: ObjectDefinition = {
     addCrates(parts, form, footing, full);
     addAwning(parts, form, footing);
     addScreens(parts, form, footing);
-    addCare(parts, form);
+    addCare(parts, form, footing);
     addCables(parts, form, footing);
     const box = addBox(parts, form, footing, Math.max(0.2, full));
     const work = addWorkLight(parts, form);

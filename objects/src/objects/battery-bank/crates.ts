@@ -1,19 +1,22 @@
-import { BufferGeometry, CatmullRomCurve3, type Color, Vector3 } from 'three';
-import { plainLip } from '../../../../buildings/power-kit/plain';
+import { BufferGeometry, type Color, Matrix4, Vector3 } from 'three';
 import type { Footing } from '../../contract';
 import { grabRail } from '../../kit/hard-parts';
 import { blend, PALETTE, shade, wornEdges } from '../../kit/palette';
 import {
+  clamp01,
   gridSurface,
+  lerp,
   loftLoops,
-  type PartBin,
+  type Paint,
+  PartBin,
   rod,
   rope,
   roundedRectangle,
   softBox,
 } from '../../kit/shapes';
 import { boxLoop, contactShade } from '../../kit/soft-parts';
-import { type BankForm, CELL, COOLER, frontOf, ROOF, v } from './form';
+import { addBlock } from './cloth';
+import { type BankForm, CELL, COOLER, depthOf, frontOf, PLINTH, ROOF, v } from './form';
 
 const MIDDLE = CELL.lift + CELL.height / 2;
 /** Dark paint gives off the most heat to a cold sky. */
@@ -44,10 +47,12 @@ function plainCrate(
     field?: 1 | -1;
     plainBack?: boolean;
     steps?: number;
+    /** An opening in the front: left, right, low, high. */
+    hole?: readonly [number, number, number, number];
   },
 ): void {
   const [width, height, depth] = size;
-  const { radius, paint, hoop = false, field, plainBack = false, steps = 4 } = options;
+  const { radius, paint, hoop = false, field, plainBack = false, steps = 4, hole } = options;
   const loop = (inset: number, z: number): Vector3[] =>
     roundedRectangle(width - inset * 2, height - inset * 2, radius - inset, steps).map((p) =>
       v(at.x + p.x, at.y + p.y, at.z + z),
@@ -84,6 +89,14 @@ function plainCrate(
         ),
       );
     const last = rows.at(-1)!;
+    if (side > 0 && hole) {
+      const [left, right, low, high] = hole;
+      const corners = last.map((p) =>
+        v(p.x > at.x ? right : left, p.y > at.y ? high : low, last[0]!.z),
+      );
+      parts.add('hard', gridSurface([last, corners], { closed: true }), paint);
+      continue;
+    }
     const cover = loftLoops([last, last], { capEnd: true, orient: false });
     if (side < 0) cover.setIndex([...cover.index!.array].reverse());
     cover.computeVertexNormals();
@@ -159,32 +172,84 @@ export function addCrates(parts: PartBin, form: BankForm, footing: Footing, full
   for (const [i, x] of form.crates.entries()) {
     // One crate came later and from elsewhere, and its paint is another.
     const paint = i === 1 ? blend(PALETTE.shell, PALETTE.ballast, 0.5) : PALETTE.shell;
+    const body = shade(paint, 1 + 0.05 * Math.sin(i * 2.3));
     plainCrate(parts, v(x, MIDDLE, 0), [CELL.width, CELL.height, CELL.depth], {
       radius: 0.28,
-      paint: shade(paint, 1 + 0.05 * Math.sin(i * 2.3)),
+      paint: body,
+      hole: i === form.open ? leafOf(x) : undefined,
       hoop: i === 0,
       plainBack: i !== 0 || form.open !== 0,
       field: i === 0 ? -1 : i === last ? 1 : undefined,
     });
-    addDoor(parts, x, full);
-    addCooler(parts, x, form.coolerTop(i), i === 0 ? -1 : i === last ? 1 : 0);
-    if (i === form.open) addHatch(parts, x);
+    addDoor(parts, x, levelOf(form, i, full), i === form.open);
+    addCooler(parts, x, form.coolerTop(i), i === 0 ? -1 : i === last ? 1 : 0, {
+      paint: body,
+      number: i + 1,
+    });
+    if (i === form.open) {
+      addHatch(parts, x);
+      addCells(parts, x);
+    }
+    addBlock(
+      parts,
+      v(x, PLINTH.top, (PLINTH.front + PLINTH.back) / 2),
+      [CELL.width + 0.1, PLINTH.front - PLINTH.back],
+      depthOf(footing),
+    );
   }
   addPipe(parts, form);
   addSpares(parts, form.crates[0]! - CELL.width / 2);
-  // A long beam carries the row in front. Behind, it has sunk into the soil.
   const [from, to] = [form.crates[0]! - CELL.width / 2, form.crates[last]! + CELL.width / 2];
   const [middle, long] = [(from + to) / 2, to - from];
-  parts.add(
-    'hard',
-    softBox([long - 0.2, CELL.lift + 0.14, 0.28], [middle, CELL.lift / 2 - 0.05, 1.05], 0),
-    PALETTE.woodDark,
-  );
-  const loop = boxLoop(v(middle, 0, 0), long - 0.14, CELL.depth - 0.12, 0.24);
+  const loop = boxLoop(v(middle, 0, 0), long + 0.1, CELL.depth + 0.1, 0.1);
   contactShade(parts, loop, { reachMeters: 0.4, strength: 0.65, detail: 0.35 });
-  const sparse = loop.filter((_, i) => i % Math.max(1, Math.round(loop.length / 16)) === 0);
-  plainLip(parts, footing, sparse, { height: 0.17, reach: 0.42, seed: 2, isSmall: true });
+  addBank(parts, footing, sparsely(loop, 18), 2);
 }
+
+/** Some of the points of an outline. */
+const sparsely = (loop: readonly Vector3[], count: number): Vector3[] =>
+  loop.filter((_, i) => i % Math.max(1, Math.round(loop.length / count)) === 0);
+
+/** Blown soil around a foot. Its side goes on down, so that it still meets ground that falls away. */
+function addBank(
+  parts: PartBin,
+  footing: Footing,
+  loop: readonly Vector3[],
+  seed: number,
+  reach = 0.3,
+): void {
+  if (footing === 'deck') return;
+  const middle = loop.reduce((sum, p) => sum.add(p), v(0, 0, 0)).divideScalar(loop.length);
+  const rows = [
+    [0, 0.09],
+    [1, -0.02],
+    [1.5, -0.6],
+  ].map(([out, y]) =>
+    loop.map((p, i) => {
+      const [before, after] = [loop.at(i - 1)!, loop[(i + 1) % loop.length]!];
+      const way = v(after.z - before.z, 0, before.x - after.x).normalize();
+      if (way.dot(p.clone().sub(middle)) < 0) way.negate();
+      const uneven = 1 + 0.35 * Math.sin(i * 1.9 + seed) * Math.sin(i * 0.7 + seed);
+      return p
+        .clone()
+        .addScaledVector(way, out! * reach * uneven)
+        .setY(y! > 0 ? y! * uneven : y!);
+    }),
+  );
+  const soil = gridSurface(rows, { closed: true });
+  if (soil.getAttribute('normal').getY(0) < 0) {
+    soil.setIndex([...soil.index!.array].reverse());
+    soil.computeVertexNormals();
+  }
+  const normal = soil.getAttribute('normal');
+  // At the height of the plain it takes the light of the plain, so that no edge shows.
+  for (let i = loop.length; i < loop.length * 2; i += 1) normal.setXYZ(i, 0, 1, 0);
+  parts.add('ground', soil, PALETTE.linen);
+}
+
+/** No two crates are equally full, and the one that is being looked after gives nothing. */
+const levelOf = (form: BankForm, crate: number, full: number): number =>
+  crate === form.open ? 0 : clamp01(full + [0.1, -0.2, 0.05, -0.05][crate % 4]!);
 
 /** At the end wall hangs what is needed when something breaks: a screen, and a length of cable. */
 function addSpares(parts: PartBin, wall: number): void {
@@ -194,7 +259,7 @@ function addSpares(parts: PartBin, wall: number): void {
   for (const z of [far + 0.36, near - 0.36]) {
     parts.add(
       'canvas',
-      rod(v(x, y, z - 0.045), v(x, y, z + 0.045), radius + 0.012, 10),
+      rod(v(x, y, z - 0.045), v(x, y, z + 0.045), radius + 0.012, 8),
       PALETTE.webbing,
     );
     parts.add(
@@ -206,8 +271,8 @@ function addSpares(parts: PartBin, wall: number): void {
   // The cable is wound over the elbow, so its loops do not lie in one plane.
   const hook = v(wall - 0.08, 1.62, -0.78);
   for (const [i, wide] of [0.27, 0.31].entries()) {
-    const loop = Array.from({ length: 13 }, (_, k) => {
-      const angle = (k / 13) * Math.PI * 2;
+    const loop = Array.from({ length: 10 }, (_, k) => {
+      const angle = (k / 10) * Math.PI * 2;
       return hook
         .clone()
         .add(
@@ -227,18 +292,50 @@ function addSpares(parts: PartBin, wall: number): void {
   );
 }
 
+/** Takes parts where they are when closed, and turns them around a hinge that stands upright. */
+class HungParts extends PartBin {
+  private readonly turn: Matrix4;
+
+  constructor(
+    private readonly target: PartBin,
+    hinge: Vector3,
+    radians: number,
+  ) {
+    super();
+    this.turn = new Matrix4()
+      .makeTranslation(hinge)
+      .multiply(new Matrix4().makeRotationY(radians))
+      .multiply(new Matrix4().makeTranslation(hinge.clone().negate()));
+  }
+
+  override add(group: string, geometry: BufferGeometry, paint: Paint): this {
+    this.target.add(group, geometry.applyMatrix4(this.turn), paint);
+    return this;
+  }
+}
+
+/** The leaf of a door: left, right, low, high. */
+const leafOf = (x: number): readonly [number, number, number, number] => [
+  x - 0.67,
+  x + 0.42,
+  MIDDLE - 0.5,
+  MIDDLE + 0.6,
+];
+
 /** The front: a door on hinges with ribs, a bar to pull, and a column that stands as high as the charge. */
-function addDoor(parts: PartBin, x: number, full: number): void {
+function addDoor(parts: PartBin, x: number, full: number, isOpen: boolean): void {
   const [y, out] = [MIDDLE + 0.05, CELL.depth / 2 - 0.035];
   // Frame and leaf are one sheet, pressed twice. The frame is wide where the column stands.
   const frame = [x - 0.77, x + 0.77, y - 0.65, y + 0.65] as const;
-  const leaf = [x - 0.67, x + 0.42, y - 0.55, y + 0.55] as const;
+  const leaf = leafOf(x);
   const loop = ([left, right, low, high]: typeof frame | typeof leaf, inset: number, z: number) => [
     v(right - inset, high - inset, out + z),
     v(left + inset, high - inset, out + z),
     v(left + inset, low + inset, out + z),
     v(right - inset, low + inset, out + z),
   ];
+  // An open leaf has swung around its hinge, with all that sits on it.
+  const onLeaf = isOpen ? new HungParts(parts, v(x - 0.72, y, out + 0.09), -1.92) : parts;
   const loops = [
     loop(frame, 0, 0),
     loop(frame, 0, 0.055),
@@ -253,17 +350,27 @@ function addDoor(parts: PartBin, x: number, full: number): void {
     shade(DOOR, 1.35),
   ];
   paints.forEach((paint, i) =>
-    parts.add('hard', loftLoops(loops.slice(i, i + 2), { orient: false }), paint),
+    (i === 3 ? onLeaf : parts).add(
+      'hard',
+      loftLoops(loops.slice(i, i + 2), { orient: false }),
+      paint,
+    ),
   );
-  parts.add('hard', loftLoops([loops[4]!, loops[4]!], { capEnd: true, orient: false }), DOOR);
+  if (isOpen)
+    onLeaf.add(
+      'hard',
+      softBox([1.09, 1.1, 0.05], [x - 0.125, y, out + 0.055], 0),
+      shade(PALETTE.shellInside, 0.9),
+    );
+  onLeaf.add('hard', loftLoops([loops[4]!, loops[4]!], { capEnd: true, orient: false }), DOOR);
   // One long hinge, because the door is heavy with cells.
   parts.add(
     'hard',
     rod(v(x - 0.74, y - 0.5, out + 0.09), v(x - 0.74, y + 0.5, out + 0.09), 0.045, 6),
     PALETTE.fitting,
   );
-  addRibs(parts, v(x - 0.24, y, out + 0.1));
-  grabRail(parts, {
+  addRibs(onLeaf, v(x - 0.24, y, out + 0.1));
+  grabRail(onLeaf, {
     at: { position: v(x + 0.29, y, out + 0.08) },
     length: 0.5,
     detail: 0.6,
@@ -309,6 +416,57 @@ function addRibs(parts: PartBin, at: Vector3): void {
     );
 }
 
+/** What is behind a door: shelves of cells, each with a small light. One cell is half drawn out. */
+function addCells(parts: PartBin, x: number): void {
+  const [left, right, low, high] = leafOf(x);
+  const [front, back] = [CELL.depth / 2 - 0.02, CELL.depth / 2 - 0.42];
+  const ring = (z: number): Vector3[] => [
+    v(right, high, z),
+    v(left, high, z),
+    v(left, low, z),
+    v(right, low, z),
+  ];
+  // One looks into it, so its faces look inwards.
+  parts.add('hard', gridSurface([ring(front), ring(back)], { closed: true }), PALETTE.shellDark);
+  parts.add(
+    'hard',
+    gridSurface([
+      [v(right, high, back), v(left, high, back)],
+      [v(right, low, back), v(left, low, back)],
+    ]),
+    PALETTE.rubber,
+  );
+  const [columns, rows] = [3, 4];
+  const [wide, tall] = [(right - left) / columns, (high - low) / rows];
+  for (let row = 0; row < rows; row += 1) {
+    const shelf = low + row * tall;
+    parts.add(
+      'hard',
+      gridSurface(
+        [0.035, 0].map((dy) => [right, left].map((at) => v(at, shelf + dy, back + 0.35))),
+      ),
+      PALETTE.steel,
+    );
+    for (let column = 0; column < columns; column += 1) {
+      const out = row === 1 && column === 2 ? 0.3 : 0;
+      const at = v(left + (column + 0.5) * wide, shelf + 0.035 + tall * 0.39, back + 0.15 + out);
+      const [half, up] = [wide / 2 - 0.025, tall * 0.37];
+      // Only its face is seen, and of the one that stands out also the sides.
+      const face = [v(at.x + half, at.y + up, at.z + 0.15), v(at.x - half, at.y + up, at.z + 0.15)];
+      const foot = face.map((p) => v(p.x, at.y - up, p.z));
+      parts.add(
+        'hard',
+        out ? softBox([half * 2, up * 2, 0.3], at.toArray(), 0) : gridSurface([face, foot]),
+        out ? PALETTE.linen : shade(PALETTE.shellInside, 0.95),
+      );
+      const light = [0.02, -0.02].map((dy) =>
+        [0.05, -0.05].map((dx) => v(at.x + dx, at.y + tall * 0.2 + dy, at.z + 0.158)),
+      );
+      parts.add(out ? 'hard' : 'glow', gridSurface(light), out ? PALETTE.rubber : PALETTE.linen);
+    }
+  }
+}
+
 /** Behind, where a screen is rolled up, one looks into slats. The cells breathe through them. */
 function addHatch(parts: PartBin, x: number): void {
   const [y, out] = [MIDDLE - 0.02, -CELL.depth / 2 + 0.03];
@@ -341,7 +499,13 @@ function addHatch(parts: PartBin, x: number): void {
  * Where the heat leaves: dark fins around a core, up in the open, where they see nothing but sky.
  * From far away, the core alone keeps the outline.
  */
-function addCooler(parts: PartBin, x: number, top: number, coil: -1 | 0 | 1): void {
+function addCooler(
+  parts: PartBin,
+  x: number,
+  top: number,
+  coil: -1 | 0 | 1,
+  { paint, number }: { paint: Color; number: number },
+): void {
   const { width, from, to } = COOLER;
   const low = ROOF - 0.05;
   // The core. The outer fins hide its ends.
@@ -350,7 +514,6 @@ function addCooler(parts: PartBin, x: number, top: number, coil: -1 | 0 | 1): vo
     'hard',
     loftLoops(
       [
-        [low, to],
         [lid, to],
         [lid, from],
         [low, from],
@@ -359,6 +522,42 @@ function addCooler(parts: PartBin, x: number, top: number, coil: -1 | 0 | 1): vo
     ),
     PALETTE.rubber,
   );
+  // A collar of the sheet that the crate is made of carries the fins, and bars on it count the crate.
+  const [near, wide, rim] = [to + 0.16, width / 2 + 0.05, top - 0.17];
+  parts.add(
+    'hard',
+    loftLoops(
+      [
+        [-wide, from, rim - 0.1],
+        [-wide, near, rim],
+        [wide, near, rim],
+        [wide, from, rim - 0.1],
+      ].map(([dx, z, high]) => [v(x + dx!, high!, z!), v(x + dx!, low, z!)]),
+      { closed: false, orient: false },
+    ),
+    paint,
+  );
+  parts.add(
+    'hard',
+    gridSurface(
+      [
+        [rim + 0.02, near - 0.04],
+        [rim + 0.02, near + 0.015],
+        [rim - 0.02, near + 0.015],
+      ].map(([y, z]) => [x + wide, x - wide].map((at) => v(at, y!, z!))),
+    ),
+    shade(paint, 1.7),
+  );
+  for (let i = 0; i < number; i += 1)
+    parts.add(
+      'hard',
+      gridSurface(
+        [-0.06, -0.22].map((dy) =>
+          [0.06, 0].map((dx) => v(x - wide + 0.13 + i * 0.13 + dx, rim + dy, near + 0.006)),
+        ),
+      ),
+      PALETTE.linen,
+    );
   const fins = 5;
   const reach = 0.12;
   const thick = 0.026;
@@ -383,7 +582,7 @@ function addCooler(parts: PartBin, x: number, top: number, coil: -1 | 0 | 1): vo
     }
     parts.add(
       'hard',
-      gridSurface(line.map(([z, y]) => [v(at - thick, y, z), v(at + thick, y, z)])),
+      gridSurface(line.slice(0, 4).map(([z, y]) => [v(at - thick, y, z), v(at + thick, y, z)])),
       FIN_EDGE,
     );
   }
@@ -421,44 +620,53 @@ function addCoil(parts: PartBin, x: number, side: -1 | 1, top: number): void {
 function addPipe(parts: PartBin, form: BankForm): void {
   const [y, z] = [ROOF + 0.31, COOLER.from - 0.15];
   const [from, to] = [form.crates[0]! - 0.8, form.crates.at(-1)! + 0.8];
-  parts.add('hard', rod(v(from, y, z), v(to, y, z), 0.04, 8), PIPE);
+  parts.add('hard', rod(v(from, y, z), v(to, y, z), 0.04, 6), PIPE);
 }
 
 /**
- * Every crate hands its current to one covered rail along the foot of the row. From its end two
- * cables run to the box, and two leave it.
+ * Every crate sends a thick cable of its own along the sill to the box, so they grow to a bundle on
+ * the way there. It hangs a little between its clamps. Two cables leave the box.
  */
 export function addCables(parts: PartBin, form: BankForm, footing: Footing): void {
   const x = boxX(form);
   const lie = footing === 'deck' ? 0.05 : 0.03;
   const radius = 0.055;
+  const z = PLINTH.front + 0.07;
   const gland = (at: Vector3, way: Vector3): void => {
-    parts.add('hard', rod(at, at.clone().addScaledVector(way, 0.09), 0.09, 6), PALETTE.fitting);
+    parts.add('hard', rod(at, at.clone().addScaledVector(way, 0.09), 0.09, 5), PALETTE.fitting);
   };
-  const lay = (points: Vector3[], paint: Color): void => {
-    const curve = new CatmullRomCurve3(points, false, 'centripetal');
-    parts.add('hard', rope(curve.getPoints(9), radius, 5), paint);
-  };
-  const [y, z] = [CELL.lift + 0.04, CELL.depth / 2 + 0.13];
-  const [from, to] = [form.crates[0]! - 0.8, form.crates.at(-1)! - 0.4];
-  parts.add('hard', rod(v(from, y, z), v(to, y, z), 0.06, 8), PALETTE.fitting);
-  for (const crate of form.crates) {
-    const start = frontOf(crate - 0.5, CELL.lift + 0.27, -0.02);
-    parts.add('hard', rod(start.add(v(0, 0, 0.07)), v(start.x, y, z), 0.045, 6), PALETTE.rubber);
+  // The one that comes from furthest away lies lowest, so that none has to cross another.
+  const high = (crate: number): number => 0.07 + (form.count - 1 - crate) * 0.115;
+  const clamps = form.crates.map((crate) => crate - 0.72);
+  for (const [i, crate] of form.crates.entries()) {
+    const start = frontOf(crate + 0.59, 0.47, 0.02);
+    gland(start.clone().add(v(0, 0, -0.03)), v(0, 0, 1));
+    const y = high(i);
+    const path = [
+      start,
+      v(start.x - 0.02, start.y - 0.02, z + 0.06),
+      v(start.x - 0.16, lerp(y, start.y, 0.3), z + 0.05),
+      v(start.x - 0.42, y - 0.02, z),
+    ];
+    for (let k = i; k >= 0; k -= 1) {
+      path.push(v(clamps[k]!, y, z));
+      if (k > 0)
+        path.push(v((clamps[k]! + clamps[k - 1]!) / 2, y - 0.035 + 0.02 * Math.sin(i * 2 + k), z));
+    }
+    const end = v(x + BOX.width / 2 - 0.02, 0.2 + y, BOX.z + 0.1);
+    path.push(
+      v((clamps[0]! - 0.25 + end.x) / 2 + 0.08, Math.max(lie, y - 0.03), z - 0.03),
+      end.clone().add(v(0.16, -0.03, 0.02)),
+      end,
+    );
+    parts.add('hard', rope(path, radius, 5), i % 2 ? CABLE : PALETTE.rubber);
   }
-  for (const [i, dy] of [0, 0.02].entries()) {
-    const start = v(from + 0.04 + i * 0.22, y + dy, z);
-    const end = v(x + BOX.width / 2 - 0.02, 0.36 + i * 0.17, BOX.z - 0.12 + i * 0.24);
-    gland(end, v(1, 0, 0));
-    lay(
-      [
-        start,
-        v(start.x - 0.12, lie + 0.02, z + 0.2 + i * 0.1),
-        v(end.x + 0.42, lie, end.z + 0.32 + i * 0.12),
-        end.clone().add(v(0.2, -0.1, 0.04)),
-        end,
-      ],
-      i % 2 ? PALETTE.rubber : CABLE,
+  for (const [i, at] of clamps.entries()) {
+    const [low, top] = [high(form.count - 1) - 0.07, high(i) + 0.08];
+    parts.add(
+      'hard',
+      softBox([0.07, top - low, 0.16], [at, (low + top) / 2, z + 0.005], 0),
+      PALETTE.steel,
     );
   }
   for (const [i, dz] of [-0.2, 0.06].entries()) {
@@ -473,10 +681,10 @@ export function addCables(parts: PartBin, form: BankForm, footing: Footing): voi
           start.clone().add(v(-0.34, -0.14, 0.02)),
           v(start.x - 0.5, lie + 0.05, start.z + 0.1),
           v(start.x - 0.68, lie, start.z + 0.4 + i * 0.1),
-          v(start.x - 0.76 + i * 0.1, footing === 'deck' ? lie : -0.08, start.z + 1.1 + i * 0.25),
+          v(start.x - 0.76 + i * 0.1, footing === 'deck' ? lie : -0.4, start.z + 1.1 + i * 0.25),
         ],
-        0.062,
-        7,
+        0.07,
+        6,
       ),
       PALETTE.rubber,
     );
@@ -508,9 +716,9 @@ export function addBox(parts: PartBin, form: BankForm, footing: Footing, full: n
     ),
     wornEdges(PALETTE.shellDark),
   );
-  const loop = boxLoop(v(x, 0, BOX.z), BOX.width - 0.1, BOX.depth - 0.06, 0.14);
-  const sparse = loop.filter((_, i) => i % Math.max(1, Math.round(loop.length / 12)) === 0);
-  plainLip(parts, footing, sparse, { height: 0.13, reach: 0.4, seed: 6, isSmall: true });
+  const loop = boxLoop(v(x, 0, BOX.z), BOX.width + 0.1, BOX.depth + 0.1, 0.1);
+  addBlock(parts, v(x, 0.13, BOX.z), [BOX.width + 0.12, BOX.depth + 0.12], depthOf(footing));
+  addBank(parts, footing, sparsely(loop, 12), 6, 0.24);
   contactShade(parts, loop, { reachMeters: 0.35, detail: 0.35 });
   const plate = front - 0.02;
   parts.add(

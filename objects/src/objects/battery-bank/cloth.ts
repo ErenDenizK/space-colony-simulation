@@ -4,16 +4,22 @@ import { zigzag } from '../../../../buildings/hall-parts/skin';
 import type { Footing } from '../../contract';
 import { lampStrip } from '../../kit/hard-parts';
 import { blend, PALETTE, shade } from '../../kit/palette';
-import { gridSurface, lerp, type PartBin, rod, rope, softBox } from '../../kit/shapes';
+import { gridSurface, lerp, loftLoops, type PartBin, rod, rope, softBox } from '../../kit/shapes';
 import { type Spot, stitches } from '../../kit/soft-parts';
-import { type BankForm, CELL, ROOF, SCREEN, v } from './form';
+import { type BankForm, CELL, depthOf, ROOF, SCREEN, v } from './form';
 
 /** The cloth that is doubled where straps rub and sand flies: undyed, but thicker and darker. */
 const DOUBLED = blend(PALETTE.ballast, PALETTE.canvasSoil, 0.45);
+/** Soil that was pressed into a mold, paler than the soil around it. */
+const BLOCK = blend(PALETTE.ballast, PALETTE.shellInside, 0.5);
 /** The outer straps run this far inside the edge, as a share of the length. */
 const EDGE = 0.02;
 /** Width of the doubled cloth below a strap, in meters. */
 const BAND = 0.34;
+
+/** How far the free edge of the awning hangs down between two straps, in meters. */
+const SAG = 0.2;
+const hang = (f: number): number => 1 - (2 * f - 1) ** 2;
 
 /** A light roof over the way along the doors. It ends before the coolers, which need the sky. */
 export function addAwning(parts: PartBin, form: BankForm, footing: Footing): void {
@@ -22,12 +28,12 @@ export function addAwning(parts: PartBin, form: BankForm, footing: Footing): voi
   const half = BAND / 2 / long;
   const ws = [0, 0.2, 0.55, 0.94, 1];
   const us = [0, 0.09, 0.25, 0.5, 0.75, 0.91, 1];
-  /** Cloth between two straps swells up, and its free edge hollows out. */
+  /** Cloth hangs between two straps, most at its free edge, which hollows out. */
   const on = (i: number, f: number, w: number): Vector3 => {
     const u = lerp(straps[i]! + half, straps[i + 1]! - half, f);
     const free = 1 - Math.abs(2 * f - 1) ** 2.6;
     const { point } = form.awning(u, lerp(0.05 * free, 1, w));
-    return point.add(v(0, 0.1 * free * Math.sin(Math.PI * Math.min(1, w * 0.94 + 0.06)), 0));
+    return point.add(v(0, -SAG * hang(f) * (1 - Math.min(1, w)) ** 0.7, 0));
   };
   for (let i = 0; i + 1 < straps.length; i += 1) {
     parts.add('canvas', gridSurface(ws.map((w) => us.map((f) => on(i, f, w)))), (_p, _n, index) =>
@@ -38,11 +44,11 @@ export function addAwning(parts: PartBin, form: BankForm, footing: Footing): voi
       'canvas',
       gridSurface(
         [0, 1].map((down) =>
-          [-0.08, 0.25, 0.5, 0.75, 1.08].map((f) => {
-            const free = Math.max(0, 1 - Math.abs(2 * f - 1) ** 2.6);
+          [-0.08, 0.09, 0.25, 0.5, 0.75, 0.91, 1.08].map((f) => {
+            const free = Math.max(0, hang(f));
             const at = on(i, Math.min(1, Math.max(0, f)), 0);
             return at.add(
-              v((f < 0 ? -0.5 : f > 1 ? 0.5 : 0) * BAND, -down * (0.36 - 0.14 * free), 0.015),
+              v((f < 0 ? -0.5 : f > 1 ? 0.5 : 0) * BAND, -down * (0.34 - 0.14 * free), 0.015),
             );
           }),
         ),
@@ -79,7 +85,7 @@ export function addAwning(parts: PartBin, form: BankForm, footing: Footing): voi
       PALETTE.accent,
     );
   }
-  addPoles(parts, form);
+  addPoles(parts, form, straps);
 }
 
 /** A strap as one sheet along a path of places. It is only as thick as webbing is. */
@@ -101,37 +107,65 @@ function strip(
   parts.add('canvas', gridSurface(rows), color);
 }
 
-/** Where a strap meets the ground. A town has a hundred of these, and nobody bends down to them. */
-function peg(parts: PartBin, footing: Footing, at: Vector3): Vector3 {
-  const [wide, high] = footing === 'ice' ? [0.12, 0.1] : [0.3, 0.05];
+/** A block of pressed soil that is sunk into the ground. `top` is the middle of its upper side. */
+export function addBlock(
+  parts: PartBin,
+  top: Vector3,
+  [wide, long]: readonly [number, number],
+  deep: number,
+  { turn = 0, splay = 0 } = {},
+): void {
+  const ring = (grow: number, y: number): Vector3[] =>
+    [
+      [1, -1],
+      [-1, -1],
+      [-1, 1],
+      [1, 1],
+    ].map(([x, z]) =>
+      v(x! * (wide / 2 + grow), y, z! * (long / 2 + grow))
+        .applyAxisAngle(v(0, 1, 0), turn)
+        .add(v(top.x, 0, top.z)),
+    );
+  const rings = [ring(splay, -deep), ring(0, top.y - 0.03), ring(-0.03, top.y)];
+  // The rim is worn pale. Three pieces keep it sharp.
+  [1, 1.25].forEach((tone, i) =>
+    parts.add('hard', loftLoops(rings.slice(i, i + 2), { orient: false }), shade(BLOCK, tone)),
+  );
   parts.add(
     'hard',
-    softBox([wide, high, wide], [at.x, high / 2 - 0.01, at.z], 0, [0, 0.4, 0]),
-    shade(PALETTE.fitting, 1.2),
+    gridSurface([
+      [rings[2]![0]!, rings[2]![1]!],
+      [rings[2]![3]!, rings[2]![2]!],
+    ]),
+    BLOCK,
   );
+}
+
+/** A strap ends at a block that is sunk into the ground, with a ring on its top. */
+function peg(parts: PartBin, footing: Footing, at: Vector3): Vector3 {
+  const deep = depthOf(footing);
+  const [wide, high] = footing === 'ice' ? [0.16, 0.14] : [0.3, footing === 'deck' ? 0.06 : 0.16];
+  addBlock(parts, v(at.x, high, at.z), [wide, wide], deep, { turn: 0.2, splay: 0.04 });
+  parts.add('hard', softBox([0.12, 0.05, 0.05], [at.x, high + 0.02, at.z], 0), PALETTE.fitting);
   return at.setY(high + 0.03);
 }
 
-/** Two dark tubes carry the awning: one along the ridge, one along the front edge. */
-function addPoles(parts: PartBin, form: BankForm): void {
-  const along = (w: number, below: number, grow: number): Vector3[] =>
-    Array.from({ length: 5 }, (_, i) => {
-      const u = lerp(-grow, 1 + grow, i / 4);
-      return form.awning(u, w).point.add(v(0, -below, 0));
-    });
-  const [ridge, front] = [along(0.92, 0.06, 0.016), along(0.012, 0.05, 0.03)];
-  parts.add('hard', rope(ridge, 0.055, 10), PALETTE.shellDark);
-  parts.add('hard', rope(front, 0.045, 10), PALETTE.shellDark);
+/** A dark tube carries the ridge. In front, a strut pushes each strap up and out. */
+function addPoles(parts: PartBin, form: BankForm, straps: readonly number[]): void {
+  const ridge = Array.from({ length: 5 }, (_, i) =>
+    form.awning(lerp(-0.016, 1.016, i / 4), 0.92).point.add(v(0, -0.06, 0)),
+  );
+  parts.add('hard', rope(ridge, 0.055, 7), PALETTE.shellDark);
   const posts = [...form.crates.map((x) => x - 0.72), form.crates.at(-1)! + 0.72];
   for (const [i, x] of posts.entries()) {
-    const u = form.u(x);
-    if (i % 2 === 0 || i === posts.length - 1) {
-      const head = form.awning(u, 0.92).point.add(v(0, -0.06, 0));
-      parts.add('hard', rod(v(x, ROOF - 0.04, head.z), head, 0.036, 7), PALETTE.fitting);
-    }
-    const tip = form.awning(u, 0.012).point.add(v(0, -0.05, 0));
-    const heel = v(x, ROOF - 0.34, CELL.depth / 2);
-    parts.add('hard', rod(tip, heel, 0.03, 7), PALETTE.fitting);
+    if (i % 2 && i < posts.length - 1) continue;
+    const head = form.awning(form.u(x), 0.92).point.add(v(0, -0.06, 0));
+    parts.add('hard', rod(v(x, ROOF - 0.04, head.z), head, 0.036, 5), PALETTE.fitting);
+  }
+  for (const [i, u] of straps.entries()) {
+    const tip = form.awning(u, 0.012).point.add(v(0, -0.04, 0));
+    const heel = v(posts[i]! + (i === 0 || i === straps.length - 1 ? 0 : -0.14), ROOF - 0.3, 1.5);
+    parts.add('hard', rod(tip, heel, 0.036, 5), PALETTE.fitting);
   }
 }
 
@@ -159,6 +193,9 @@ export function addScreens(parts: PartBin, form: BankForm, footing: Footing): vo
       seed: i * 1.7 + 2,
       color: shade(DOUBLED, 0.9),
     });
+    // Where the ground falls away, a row of bags below carries the one that is seen.
+    if (footing !== 'deck')
+      parts.add('hard', softBox([2.04, 0.8, 0.4], [x, 0.1 - 0.4, foot.z], 0), shade(DOUBLED, 0.7));
     // Neighbors are laced to each other, and the slit between them lets air in.
     if (i + 1 < form.count && i + 1 !== form.open) {
       const holes = (crate: number, u: number, shift: number): Vector3[] =>
@@ -251,18 +288,13 @@ function addRoll(parts: PartBin, x: number): void {
   for (const side of [-1, 1])
     parts.add(
       'canvas',
-      rod(
-        v(x + side * (long - 0.01), at.y, at.z),
-        v(x + side * (long + 0.03), at.y, at.z),
-        0.1,
-        10,
-      ),
+      rod(v(x + side * (long - 0.01), at.y, at.z), v(x + side * (long + 0.03), at.y, at.z), 0.1, 7),
       DOUBLED,
     );
   for (const dx of [-0.6, 0.6])
     parts.add(
       'canvas',
-      rod(v(x + dx - 0.045, at.y, at.z), v(x + dx + 0.045, at.y, at.z), 0.162, 12),
+      rod(v(x + dx - 0.045, at.y, at.z), v(x + dx + 0.045, at.y, at.z), 0.162, 9),
       PALETTE.webbing,
     );
   parts.add(
@@ -273,15 +305,17 @@ function addRoll(parts: PartBin, x: number): void {
 }
 
 /** Dust on the fins holds the heat in, so a ladder and a long brush always stand here. */
-export function addCare(parts: PartBin, form: BankForm): void {
+export function addCare(parts: PartBin, form: BankForm, footing: Footing): void {
   const x = form.crates.at(-1)! + CELL.width / 2;
-  const [foot, head] = [v(x + 0.62, 0, -0.5), v(x + 0.05, ROOF + 0.42, -0.5)];
+  const [foot, head] = [v(x + 0.55, 0.05, -0.5), v(x + 0.05, ROOF + 0.42, -0.5)];
+  // One sill carries both, so that their feet do not sink in.
+  addBlock(parts, v(x + 0.5, 0.07, -0.12), [0.26, 1.5], depthOf(footing));
   const at = (share: number, z: number): Vector3 => foot.clone().lerp(head, share).setZ(z);
   const [near, far] = [-0.28, -0.72];
   for (const z of [near, far]) parts.add('hard', rod(at(0, z), at(1, z), 0.028, 8), PALETTE.steel);
   for (let i = 1; i < 8; i += 1)
-    parts.add('hard', rod(at(i / 8, near), at(i / 8, far), 0.02, 6), PALETTE.steel);
-  const [low, high] = [v(x + 0.5, 0.05, 0.45), v(x + 0.05, 1.85, 0.32)];
+    parts.add('hard', rod(at(i / 8, near), at(i / 8, far), 0.02, 5), PALETTE.steel);
+  const [low, high] = [v(x + 0.5, 0.06, 0.45), v(x + 0.05, 1.85, 0.32)];
   const on = (share: number): Vector3 => low.clone().lerp(high, share);
   parts.add('hard', rod(on(0.12), on(1), 0.022, 7), PALETTE.wood);
   parts.add('hard', rod(on(0.62), on(0.82), 0.03, 8), PALETTE.accent);

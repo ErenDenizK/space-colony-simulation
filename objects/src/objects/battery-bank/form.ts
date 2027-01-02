@@ -1,17 +1,20 @@
 import { Vector3 } from 'three';
 import { clamp01, lerp } from '../../kit/shapes';
+import type { Footing } from '../../contract';
 import type { Spot } from '../../kit/soft-parts';
 
 export const v = (x: number, y: number, z: number): Vector3 => new Vector3(x, y, z);
 
 export const CELL = { width: 1.96, height: 1.92, depth: 3, lift: 0.14, gap: 0.34 } as const;
 export const ROOF = CELL.lift + CELL.height;
-const PITCH = CELL.width + CELL.gap;
+export const PITCH = CELL.width + CELL.gap;
 
 /** The cooler on each crate, along z. Its fins stand out further than its core. */
 export const COOLER = { width: 1.42, from: -1.3, to: 0.04 } as const;
 /** The awning: over the ridge pole, and out over the way along the doors. */
-const AWNING = { ridge: 0.4, front: 2.45 } as const;
+const AWNING = { ridge: 0.4, front: 2.45, fall: 0.12 } as const;
+/** The block of pressed soil below each crate. It stands out in front of the door, as a sill. */
+export const PLINTH = { top: 0.24, front: 1.57, back: -1.5 } as const;
 /** The screens behind keep the wind out: from a rail on the crates down to the ground. */
 export const SCREEN = { top: 1.94, topZ: -1.56, footZ: -2.95 } as const;
 
@@ -59,12 +62,12 @@ export class BankForm {
   /** The awning without its swelling. `w` climbs from the front edge to the ridge and over it. */
   awning(u: number, w: number): Spot {
     const high = this.ridge(u);
-    const front = v(0, high - 0.24, AWNING.front + 0.24 * (1 - u));
+    const front = v(0, high - AWNING.fall, AWNING.front + 0.24 * (1 - u));
     const top = v(0, high, AWNING.ridge);
     const share = clamp01(w) / 0.94;
     const point =
       share <= 1
-        ? front.lerp(top, share).setY(lerp(high - 0.24, high, share ** 0.8))
+        ? front.lerp(top, share).setY(lerp(high - AWNING.fall, high, share ** 0.8))
         : top.add(v(0, -0.1, -0.1).multiplyScalar((share - 1) / 0.064));
     const normal = v(0, 1, share <= 1 ? 0.12 : -0.8).normalize();
     return { point: point.setX(this.x(u)), normal };
@@ -87,5 +90,8 @@ export class BankForm {
     };
   }
 }
+
+/** No site is level, so whatever stands on soil goes down far below the height it was set at. */
+export const depthOf = (footing: Footing): number => (footing === 'deck' ? 0 : 0.75);
 
 export const frontOf = (x: number, y: number, out = 0): Vector3 => v(x, y, CELL.depth / 2 + out);
