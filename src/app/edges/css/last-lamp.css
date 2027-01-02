@@ -57,18 +57,18 @@
   text-underline-offset: 3px;
 }
 
-.last-lamp .way {
+.last-lamp .lamp-way {
   margin: 12px 0 0;
 }
 
-.last-lamp .way li {
+.last-lamp .lamp-way li {
   position: relative;
   padding: 0 0 9px 18px;
   color: rgb(255 255 255 / 0.82);
 }
 
 /* The thread from the last lamp back. */
-.last-lamp .way li::before {
+.last-lamp .lamp-way li::before {
   content: '';
   position: absolute;
   top: 10px;
@@ -78,11 +78,11 @@
   background: rgb(255 255 255 / 0.3);
 }
 
-.last-lamp .way li:last-child::before {
+.last-lamp .lamp-way li:last-child::before {
   display: none;
 }
 
-.last-lamp .way li::after {
+.last-lamp .lamp-way li::after {
   content: '';
   position: absolute;
   top: 7px;
@@ -93,20 +93,20 @@
   background: #fff;
 }
 
-.last-lamp .way .skipped {
+.last-lamp .lamp-way .skipped {
   color: var(--quiet);
 }
 
-.last-lamp .way .skipped::after {
+.last-lamp .lamp-way .skipped::after {
   opacity: 0.35;
 }
 
-.last-lamp .way .turn {
+.last-lamp .lamp-way .turn {
   color: var(--text);
 }
 
 /* Here the way could have gone on, so the point is open. */
-.last-lamp .way .turn::after {
+.last-lamp .lamp-way .turn::after {
   top: 5px;
   left: 1.5px;
   width: 7px;
@@ -126,7 +126,7 @@
   color: var(--quiet);
 }
 
-.last-lamp .way .head {
+.last-lamp .lamp-way .head {
   margin: 0;
   color: #ffd9a3;
   font-weight: 640;

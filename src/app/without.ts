@@ -27,7 +27,8 @@ const isAsMany = (a: number, b: number): boolean => Math.abs(a - b) <= Math.max(
 
 /**
  * What the second line says. `until` is the last day that both lines may tell of, and `label` a
- * name for the second one, such as "Without the storm".
+ * name for the second one, such as "Without the storm". A town that has not been seen to its last
+ * day is only told of `isSoFar`.
  */
 export function sayWithout(
   name: string,
@@ -35,6 +36,7 @@ export function sayWithout(
   was: Line,
   now: Line,
   until: number,
+  isSoFar = false,
 ): string {
   if (was.end && now.end) {
     const year = yearOf(now.end.day);
@@ -46,7 +48,7 @@ export function sayWithout(
       ? `${label}, ${name} lives ${span} longer, until year ${year}.`
       : `${label}, ${name} ends ${span} sooner, in year ${year}.`;
   }
-  const then = `in year ${yearOf(until)}`;
+  const then = `in year ${yearOf(until)}${isSoFar ? ', as far as you have seen' : ''}`;
   if (now.end) return `${label}, ${name} ends in year ${yearOf(now.end.day)}.`;
   const people = peopleAt(now, until);
   if (was.end)
@@ -54,7 +56,7 @@ export function sayWithout(
   const real = peopleAt(was, until);
   return isAsMany(people, real)
     ? `${label}, as many people live there ${then}.`
-    : `${label}, ${countOf(people, 'person lives', 'people live')} there ${then}, and not ${real}.`;
+    : `${label}, ${countOf(people, 'person lives', 'people live')} there and not ${real}, ${then}.`;
 }
 
 /** Lives a town again without one event after another, and remembers what came of each. */

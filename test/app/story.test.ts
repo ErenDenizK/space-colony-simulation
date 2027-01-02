@@ -160,6 +160,17 @@ describe('the story of a colony that has ended', () => {
     expect(asked).toEqual([null, null]);
   });
 
+  it('lays what a face shows of an event below the moment that was touched', () => {
+    const { story, vote } = askThere();
+    story.besides = (event) =>
+      Object.assign(document.createElement('div'), { textContent: `[${event.text}]` });
+    story.move(ended.clock.day);
+    expect(story.node.textContent).not.toContain('[');
+    const moment = chooseBeats(ended).find(({ event }) => event === vote.id)!;
+    expect(press(story.node, moment.text)).toBe(true);
+    expect(story.node.textContent).toContain(`[${vote.text}]`);
+  });
+
   it('asks nothing where nobody can try it', () => {
     const story = new Story(nothing, null, nothing);
     story.show(ended, report, chooseBeats(ended));

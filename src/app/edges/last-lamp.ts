@@ -30,7 +30,7 @@ export class WayBack {
   private readonly secondLine: SecondLine;
   private readonly goToLamp: (lamp: LastLamp) => void;
   private readonly goToStop: (stop: Stop) => void;
-  private readonly way = make('ol', { class: 'way' });
+  private readonly way = make('ol', { class: 'lamp-way' });
   private readonly looking = make('p', { class: 'looking', attributes: { 'aria-live': 'polite' } });
   /** The stop below which the two lines stand. */
   private touched: { event: number; beside: HTMLElement | null } | null = null;

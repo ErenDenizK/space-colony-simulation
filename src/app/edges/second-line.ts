@@ -120,7 +120,7 @@ export class SecondLine {
       }
       draw(line, line.isDone);
       const text = line.isDone
-        ? sayWithout(name, undoing.label, was, line, until)
+        ? sayWithout(name, undoing.label, was, line, until, !isOver)
         : 'The town lives these years once more.';
       if (words.textContent !== text) words.textContent = text;
       if (line.isDone) picture.setAttribute('aria-label', `People who live there. ${text}`);

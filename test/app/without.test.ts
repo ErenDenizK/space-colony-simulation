@@ -98,10 +98,18 @@ describe('the sentence about two lines', () => {
     expect(say(line(null, 9), line(4, 9), 100)).toBe('Without the storm, Perch ends in year 4.');
   });
 
+  it('says that the rest is not known while nobody has seen it', () => {
+    expect(
+      sayWithout('Perch', 'Without the storm', line(null, 40), line(null, 60), 365, true),
+    ).toBe(
+      'Without the storm, 60 people live there and not 40, in year 1, as far as you have seen.',
+    );
+  });
+
   it('calls a small difference none', () => {
     expect(say(line(null, 40), line(null, 41), 1)).toContain('as many people live there in year 1');
     expect(say(line(null, 40), line(null, 60), 1)).toContain(
-      '60 people live there in year 1, and not 40.',
+      '60 people live there and not 40, in year 1.',
     );
     expect(peopleAt(line(1, 40), 2 * DAYS_PER_YEAR)).toBe(0);
   });

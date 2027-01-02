@@ -318,7 +318,9 @@ export class News {
     const { visit, secondLine } = this;
     const happened = event === null || future ? undefined : visit.run?.state.log[event];
     const undoing = secondLine.undoingOf(happened);
-    if (!undoing || !happened) return told;
+    // Of what has just happened, nobody can see yet what it has changed.
+    const isFresh = !happened || this.seen.day < happened.day + DAYS_PER_YEAR;
+    if (!undoing || isFresh) return told;
     const ask = key({
       class: 'ask-without',
       sign: 'compare',
