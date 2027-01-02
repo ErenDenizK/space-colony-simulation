@@ -156,6 +156,8 @@ import { GROUND_PATCHES, LEAST_STEP } from './terrain-mesh.ts';
 import { Craters, RAYS, craterNumbers } from './craters.ts';
 import { Causes, type CausesShown } from './causes.ts';
 import { fieldOfViewFor } from './orbit-view.ts';
+import { isNewLook } from './figures.ts';
+import { footShadeMaterial } from './foot-shade.ts';
 import { Front } from './front.ts';
 import { freeAir, type FreeAir } from './free-air.ts';
 import { clearShare, clearnessAt, gloryOf } from './cloud-deck.ts';
@@ -1935,6 +1937,7 @@ export class Stage {
       copies: tinyCopies(),
       pool: tinySquares({ spot: 4, light: 4 }),
       spray: tinySquares({ place: 4, chance: 4 }),
+      feet: tinySquares({ spot: 4, span: 4, lies: 4 }),
       floor: this.town.floor.tinyUses(),
       screen: tinyLike(wholeScreen()),
       sky: this.skies.map((thing) => ({
@@ -2018,6 +2021,7 @@ export class Stage {
       ...now.map(onGround),
       ...[...shared.shade, ...shared.things, ...shared.settled],
       ...(sea ? [spray, rimSpray].map((one) => alone(one, tiny.spray, scene)) : []),
+      ...(isNewLook() ? [alone(this.materials.footShade, tiny.feet, scene)] : []),
       ...[...shared.lens, ...shared.torn],
       ...later.map((one) => ({
         ...onGround(one),
@@ -2258,6 +2262,7 @@ export class Stage {
       ...[...this.samples, this.tornSample],
       ...(look.cloudWorld ? [] : this.nearPrograms(world)),
       ...(sea ? [own.spray, own.rimSpray] : []),
+      ...(isNewLook() ? [own.footShade] : []),
       own.sparks,
       ...(isPaged ? [pages.materialFor(pageMap), land, smoothLand] : []),
       // The first shower must not wait for anything.
@@ -2535,7 +2540,7 @@ export class Stage {
     const uniforms = {
       ...this.shared,
       ...{ uSize, uWalls },
-      uSuited: { value: 'suited' in model ? 1 : 0 },
+      uSuited: { value: 'suited' in model ? (model.colored ? 2 : 1) : 0 },
       uHood: { value: 'suited' in model ? hoodOf(model) : new Vector2(-1, 0) },
       ...(!model.hosted && lampUniforms('levels' in model ? model : null)),
     };
@@ -2770,6 +2775,7 @@ export class Stage {
         side: DoubleSide,
       }),
       spray: puffs(SPRAY_VERTEX),
+      footShade: footShadeMaterial(this.shared),
       rimSpray: puffs(RIM_SPRAY_VERTEX),
       hidden: new RawShaderMaterial({ visible: false }),
     };
