@@ -11,7 +11,7 @@ import { candidates, grownUps, regardFor, voicesFor } from '../../src/core/colon
 import { seatSystem } from '../../src/core/colony/systems/seat.ts';
 import { worksOutside } from '../../src/core/colony/systems/labor.ts';
 import { tiesOf, wordFor } from '../../src/core/colony/ties.ts';
-import { kinship } from '../../src/core/colony/wishes.ts';
+import { bedFound, kinship } from '../../src/core/colony/wishes.ts';
 import { undoingOf } from '../../src/core/colony/undo.ts';
 import type {
   ColonyContext,
@@ -275,9 +275,12 @@ describe('what comes of a wish', () => {
       causes: [{ fact: 'A test.' }],
     });
 
+  // Few wishes for a house come true in two years, so that it takes many towns to see some.
+  const WORLDS = ['mars', 'venus', 'titan', ...Array.from({ length: 57 }, (_, k) => 1000 + k)];
+
   it('is a house only on the day on which that person moves in', () => {
     let moved = 0;
-    for (const world of ['mars', 'venus', 'titan', 1000, 1001]) {
+    for (const world of WORLDS) {
       const { state } = livingUntil(town(world), 720);
       for (const { day, text, causes } of state.log) {
         const told =
@@ -298,6 +301,30 @@ describe('what comes of a wish', () => {
       expect(state.log.some(({ text }) => text.includes('has the house that'))).toBe(false);
     }
     expect(moved).toBeGreaterThan(3);
+  });
+
+  it('is no wish come true in a house that is too full, or that a parent moved into as well', () => {
+    const { context, state, opponent, matter } = disputeAbout({});
+    const house = addStructure(context, 'house');
+    const other = addStructure(context, 'house');
+    const { day } = state.clock;
+    matter.sleeper = { person: opponent.id, house: other.id };
+    for (const person of state.people) person.homes = [{ day: 0, house: null }];
+    const moveIn = (person: Person): unknown => person.homes.push({ day, house: house.id });
+    moveIn(opponent);
+    expect(bedFound(state, matter)?.house).toBe(house);
+
+    const others = living(state).filter((one) => one !== opponent);
+    opponent.parents = [others[0]!.id];
+    moveIn(others[0]!);
+    expect(bedFound(state, matter)).toBeNull();
+
+    opponent.parents = null;
+    expect(bedFound(state, matter)?.house).toBe(house);
+    // From the ship as well: whoever shares a house with that many has not got one.
+    matter.sleeper = { person: opponent.id, house: null };
+    for (const one of others.slice(1, 9)) moveIn(one);
+    expect(bedFound(state, matter)).toBeNull();
   });
 
   it('waits while others move into the house that was built', () => {

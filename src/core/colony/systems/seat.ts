@@ -205,11 +205,21 @@ function granted(
     return wanted === 'repair' && kind === 'repaired' && structures.includes(broken!);
   });
   if (!event) return null;
+  // The leader had put something else first, and it took longer.
+  const waits = state.structures.find(
+    ({ kind, status, brokenBy }) =>
+      wanted === 'repair' &&
+      status === 'broken' &&
+      STRUCTURE_TYPES[kind].priority < STRUCTURE_TYPES.house.priority &&
+      brokenBy !== null &&
+      state.log[brokenBy]!.day <= matter.day,
+  );
+  const sooner = waits ? `, and sooner than ${structureName(waits)}` : '';
   const text = isStructure(wanted)
     ? `The town has the ${STRUCTURE_TYPES[wanted].label.toLowerCase()} that ${opponent.name} asked for, after ${since}.`
     : isRule(wanted)
       ? `The town has the rule that ${opponent.name} asked for, after ${since}.`
-      : `${structureName(state.structures[broken!]!)} is whole again, ${since} after ${opponent.name} asked for it.`;
+      : `${structureName(state.structures[broken!]!)} is whole again, ${since} after ${opponent.name} asked for it${sooner}.`;
   return { text, causes: [{ event: event.id }] };
 }
 

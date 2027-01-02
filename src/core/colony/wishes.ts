@@ -452,8 +452,8 @@ function oneMore(context: ColonyContext, leader: Person): Plea[] {
 }
 
 /**
- * Two things stand still, and what keeps all alive comes before the house of somebody. That is the
- * order in which the town repairs.
+ * Two things stand still, and what keeps all alive should run again before the house of somebody. The
+ * town works on both, so it can still turn out the other way, and the log says so then.
  */
 function repairFirst({ state }: ColonyContext): Plea[] {
   const broken = state.structures.filter(({ status }) => status === 'broken');
@@ -495,7 +495,7 @@ function repairFirst({ state }: ColonyContext): Plea[] {
             asked: `${structureName(house)} to come first`,
             grounds: [
               ...(first.brokenBy === null ? [] : [{ event: first.brokenBy }]),
-              { fact: 'What keeps everybody alive is repaired before a house.' },
+              { fact: 'People work on both, and nobody can live long without the first.' },
             ],
           };
         });
@@ -595,6 +595,13 @@ function reasonsHeard(state: ColonyState): ReadonlySet<number> {
   return heard;
 }
 
+/** Whether somebody has asked for the same thing before, however long ago. */
+function hasAsked(state: ColonyState, { person, asked }: Plea): boolean {
+  return eventsOf(state, 'decision').some(
+    ({ people, text }) => people[1] === person.id && text.includes(`, who asked for ${asked}.`),
+  );
+}
+
 /** The strongest reason in the town to want something else than the leader does, if there is one. */
 export function strongestPlea(context: ColonyContext, leader: Person): Plea | undefined {
   const { state } = context;
@@ -631,7 +638,8 @@ export function strongestPlea(context: ColonyContext, leader: Person): Plea | un
       ({ person, wanted }) =>
         !matters.some((one) => one.opponent === person.id && one.wanted === wanted),
     )
-    .sort((a, b) => weigh(b) - weigh(a) || a.person.id - b.person.id)[0];
+    .sort((a, b) => weigh(b) - weigh(a) || a.person.id - b.person.id)
+    .find((plea) => !hasAsked(state, plea));
 }
 
 /** What the one who disagrees is to the leader, if they are family, as a sentence. */
@@ -642,7 +650,11 @@ export function kinship(leader: Person, opponent: Person): string {
   return ` ${capital(pronoun(opponent))} is ${leader.female ? 'her' : 'his'} own ${word}.`;
 }
 
-/** The house that somebody lives in now, if that is what the opponent had asked for. */
+/**
+ * The house that somebody lives in now, if that is what the opponent had asked for. A house that is
+ * too full is no answer, also for whoever had to leave the ship. Nor is one for a grown-up into which
+ * a parent has moved along.
+ */
 export function bedFound(
   state: ColonyState,
   { sleeper }: Matter,
@@ -651,6 +663,10 @@ export function bedFound(
   const person = state.people[sleeper.person]!;
   const home = currentHome(person);
   if (!isHere(person) || home === null || home === sleeper.house) return null;
-  if (sleeper.house !== null && sleepersIn(state).get(home)! > HOUSE_CAPACITY) return null;
+  if (sleepersIn(state).get(home)! > HOUSE_CAPACITY) return null;
+  const isWithParent = person.parents?.some(
+    (id) => isHere(state.people[id]!) && currentHome(state.people[id]!) === home,
+  );
+  if (isWithParent && ageYears(state, person) >= OWN_PLACE) return null;
   return { person, house: state.structures[home]! };
 }
