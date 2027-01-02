@@ -5,9 +5,13 @@
 
 import { AIR } from './air.ts';
 import { LEVELED } from './pages.ts';
+import { FINER } from '../worn-land.ts';
 
 /** Most maps that lie within one another, the finest first. */
 export const WORN_MAPS = 3;
+
+/** Distances from the middle of a town between which the maps take over from the mesh, in meters. */
+const TOWN = { from: 700, to: 1_500 };
 
 /** How much steeper worn land is drawn for an eye far above it. */
 const FAR_STEEPER = 1.45;
@@ -53,7 +57,7 @@ WornAt wornAt(vec2 at, vec2 dx, vec2 dy) {
     float half_ = uWornHalf[i];
     if (half_ <= 0.0 || left <= 0.0) break;
     float out_ = max(abs(at.x), abs(at.y)) / half_;
-    float share = left * (1.0 - smoothstep(0.78, 0.97, out_));
+    float share = left * (1.0 - smoothstep(${FINER.to.toFixed(2)}, ${FINER.from.toFixed(2)}, out_));
     if (share <= 0.0) continue;
     float scale = 0.5 / half_;
     sum += share * textureGrad(uWorn, vec3(at * scale + 0.5, float(i)), dx * scale, dy * scale);
@@ -62,6 +66,8 @@ WornAt wornAt(vec2 at, vec2 dx, vec2 dy) {
   float all = 1.0 - left;
   if (all <= 0.0) return NOT_WORN;
   sum /= all;
+  // In a town nothing has worn, and its mesh knows the ground better than a map does.
+  all *= smoothstep(${TOWN.from.toFixed(1)}, ${TOWN.to.toFixed(1)}, length(at));
   return WornAt(all * strength, sum.xy, sum.z, sum.w);
 #endif
 }
@@ -73,11 +79,15 @@ vec3 wornNormal(vec3 n, vec3 up, WornAt worn) {
 }
 
 /**
- * From far above, the hills of a small planet are too gentle to read, so the light draws them steeper, as on a map.
- * What lies on them follows their true slope, or rock would cover all of the land.
+ * The direction that worn land faces for an eye far above. There, the hills of a small planet are too gentle to
+ * read, so the light draws them steeper, as on a map. The gullies of \`landAfar\` go by the triangles, and where the
+ * land has gullies of its own, both together would cross like a hatching. \`plain_\` is the normal of the
+ * triangles, and \`drawn\` what landAfar made of it.
  */
-vec3 wornFar(vec3 n, vec3 up, WornAt worn) {
-  return normalize(n - unleveled(vec3(worn.rises.x, 0.0, worn.rises.y), up) * (worn.share * ${(FAR_STEEPER - 1).toFixed(2)} * max(dot(n, up), 0.2)));
+vec3 wornFar(vec3 plain_, vec3 drawn, vec3 up, WornAt worn) {
+  vec3 n = wornNormal(plain_, up, worn) + (drawn - plain_) * (1.0 - 0.8 * worn.share);
+  n -= unleveled(vec3(worn.rises.x, 0.0, worn.rises.y), up) * (worn.share * ${(FAR_STEEPER - 1).toFixed(2)});
+  return normalize(n);
 }
 
 /**

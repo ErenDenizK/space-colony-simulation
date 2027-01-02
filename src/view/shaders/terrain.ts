@@ -1284,10 +1284,11 @@ void main() {
   // Asked for at every pixel, because a card works a change out from its neighbors.
   float wide_ = length(vec2(dFdx(vRiver.x), dFdy(vRiver.x)));
   if (!floats && afar > 0.0) {
-    Afar land = landAfar(planet, up, broad, vGround, vCover.w, pixel, afar);
+    Afar land = landAfar(planet, up, normalize(vNormal), vGround, vCover.w, pixel, afar);
     land.color = rivered(wornTone(land.color, aged), vRiver, pixel, wide_);
     color = mix(color, blackened(land.color, settled.dark), afar);
-    n = normalize(mix(n, wornFar(land.n, up, aged), afar));
+    land.n = wornFar(normalize(vNormal), land.n, up, aged);
+    n = normalize(mix(n, land.n, afar));
     seenAfar(skin, land, afar);
     cover.damp *= 1.0 - afar;
     ruled *= 1.0 - afar;

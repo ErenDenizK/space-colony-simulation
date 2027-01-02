@@ -139,7 +139,7 @@ void main() {
   vec3 color = page.color * grainsAt(at, skin.foot, skin.snow);
   float wide_ = length(vec2(dFdx(vRiver.x), dFdy(vRiver.x)));
   if (afar > 0.0) {
-    Afar land = landAfar(planet, up, broad, vGround, vCover.w, away / uPixelsPerRadian, afar);
+    Afar land = landAfar(planet, up, normalize(vNormal), vGround, vCover.w, away / uPixelsPerRadian, afar);
     land.color = rivered(land.color, vRiver, away / uPixelsPerRadian, wide_);
 #ifdef CRATERS
     float thrown = 0.8;
@@ -150,7 +150,8 @@ void main() {
     if (uRays[0].w > 0.0) land.color = mix(land.color, min(land.color * 1.3 + 0.1, 0.72), thrown * raysAfar(planet, away / uPixelsPerRadian));
 #endif
     color = mix(color, wornTone(land.color, aged), afar);
-    n = normalize(mix(n, wornFar(land.n, up, aged), afar));
+    land.n = wornFar(normalize(vNormal), land.n, up, aged);
+    n = normalize(mix(n, land.n, afar));
     seenAfar(skin, land, afar);
   }
 #ifdef DRY

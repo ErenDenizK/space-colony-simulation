@@ -60,6 +60,11 @@ const LIFT_LEVELS = 5;
  * That border sways by up to half of `sways`, so that no circle stands around the town.
  */
 const SPARED = { from: 900, to: 2_500, sways: 1_500, apart: 1_100 };
+/**
+ * What a town has before its eyes stays: walls, lone buttes, and the land so many meters beside them, out to where
+ * that ends between two distances. `rock` is the share of rock around a place from which that counts in full.
+ */
+const IN_VIEW = { keeps: 0.9, beside: 140, rock: 0.12, from: 2_600, to: 4_600 };
 /** Near a town, land keeps its height over so many meters, out to where that ends between two distances. */
 const LAY = { broad: 700, from: 1_600, to: 3_400 };
 /** Hills begin where the level ground of a town has run out, in meters. */
@@ -172,16 +177,14 @@ function landOn(
   const heights = new Float32Array(CELLS * CELLS);
   const above = new Float32Array(CELLS * CELLS);
   const rocks = new Float32Array(CELLS * CELLS);
+  // A crater may reach below the sea. Where there is none, nobody has to know.
+  const battered = terrain.look.sea.kind !== 'none';
   for (let row = 0; row < CELLS; row += 1)
     for (let i = 0; i < CELLS; i += 1) {
       const [x, z] = [(i + 0.5) * wide - half, (row + 0.5) * wide - half];
-      const s = terrain.sample(
-        directionOnMap(frame, terrain.look.radius, x, z),
-        wide,
-        false,
-        false,
-      );
-      heights[row * CELLS + i] = s.height;
+      const d = directionOnMap(frame, terrain.look.radius, x, z);
+      const s = terrain.sample(d, wide, false, battered);
+      heights[row * CELLS + i] = s.height - s.crater;
       above[row * CELLS + i] = Math.min(s.aboveSea, 1000);
       rocks[row * CELLS + i] = s.rock;
     }
@@ -193,6 +196,7 @@ interface Worked {
   lift: Float32Array<ArrayBuffer>;
   began: Float32Array;
   above: Float32Array;
+  rocks: Float32Array;
   half: number;
 }
 
@@ -276,12 +280,12 @@ export function wearLand(terrain: Terrain, frame: SiteFrame): WornLand | null {
       for (let at = 0; at < map.length; at += 1) map[at] = map[at]! - base[at]!;
       coarser = { map, cells, half };
     }
-    sheets.push({ lift: coarser!.map, began, above, half });
+    sheets.push({ lift: coarser!.map, began, above, rocks, half });
   }
   keepLay(sheets.at(-1)!, (x, z, above) => hills * hillAt(noise, x, z, above));
   for (const [order, sheet] of sheets.entries()) {
     const { lift, began, half } = sheet;
-    settleLift(sheet, order === 0, noise);
+    settleLift(sheet, order === 0, noise, look.radius);
     spareVents(lift, terrain, frame, half);
     const place = MAPS.length - 1 - order;
     writeMap(
@@ -306,8 +310,16 @@ function spared(noise: Noise, x: number, z: number): number {
 }
 
 /** Leaves the town and the coast as they are, and lets the widest map run out at its border. */
-function settleLift({ lift, above, half }: Worked, isLast: boolean, noise: Noise): void {
+function settleLift(
+  { lift, above, rocks, half }: Worked,
+  isLast: boolean,
+  noise: Noise,
+  radius: number,
+): void {
   const wide = (2 * half) / CELLS;
+  // A wall alone would stand there like a dam, so the land on both sides of it stays as well.
+  const reach = Math.max(1, Math.round(IN_VIEW.beside / wide));
+  const walls = blurred(blurred(rocks, reach), reach);
   for (let row = 0; row < CELLS; row += 1)
     for (let i = 0; i < CELLS; i += 1) {
       const at = row * CELLS + i;
@@ -316,10 +328,16 @@ function settleLift({ lift, above, half }: Worked, isLast: boolean, noise: Noise
         lift[at] = 0;
         continue;
       }
+      const away = Math.hypot(x, z);
       const border = Math.max(Math.abs(x), Math.abs(z)) / half;
+      // On the smallest worlds, the corners of the widest map lie on the far side.
+      const ends = smoothstep(0.98, 0.78, border) * smoothstep(1.35, 1.1, away / radius);
+      const stands =
+        smoothstep(IN_VIEW.to, IN_VIEW.from, away) * smoothstep(0, IN_VIEW.rock, walls[at]!);
       const share =
         spared(noise, x, z) *
-        (isLast ? smoothstep(0.98, 0.78, border) : 1) *
+        (isLast ? ends : 1) *
+        (1 - IN_VIEW.keeps * stands) *
         smoothstep(0, INLAND.to, above[at]!);
       // No valley is cut below the sea that it leads to.
       lift[at] = Math.max(lift[at]! * share, -0.85 * above[at]!);
@@ -392,8 +410,17 @@ function writeMap(values: Uint16Array, heights: Float32Array, half: number): voi
     }
 }
 
-/** Share of the finer map at a place that counts, and the coarser one has the rest. The shaders agree. */
-const FINER = { from: 0.97, to: 0.8 };
+/** Share of the finer map at a place that counts, and the coarser one has the rest. The shaders read it as well. */
+export const FINER = { from: 0.97, to: 0.78 };
+
+/**
+ * A lift at a place so many meters above the sea, or below 0 under it. The sea and its bed stay, no valley is
+ * cut below it, and the land right at the water hardly rises.
+ */
+export function ashore(lift: number, above: number): number {
+  if (above <= 0) return 0;
+  return Math.max(lift * smoothstep(0, INLAND.from, above), -0.85 * above);
+}
 
 /** Meters by which the land at a place has been worn down or filled up, as wide as a mesh there can show. */
 export function wornLift(

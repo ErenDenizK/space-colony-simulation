@@ -12,7 +12,7 @@ import { Craters } from './craters.ts';
 import { climateAt, highestReach, safeHeight, type Look } from './look.ts';
 import { Noise } from './noise.ts';
 import { bedAt, type SeaBed } from './sea-bed.ts';
-import { wornLift, type WornLand } from './worn-land.ts';
+import { ashore, wornLift, type WornLand } from './worn-land.ts';
 
 export type Vector = readonly [number, number, number];
 
@@ -1100,7 +1100,6 @@ export class Terrain {
     let height = this.gradedHeight(d, spacing, rough);
     let { rock, deep, coarse } = this;
     const { fall, raised } = this;
-    if (this.worn) height += wornLift(this.worn.map, this.worn.frame, R, d, spacing);
     const basin = this.basin;
     let dune = Math.max(this.dune, this.seam * this.look.landforms.plates);
     const pad = this.pad;
@@ -1152,6 +1151,11 @@ export class Terrain {
     let crater = pad && battered ? this.craters.heightAt(d, spacing) : 0;
     height += crater;
     const sea = this.look.sea.kind;
+    if (this.worn) {
+      const lift = wornLift(this.worn.map, this.worn.frame, R, d, spacing);
+      // The map knows a place only as well as its cells, and nothing but a tide may move the edge of the sea.
+      height += sea === 'none' ? lift : ashore(lift, height - this.seaLevel);
+    }
     let aboveSea = height - this.seaLevel;
     if (sea !== 'none') aboveSea = shelved(aboveSea);
     if (sand > 0 && aboveSea < 0) {

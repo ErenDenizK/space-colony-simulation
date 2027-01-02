@@ -101,6 +101,7 @@ describe('the worn land around a town', () => {
     ['a dry world', findPreset('mars')],
     ['a world with a sea', findPreset('maren')],
     ['a world drawn by lot', generatePlanet(95825)],
+    ['a world with craters beside its sea', generatePlanet(1098)],
   ])('of %s spares the town and the coast, and is the same each time', (_, planet) => {
     const { terrain, frame } = landOf(planet);
     const radius = terrain.look.radius;
@@ -121,8 +122,7 @@ describe('the worn land around a town', () => {
         terrain.worn = { map: worn, frame };
         const after = terrain.sample(d, 0.011 * away);
         // No land sinks into the sea, and nothing rises from it.
-        if (terrain.look.sea.kind !== 'none' && Math.abs(before.aboveSea) > 20)
-          expect(after.aboveSea > 0).toBe(before.aboveSea > 0);
+        if (terrain.look.sea.kind !== 'none') expect(after.aboveSea > 0).toBe(before.aboveSea > 0);
         if (Math.abs(after.height - before.height) > 2) changed += 1;
       }
     expect(changed).toBeGreaterThan(40);
