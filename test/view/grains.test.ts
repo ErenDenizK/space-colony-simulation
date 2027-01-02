@@ -170,6 +170,15 @@ describe('a blue evening leaves the rest of the picture alone', () => {
     }
   });
 
+  it('leaves the golden land of a loved evening as light as it is, toward the star as well', () => {
+    const look = lookOf(generatePlanet(123));
+    const airs = [{ tables: airOf(look, look.haze), haze: look.haze }];
+    const hearts = [0.06, 0.087, LOW].map((sine) => blueHeart(look, airs, sine, look.star!.color));
+    expect(Math.max(...hearts.map(({ closes }) => closes))).toBeLessThan(0.02);
+    // And still there is a heart, or this says nothing.
+    expect(hearts[1]!.opens).toBeGreaterThan(0.3);
+  });
+
   it('changes nothing where gas lies deeper than dust, or where there is hardly any dust', () => {
     let clean = 0;
     let dusty = 0;
