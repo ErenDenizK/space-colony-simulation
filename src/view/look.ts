@@ -112,8 +112,12 @@ export interface Landforms {
   plates: number;
   /** Mountain ranges, pushed up from below and cut by weather. */
   ranges: number;
+  /** Rims of old basins and steps of faults, which need no air: tall, round, and under dust. */
+  massifs: number;
   /** Broad volcanoes with a sunken top. */
   volcanoes: number;
+  /** How rough the planet is as a whole: 0 is a plain, and from `ROUGH_FROM` on it is 1. */
+  rugged: number;
   /** Width of walls, basins, and ranges, where 1 is usual. */
   span: number;
 }
@@ -471,9 +475,11 @@ export function createLook(planet: Planet, facts: PlanetFacts): Look {
   const longDunes = sand < 0.15 ? 0 : sand;
 
   const relief =
-    (190 + 330 * Math.sqrt(parameters.reliefKilometers / 30)) *
+    lerp(PLAIN_RELIEF, 190 + 330 * Math.sqrt(parameters.reliefKilometers / 30), landforms.rugged) *
     // Strong gravity keeps rock low.
     clamp(power(9.8 / facts.gravity, 0.2), 0.7, 1.35);
+
+  const unburied = unburiedBy(facts.heatFromBelow);
 
   return {
     key: planet.id,
@@ -537,12 +543,14 @@ export function createLook(planet: Planet, facts: PlanetFacts): Look {
     landforms,
     grain: {
       streaks: smoothstep(0.0005, 0.006, bar) * smoothstep(0.5, 6, parameters.windMetersPerSecond),
-      pits: smoothstep(0.012, 0.0008, bar),
+      pits: smoothstep(0.012, 0.0008, bar) * unburied,
       nets:
         smoothstep(262, 215, kelvin) *
         smoothstep(0.08, 0.5, Math.max(parameters.groundIceShare, parameters.waterCoverage)),
     },
-    craters: floating ? 0 : clamp(exp(-facts.columnGrams / 120) * (1 - 0.6 * (1 - dry)), 0, 1),
+    craters: floating
+      ? 0
+      : clamp(exp(-facts.columnGrams / 120) * (1 - 0.6 * (1 - dry)), 0, 1) * unburied,
     smallestCrater: 0.1 * facts.columnGrams,
     gravity: facts.gravity,
     dunes: floating
@@ -618,6 +626,23 @@ function hazeShells(gas: number, haze: number, smog: number, depth: number): Haz
   ];
 }
 
+/**
+ * Kilometers of relief below which a planet begins to turn into a plain, and the least that the dial
+ * knows. Of real worlds with solid ground, hardly one is smoother than the first (Titan, Europa).
+ */
+const ROUGH_FROM = 1.5;
+const LEAST_RELIEF = 0.2;
+/** What is left of `Look.relief` on a plain, in meters. */
+const PLAIN_RELIEF = 60;
+
+/**
+ * Share of its craters that a surface still shows. Io gives off about 2.5 W/m2 and has not one known
+ * crater, because lava buries each faster than the next one comes. Where the burying begins is a guess.
+ */
+function unburiedBy(heatFromBelow: number): number {
+  return 1 - 0.97 * smoothstep(0.3, 1.5, heatFromBelow);
+}
+
 /** Decides from heat, water, and air which shapes the ground takes. */
 function landformsOf(planet: Planet, facts: PlanetFacts): Landforms {
   const { parameters } = planet;
@@ -628,13 +653,21 @@ function landformsOf(planet: Planet, facts: PlanetFacts): Landforms {
     : smoothstep(195, 120, facts.surfaceKelvin) *
       smoothstep(0.15, 0.6, Math.max(parameters.waterCoverage, parameters.groundIceShare));
   const weather = smoothstep(0.0008, 0.005, bar);
-  const ranges = smoothstep(0.05, 0.2, heat) * (1 - shell) * smoothstep(0.004, 0.2, bar);
+  const rugged = smoothstep(
+    Math.log(LEAST_RELIEF),
+    Math.log(ROUGH_FROM),
+    Math.log(Math.max(parameters.reliefKilometers, 1e-3)),
+  );
+  const ranges = smoothstep(0.05, 0.2, heat) * (1 - shell) * smoothstep(0.004, 0.2, bar) * rugged;
   // Water lays down rock in layers. Wind alone does it too, though less.
   const layers = lerp(0.4, 1, waterPast(planet));
   return {
-    mesas: weather * layers * (1 - 0.45 * shell) * (1 - 0.7 * ranges),
+    mesas: weather * layers * (1 - 0.45 * shell) * (1 - 0.7 * ranges) * rugged,
     plates: shell * lerp(0.4, 1, smoothstep(0.02, 0.2, heat)),
     ranges,
+    // Impacts and faults raise mountains everywhere. Weather turns them into the other kinds.
+    massifs: (1 - weather) * (1 - 0.6 * shell) * rugged,
+    rugged,
     volcanoes: smoothstep(0.08, 0.6, heat) * (1 - 0.8 * shell),
     // Weak gravity lets the same rock stand farther apart and higher.
     span: clamp(power(6 / facts.gravity, 0.45), 0.65, 1.5),
