@@ -30,7 +30,6 @@ The measure for the picture: "Her açıdan, her uzaklıktan, her mesafeden her �
 | Landing | `claude/night-landing` | Choosing where the ship comes down, and the proposed places | R14, R1 |
 | System | `claude/night-system` | The planet in its system: star, moons, orbit, and what they cause | R20 |
 | Figures | `claude/night-figures` | How people look from 4 m and from 15 m, in `objects` and the crowd | R36 |
-| Space | `claude/night-space` | The planet from space: coasts, land, ice, and the edge | R51 |
 | Black sky | `claude/night-black-sky` | Day and night of a world without air, and the night near the ground | R12, R53 |
 | Rules | `claude/night-rules` | `src/core/colony/systems`, after the leader and opponent are merged | R15 |
 | Worlds | `claude/night-worlds` | `src/core/planet`, and what breaks on worlds by lot | R25 |
