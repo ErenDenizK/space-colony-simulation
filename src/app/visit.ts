@@ -1057,7 +1057,13 @@ export class Visit {
 
   /** Stops a run that nobody waits for any more. */
   private stopRunning(): void {
-    if (this.running) this.landsOn = null;
+    if (this.running) {
+      this.landsOn = null;
+      // They belong to the colony of the address, which does not land any more.
+      this.sharedDeeds = [];
+      this.sharedQuestion = null;
+      this.sharedLife = null;
+    }
     this.runTicket += 1;
     this.running = false;
     this.curtain?.promise(null);
