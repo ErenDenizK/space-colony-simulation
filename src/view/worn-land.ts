@@ -75,6 +75,8 @@ const INLAND = { from: 3, to: 28 };
 const YOUNG = { from: 0.16, to: 0.34 };
 /** Distance from one of the low hills to the next, in meters. */
 const HILL_APART = [2_900, 1_350] as const;
+/** So far are their rows pushed aside, in meters. */
+const BENDS = 1_500;
 
 /** With less than this, no land has been worn: see `Wear.water`. */
 const LEAST_WATER = 0.2;
@@ -233,11 +235,26 @@ function openAt(x: number, z: number, above: number): number {
   );
 }
 
+/**
+ * Noise around a town whose waves are so many meters long. Each shift is another pattern. Noise has a lattice,
+ * and along it straight valleys would run. So each pattern is turned another way and cut across at an angle.
+ */
+function waveAt(noise: Noise, x: number, z: number, length: number, shift: number): number {
+  const [sine, cosine] = [Math.sin(shift * 1.9), Math.cos(shift * 1.9)];
+  const [u, v] = [(cosine * x - sine * z) / length, (sine * x + cosine * z) / length];
+  return noise.value(u + shift, 0.53 * u + 0.71 * v + 3.3 * shift, v - 0.37 * u);
+}
+
 /** Height of the low hills at a place before any water runs, where a usual one is 1. */
 function hillAt(noise: Noise, x: number, z: number, above: number): number {
-  const wave = (length: number, shift: number): number =>
-    noise.value(x / length + shift, 3.3 * shift, z / length);
-  return openAt(x, z, above) * (1.6 * wave(HILL_APART[0], 1) + wave(HILL_APART[1], 2));
+  const open = openAt(x, z, above);
+  if (open === 0) return 0;
+  const [far, near] = HILL_APART;
+  const [bentX, bentZ] = [
+    x + BENDS * waveAt(noise, x, z, 2 * far, 3),
+    z + BENDS * waveAt(noise, x, z, 2 * far, 4),
+  ];
+  return open * (1.6 * waveAt(noise, bentX, bentZ, far, 1) + waveAt(noise, bentX, bentZ, near, 2));
 }
 
 /** Works out how the land around a town has worn, or null where there is none. */
@@ -268,12 +285,13 @@ export function wearLand(terrain: Terrain, frame: SiteFrame): WornLand | null {
             continue;
           }
           const [x, z] = [(i + 0.5) * wide - half, (row + 0.5) * wide - half];
-          const wave = (length: number, shift: number): number =>
-            noise.value(x / length + shift, 3.3 * shift, z / length);
           const open = openAt(x, z, dry[at]!);
           start[at]! += coarser ? smoothAt(coarser, x, z) : hills * hillAt(noise, x, z, dry[at]!);
           // Only these cells can show so small a dip, and water has to begin somewhere.
-          start[at]! += open * wide * (0.09 * wave(wide * 7, 5) + 0.05 * wave(wide * 3.1, 7));
+          start[at]! +=
+            open *
+            wide *
+            (0.09 * waveAt(noise, x, z, wide * 7, 5) + 0.05 * waveAt(noise, x, z, wide * 3.1, 7));
         }
       const walls = shrunk(rocks, CELLS, CELLS / cells);
       const map = wearDown(start, sea, cells, wide, { ...wear, steps }, walls).heights;
@@ -304,7 +322,7 @@ export function wearLand(terrain: Terrain, frame: SiteFrame): WornLand | null {
 function spared(noise: Noise, x: number, z: number): number {
   const away = Math.hypot(x, z);
   if (away <= SPARED.from) return 0;
-  const sway = noise.value(x / SPARED.apart, 21.4, z / SPARED.apart) * SPARED.sways;
+  const sway = waveAt(noise, x, z, SPARED.apart, 6) * SPARED.sways;
   const begins = smoothstep(SPARED.from, SPARED.from + 500, away);
   return begins * smoothstep(SPARED.from, SPARED.to, away + sway);
 }
