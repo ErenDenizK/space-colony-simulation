@@ -1,6 +1,6 @@
 # 0105: The land away from a town has worn
 
-- **Status:** proposed. It is built and switched off (`WEARS_LAND`), and `?worn=1` in the address shows it. Nobody has judged it yet
+- **Status:** proposed, and switched off. It missed the goal below, so `WEARS_LAND` stays `false`, and `?worn=1` in the address shows it
 - **Date:** 2027-01-02
 - **Belongs to:** R50 of [the plan](../plan.md) and C19, [depth on the ground and in the distance](../look/depth-and-distance.md)
 
@@ -22,20 +22,44 @@ Twelve views, from 24, 8, 3, and 1 km up and from the hill, on worlds of differe
 - **Hills far from the town throw shadows.** The maps of shadows end 6.5 km from it. Beyond, the worn map knows for each cell whether a hill stands before the star. It is drawn anew when the star has turned by a quarter of a degree.
 - **Hollows see less of the sky.** Under thick air, most light comes from there, and without this the valleys of a dusty world vanished.
 - **The world decides how much,** through its air, sea, frost, and shell of ice (`wearOf`). Without air there is none: craters are all the relief there, and those pictures were the best already.
-- **The town stays.** Nothing changes within 900 m of its middle, the coast stays where it is, and the land near the town keeps its broad height, or the town would stand on a base.
+- **The town stays, and so does what it has before its eyes.** Nothing changes within 900 m of its middle, walls and buttes that it sees keep nine tenths of their form, the coast stays where it is, and the land nearby keeps its broad height, or the town would stand on a base.
 - **An eye above 34 km sees the globe as before.** From 34 down to 24 km, the worn land comes in.
 
 ## What was measured
 
-Not finished. All 408 programs of the graphics card linked before the merge with the main line of 2 January, with 15 textures at most. The maps take 2.6 to 4 s in Node on a busy cloud machine.
+![The twelve views, today on the left of each pair and worn on the right](../look/the-land-has-worn.jpg)
+
+**The goal was missed.** Two blind judges looked at the twelve views, and after one round of repairs two others did. All pictures were drawn in software, 960 x 600, quality medium, on the main line of 2 January.
+
+| | Chosen of 12 | No difference | Today | Worn |
+|---|---|---|---|---|
+| First round | 7 and 7 | 1 and 1 | 5.4 and 5.2 | 6.1 and 5.9 |
+| Second round | 6 and 9 | 2 and 2 | 5.6 and 5.1 | 6.3 and 6.0 |
+
+Where mountains or valleys fill the picture, the gain is large: 3 points on r11 from 3 km, 3 and 3.5 on r73798 and 2 and 2.5 on Maren from 8 km, and 0.5 and 1.5 on Mars from 3 km. The rest hardly moves. r2 has no air and stays the same to the byte, smog hides all land on Titan, and the two views from the hill lose up to half a point. From 24 km the judges do not agree.
+
+**The maps take 1.5 to 4.2 s in Node** on a busy cloud machine, in the worker, while a world is made. They hold 10.5 MB.
+
+WAY
+
+SECOND
 
 ## Left out, and why
 
 - **Highlands around the town,** so that more ridges stand behind one another from the hill. Skylines hardly rose, because the ground of so small a planet bends away too fast, and Mars became softer.
+- **A second set of gullies from far above.** `landAfar` draws its own along the slope of the triangles. Along the slope of worn land, both crossed like a hatching, so they fade where land has worn.
 - **Old craters on worlds without air.** They looked like rows of cookies beside the ones that are there.
 
 ## What speaks against it
 
-- A world takes some seconds longer to make, in the worker.
-- From the hill, little changes, because the ground near a town stays as it is.
-- No picture of it has run on a real graphics card.
+- **A world takes some seconds longer to make.** The worker does it, so the page does not stand still, but whoever lands waits.
+- **From the hill, little changes,** because the ground near a town stays as it is.
+- **From 24 km it can be too much.** One judge called r95825 crumpled paper, with straight creases and hard shadows, and both saw rims of mesas that look embossed.
+- **Nothing of it has run on a real graphics card.** How many milliseconds a picture takes is not measured. The pass for the shade of far hills reads up to 40 steps for each of 262,144 cells, one map in a picture, and all three after a jump in time.
+- **The shade of far hills moves in steps** of a quarter of a degree of the star. Close to sunset that may show. Nobody has looked at a film of it.
+
+## What a next round could try
+
+1. Less steep light from 24 km (`FAR_STEEPER`), where the judges saw creases.
+2. The ripples on open ground, which all four judges named, often in both pictures of a pair. They are older than this page.
+3. Forms between 900 m and 2.5 km from a town, which are the ones that somebody on the hill sees.
