@@ -23,13 +23,11 @@ The measure for the picture: "Her açıdan, her uzaklıktan, her mesafeden her �
 |---|---|---|---|
 | Lead | `claude/clever-gates-t2r33z` | Everything but the files below | Works through [the roadmap](../plan.md#now) from the top |
 | Mac | `claude/mac-2-<row>` | `tools/film.ts`, `docs/look/film/`, and light, clouds, air, and exposure in `src/view`. | [Work for the Mac](#work-for-the-mac) |
-| Dust | `claude/night-dust` | A wall of dust that comes, swallows the evening, and goes | R12 |
 | Rules | `claude/night-rules` | `src/core/colony/systems`, after the leader and opponent are merged | R15 |
 | Worlds | `claude/night-worlds` | `src/core/planet`, and what breaks on worlds by lot | R25 |
 | Audit | `claude/night-audit` | Faults anywhere, with the smallest repair | |
 | Water | `claude/night-water` | Sea, shore, rain on things, wet and dry | R29 |
 | Far | `claude/night-far` | Land away from the town, up to 24 km | R50 |
-| Sound | `claude/night-sound` | `src/sound`, and a key for it | R46 |
 | News | `claude/night-news` | Three people whom one meets again. Reads the state only | R8, R6 |
 | Objects | `claude/night-objects` | `objects/src` without people, and recipes | R54 |
 | Traces | `claude/night-traces` | What a town has lived through, seen in its streets | R31 |
@@ -200,7 +198,7 @@ On `838b24c` against `30907bc`, taken in turns, while the MacBook was also busy 
 
 | Built | Where | What is missing | Belongs to |
 |---|---|---|---|
-| Sound from the numbers of the world | `src/sound`, [decision 0038](../decisions/0038-sound-from-the-numbers.md) | No page creates it, there is no button, and nobody has listened | Scenes 1 and 3 |
+| Sound from the numbers of the world | `src/sound`, [0038](../decisions/0038-sound-from-the-numbers.md), [0106](../decisions/0106-an-ear-that-settles.md) | It has a key, off at first, and nobody has listened | Scenes 1 and 3 |
 | Greeting and news after an absence | `src/app/shared.ts` | Only the old page shows them | Scene 1 |
 | The shared colony | `src/app/shared.ts`, `?shared=rehearsal` | No date, and no link in the new layouts. In the new layouts, nothing seems to keep a visitor from choosing another world in it (read in the code, not tried) | Scene 1 |
 | People who sleep, are ill, sit at a bedside, are silent, talk, and get up | `objects/src/body/life`, [how](../../objects/handover/people.md) | The page draws a still pose in each room. It needs residents that are baked with bones (["People at home"](../../objects/HANDOVER.md)), the household near the eye, a bed, and the reasons from the record. An unfinished start lies in `fee7492` | Scene 2 |

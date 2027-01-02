@@ -82,6 +82,9 @@ const PATHS = {
   /** Down to the land, and away from it. */
   land: 'M10 3v9.6M6.2 9 10 12.8 13.8 9M4 16.6h12',
   leave: 'M10 13V3.4M6.2 7.2 10 3.4l3.8 3.8M4 16.6h12',
+  /** What can be heard, and that nothing is. */
+  sound: 'M3.4 8v4h2.7l3.7 3V5L6.1 8ZM12.5 7.6a3.4 3.4 0 0 1 0 4.8M14.7 5.3a6.6 6.6 0 0 1 0 9.4',
+  silence: 'M3.4 8v4h2.7l3.7 3V5L6.1 8ZM13 8l4 4M17 8l-4 4',
   /** A value that can be moved. */
   change:
     'M3 6.4h7.4M14.2 6.4H17M3 13.6h2.8M9.6 13.6H17M12.3 8.3a1.9 1.9 0 1 0 0-3.8 1.9 1.9 0 0 0 0 3.8ZM7.7 15.5a1.9 1.9 0 1 0 0-3.8 1.9 1.9 0 0 0 0 3.8Z',

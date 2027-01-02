@@ -6,7 +6,7 @@
  *
  * - `state.ts`, upper left: the planet, how many people, and the two readings that count now.
  *   Without it nobody knows how the town is doing. The name, the hour, and the world went into the
- *   small planet, and all readings into the key beside them.
+ *   small planet, and all readings into the key beside them. Sound is turned on here: `sound.ts`.
  * - `years.ts`, lower left: play, three speeds, the film, the year, and the century as one line.
  *   Without it nobody could touch time. The chart of the people and the list of moments went into
  *   the line, which unfolds under a hand into one light for everybody who ever lived here.
@@ -93,6 +93,7 @@ import {
 } from './room.ts';
 import { Seeking } from './seeking.ts';
 import { State } from './state.ts';
+import { SoundKey } from './sound.ts';
 import { Tip } from './tip.ts';
 import { TOOL_SIGNS } from './trays.ts';
 import { World } from './world.ts';
@@ -124,6 +125,7 @@ export class Edges extends PlayFace {
   private readonly pointing: Pointing;
   private readonly seeking: Seeking;
   private readonly quiet = new Quiet();
+  private readonly sound: SoundKey;
   /** Words that are said once in place of the news, because something went wrong. */
   private failure = '';
   /** Whether the story lay open in the last picture. */
@@ -160,6 +162,7 @@ export class Edges extends PlayFace {
       this.writeReadings();
     });
     this.world = new World(this.room, visit, () => this.touch());
+    this.sound = new SoundKey(() => visit.view.heard());
     this.state = new State(
       this.room,
       visit.view.work,
@@ -167,6 +170,7 @@ export class Edges extends PlayFace {
       reach,
       (key) => this.openWorld(key),
       () => this.world.close(),
+      this.sound.node,
     );
     this.told = new News(this.room, visit, this.story, {
       goTo: (beat) => this.goToNews(beat),
@@ -384,6 +388,7 @@ export class Edges extends PlayFace {
     this.pointing.advance(now);
     this.seeking.advance(seconds);
     this.tip.advance(now);
+    this.sound.advance();
     const { visit, play } = this;
     this.quiet.advance(now, visit.playing && !play.tool && !play.thing);
   }
@@ -422,6 +427,8 @@ export class Edges extends PlayFace {
       if (!event.repeat) this.visit.togglePlay();
     } else if (key === '1' || key === '2' || key === '3') {
       if (this.visit.run) this.time.go(Number(key) - 1);
+    } else if (key === 'm' || key === 'M') {
+      if (!event.repeat) this.sound.toggle();
     } else if (key === 'c' || key === 'C') this.time.film.toggle();
     else if (key === 'h' || key === 'H') this.distance.goHome();
     else if (key === 'n' || key === 'N') this.distance.turnNorth();

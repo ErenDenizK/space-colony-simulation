@@ -9,21 +9,29 @@
 import { clamp, lerp, smoothstep } from '../core/math.ts';
 import { RandomStream } from '../core/random.ts';
 import { dullBy, swallowed, delayOf, weakerBy, type AirSound } from './air.ts';
-import { Adapting, audible, together } from './ear.ts';
-import type { Ear, Machine, Moment, Room, Spot } from './moment.ts';
+import { Attention, noiseOf } from './attention.ts';
+import { Adapting, alone, audible, together } from './ear.ts';
+import type { Ear, Machine, Moment, Passer, Room, SoundWorld, Spot } from './moment.ts';
 import { Practice } from './practice.ts';
+import { LASTING, type Lasting } from './recipes.ts';
 import {
   BELL_LEVEL,
   BLOW_LEVEL,
   CHOIRS,
   DOOR_LEVEL,
+  MASK,
+  OPEN_DOOR,
   SHIP_LEVEL,
   SHIP_UNDERFOOT,
+  STEP_LEVEL,
+  STREET_LEVEL,
   STRING_LEVEL,
   SUIT_LEVEL,
   VOICES,
+  paceOf,
   rotorLevel,
   runDown,
+  slammed,
   talkLevel,
   underfoot,
   type Choir,
@@ -36,31 +44,22 @@ import {
   rainSound,
   slapLevel,
 } from './water.ts';
-import { grainLevel, gustAt, ropeSong, windIn, windLevel, windTone } from './wind.ts';
+import type { HitName } from './samples.ts';
+import {
+  flapLevel,
+  flapsPerSecond,
+  grainLevel,
+  gustAt,
+  ropeSong,
+  windIn,
+  windLevel,
+  windTone,
+} from './wind.ts';
 
-/** Everything that goes on and on. Each has one loop of samples and one filter in the player. */
-export const LASTING = [
-  'rush',
-  'left',
-  'right',
-  'rope',
-  'kite',
-  'grains',
-  'rain',
-  'surf',
-  'fans',
-  'pumps',
-  'works',
-  'rotor',
-  'talk',
-  'ship',
-  'suit',
-] as const;
-export type Lasting = (typeof LASTING)[number];
+export { LASTING, type Lasting };
 
 /** Single sounds that begin and end. */
-export type Single =
-  'wave' | 'slap' | 'creak' | 'blow' | 'grind' | 'door' | 'string' | 'bell' | 'quake' | 'thump';
+export type Single = 'wave' | HitName;
 
 export interface VoiceState {
   /** Factor for samples of the usual loudness. 0 is silence. */
@@ -94,6 +93,8 @@ interface Heard {
   pan?: number;
   hertz?: number;
   rate?: number;
+  /** How far away somebody does it. Only then does an ear settle on it. */
+  meters?: number;
 }
 
 /** Height of the ear at which boots stand firmly on the ground, and at which nothing touches it. */
@@ -101,8 +102,12 @@ const TOUCHES = [2.2, 4.5] as const;
 /** Width of a usual rope, and of the one that holds a kite, in meters. */
 const ROPE_METERS = 0.012;
 const KITE_ROPE_METERS = 0.02;
-/** Kilometers of it sing at once, so its end is louder than one rope (estimate). */
-const KITE_LEVEL = 6;
+/** Rails and stays that every building has, and what is thinner than a rope sings higher (estimate). */
+const STAY = { meters: 0.006, decibels: -3 };
+/** Meters of rope for which its level is known. A longer one sings along all of its length. */
+const ROPE_LENGTH = 3;
+/** Above a town in the air, its envelopes hang about so far away, in meters (estimate). */
+const CLOTH_METERS = 18;
 /** Hammers and doors are heard up to here, in meters. */
 const NEAR = 260;
 /** Farther away, no machine adds anything to the hum of a town. */
@@ -127,12 +132,33 @@ const BELL = { strokes: 6, seconds: 1.35 };
 const LANDING_SECONDS = 9;
 /** Height at which one begins to hear it, in meters. */
 const SHIP_TOP_METERS = 900;
-/** Share of what a storm adds to the wind that no ear gets used to (invented). */
-const STORM_STAYS = 0.3;
+/**
+ * Share of what a storm adds to the wind that no ear gets used to (invented). With less, a storm
+ * that came within eight seconds was not louder than the calm before it.
+ */
+const STORM_STAYS = 1;
 /** Seconds in which machines run down, and in which they start. */
 const DOWN_SECONDS = 2.4;
 const UP_SECONDS = 3.5;
 
+/** A storm is heard from about so far away while it comes, in meters (invented). */
+const FRONT_METERS = 2_500;
+/** Miles of wind roar together, so they are louder than what blows at one ear (estimate). */
+const FRONT_LEVEL = 4;
+/** What a roof adds to the rain below its edge, in decibels, and how far it is heard (estimates). */
+const ROOF = { level: 10, meters: 7 };
+/** Joints of a deck under the feet, in decibels, and the wind in which a hanging one is strained. */
+const CREAK_LEVEL = 48;
+const HANGS_IN = 3;
+/** Waves slap against so many edges of a hull near the ear in each of their periods (estimate). */
+const SLAPS = 5;
+/** People whose steps are heard one by one, and how far away they may be. */
+const STEPS = { most: 3, meters: 30 };
+/** Meters between two people from which they have nothing to say to each other, and below which all. */
+const TOGETHER = [6, 3] as const;
+/** Meters from which nobody is heard at home or in a street, and below which nothing fades. */
+const ROOM_REACH = [45, 28] as const;
+const STREET_REACH = [60, 35] as const;
 const SILENT: Heard = { decibels: -Infinity };
 
 const metersTo = (ear: Ear, { x, y, z }: Spot): number =>
@@ -172,6 +198,8 @@ interface Around {
   kite: Nearest;
   turbine: Nearest;
   hall: Nearest;
+  /** What has a roof near the ear. */
+  roof: Nearest;
 }
 const NOWHERE: Around = {
   from: { x: 0, y: 0, z: 0, facing: 0, height: 0, airShare: 0 },
@@ -183,12 +211,14 @@ const NOWHERE: Around = {
   kite: null,
   turbine: null,
   hall: null,
+  roof: null,
 };
 
 export class Listening {
   private around = NOWHERE;
   private readonly random: RandomStream;
   private readonly adapting = new Adapting();
+  private readonly attention = new Attention();
   private readonly spins: Record<Choir, number | null> = { fans: null, pumps: null, works: null };
   private readonly practice: Practice;
   private readonly heardWaves = new Map<string, number>();
@@ -214,22 +244,30 @@ export class Listening {
     this.last = seconds;
     this.down = smoothstep(0, 0.6, moment.ear.airShare);
     this.lookAround(moment, seconds);
+    this.attention.at(moment.ear, passed);
     const levels = {} as Record<Lasting, Heard>;
     for (const name of LASTING) levels[name] = SILENT;
     this.weather(moment, seconds, levels);
     this.machines(moment, passed, levels);
     this.people(moment, levels);
-    const { density } = moment.world.air;
-    const calm = moment.world.windMetersPerSecond;
-    // Nobody quite gets used to a storm, so it is played louder than a calm day of the same world.
-    const more = windLevel(density, windIn(calm, moment.storm)) - windLevel(density, calm);
     this.adapting.take(
-      together(Object.values(levels).map(({ decibels, loud = decibels }) => loud)) -
-        STORM_STAYS * (Number.isFinite(more) ? more : 0),
+      together(Object.values(levels).map(({ decibels, loud = decibels }) => loud)),
       passed || 0.1,
+      STORM_STAYS * stormAdds(moment.world, moment.storm),
     );
     const voices = {} as Record<Lasting, VoiceState>;
     for (const name of LASTING) voices[name] = this.played(levels[name]);
+    this.attention.take(noiseOf(voices, ['talk', 'street']), passed);
+    for (const name of ['talk', 'street'] as const) {
+      const { meters } = levels[name];
+      if (voices[name].gain > 0 && meters !== undefined)
+        voices[name].gain = this.attention.voice(
+          name,
+          voices[name],
+          meters,
+          this.alone(levels[name]),
+        );
+    }
     return { voices, strokes: this.strokes(moment, seconds, passed) };
   }
 
@@ -250,7 +288,7 @@ export class Listening {
       of: machines,
       sums: this.sumsOf(moment),
       sheltered: shelter(moment),
-      roped: nearest(ear, machines, ({ kind }) => ROPED.has(kind)),
+      roped: nearest(ear, machines, ({ radius }) => radius >= 2),
       kite: nearest(ear, machines, ({ kind, runs }) => kind === 'high-kite' && runs > 0.2),
       turbine: nearest(
         ear,
@@ -258,6 +296,7 @@ export class Listening {
         ({ kind, speed = 0 }) => kind === 'wind-turbine' && speed > 0,
       ),
       hall: nearest(ear, machines, ({ kind, runs }) => VOICES[kind].busy && runs > 0.3),
+      roof: nearest(ear, machines, ({ kind, radius }) => radius >= 2 && !ROPED.has(kind)),
     };
   }
 
@@ -297,6 +336,11 @@ export class Listening {
     };
   }
 
+  /** How loud something would be played if nothing else were heard. */
+  private alone({ decibels, loud }: Heard): number {
+    return this.down * alone(decibels, loud);
+  }
+
   /** What the way through the air costs a sound of some tone, in decibels. */
   private airWay({ world: { air }, ear }: Moment, meters: number, hertz: number): number {
     const heard = air.carries * Math.sqrt(ear.airShare);
@@ -322,7 +366,8 @@ export class Listening {
       const mean = windIn(world.windMetersPerSecond, storm) * Math.min(rises, 1.7);
       const here = 20 * Math.log10(air.carries);
       const at = (place: number, lag = 0): { speed: number; tone: number; level: number } => {
-        const speed = mean * gustAt(seconds - lag, place, storm) * (1 - 0.5 * sheltered);
+        const speed =
+          mean * gustAt(seconds - lag, place, storm, world.gusty) * (1 - 0.5 * sheltered);
         const tone = windTone(air, speed);
         return { speed, tone, level: windLevel(density, speed) + here };
       };
@@ -349,17 +394,33 @@ export class Listening {
       const usual = ((world.windReach / 2) * mean) / world.windMetersPerSecond;
       levels.grains = {
         decibels:
-          grainLevel(usual, gustAt(seconds, 1, storm), density, world.snow) +
+          grainLevel(
+            usual,
+            gustAt(seconds, 1, storm, world.gusty),
+            density,
+            world.snow,
+            world.gusty,
+          ) +
           20 * Math.log10(smoothstep(20, 3, ear.height) + 1e-6),
         hertz: lerp(9_000, 2_600, world.snow),
         pan: 0.2,
       };
+      this.front(moment, levels);
       this.ropes(moment, seconds, mean, levels);
       if (world.rain) {
         const falls =
           world.rain.share * smoothstep(0.2, 0.9, storm) * smoothstep(400, 120, ear.height);
         const { decibels, pitch } = rainSound(air, world.rain.drops, falls);
         levels.rain = { decibels, rate: pitch, hertz: clamp(9_000 * pitch, 300, 12_000) };
+        const { roof } = this.around;
+        if (roof)
+          levels.roof = {
+            decibels: decibels + ROOF.level - 20 * Math.log10(1 + roof.meters / ROOF.meters),
+            // A skin booms as it is built. Only how hard it is hit depends on the drops.
+            rate: lerp(1, clamp(pitch, 0.5, 1.5), 0.6),
+            hertz: Math.min(4_000, dullBy(air, roof.meters)),
+            pan: 0.7 * sideOf(ear, roof.machine),
+          };
       }
     }
     const surf = breakers.map((breaker) => this.surfLevel(moment, breaker) - SURF_BED);
@@ -375,6 +436,29 @@ export class Listening {
       hertz: Math.min(2_000, dullBy(air, first ? metersTo(ear, first) : 60)),
       pan: first ? 0.6 * sideOf(ear, first) : 0,
     };
+  }
+
+  /** A storm that is still on its way: a low roar from the side from which the wind blows. */
+  private front({ world, ear, storm }: Moment, levels: Record<Lasting, Heard>): void {
+    const { air, wind, windMetersPerSecond } = world;
+    // Once it is here, nothing of it is far away anymore.
+    const comes = smoothstep(0.01, 0.15, storm) * smoothstep(1, 0.6, storm);
+    if (comes <= 0) return;
+    const meters = FRONT_METERS * Math.max(0, 1 - storm);
+    const hertz = Math.min(500, dullBy(air, meters));
+    const full = windIn(windMetersPerSecond, 1);
+    const decibels =
+      windLevel(air.density * ear.airShare, full) +
+      20 * Math.log10(air.carries * comes) +
+      FRONT_LEVEL -
+      10 * Math.log10(1 + meters / 300);
+    const upwind = {
+      x: ear.x - Math.sin(wind) * meters,
+      y: ear.y,
+      z: ear.z - Math.cos(wind) * meters,
+    };
+    const deep = audible(clamp(windTone(air, full) * 0.7, 10, hertz));
+    levels.front = { decibels, loud: decibels + deep, hertz, pan: sideOf(ear, upwind) };
   }
 
   /** The sea below an eye that goes up grows quieter once it is higher than wide water is near. */
@@ -408,11 +492,14 @@ export class Listening {
     const { world, ear, storm } = moment;
     const { roped, kite } = this.around;
     if (roped) {
-      const { hertz, decibels } = ropeSong(
+      const isRope = ROPED.has(roped.machine.kind);
+      const song = ropeSong(
         world.air,
-        mean * gustAt(seconds, 5, storm),
-        ROPE_METERS,
+        mean * gustAt(seconds, 5, storm, world.gusty),
+        isRope ? ROPE_METERS : STAY.meters,
       );
+      const { hertz } = song;
+      const decibels = song.decibels + (isRope ? 0 : STAY.decibels);
       levels.rope = {
         decibels: decibels - this.airWay(moment, roped.meters, hertz),
         loud: decibels - this.airWay(moment, roped.meters, hertz) + audible(hertz),
@@ -431,7 +518,7 @@ export class Listening {
     );
     const level =
       song.decibels +
-      KITE_LEVEL -
+      10 * Math.log10((Math.PI * kite.meters) / ROPE_LENGTH) -
       weakerBy(world.air, 'wall') -
       this.airWay(moment, kite.meters, song.hertz);
     levels.kite = {
@@ -485,15 +572,9 @@ export class Listening {
     const { world, ear, playing } = moment;
     const { air } = world;
     const room = playing ? null : nearestRoom(ear, moment.rooms);
-    if (room && room.meters < 40)
-      levels.talk = {
-        decibels:
-          talkLevel(room.room.people) -
-          weakerBy(air, 'wall') -
-          this.airWay(moment, room.meters, 250),
-        hertz: Math.min(800, dullBy(air, room.meters)),
-        pan: sideOf(ear, room.room),
-      };
+    if (room && room.meters < ROOM_REACH[0])
+      levels.talk = this.fromRoom(moment, room, talkLevel(room.room.people), 250, 800);
+    if (!playing && world.suit !== 'pressure') levels.street = this.street(moment);
     // Whoever hears nothing outside hears what keeps them alive.
     const suit = (1 - air.carries) * smoothstep(60, 4, ear.height);
     if (suit > 0) levels.suit = { decibels: SUIT_LEVEL + 20 * Math.log10(suit), hertz: 4_000 };
@@ -521,11 +602,69 @@ export class Listening {
     };
   }
 
+  /** What somebody does at home, through the wall or through an open door. */
+  private fromRoom(
+    moment: Moment,
+    { room, meters }: { room: Room; meters: number },
+    decibels: number,
+    hertz: number,
+    highest: number,
+  ): Heard {
+    const { world, ear, doors } = moment;
+    const pan = sideOf(ear, room);
+    const open = Math.max(0, ...doors.flatMap((door) => (door.key === room.key ? door.open : [])));
+    const way = this.airWay(moment, meters, hertz);
+    return {
+      decibels:
+        decibels +
+        20 * Math.log10(smoothstep(...ROOM_REACH, meters) + 1e-6) +
+        OPEN_DOOR * open -
+        weakerBy(world.air, 'wall') -
+        way,
+      pan,
+      hertz: Math.min(lerp(highest, 4_500, open), dullBy(world.air, meters)),
+      meters,
+    };
+  }
+
+  /** People outside who have company, and no helmet around their heads. */
+  private street(moment: Moment): Heard {
+    const { world, ear, outside } = moment;
+    let [power, aside, near] = [0, 0, Infinity];
+    for (const one of outside) {
+      const meters = Math.max(1, metersTo(ear, one));
+      if (meters > STREET_REACH[0]) continue;
+      const talks = Math.max(
+        0,
+        ...outside.map((other) =>
+          other === one ? 0 : smoothstep(...TOGETHER, Math.hypot(other.x - one.x, other.z - one.z)),
+        ),
+      );
+      const own =
+        talks *
+        smoothstep(...STREET_REACH, meters) *
+        10 ** (-this.airWay(moment, meters, 500) / 10);
+      if (own <= 0) continue;
+      power += own;
+      aside += own * sideOf(ear, one);
+      near = Math.min(near, meters);
+    }
+    if (power <= 0) return SILENT;
+    return {
+      decibels: STREET_LEVEL - (world.suit === 'mask' ? MASK.decibels : 0) + 10 * Math.log10(power),
+      pan: aside / power,
+      hertz: Math.min(world.suit === 'mask' ? MASK.hertz : 5_000, dullBy(world.air, near)),
+      meters: near,
+    };
+  }
+
   /** Everything that begins within the next moment. */
   private strokes(moment: Moment, seconds: number, passed: number): Stroke[] {
     const found: Stroke[] = [];
     const add = (sound: Single, heard: Heard, inSeconds = 0, lasts?: number): void => {
       const state = this.played(heard);
+      if (state.gain > 0 && sound !== 'wave' && heard.meters !== undefined)
+        state.gain = this.attention.hit(sound, state, heard.meters, this.alone(heard));
       if (state.gain > 2e-4)
         found.push({ sound, inSeconds, ...(lasts === undefined ? {} : { lasts }), ...state });
     };
@@ -533,6 +672,7 @@ export class Listening {
     this.happenings(moment, seconds, add);
     if (moment.playing) return found;
     this.town(moment, passed, add);
+    this.steps(moment, seconds, passed, add);
     this.work(moment, seconds, add);
     this.strings(moment, seconds, add);
     return found;
@@ -608,6 +748,8 @@ export class Listening {
               decibels: decibels - this.random.between(0, 2.5),
               pan: sideOf(ear, bell),
               hertz: dullBy(air, meters),
+              // A bell is made to be heard everywhere, so an ear takes it as near.
+              meters: 1,
             },
             delayOf(air, meters) + i * BELL.seconds + this.random.between(0, 0.05),
           );
@@ -623,7 +765,7 @@ export class Listening {
     const random = this.random;
     if (swell && footing === 'sea' && ear.height < 12) {
       const near = -this.above(ear);
-      if (random.chance((passed * 2.2) / Math.max(swell.period, 1)))
+      if (random.chance((passed * SLAPS) / Math.max(swell.period, 1)))
         add('slap', {
           decibels: slapLevel(air, swell.heightMeters) + near + random.between(-9, 3),
           pan: random.between(-0.8, 0.8),
@@ -635,14 +777,27 @@ export class Listening {
       const strain =
         footing === 'sea'
           ? (swell?.heightMeters ?? 0) / 3
-          : windIn(world.windMetersPerSecond, storm) / 6;
+          : windIn(world.windMetersPerSecond, storm) / HANGS_IN;
       if (random.chance(passed * creaksPerSecond(strain)))
         add('creak', {
           // The deck brings it to the feet, and the air to the ears.
-          decibels: 40 + 8 * Math.min(strain, 1.5) + random.between(-8, 3),
+          decibels: CREAK_LEVEL + 8 * Math.min(strain, 1.5) + random.between(-8, 3),
           pan: random.between(-0.6, 0.6),
           hertz: random.between(900, 2_600),
           rate: random.between(0.6, 1.25),
+        });
+    }
+    if (footing === 'air') {
+      const wind = windIn(world.windMetersPerSecond, storm) * gustAt(this.last!, 4, storm);
+      if (random.chance(passed * flapsPerSecond(wind)))
+        add('flap', {
+          decibels:
+            flapLevel(air.density * ear.airShare, wind) -
+            this.airWay(moment, CLOTH_METERS, 400) +
+            random.between(-6, 2),
+          pan: random.between(-0.7, 0.7),
+          hertz: Math.min(3_000, dullBy(air, CLOTH_METERS)),
+          rate: random.between(0.8, 1.2),
         });
     }
     const seen = new Set<number>();
@@ -653,9 +808,40 @@ export class Listening {
       const meters = metersTo(ear, spot);
       const isMoving = (before < 0.04 && open >= 0.04) || (before > 0.12 && open <= 0.12);
       if (!isMoving || meters > NEAR) continue;
-      add('door', this.near(moment, spot, DOOR_LEVEL, 26, 500, open > before ? 1.12 : 0.94));
+      const opens = open > before;
+      // The wind tears at a leaf that swings, and throws it into its frame.
+      const wind =
+        windIn(world.windMetersPerSecond, storm) * gustAt(this.last!, 1, storm, world.gusty);
+      const level = DOOR_LEVEL + (opens ? 0 : slammed(air.density * ear.airShare, wind));
+      add(opens ? 'door' : 'shut', this.near(moment, spot, level, 26, 500, 1));
     }
     for (const key of this.doors.keys()) if (!seen.has(key)) this.doors.delete(key);
+  }
+
+  /** Boots of those who walk nearby, each in a rhythm of their own. */
+  private steps({ outside, ...moment }: Moment, seconds: number, passed: number, add: Add): void {
+    const { world, ear } = moment;
+    if (world.footing === 'air' || world.air.carries <= 0) return;
+    const pace = paceOf(world.gravity);
+    const near = outside
+      .filter(({ walks }) => walks)
+      .map((one: Passer) => ({ one, meters: metersTo(ear, one) }))
+      .filter(({ meters }) => meters < STEPS.meters)
+      .sort((a, b) => a.meters - b.meters)
+      .slice(0, STEPS.most);
+    for (const { one, meters } of near) {
+      const own = pace * (0.94 + 0.12 * ((one.key * 0.618) % 1));
+      const at = seconds * own + ((one.key * 0.37) % 1);
+      if (Math.floor(at) === Math.floor(at - passed * own)) continue;
+      const heard = this.near({ ...moment, outside }, one, STEP_LEVEL, 0, 1_500, 1);
+      add('step', {
+        ...heard,
+        decibels: heard.decibels + this.random.between(-3, 1),
+        // Snow creaks higher and softer than stones.
+        rate: lerp(1, 1.3, world.snow) * this.random.between(0.92, 1.08),
+        hertz: Math.min(7_000, dullBy(world.air, meters)),
+      });
+    }
   }
 
   /** Something short and hard at a place, through the air and through the ground. */
@@ -674,8 +860,9 @@ export class Listening {
     return {
       decibels: together([byAir, byGround]),
       pan: sideOf(ear, spot),
-      hertz: byGround > byAir ? 260 : Math.min(2_200, dullBy(world.air, meters)),
+      hertz: byGround > byAir ? 260 : Math.min(3_600, dullBy(world.air, meters)),
       rate,
+      meters,
     };
   }
 
@@ -714,7 +901,7 @@ export class Listening {
 
   /** In the evening, somebody practices. The same homes do it every evening. */
   private strings(moment: Moment, seconds: number, add: Add): void {
-    const { world, ear, hour, rooms } = moment;
+    const { ear, hour, rooms } = moment;
     // Without a day, people practice when their shift is over, a few minutes at a time.
     const isEvening = hour === null ? (seconds % 260) / 260 < 0.55 : hour > 0.76 && hour < 0.93;
     const room = isEvening
@@ -723,11 +910,8 @@ export class Listening {
           rooms.filter(({ key }) => playsStrings(key)),
         )
       : null;
-    if (!room || room.meters > 45) return this.practice.stop();
-    const heard = {
-      ...this.near(moment, room.room, STRING_LEVEL, 24, 400, 1),
-      hertz: Math.min(1_800, dullBy(world.air, room.meters)),
-    };
+    if (!room || room.meters > ROOM_REACH[0]) return this.practice.stop();
+    const heard = this.fromRoom(moment, room, STRING_LEVEL, 400, 1_800);
     for (const { semitones, softer, inSeconds } of this.practice.next(seconds))
       add(
         'string',
@@ -763,6 +947,27 @@ function nearestRoom(ear: Ear, rooms: readonly Room[]): { room: Room; meters: nu
     if (room.people > 0 && (!best || meters < best.meters)) best = { room, meters };
   }
   return best;
+}
+
+/** Most that a storm adds for an ear that does not get used to it, in decibels (invented). */
+const MOST_ADDED = 14;
+
+/**
+ * Decibels that a storm adds to the calm day of its world, in the wind or in the grains that it
+ * throws. Nobody quite gets used to a storm, so it is played louder by as much. Where the air is thin,
+ * most of what one hears of it are the grains.
+ */
+function stormAdds(
+  { air, windMetersPerSecond: calm, windReach, snow, gusty }: SoundWorld,
+  storm: number,
+): number {
+  const { density } = air;
+  if (density <= 0 || calm <= 0) return 0;
+  const wind = windIn(calm, storm);
+  const ofWind = windLevel(density, wind) - windLevel(density, calm);
+  const grainsIn = (speed: number): number =>
+    Math.max(0, grainLevel(((windReach / 2) * speed) / calm, 1, density, snow, gusty));
+  return Math.min(MOST_ADDED, Math.max(ofWind, grainsIn(wind) - grainsIn(calm)));
 }
 
 /** How far a building keeps the wind from the ear, from 0 to 1. */

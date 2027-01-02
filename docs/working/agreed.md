@@ -36,7 +36,7 @@ A search compared all of it with the files on 26 December 2026. No test was run 
 | **Does the ship of the first people stay for ever?** It could stand there as the oldest thing in the town, or leave where the rules have it fly home. Until he answers, it stays | Pictures of the town with the old ship, once the founding is drawn |
 | **When does the shared colony begin,** and does the bare address open it? | The rules have to settle first |
 | **Is this what he meant?** [The bar](../look/README.md) reads all that he said about pictures as one rule for the whole project | A short reading in conversation |
-| **Listen to the sound.** It is built, and no page plays it | Three short recordings from `tools/listen.ts`, then a key |
+| **Listen to the sound.** The page has a key for it, off at first | Five recordings of 40 s: `node tools/listen.ts output/listen tools/listen-first.json` |
 | **Three unfinished things:** people who live in their rooms, a view of radiation, the door of a shelter | One question beside [the picture of them](../look/unseen.jpg) |
 | **One loved frame is lost:** people who walk before a wooden porch | Can he point to it? ([choice](../look/choice.md)) |
 

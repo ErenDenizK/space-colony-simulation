@@ -18,9 +18,10 @@ interface Taken {
 
 async function take(steps: Score[], step: number, seconds: number, rate: number): Promise<Taken> {
   const context = new OfflineAudioContext(2, Math.ceil(seconds * rate), rate);
-  let state = 7;
-  const random = (): number => {
-    state = (state * 48_271) % 2_147_483_647;
+  const states = new Map<string, number>();
+  const random = (what: string): number => {
+    const state = ((states.get(what) ?? 7 + what.length) * 48_271) % 2_147_483_647;
+    states.set(what, state);
     return state / 2_147_483_647;
   };
   let making = 0;
