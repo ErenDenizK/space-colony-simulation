@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { growthAt, heightOf, STATURES } from '../../objects/src/body/stature.ts';
 import type { BodySelf } from '../../objects/src/body/traits.ts';
+import { runColony } from '../../src/core/colony/engine.ts';
 import { stonesOf } from '../../src/core/colony/stones.ts';
+import { createExperiment } from '../../src/core/experiment.ts';
+import { PRESETS } from '../../src/core/planet/presets.ts';
 import type { Appearance } from '../../src/view/appearance.ts';
 import { momentOf, passageOf, tripSeconds, type Trip } from '../../src/view/doors.ts';
 import { ErrandRecord, type Errand } from '../../src/view/errands.ts';
@@ -14,9 +17,8 @@ import { Places } from '../../src/view/places.ts';
 import { Plot } from '../../src/view/plot.ts';
 import { pathsAround, Yards } from '../../src/view/yards.ts';
 import { statusAt } from '../../src/view/windows.ts';
-import { storedTown } from './stored.ts';
 
-const state = storedTown('mars', 2, 45);
+const { state } = runColony(createExperiment(PRESETS[0]!, 2, {}, 45));
 const stones = stonesOf(state);
 const flat = (): number => 0;
 const plan = planSettlement(state.structures, () => ({ y: 0, steep: false }), 'lanes', 0, 'mars', {

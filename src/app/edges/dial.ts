@@ -15,8 +15,6 @@ import { mark, say } from './parts.ts';
 const BACK: Feel = { seconds: 0.5, damping: 0.9 };
 /** Pixels that a hand may shake before it pulls. */
 const STILL = 2;
-/** The same for a finger, which may as well have come to scroll. By then, a browser knows which. */
-const FINGER_STILL = 10;
 /** Distance from the line within which the hand pulls at full speed, and what halves the speed. */
 const NEAR = 18;
 const FINER = 26;
@@ -60,15 +58,7 @@ export class Dial {
   private readonly line = make('div', { class: 'dial-line' });
   private readonly input: HTMLInputElement;
   /** The hand on it: where it is, and which place on the line it has reached. */
-  private hand: {
-    x: number;
-    y: number;
-    share: number;
-    hasPulled: boolean;
-    isFinger: boolean;
-    /** The value that it has taken hold of. */
-    from: number;
-  } | null = null;
+  private hand: { x: number; y: number; share: number; hasPulled: boolean } | null = null;
   private readonly swing = new Spring(0, BACK);
   private swings = false;
 
@@ -130,10 +120,8 @@ export class Dial {
     hand.addEventListener('pointerdown', (event) => {
       if (event.button !== 0 || this.value.idle() || this.isFixed()) return;
       hand.setPointerCapture(event.pointerId);
-      this.hand = {
-        ...{ x: event.clientX, y: event.clientY, share: this.share, hasPulled: false },
-        ...{ isFinger: event.pointerType === 'touch', from: this.value.now() },
-      };
+      this.swings = false;
+      this.hand = { x: event.clientX, y: event.clientY, share: this.share, hasPulled: false };
     });
     hand.addEventListener('pointermove', (event) => this.pull(event));
     const letGo = (): void => {
@@ -143,13 +131,7 @@ export class Dial {
       this.write();
     };
     hand.addEventListener('pointerup', letGo);
-    // The browser has taken the finger to scroll with, or the system for itself. Nobody has chosen a value.
-    hand.addEventListener('pointercancel', () => {
-      const { hand: held } = this;
-      this.hand = null;
-      if (held?.hasPulled) this.value.change(held.from, true);
-      this.write();
-    });
+    hand.addEventListener('pointercancel', letGo);
     hand.addEventListener('dblclick', () => this.swingBack());
     input.addEventListener('input', () => this.set(Number(input.value) / STEPS, false));
     input.addEventListener('change', () => this.set(Number(input.value) / STEPS, true));
@@ -169,19 +151,8 @@ export class Dial {
   private pull({ clientX, clientY }: PointerEvent): void {
     const { hand } = this;
     if (!hand) return;
-    let moved = clientX - hand.x;
-    if (!hand.hasPulled) {
-      const { isFinger } = hand;
-      if (Math.abs(moved) < (isFinger ? FINGER_STILL : STILL)) return;
-      // Whoever pushes the list up or down never moves quite straight.
-      if (isFinger && Math.abs(moved) <= Math.abs(clientY - hand.y)) return;
-      // The way that only said what the finger wants does not move the needle.
-      if (isFinger) moved = 0;
-    }
-    if (this.swings) {
-      this.swings = false;
-      hand.share = this.share;
-    }
+    const moved = clientX - hand.x;
+    if (!hand.hasPulled && Math.abs(moved) < STILL) return;
     hand.hasPulled = true;
     hand.x = clientX;
     const box = this.line.getBoundingClientRect();

@@ -1,6 +1,6 @@
 /** How much water a planet can hold before nothing is left of its land. */
 
-import { exp, power, smoothstep } from '../math.ts';
+import { power, smoothstep } from '../math.ts';
 
 /**
  * How surely water covers all the land, from 0 to 1, by the share of water in the mass of the
@@ -11,30 +11,12 @@ export function landlessShare(waterShare: number): number {
   return smoothstep(0.001, 0.003, waterShare);
 }
 
-/**
- * Pressure of steam over open water, in bar. Water boils where this is as much as the air presses.
- * After Buck 1996, from memory of the formula. It gives 1.013 bar at 100 °C and misses tables by
- * less than 1% up to 120 °C.
- */
-export function steamBar(kelvin: number): number {
-  const celsius = kelvin - 273.15;
-  return 0.0061121 * exp((18.678 - celsius / 234.5) * (celsius / (257.14 + celsius)));
-}
-
 /** Coverage from which on no shore is worth looking for. */
 const NO_SHORE = 0.985;
 
 /** Whether the open sea leaves no land. On ice, people can stand, so it does not count. */
 export function isLandless(water: string, waterCoverage: number): boolean {
   return water === 'sea' && waterCoverage >= NO_SHORE;
-}
-
-/**
- * Whether ice covers everything, so that no land looks out of it. Then the ice is the ground: there
- * is no shore to live on, and the town stands on the sheet itself.
- */
-export function isAllIce(water: string, waterCoverage: number): boolean {
-  return water === 'ice' && waterCoverage >= NO_SHORE;
 }
 
 /** What lies between a town and the nearest rock, where the rock is too deep for any drill. */

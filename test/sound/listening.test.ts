@@ -13,13 +13,11 @@ const WORLD: SoundWorld = {
   gravity: 9.8,
   windMetersPerSecond: 5,
   wind: 0,
-  gusty: 1,
   windReach: 0,
   snow: 0,
   rain: null,
   seaDensity: null,
   highWind: null,
-  suit: 'none',
   footing: 'ground',
 };
 const PUMP: Machine = { kind: 'oxygen-plant', x: 0, y: 0, z: 9, radius: 4, runs: 1 };
@@ -34,7 +32,6 @@ const momentOf = (change: Partial<Moment> = {}, world: Partial<SoundWorld> = {})
   atWork: false,
   machines: [PUMP],
   rooms: [],
-  outside: [],
   breakers: [],
   swell: null,
   doors: [],
@@ -177,89 +174,6 @@ describe('sides', () => {
     expect(sideOf(ear, { x: -10, y: 0, z: 0 })).toBeGreaterThan(0.7);
     expect(sideOf(ear, { x: 10, y: 0, z: 0 })).toBeLessThan(-0.7);
     expect(sideOf(ear, { x: 0, y: 0, z: 10 })).toBeCloseTo(0);
-  });
-});
-
-describe('people', () => {
-  const room = { key: 3, people: 2, x: 0, y: 1.7, z: 6 };
-  const evening = { machines: [], hour: 0.82, rooms: [room] };
-  const talkOf = (change: Partial<Moment>, world: Partial<SoundWorld> = {}): number =>
-    meanOf(listen(12, () => momentOf({ ...evening, ...change }, world)).slice(60), 'talk');
-  const overWind = (change: Partial<Moment>): number => {
-    const scores = listen(12, () => momentOf({ ...evening, ...change })).slice(60);
-    return meanOf(scores, 'talk') / meanOf(scores, 'rush');
-  };
-
-  it('are heard better through an open door', () => {
-    const open = [{ key: 3, open: 1, x: 0, y: 1, z: 6 }];
-    expect(overWind({ doors: open })).toBeGreaterThan(overWind({}) * 1.1);
-  });
-
-  it('are lost outside where no air carries them, and in thin air also in a wind', () => {
-    expect(talkOf({}, { air: NO_AIR })).toBe(0);
-    for (const windMetersPerSecond of [2, 6, 12])
-      expect(talkOf({}, { air: airOf('mars'), windMetersPerSecond })).toBeLessThan(0.006);
-  });
-
-  it('do not swell and sink with each gust', () => {
-    const outside = [1, 2].map((key) => ({ key, x: key, y: 1.5, z: 20, walks: false }));
-    const wind = { windMetersPerSecond: 10, gusty: 2 };
-    const levels = listen(90, () => momentOf({ machines: [], outside }, wind))
-      .slice(100)
-      .map(({ voices }) => 20 * Math.log10(voices.street.gain));
-    for (let i = 10; i < levels.length; i += 1)
-      expect(Math.abs(levels[i]! - levels[i - 10]!)).toBeLessThan(8);
-  });
-
-  it('grow quieter with their distance, and end without a step', () => {
-    const at = (z: number): number => {
-      const outside = [1, 2].map((key) => ({ key, x: key, y: 1.5, z, walks: false }));
-      const scores = listen(12, () => momentOf({ machines: [], outside })).slice(60);
-      return meanOf(scores, 'street') / meanOf(scores, 'rush');
-    };
-    const levels = [3, 10, 20, 40, 58].map(at);
-    expect(levels).toEqual(levels.toSorted((a, b) => b - a));
-    expect(at(58)).toBeLessThan(at(3) * 0.1);
-  });
-
-  it('talk in a street only in company and without a helmet', () => {
-    const one = { key: 1, x: 2, y: 1.5, z: 5, walks: true };
-    const streetOf = (outside: Moment['outside'], suit: SoundWorld['suit'] = 'none'): number =>
-      meanOf(
-        listen(3, () => momentOf({ outside }, { suit })),
-        'street',
-      );
-    expect(streetOf([one, { ...one, key: 2, x: 3 }])).toBeGreaterThan(0);
-    expect(streetOf([one])).toBe(0);
-    expect(streetOf([one, { ...one, key: 2, x: 3 }], 'mask')).toBeGreaterThan(0);
-    expect(streetOf([one, { ...one, key: 2, x: 3 }], 'pressure')).toBe(0);
-  });
-
-  it('slam a door harder in a storm', () => {
-    const shutIn = (storm: number): number =>
-      strokesOf(
-        listen(9, (second) =>
-          momentOf({
-            machines: [],
-            storm,
-            doors: [{ key: 1, x: 3, y: 1, z: 4, open: second > 6 && second < 8 ? 1 : 0 }],
-          }),
-        ),
-        'shut',
-      )[0]!.gain;
-    expect(shutIn(1)).toBeGreaterThan(shutIn(0));
-  });
-});
-
-describe('a storm', () => {
-  it('is heard from where it comes, before it is here', () => {
-    // The wind blows along x, so the storm comes from -x, which is the right side of this ear.
-    const world = { wind: Math.PI / 2 };
-    const coming = listen(3, () => momentOf({ machines: [], storm: 0.3 }, world)).at(-1)!;
-    const here = listen(3, () => momentOf({ machines: [], storm: 1 }, world)).at(-1)!;
-    expect(coming.voices.front.gain).toBeGreaterThan(0);
-    expect(coming.voices.front.pan).toBeGreaterThan(0.5);
-    expect(here.voices.front.gain).toBe(0);
   });
 });
 

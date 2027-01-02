@@ -3,7 +3,6 @@
 import { Vector2, Vector3, type PerspectiveCamera } from 'three';
 import type { HeightProbe } from './places.ts';
 import type { Errand } from './errands.ts';
-import type { RemainKind } from './objects/remains/kinds.ts';
 
 export type Asked =
   | {
@@ -15,9 +14,7 @@ export type Asked =
     }
   | { readonly kind: 'sitters'; readonly people: readonly number[] }
   | { readonly kind: 'stone'; readonly person: number }
-  | { readonly kind: 'structure'; readonly structure: number }
-  /** What a blow has left in the street, with the number of the line in the log that tells of it. */
-  | { readonly kind: 'remain'; readonly event: number; readonly of: RemainKind };
+  | { readonly kind: 'structure'; readonly structure: number };
 
 /** Where a camera goes for whoever wants to see more of it, or null if it is not one thing. */
 export function targetOf(asked: Asked): { person: number } | { structure: number } | null {
@@ -56,11 +53,6 @@ const HILL = 1;
 /** Places on that line at which the ground is looked at. */
 const STEPS = 24;
 
-type Solid = Extract<Asked, { kind: 'structure' | 'remain' }>;
-/** What a pointer has to hit, and what hides whatever is behind it. */
-const isSolid = (asked: Asked): asked is Solid =>
-  asked.kind === 'structure' || asked.kind === 'remain';
-
 /** The nearest thing that a pointer means. People come before stones, and stones before walls. */
 export function askAt(
   camera: PerspectiveCamera,
@@ -83,7 +75,7 @@ export function askAt(
     .normalize();
   let wall: { asked: Asked; away: number } | null = null;
   for (const thing of things) {
-    if (!isSolid(thing.asked) || !passesNear(ray, from, thing)) continue;
+    if (thing.asked.kind !== 'structure' || !passesNear(ray, from, thing)) continue;
     const away = awayAlong(ray, from, thing);
     if (away === null || away >= (wall?.away ?? Infinity)) continue;
     wall = { asked: thing.asked, away };
@@ -94,7 +86,7 @@ export function askAt(
   let best: { asked: Asked; miss: number } | null = null;
   const point = new Vector2(pointer.x, pointer.y);
   for (const { asked, x, y, z, size } of things) {
-    if (isSolid(asked)) continue;
+    if (asked.kind === 'structure') continue;
     const middle = new Vector3(x, y + size[1] / 2, z);
     if (middle.distanceTo(from) > hidden) continue;
     const seen = middle.clone().project(camera);

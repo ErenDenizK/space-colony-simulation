@@ -46,7 +46,6 @@ import {
 import { SCREEN_VERTEX } from './shaders/passes.ts';
 import { RIDE_CELLS } from './riding.ts';
 import type { Town } from './town.ts';
-import { WATER_ANSWERS } from './wet-switch.ts';
 
 /** Texels along each side of the map, and half its width in meters. */
 const MAP = 2048;
@@ -106,9 +105,6 @@ function quads(): InstancedBufferGeometry {
 }
 
 type Falling = Mesh<InstancedBufferGeometry, RawShaderMaterial>;
-
-/** Millimeters that run off a roof in an hour when its threads have joined to two thirds of the most (by eye). */
-const SHEDS_WELL = 8;
 
 /** What rain meets in one town: two futures of a colony have different roofs, and each its own weather. */
 interface Sheltered {
@@ -352,12 +348,6 @@ export class Rainfall {
       Math.round(100 * closes) + Math.min(0.99, rate / 20),
     );
     toward.set(-way.x, -way.y, -way.z, Math.min(water, 999) + 1000 * Math.round(63 * closes));
-    if (WATER_ANSWERS) {
-      // Only the direction of the first three counts, so their length has room for what runs off the roofs.
-      // It goes by millimeters alone: against the peak of a shower, it would jump when the next one shows.
-      const length = 2 - Math.exp(-shower.eaves / SHEDS_WELL);
-      toward.set(length * toward.x, length * toward.y, length * toward.z, toward.w);
-    }
     if (!images) return;
     shared.uShelter!.value = images.map.depthTexture;
     (shared.uShelterMatrix!.value as Matrix4).copy(one.toMap);

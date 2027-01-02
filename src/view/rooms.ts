@@ -17,7 +17,6 @@ const DARK = 0.05;
 /** Somebody who stands in a lit or dark room. */
 export interface Inside {
   key: string;
-  person: number;
   /** Number of the house. Its row may change when the town grows. */
   house: number;
   placement: Placement;
@@ -54,12 +53,6 @@ export class Rooms {
   /** Whether somebody is drawn in a house now, whether they should be there or not. */
   has(house: number, person: number): boolean {
     return !!this.rooms.get(house)?.people.some(({ key }) => key === `person ${person}`);
-  }
-
-  /** Lets everybody go at once, also where a lamp burns. */
-  empty(): void {
-    this.rooms.clear();
-    this.waiting.clear();
   }
 
   get isSettled(): boolean {

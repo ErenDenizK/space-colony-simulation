@@ -1,6 +1,6 @@
 # Where the ship comes down
 
-A design of 28 December 2026, joined from two rival ones, science and wonder. **Steps 1 and 3 are built and switched off** ([0097](../decisions/0097-choose-where-the-ship-comes-down.md)), and the rest is not. It is the detail behind steps 3, 6, and 12 of [worlds worth choosing](worlds-worth-choosing.md), and where the two differ, that page decides. *Checked* means read or run today by the judge. No picture was drawn. The land trial is unfinished and has only four lucks for each place.
+A design of 28 December 2026, joined from two rival ones, science and wonder. **Nothing here is built.** It is the detail behind steps 3, 6, and 12 of [worlds worth choosing](worlds-worth-choosing.md), and where the two differ, that page decides. *Checked* means read or run today by the judge. No picture was drawn. The land trial is unfinished and has only four lucks for each place.
 
 ## In short
 

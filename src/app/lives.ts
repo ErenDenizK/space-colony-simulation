@@ -171,16 +171,15 @@ function factsOf(record: Record, person: Person): Fact[] {
     if (day <= person.arrivedDay || day >= until || homeOn(person, day - 1) !== house) continue;
     night = day;
     const number = state.structures[house]?.number;
-    const names = dead.map((other) => related(person, other)).sort((a, b) => b.length - a.length);
-    // What somebody was to them stands between commas: "Ada, the mother,".
-    const last = names.pop()!;
-    const others = names.length > 1 ? names.map((name) => name.replace(/,?$/, ',')) : names;
-    const gone = [...others, ...(names.length > 0 ? ['and'] : []), last].join(' ');
+    const names = dead
+      .map((other) => related(person, other))
+      .sort((a, b) => b.length - a.length)
+      .slice(0, 3);
     add(
       'the wall',
       4,
       day,
-      `The wall of House ${number} breaks. ${gone} ${dead.length === 1 ? 'dies' : 'die'}, and ${first(person)} lives.`,
+      `The wall of House ${number} breaks. ${names.join(names.length > 2 ? ' ' : ' and ')} ${dead.length === 1 ? 'dies' : 'die'}, and ${first(person)} lives.`,
       `who lived when the wall of House ${number} broke`,
     );
     break;

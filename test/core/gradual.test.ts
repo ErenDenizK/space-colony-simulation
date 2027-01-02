@@ -322,8 +322,8 @@ describe('names in a gradual founding', () => {
   });
 
   it('and who worked where decides after the ship at most who finds whom', () => {
-    const usual = trialWith(7);
-    const forgets = trialWith(7);
+    const usual = trialWith(6);
+    const forgets = trialWith(6);
     for (const context of [usual, forgets])
       while (context.state.ship!.ended === null) stepColony(context);
     // The log says of a couple where they worked together, so its numbers may differ.
@@ -336,8 +336,7 @@ describe('names in a gradual founding', () => {
           state.people,
           state.structures.map(({ kind, builtDay, condition }) => [kind, builtDay, condition]),
         ],
-        // Both are numbers of entries in the log.
-        (key, value: unknown) => (key === 'event' || key === 'heard' ? null : value),
+        (key, value: unknown) => (key === 'event' ? null : value),
       );
     const pairs = ({ state }: ColonyContext): (number | null)[] =>
       state.people.map(({ partner }) => partner);

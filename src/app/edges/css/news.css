@@ -33,9 +33,8 @@
 
 .moment {
   display: block;
-  max-width: 290px;
-  /* The two signs stand in the corner, and fingers need larger ones. */
-  padding: 7px calc(2 * var(--key) + 6px) 7px 12px;
+  max-width: 266px;
+  padding: 7px 34px 7px 12px;
   color: var(--text);
   text-wrap: pretty;
 }
@@ -69,14 +68,13 @@
  * thread, so nobody has to learn it. Only the outcome is white, because it is the one main thing.
  */
 .while-away.story-page .scroll {
-  padding-top: 11px;
   padding-bottom: 14px;
   /* The end is a row of keys, which may not fade like the words of a longer page. */
   mask: none;
 }
 
 .while-away .since {
-  padding-right: calc(2 * var(--key) - 6px);
+  padding-right: 24px;
   color: var(--quiet);
 }
 
@@ -106,31 +104,6 @@
   display: none;
 }
 
-/* Three people whom one meets again: a few sentences to read, with no thread and no years. */
-.people-again {
-  margin-top: 12px;
-}
-
-.people-again p {
-  margin: 0;
-  color: var(--text);
-  text-wrap: pretty;
-}
-
-.people-again p + p {
-  margin-top: 6px;
-}
-
-/* A name stands in its sentence like any other word, and only its line says that it leads on. */
-.while-away .people-again .link {
-  display: inline;
-  padding: 0;
-  text-decoration: underline;
-  text-decoration-color: var(--quiet);
-  text-decoration-thickness: 1px;
-  text-underline-offset: 3px;
-}
-
 .while-away .note {
   margin-top: 8px;
 }
@@ -138,82 +111,4 @@
 .while-away .deeds {
   margin: 12px 0 0;
   padding: 0;
-}
-
-/* The one whom the visitor got to know, in a quieter voice under what was told last. */
-.moment.known {
-  width: 100%;
-  padding: 2px 12px 9px;
-  color: var(--quiet);
-  text-align: left;
-}
-
-.moment.known:hover {
-  color: var(--text);
-}
-
-.in-future {
-  display: block;
-}
-
-.in-future .when::after {
-  content: ': ';
-}
-
-/* Looking for somebody */
-
-.find-page {
-  width: 300px;
-  padding: 1px 4px 5px;
-}
-
-.find-page input {
-  display: block;
-  width: calc(100% - 2 * var(--key) - 4px);
-  height: var(--key);
-  padding: 0 8px;
-  border: 0;
-  outline: 0;
-  background: none;
-  color: var(--text);
-  font: inherit;
-  font-size: 13px;
-  appearance: none;
-}
-
-/* Safari comes nearer to smaller letters, and does not go back. */
-.fingers .find-page input {
-  font-size: 16px;
-}
-
-/* The glass around it is open because of it, so that is mark enough. */
-.find-page input:focus-visible {
-  outline: 0;
-}
-
-.find-page input::placeholder {
-  color: var(--quiet);
-}
-
-.find-page input::-webkit-search-cancel-button {
-  display: none;
-}
-
-.find-page > p {
-  margin: 5px 8px 3px;
-  color: var(--quiet);
-}
-
-.found .key.line {
-  height: auto;
-  min-height: 26px;
-  padding-block: 4px;
-  white-space: normal;
-  text-align: left;
-}
-
-.found .effect {
-  flex: none;
-  margin-left: auto;
-  max-width: 55%;
 }

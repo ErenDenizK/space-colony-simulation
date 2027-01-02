@@ -2,15 +2,14 @@
  * The only door between the page and what can be heard.
  *
  * ```ts
- * // On a click or a key, because browsers let only those begin sound:
- * const sound = new Sound(new AudioContext({ latencyHint: 'playback' }));
+ * const sound = new Sound();
+ * // On a click or a key, because browsers demand it:
  * sound.set(true);
  * // After each picture:
  * sound.hear(() => view.heard());
  * ```
  *
  * It is off until somebody turns it on, fades whatever it does, and rests while nobody sees the page.
- * The context comes from outside, because the page makes it in the click and loads this file after it.
  */
 
 import { Listening } from './listening.ts';
@@ -25,14 +24,15 @@ const STEP_SECONDS = 0.1;
 const RISE_SECONDS = 1.2;
 const FALL_SECONDS = 0.35;
 
-/** Lets a worker make the samples. */
-function workshop(failed: () => void): { make: Maker; handOver: () => void } {
+/** Lets a worker make the samples. Without one, they are made here when they are needed. */
+function workshop(): { make: Maker; close: () => void } {
   const worker = new Worker(new URL('./maker.ts', import.meta.url), { type: 'module' });
   const waiting = new Map<number, (sample: Sample) => void>();
-  const finished: Made[] = [];
   let id = 0;
-  worker.onerror = failed;
-  worker.onmessage = ({ data }: MessageEvent<Made>) => finished.push(data);
+  worker.onmessage = ({ data }: MessageEvent<Made>) => {
+    waiting.get(data.id)?.(data);
+    waiting.delete(data.id);
+  };
   return {
     make: (name, version) =>
       new Promise((resolve) => {
@@ -40,38 +40,20 @@ function workshop(failed: () => void): { make: Maker; handOver: () => void } {
         waiting.set(id, resolve);
         worker.postMessage({ id, name, version } satisfies Order);
       }),
-    // Whoever gets a sample copies all of it, so no picture has to wait for more than one.
-    handOver: () => {
-      const made = finished.shift();
-      if (!made) return;
-      waiting.get(made.id)?.(made);
-      waiting.delete(made.id);
-    },
+    close: () => worker.terminate(),
   };
 }
 
 export class Sound {
   /** Whether the visitor wants to hear something. */
   private wanted = false;
-  private readonly context: AudioContext;
-  private readonly player: Player;
-  private readonly handOver: () => void;
-  private listening = new Listening();
-  /** The air of the world that was heard last. Another world has air of its own. */
-  private air: Moment['world']['air'] | null = null;
+  private context: AudioContext | null = null;
+  private player: Player | null = null;
+  private readonly listening = new Listening();
   private last = -Infinity;
   private resting: ReturnType<typeof setTimeout> | null = null;
 
-  /** `failed` is called when no sound can be made. Then it is off, and stays so. */
-  constructor(context: AudioContext, failed: () => void = () => undefined) {
-    const { make, handOver } = workshop(() => {
-      this.set(false);
-      failed();
-    });
-    this.context = context;
-    this.handOver = handOver;
-    this.player = new Player(context, context.destination, make);
-    this.player.out.gain.value = 0;
+  constructor() {
     document.addEventListener('visibilitychange', this.look);
   }
 
@@ -79,28 +61,29 @@ export class Sound {
     return this.wanted;
   }
 
-  /** Turns sound on or off. */
+  /** Turns sound on or off. The first time, it has to follow a click, a tap, or a key. */
   set(on: boolean): void {
     this.wanted = on;
+    if (on && !this.context) {
+      this.context = new AudioContext({ latencyHint: 'playback' });
+      this.player = new Player(this.context, this.context.destination, workshop().make);
+      this.player.out.gain.value = 0;
+    }
     this.look();
   }
 
   /**
-   * Takes in what there is to hear. Call it as often as pictures are drawn, and also while they
-   * stand still. It asks for the moment only about ten times in a second, and never while it is off.
+   * Takes in what there is to hear. Call it as often as pictures are drawn. It asks for the moment
+   * only about ten times in a second, and never while it is off.
    */
   hear(now: () => Moment | null): void {
     const { context, player } = this;
-    if (!this.plays || context.state !== 'running') return;
-    this.handOver();
+    if (!context || !player || !this.plays || context.state !== 'running') return;
     const seconds = context.currentTime;
     if (seconds - this.last < STEP_SECONDS) return;
     const moment = now();
     if (!moment) return;
     this.last = seconds;
-    // What an ear has got used to, and what it knows of, stays behind with the old world.
-    if (this.air !== moment.world.air) this.listening = new Listening();
-    this.air = moment.world.air;
     player.play(this.listening.hear(moment, seconds));
   }
 
@@ -111,6 +94,7 @@ export class Sound {
   /** Follows what the visitor wants and whether they see the page. */
   private readonly look = (): void => {
     const { context, player } = this;
+    if (!context || !player) return;
     if (this.resting !== null) clearTimeout(this.resting);
     this.resting = null;
     const { gain } = player.out;

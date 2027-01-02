@@ -1,11 +1,10 @@
 /** Finds combinations of parameters that nature would not allow, and says why. */
 
 import { power } from '../math.ts';
-import { GAS_NAMES, type GasName, type PlanetFacts } from './physics.ts';
-import { fallenGases } from './frost.ts';
+import { GAS_NAMES, type GasName, type PlanetFacts, frostPressureBar } from './physics.ts';
 import { giantRadiusKilometers, hasGiant, steadyCompanions } from './neighbors.ts';
 import { hillShare } from './orbits.ts';
-import { landlessShare, steamBar } from './water.ts';
+import { landlessShare } from './water.ts';
 import type { Companion, PlanetParameters } from './parameters.ts';
 
 export interface PlanetIssue {
@@ -14,7 +13,7 @@ export interface PlanetIssue {
   message: string;
 }
 
-export const GAS_LABELS: Record<GasName, string> = {
+const GAS_LABELS: Record<GasName, string> = {
   co2: 'carbon dioxide',
   n2: 'nitrogen',
   o2: 'oxygen',
@@ -111,9 +110,6 @@ function checkMoon(parameters: PlanetParameters, facts: PlanetFacts): PlanetIssu
   return issues;
 }
 
-/** From here on, `physics.ts` knows no sea either, however heavy the air. */
-const SEA_ENDS_KELVIN = 390;
-
 /** Most heat from tides under which the ground still carries a town, in watts per square meter. */
 export const MELTING_HEAT = 3;
 
@@ -139,10 +135,7 @@ export function checkPlanet(
   }
 
   for (const gas of GAS_NAMES) {
-    // A trace that is left alone in the sky after all else has frozen was never the air.
-    const all = facts.surfacePressureBar + facts.frostBar;
-    const own = facts.air[gas] * facts.surfacePressureBar + facts.frozenBar[gas];
-    if (facts.air[gas] < 0.01 || own < 0.01 * all || facts.surfacePressureBar < 1e-6) continue;
+    if (facts.air[gas] < 0.01 || facts.surfacePressureBar < 1e-6) continue;
     if (gasRetention(gas, facts) < 5) {
       issues.push({
         severity: 'impossible',
@@ -158,18 +151,14 @@ export function checkPlanet(
     });
   }
 
-  for (const { gas, bar, leftBar, isLiquid, isHere } of fallenGases(parameters, facts)) {
-    const amount = `${bar > leftBar ? 'most' : 'some'} of the ${GAS_LABELS[gas]} lies`;
-    const state = isLiquid ? 'liquid' : 'frozen';
-    // The mean of a planet says nothing about the side that never sees its star.
-    const kelvin = parameters.tidallyLocked ? facts.site.temperatureKelvin : facts.surfaceKelvin;
-    const where = isHere
-      ? `At ${Math.round(kelvin)} K, ${amount} ${state} on the ground`
-      : `On the night side, ${amount} ${state}`;
-    issues.push({
-      severity: 'note',
-      message: `${where}${leftBar > 1e-4 ? '' : ', and almost none is left in the air'}.`,
-    });
+  for (const gas of GAS_NAMES) {
+    if (facts.frozenBar[gas] > 0.001) {
+      const left = frostPressureBar(gas, facts.surfaceKelvin);
+      issues.push({
+        severity: 'note',
+        message: `At ${Math.round(facts.surfaceKelvin)} K most of the ${GAS_LABELS[gas]} lies frozen on the ground${left > 1e-4 ? '' : ', and almost none is left in the air'}.`,
+      });
+    }
   }
 
   if (facts.site.kind === 'floating') {
@@ -205,11 +194,7 @@ export function checkPlanet(
     });
   }
 
-  // Steam that presses harder than all the air lifts the sea away. Beyond the last limit, its
-  // steam would hold back so much warmth that no air is heavy enough (rounded).
-  const isOpen = parameters.waterCoverage > 0.05 && facts.surfaceKelvin > 273.16;
-  const boils = steamBar(facts.surfaceKelvin) > facts.surfacePressureBar;
-  if (isOpen && (boils || facts.surfaceKelvin > SEA_ENDS_KELVIN)) {
+  if (parameters.waterCoverage > 0.05 && facts.surfaceKelvin > 390) {
     issues.push({ severity: 'impossible', message: 'The seas would boil away.' });
   }
 

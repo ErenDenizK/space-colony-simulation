@@ -10,13 +10,10 @@
 import { smoothstep } from '../core/math.ts';
 import {
   dryingBy,
-  dryingIn,
   GUSTS,
   HOLDS,
   LIQUIDS,
   standingWater,
-  waterAfter,
-  type DryingAir,
   type Liquid,
   type Wetness,
 } from '../core/planet/showers.ts';
@@ -67,8 +64,6 @@ export interface RainFacts {
   windMetersPerSecond: number;
   /** Light of the star at the ground, in watts per square meter. */
   light: number;
-  /** The air that dries the ground. Without it, all worlds dry alike. */
-  dries?: DryingAir;
 }
 
 export interface Shower {
@@ -79,10 +74,7 @@ export interface Shower {
    * `rate`. If drops grew while it falls harder, all of them would change their speed at once, and jump.
    */
   peak: number;
-  /**
-   * Millimeters of water that stand on open ground now. The one number that all wet things read. Where
-   * `WATER_ANSWERS`, the first `SKIN` millimeters of it lie in the soil, and only the rest stands.
-   */
+  /** Millimeters of water that stand on open ground now. The one number that all wet things read. */
   water: number;
   /** Millimeters that run off the roofs in an hour. */
   eaves: number;
@@ -240,14 +232,11 @@ export function showerOf(
   facts: RainFacts,
 ): Shower {
   const drying = dryingBy(facts.light, liquid);
-  const soil = facts.dries && dryingIn(liquid, facts.dries);
-  const passes = (before: number, hours: number, falling: number): number =>
-    soil ? waterAfter(before, hours, falling, soil) : standingWater(before, hours, falling, drying);
   const falls = since > 0 ? 0 : rate;
   const wetness: Shown = {
     rate: falls,
     peak: rate,
-    water: passes(passes(0, minutes / 60, rate), since / 60, 0),
+    water: standingWater(standingWater(0, minutes / 60, rate, drying), since / 60, 0, drying),
     eaves: since > 0 ? rate * Math.exp(-since / ROOF_MINUTES) : rate,
     closes: falls > 0 ? 1 : 0,
     // Its middle, where it falls hardest. The lab knows no cloud that comes or goes.

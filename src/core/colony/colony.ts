@@ -527,7 +527,7 @@ export function recordDeaths(
 
 /** Formats a number of days as months or years, for the log. */
 export function spokenDays(days: number): string {
-  if (days < 50) return countOf(Math.max(1, Math.round(days)), 'day');
+  if (days < 50) return `${Math.max(1, Math.round(days))} days`;
   if (days < 700) return `${Math.round(days / 30.4)} months`;
   return `${Math.round(days / DAYS_PER_YEAR)} years`;
 }

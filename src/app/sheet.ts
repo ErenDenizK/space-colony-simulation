@@ -190,12 +190,8 @@ export class Sheet implements Face {
       'nav',
       { class: 'switcher', attributes: { 'aria-label': 'Planets' } },
       ...(shared
-        ? [elsewhere('Settle a planet yourself', `?ui=old&planet=${FIRST_WORLD}`)]
-        : [
-            alive ? elsewhere(alive, '?ui=old&shared') : null,
-            ...this.choices.values(),
-            this.another,
-          ]),
+        ? [elsewhere('Settle a planet yourself', `?planet=${FIRST_WORLD}`)]
+        : [alive ? elsewhere(alive, '?shared') : null, ...this.choices.values(), this.another]),
     );
 
     const tabRow = make('div', { class: 'tabs' });
@@ -260,6 +256,7 @@ export class Sheet implements Face {
       button.setAttribute('aria-current', String(id === base.id));
     this.another.setAttribute('aria-current', String(!this.choices.has(base.id)));
     this.planetName.textContent = shared ? shared.experiment.colony.name : base.name;
+    this.about.textContent = base.summary;
     this.showSummary();
     this.showFacts();
     this.showControls();
@@ -268,8 +265,7 @@ export class Sheet implements Face {
   }
 
   showFacts(): void {
-    const { planet, facts, worldLine } = this.visit;
-    this.about.textContent = worldLine;
+    const { planet, facts } = this.visit;
     this.factList.replaceChildren(
       ...factRows(planet.parameters, facts).map(([label, value]) =>
         make('div', {}, make('dt', { text: label }), make('dd', { text: value })),

@@ -14,14 +14,12 @@ import { describeBelow } from './below.ts';
 import { DEGREES, clamp, cos, lerp, power, smoothstep } from '../math.ts';
 import { RandomStream } from '../random.ts';
 import {
-  GAS_LABELS,
   airLossPressure,
   checkPlanet,
   gasRetention,
   highestRelief,
   tidalLockYears,
 } from './check.ts';
-import { fallenGases, type FallenGas } from './frost.ts';
 import {
   NO_CALIBRATION,
   NO_GIANT,
@@ -654,36 +652,11 @@ export function siteScore(facts: PlanetFacts): number {
   return warmth + load + light + water + winter;
 }
 
-/** Light for panels, in watts per square meter, below which a dark season takes little away. */
-const WORTH_MISSING = 15;
-
-/** The worst that the year does to a town, and how hard that is. At 1, it is worth a word. */
-function winterTrial({ site, star, yearDays }: PlanetFacts): [string, number][] {
-  const { winterLight, swingKelvin, reason, polarNight } = site.seasons;
-  if (!star || yearDays === null || reason === 'none') return [];
-  const missed = clamp(site.panelLight / WORTH_MISSING, 0, 1);
-  const dark = ((1 - winterLight) / 0.6) * missed;
-  const cold = swingKelvin / 40;
-  if (polarNight) {
-    const days = (polarNight.to - polarNight.from) * yearDays;
-    return [[`a winter of ${sunless(days)} without sun`, (days / 60) * missed]];
-  }
-  if (reason === 'orbit') return [['an orbit that swings far from its star', Math.max(dark, cold)]];
-  return [[dark > cold ? 'dark winters' : 'hard winters', Math.max(dark, cold)]];
-}
-
-/** A polar night, told in the largest unit that fits at least twice. */
-function sunless(days: number): string {
-  if (days < 61) return `${Math.round(days)} days`;
-  return days < 731 ? `${Math.round(days / 30.44)} months` : `${Math.round(days / 365.25)} years`;
-}
-
 /** Dangers and hardships that will decide life on a planet, the worst first. */
 function describeTrials(parameters: PlanetParameters, facts: PlanetFacts): string[] {
   const { site, star } = facts;
   const long = !parameters.tidallyLocked && star ? site.nightHours : 0;
   const trials: [string, number][] = [
-    ...winterTrial(facts),
     ['violent flares', star ? (star.strongFlaresPerYear * star.flareReach) / 2 : 0],
     ['restless ground', (site.kind === 'ground' ? facts.quakesPerYear : 0) / 0.6],
     [
@@ -701,40 +674,15 @@ function describeTrials(parameters: PlanetParameters, facts: PlanetFacts): strin
     .map(([text]) => text);
 }
 
-/** The air that lies on the ground, if there is enough of it to see. */
-function describeFallen([most]: readonly FallenGas[], facts: PlanetFacts): string[] {
-  if (!most) return [];
-  const isThin = facts.site.pressureBar < 0.05;
-  const place = most.isHere ? 'on the ground' : 'on the night side';
-  if (most.isLiquid) return [`liquid ${GAS_LABELS[most.gas]} ${place}`];
-  // Hydrogen stays a gas where all others freeze, so below such a sky the other one has a name.
-  if (!isThin && facts.air.h2 > 0.5) return [`frozen ${GAS_LABELS[most.gas]} ${place}`];
-  return [isThin ? `the rest of it frozen ${place}` : `frozen air ${place}`];
-}
-
-/** Heat from below, in watts per square meter, that alone keeps the ground at only about 24 K. */
-const FAINT_HEAT = 0.02;
-
 /** Names what a settler would notice first about a planet, and what will decide life there. */
 export function describePlanet(parameters: PlanetParameters, facts: PlanetFacts): string {
   const parts: string[] = [];
-  if (facts.giant)
-    parts.push(facts.star ? 'A moon of a giant' : 'A moon of a giant without a star');
-  else if (!facts.star)
-    parts.push(
-      `No star, ${facts.heatFromBelow < FAINT_HEAT ? 'hardly any heat' : 'heat'} from below`,
-    );
+  if (facts.giant) parts.push('A moon of a giant');
+  else if (!facts.star) parts.push('No star, heat from below');
   else if (parameters.tidallyLocked) {
     const angle = parameters.siteAngleDegrees;
-    const red = facts.star.temperatureKelvin < 3900 ? 'red ' : '';
-    parts.push(
-      angle > 80
-        ? `A ${red}star that never leaves the horizon`
-        : `A ${angle > 60 ? 'low ' : ''}${red}star that never sets`,
-    );
+    parts.push(angle > 70 ? 'A star that never leaves the horizon' : 'A star that never sets');
   } else if (facts.star.temperatureKelvin < 3900) parts.push('A small red star');
-  // As astronomers name them: K is orange, and G is yellow.
-  else if (facts.star.temperatureKelvin < 5300) parts.push('An orange star');
   else if (facts.star.temperatureKelvin > 6300) parts.push('A white star');
   else parts.push('A yellow star');
 
@@ -749,23 +697,16 @@ export function describePlanet(parameters: PlanetParameters, facts: PlanetFacts)
     );
   }
   const pressure = facts.site.pressureBar;
-  const celsius = facts.site.temperatureKelvin - 273;
-  const isHot = celsius > 45;
-  if (facts.breathable && isHot) parts.push('air that is too hot to breathe');
-  else if (facts.breathable) parts.push('air that people can breathe');
+  if (facts.breathable) parts.push('air that people can breathe');
   else if (pressure < 0.0005) parts.push('almost no air');
   else if (pressure < 0.05) parts.push('thin air');
   else if (pressure > 4) parts.push('air as heavy as deep water');
   else if (facts.air.h2 > 0.5) parts.push('hydrogen air');
 
-  const fallen = fallenGases(parameters, facts);
-  parts.push(...describeFallen(fallen, facts));
-  // Where air lies on the ground, nobody has to be told that it is cold.
-  if (!fallen[0]?.isHere) {
-    if (celsius < -150) parts.push('cold that makes steel brittle');
-    else if (celsius < -60) parts.push('deep cold');
-  }
-  if (isHot && !facts.breathable) parts.push('heat');
+  const celsius = facts.site.temperatureKelvin - 273;
+  if (celsius < -150) parts.push('frozen air on the ground');
+  else if (celsius < -60) parts.push('deep cold');
+  else if (celsius > 45) parts.push('heat');
 
   if (facts.landless) parts.push('a sea without a shore');
   else if (facts.water === 'sea') parts.push('open water');
@@ -776,11 +717,9 @@ export function describePlanet(parameters: PlanetParameters, facts: PlanetFacts)
   const trials = describeTrials(parameters, facts);
   parts.push(...trials.slice(0, Math.max(1, 4 - parts.length)));
   if (parts.length === 1) parts.push('and nothing that stands in the way');
-  // The hardest fact of all has its place, however much there is to say.
-  const said = parts.slice(0, facts.supply ? 5 : 4);
-  if (!facts.supply) said.push('no help from outside');
+  if (!facts.supply) parts.push('no help from outside');
   const below = describeBelow(facts);
-  return `${said.join(', ')}.${below ? ` ${below}` : ''}`;
+  return `${parts.slice(0, 5).join(', ')}.${below ? ` ${below}` : ''}`;
 }
 
 function inventedProvenance(

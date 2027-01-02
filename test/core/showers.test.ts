@@ -4,20 +4,15 @@ import { generatePlanet } from '../../src/core/planet/generate.ts';
 import { PRESETS } from '../../src/core/planet/presets.ts';
 import { derivePlanet } from '../../src/core/planet/physics.ts';
 import {
-  dryingIn,
   HOLDS,
   LIQUIDS,
   rateOf,
   SEEPS,
   showerClimate,
   Showers,
-  type Drying,
   type ShowerClimate,
-  SKIN,
-  SLOWS,
   standingWater,
   vaporPascals,
-  waterAfter,
 } from '../../src/core/planet/showers.ts';
 
 const { parameters } = PRESETS.find(({ id }) => id === 'maren')!;
@@ -27,20 +22,6 @@ const climateOf = (index: number): ShowerClimate => {
   const one = generatePlanet(index).parameters;
   const facts = derivePlanet(one);
   return showerClimate(facts, deriveFooting(one, facts).liquid!);
-};
-
-const dryingOf = (id: string): Drying => {
-  const one = PRESETS.find((preset) => preset.id === id)!.parameters;
-  const facts = derivePlanet(one);
-  const { site, gravity, meanMolarMass: molarMass } = facts;
-  return dryingIn(deriveFooting(one, facts).liquid!, {
-    kelvin: site.temperatureKelvin,
-    airDensity: site.airDensity,
-    molarMass,
-    windMetersPerSecond: site.windMetersPerSecond,
-    light: site.panelLight,
-    gravity,
-  });
 };
 
 describe('vaporPascals', () => {
@@ -182,90 +163,6 @@ describe('Showers', () => {
         expect(now.peak).toBe(last.peak);
       if (now.rate > 0) expect(now.part).toBeGreaterThanOrEqual(0);
       last = now;
-    }
-  });
-});
-
-describe('dryingIn', () => {
-  const mild = {
-    kelvin: 293,
-    airDensity: 1.2,
-    molarMass: 29,
-    windMetersPerSecond: 4,
-    light: 200,
-    gravity: 9.81,
-  };
-
-  it('takes some millimeters a day from wet ground on Earth, as Penman has measured', () => {
-    const day = 24 * dryingIn('water', mild).takes;
-    expect(day).toBeGreaterThan(3);
-    expect(day).toBeLessThan(8);
-  });
-
-  it('takes more in light, in heat, and in wind', () => {
-    const { takes } = dryingIn('water', mild);
-    expect(dryingIn('water', { ...mild, light: 400 }).takes).toBeGreaterThan(takes);
-    expect(dryingIn('water', { ...mild, kelvin: 313 }).takes).toBeGreaterThan(takes);
-    expect(dryingIn('water', { ...mild, windMetersPerSecond: 12 }).takes).toBeGreaterThan(takes);
-  });
-
-  it('dries a warm world within a day, and leaves Titan wet for about two', () => {
-    const hours = (id: string): number => {
-      const drying = dryingOf(id);
-      let passed = 0;
-      while (waterAfter(HOLDS + SKIN, passed, 0, drying) > 0.1 * SKIN) passed += 1;
-      return passed;
-    };
-    expect(hours('maren')).toBeLessThan(24);
-    expect(hours('titan')).toBeGreaterThan(40);
-    expect(hours('titan')).toBeGreaterThan(3 * hours('maren'));
-  });
-});
-
-describe('waterAfter', () => {
-  const drying = { takes: 0.3, seeps: 1.6 };
-
-  it('gives the same whether the hours pass at once or in parts', () => {
-    for (const before of [0, 0.3, SLOWS, 1, SKIN, 4, 14])
-      for (const rate of [0, 0.1, 0.3, 1, 1.9, 2.5, 30]) {
-        let parts = before;
-        for (let i = 0; i < 700; i += 1) parts = waterAfter(parts, 1 / 100, rate, drying);
-        expect(waterAfter(before, 7, rate, drying)).toBeCloseTo(parts, 6);
-      }
-  });
-
-  it('dries evenly at first, and then slower and slower', () => {
-    const lost = (from: number): number => from - waterAfter(from, 0.1, 0, drying);
-    expect(lost(SKIN)).toBeCloseTo(0.03, 6);
-    expect(lost(0.8)).toBeCloseTo(0.03, 6);
-    expect(lost(0.35)).toBeLessThan(0.016);
-    expect(waterAfter(SKIN, 12, 0, drying)).toBeGreaterThan(0);
-  });
-});
-
-describe('Showers over ground that dries', () => {
-  it('leaves it damp after the puddles, whatever was asked before', () => {
-    for (const id of ['maren', 'titan']) {
-      const one = PRESETS.find((preset) => preset.id === id)!.parameters;
-      const facts = derivePlanet(one);
-      const showersOf = (): Showers =>
-        new Showers(
-          showerClimate(facts, deriveFooting(one, facts).liquid!),
-          7,
-          inStorm,
-          dryingOf(id),
-        );
-      const showers = showersOf();
-      const days = Array.from({ length: 60 }, (_, i) => 40 + 0.37 * i);
-      const forth = days.map((day) => showers.at(day).water);
-      const back = [...days].reverse().map((day) => showersOf().at(day).water);
-      expect(back.reverse()).toEqual(forth);
-      expect(forth.some((water) => water > 0.05 && water < SKIN)).toBe(true);
-      for (let span = 100; span < 140; span += 1) {
-        const border = (span * showers.climate.apart) / 24;
-        const [before, after] = [-1e-9, 1e-9].map((off) => showers.at(border + off).water);
-        expect(Math.abs(before! - after!)).toBeLessThan(0.02);
-      }
     }
   });
 });

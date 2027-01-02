@@ -209,7 +209,6 @@ export class Sites {
   private readonly room: SiteRoom;
   private readonly names: readonly string[];
   private readonly isInActs: (row: number) => boolean;
-  private readonly tentOf: (row: number) => readonly number[];
   /** Rows on which somebody works and has not finished. */
   private readonly begun = new Set<number>();
   /** Sites around which something stands, as last asked for. */
@@ -226,18 +225,14 @@ export class Sites {
       names = [],
       before,
       isInActs = () => false,
-      tentOf = (row) => [row],
     }: {
       names?: readonly string[];
       before?: Sites | undefined;
       /** Whether people put up what stands around a building act by act. See `works.ts`. */
       isInActs?: (row: number) => boolean;
-      /** All rows behind one cloth with a row, which goes up with them. The first one leads. */
-      tentOf?: (row: number) => readonly number[];
     } = {},
   ) {
     this.isInActs = isInActs;
-    this.tentOf = tentOf;
     this.plan = plan;
     this.names = names;
     this.room = new SiteRoom(plan, height);
@@ -329,7 +324,7 @@ export class Sites {
     // Whatever comes and goes on one place has the same scaffold, so none ever turns into another.
     const { x, y, z, heading } = this.plan.placements[site.rows[0]!]!;
     const variant = scaffoldAround({
-      ...this.room.around(site.rows, this.tentOf(site.rows[0]!).slice(1)),
+      ...this.room.around(site.rows),
       ...(this.isInActs(site.rows[0]!) && { isInActs: true }),
     });
     site.at = { variant, structure: null, x, y, z, scale: 1, heading };
@@ -442,8 +437,6 @@ export class Sites {
         for (const other of [on, ...rows.slice(0, i)])
           apron[other] = Math.min(apron[other]!, (1 + reachedOut(shares[row]!)) / 2);
       });
-      // What stands behind the cloth of something else has none of its own.
-      if (this.tentOf(rows[0]!)[0] !== rows[0]) continue;
       const now =
         on === null ? this.around(site, shares, turnOf) : this.aroundAddition(site, shares, turnOf);
       if (!now) continue;

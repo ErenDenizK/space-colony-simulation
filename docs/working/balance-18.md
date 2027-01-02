@@ -1,6 +1,6 @@
 # Balance under rules 18
 
-Measured on 2026-12-26 with `tools/sweep.ts --presets --random 40 --seeds 30 --years 100`. Three readers looked through the runs, and a fourth tried to refute them. What follows is what was left. Nothing in `src/core/` has been changed. Rules 22 have since changed points 1 to 4, 7, 8, and 9 ([0102](../decisions/0102-rules-that-tell-the-truth.md)).
+Measured on 2026-12-26 with `tools/sweep.ts --presets --random 40 --seeds 30 --years 100`. Three readers looked through the runs, and a fourth tried to refute them. What follows is what was left. Nothing in `src/core/` has been changed.
 
 ## Numbers
 

@@ -45,31 +45,6 @@ describe('what settles around things', () => {
     }
   });
 
-  it('levels the ground of two neighbors on a slope without adding them up', () => {
-    const { footing } = footings[0]!;
-    const [s, c] = [Math.sin(home.heading), Math.cos(home.heading)];
-    const { depth } = objectModel('house', 0);
-    // One stands a meter behind the other, and the ground rises from one to the other.
-    const next: Placement = {
-      ...home,
-      structure: 1,
-      x: home.x + s * (depth + 1),
-      z: home.z + c * (depth + 1),
-    };
-    const slope = [0.3 * s, 0.3 * c] as const;
-    const { pads } = settlingOf(
-      [home, next],
-      () => ({ risen: 1, years: 30, neglect: 0, slope }),
-      footing,
-    );
-    for (const { x, z } of [home, next])
-      for (const ahead of [-0.45, 0, 0.45]) {
-        const [dx, dz] = [s * ahead * depth, c * ahead * depth];
-        const ground = slope[0] * dx + slope[1] * dz + padLift(pads, x + dx, z + dz);
-        expect(Math.abs(ground - pads[0]!.sunk)).toBeLessThan(0.25);
-      }
-  });
-
   it('lies around a stone on all sides without air, and in the lee where the wind blows', () => {
     const stone: Placement = { ...home, kind: 'boulder', structure: null };
     for (const { id, footing } of footings) {

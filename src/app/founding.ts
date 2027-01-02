@@ -8,7 +8,7 @@
 
 import { spokenDays } from '../core/colony/colony.ts';
 import type { ColonyState } from '../core/colony/types.ts';
-import { clamp, smoothstep } from '../core/math.ts';
+import { clamp } from '../core/math.ts';
 import { describeBelow } from '../core/planet/below.ts';
 import { LIFE_BELOW } from '../core/planet/neighbors.ts';
 import type { PlanetParameters } from '../core/planet/parameters.ts';
@@ -27,13 +27,6 @@ interface Founding {
   weight: number;
 }
 
-/** Outside this range, in kelvin, nobody stays outdoors for long in plain clothes (rounded). */
-const MASK_FROST_KELVIN = 245;
-const DRY_HEAT_KELVIN = 318;
-const DAMP_HEAT_KELVIN = 311;
-
-const heatWeighs = (kelvin: number): number => 3 + (kelvin - 325) / 25;
-
 function celsius(kelvin: number): string {
   const value = Math.round(kelvin - 273.15);
   return `${value < 0 ? '−' : ''}${Math.abs(value)} °C`;
@@ -43,11 +36,6 @@ function celsius(kelvin: number): string {
 function inMonths(days: number): string {
   return days < 1100 ? `${Math.round(days / 30.44)} months` : spokenDays(days);
 }
-
-const inWholeMonths = (days: number): string =>
-  days < 61 ? `${Math.round(days)} days` : inMonths(days);
-
-const percent = (share: number): string => `${Math.max(1, Math.round(share * 100))}%`;
 
 /** Everything about a world that a story could begin with, the heaviest first. */
 export function foundingFacts(parameters: PlanetParameters, facts: PlanetFacts): Founding[] {
@@ -61,23 +49,10 @@ export function foundingFacts(parameters: PlanetParameters, facts: PlanetFacts):
   const weighs = facts.gravity / 9.81;
   const pressure = site.pressureBar;
 
-  // Beside a sea the air is damp, and sweat no longer cools.
-  const isTooHot = kelvin > (facts.water === 'sea' ? DAMP_HEAT_KELVIN : DRY_HEAT_KELVIN);
-  const isTooCold = kelvin < MASK_FROST_KELVIN;
   add(
-    facts.breathable && !isTooHot && !isTooCold,
+    facts.breathable,
     6,
     'People can breathe the air here, so a broken wall is only a broken wall.',
-  );
-  add(
-    facts.breathable && isTooCold,
-    5,
-    `People can breathe the air here, but it is ${celsius(kelvin)}. A broken wall lets in the cold.`,
-  );
-  add(
-    facts.breathable && isTooHot,
-    Math.max(3.5, heatWeighs(kelvin)),
-    `The air here has enough oxygen, but it is ${celsius(kelvin)} outside. The houses have to keep the heat out.`,
   );
   add(!star, 5.5, 'No star shines here. Light and warmth last only as long as the machines run.');
   add(
@@ -108,12 +83,6 @@ export function foundingFacts(parameters: PlanetParameters, facts: PlanetFacts):
     2 + 5 * (weighs - 1.2),
     `Everything weighs ${weighs.toFixed(1)} times as much as at home. People will tire sooner and get less done.`,
   );
-  // The same limit as in `systems/population.ts`, where the silence of the nurseries is noticed.
-  add(
-    weighs < 0.35,
-    2 + 2.5 * (1 - smoothstep(0.08, 0.5, weighs)),
-    `Everything weighs only ${Math.round(weighs * 100)}% of what it does at home. Work is light, but few children will be born here.`,
-  );
   const freezing = clamp(3 + (170 - kelvin) / 50, 3, 4.5);
   add(
     star !== null && facts.iceBedrock && kelvin < 170,
@@ -121,13 +90,13 @@ export function foundingFacts(parameters: PlanetParameters, facts: PlanetFacts):
     'There is no rock here, only ice as hard as stone. When the power fails, the houses freeze.',
   );
   add(
-    star !== null && kelvin < 170 && !facts.iceBedrock,
+    star !== null && kelvin < 170,
     freezing,
     `It is ${celsius(kelvin)} outside. When the power fails, the houses freeze.`,
   );
   add(
-    kelvin > 325 && !facts.breathable,
-    heatWeighs(kelvin),
+    kelvin > 325,
+    3 + (kelvin - 325) / 25,
     `It is ${celsius(kelvin)} outside. The houses have to keep the heat out.`,
   );
   add(
@@ -140,21 +109,6 @@ export function foundingFacts(parameters: PlanetParameters, facts: PlanetFacts):
     star !== null && site.nightHours > 72 && site.panelLight >= 15,
     2 + site.nightHours / 100,
     `A night lasts ${spokenDays(site.nightHours / 24)} here. Its light and its warmth have to be stored before it begins.`,
-  );
-  // So does a winter.
-  const { winterLight, swingKelvin, reason, polarNight } = site.seasons;
-  const sunlessDays = polarNight ? (polarNight.to - polarNight.from) * (facts.yearDays ?? 0) : 0;
-  add(
-    sunlessDays >= 2 && site.panelLight >= 15,
-    2 + Math.min(2.5, sunlessDays / 150),
-    `In winter, the star does not rise for ${inWholeMonths(sunlessDays)}. The town has to store or make its light and warmth.`,
-  );
-  add(
-    !polarNight && winterLight < 0.5 && site.panelLight >= 15,
-    2 + Math.max(1.5 * (0.6 - winterLight), Math.min(1.5, swingKelvin / 60)),
-    reason === 'orbit'
-      ? `The way around the star is a long oval. At its far end, only ${percent(winterLight)} of the usual light is left.`
-      : `In the middle of winter, only ${percent(winterLight)} of the usual light is left. Power has to come from elsewhere then.`,
   );
   add(
     star !== null && site.panelLight < 15,
@@ -179,12 +133,9 @@ export function foundingFacts(parameters: PlanetParameters, facts: PlanetFacts):
       : 'The star never sets here. People have to make their own nights.',
   );
   add(
-    isOnGround &&
-      suitFor(pressure, facts.breathable) === 'mask' &&
-      !isTooHot &&
-      kelvin > MASK_FROST_KELVIN,
+    isOnGround && suitFor(pressure, facts.breathable) === 'mask' && kelvin > 245,
     2.6,
-    `Nobody needs a suit here, only a mask${kelvin < 285 ? ' and a coat' : ''}. The air outside ${pressure > 0.7 && pressure < 1.5 ? 'presses like the air at home' : 'neither swells nor crushes anybody'}.`,
+    `Nobody needs a suit here, only a mask${kelvin < 285 ? ' and a coat' : ''}. The air outside presses like the air at home.`,
   );
   add(
     pressure < 0.06,

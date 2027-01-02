@@ -90,15 +90,6 @@ describe('what the view hears', () => {
     expect(next!.inSeconds).toBeCloseTo(period, 1);
   });
 
-  it('finds the same shore in many short looks as in a long one', () => {
-    const slow = new Hearing(facts, world, terrain, 12);
-    const all = hearing.at(at()).breakers;
-    expect(all.length).toBeGreaterThan(0);
-    expect(slow.at(at()).breakers).toEqual([]);
-    for (let look = 0; look < 60; look += 1) slow.at(at());
-    expect(slow.at(at()).breakers).toEqual(all);
-  });
-
   it('leaves the air behind in orbit', () => {
     const { ear } = hearing.at(at({ eye: { x: 0, y: 60_000, z: 0 } }));
     expect(ear.airShare).toBe(0);

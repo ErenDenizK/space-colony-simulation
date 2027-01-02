@@ -23,7 +23,7 @@ import type { Visit } from '../visit.ts';
 import { HandOnStrip } from './hand-on-strip.ts';
 import { knownOf, yearOf } from './meaning.ts';
 import { key } from './parts.ts';
-import { BAR, type Room, edge, isSlim, LONGER } from './room.ts';
+import { BAR, type Room, edge, isNarrow, LONGER } from './room.ts';
 import { Sentence } from './sentence.ts';
 import { Strip, between, type Frame, type Meant } from './strip.ts';
 
@@ -391,7 +391,7 @@ export class Film {
     // go together.
     const x = Math.min(yearInRow(), frame.first);
     const share = clamp((yearInRow() - x) / (yearInRow() - sideOf()), 0, 1);
-    const y = lerp(words(), isSlim() ? NARROW_WORDS : words(), share);
+    const y = lerp(words(), isNarrow() ? NARROW_WORDS : words(), share);
     sentence.year.style.transform = `translate(${x.toFixed(1)}px, ${(-y).toFixed(1)}px) translateY(50%) scale(${lerp(SIZE_IN_ROW, 1, share).toFixed(4)})`;
     sentence.words.style.transform = `translateX(${(x - sideOf()).toFixed(1)}px)`;
   }
@@ -402,13 +402,13 @@ export class Film {
   }
 }
 
-const sideOf = (): number => (isSlim() ? NARROW_SIDE : SIDE);
+const sideOf = (): number => (isNarrow() ? NARROW_SIDE : SIDE);
 
 /** Where the line lies in the film. */
 const wide = (): Frame => ({
   first: sideOf(),
   last: innerWidth - sideOf(),
-  line: isSlim() ? NARROW_LINE : LINE,
+  line: isNarrow() ? NARROW_LINE : LINE,
 });
 
 const capital = (words: string): string => words.charAt(0).toUpperCase() + words.slice(1);

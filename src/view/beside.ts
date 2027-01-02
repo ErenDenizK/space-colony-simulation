@@ -191,13 +191,13 @@ const LOOSE: ReadonlySet<Placement['kind']> = new Set([
 ]);
 
 /** A building or a part of one, with half of its size. */
-export interface Solid extends Ground {
+interface Solid extends Ground {
   sin: number;
   cos: number;
   half: readonly [number, number];
 }
 
-export const solidsOf = (placements: readonly Placement[]): Solid[] =>
+const solidsOf = (placements: readonly Placement[]): Solid[] =>
   placements.flatMap(({ kind, variant, x, z, heading, scale }) => {
     if (LOOSE.has(kind)) return [];
     const { width, depth } = objectModel(kind, variant);

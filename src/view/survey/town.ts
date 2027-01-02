@@ -26,9 +26,8 @@ import {
   type SettlementPlan,
 } from '../settlement.ts';
 import { doorOf, type Pad } from '../settling.ts';
-import { groundOf } from '../site-ground.ts';
 import { isCovered } from '../unfolding.ts';
-import { frontOf, gateOf, pileOf, pilesOf, wayFrom, type Door } from './approach.ts';
+import { gateOf, pileOf, pilesOf, wayFrom, type Door } from './approach.ts';
 import { RACKS_AT_BACK, RACKS_IN_ROW } from './panels.ts';
 import { heapBox, isBeforeEye } from './lay.ts';
 import {
@@ -43,7 +42,6 @@ import {
   type Spot,
 } from './plane.ts';
 import { placesOf } from './places.ts';
-import { isEndways } from './sizes.ts';
 import { lotsOf, stonesOf, type Lot, type OtherWay, type Survey } from './survey.ts';
 
 /** Days that a stone takes to appear, as in `graves.ts`. */
@@ -61,11 +59,6 @@ const IN_YARD: readonly Load[] = ['gables', 'openings', 'walls', 'frames', 'gabl
 const BY_HOMES: readonly Load[] = ['openings', 'frames', 'gables'];
 /** What has a roof on such a frame. */
 const HOMELY: ReadonlySet<StructureKind> = new Set<StructureKind>(['house', 'clinic', 'school']);
-/** From the cloth of a site to the racks before it, and the most that people move them for it, in meters. */
-const LANE = 1.15;
-const MOST_AHEAD = 0.65;
-/** From the cloth of a site past its porch, and the most that people stop earlier for it, in meters. */
-const PORCH_ROOM = { deep: 2.5, most: 1.5 };
 /** Rocks lie at least so far from walls and from the middle of a way, in meters. */
 const CLEAR = { walls: 1.5, way: 0.8 };
 /** Widths of ways, in meters. Rovers need the wide ones. See `paths.ts`. */
@@ -146,10 +139,12 @@ export function planOnSurvey(
   }
 
   const { lots } = placesOf(state, survey);
+  const taken: Lot[] = [];
   const structures = [...state.structures].sort((a, b) => a.plot - b.plot);
   for (const structure of structures) {
     const lot = lots.get(structure.plot);
     if (!lot) continue;
+    taken.push(lot);
     const standing = placements.length;
     const { plot } = structure;
     const units = unitsOf(structure, versions.get(plot)!, lot, heightAt);
@@ -161,6 +156,7 @@ export function planOnSurvey(
   for (const { kind, plot } of state.projects) {
     const lot = lots.get(plot);
     if (!lot) continue;
+    taken.push(lot);
     const { x, z, width, depth, heading } = lot;
     const middle = heightAt(x, z);
     const rises = stakesAlong(lot).map(({ right, ahead }) => {
@@ -168,33 +164,13 @@ export function planOnSurvey(
       return heightAt(atX, atZ) - middle;
     });
     const variant = stakesAround({ width, depth, rises });
-    const stakes = put({ kind: 'stakes', plot, variant, x, z, heading });
+    // Whoever builds there comes the way that those who live there later will use.
+    lead(put({ kind: 'stakes', plot, variant, x, z, heading }), lot.way);
     const units = unitsOf({ id: null, kind }, versions.get(plot)!, lot, heightAt);
     // It goes up behind cloth. Whatever does not shows only its stakes until it is there.
     if (isCovered(kind)) for (const unit of units) put({ ...unit, plot });
     // Tunnels open in the middle of their front, so either side of the gate would do.
     const pile = pileOf(lot, units.length > 1 ? null : steppedFrom(units[0]!));
-    // Somebody has to get between the racks and the scaffold of a building that fills its lot.
-    const front = frontOf(lot);
-    const cloth = groundOf(units, isEndways(kind)).front;
-    // Whoever builds there comes the way that those who live there later will use, and stops before
-    // the porch of its site. From the gate, the way leads straight ahead at first.
-    const gate = gateOf(lot);
-    const before = Math.min(
-      PORCH_ROOM.most,
-      Math.max(0, cloth + PORCH_ROOM.deep - Math.hypot(gate[0] - x, gate[1] - z)),
-    );
-    const from = beside(gate, front.heading, 0, before);
-    lead(stakes, [...from, ...lot.way.slice(2)]);
-    const needed = cloth + LANE + RACK.depth / 2;
-    const [pileX, pileZ] = [pile.x - front.x, pile.z - front.z];
-    const ahead = Math.sin(pile.heading) * pileX + Math.cos(pile.heading) * pileZ;
-    [pile.x, pile.z] = beside(
-      [pile.x, pile.z],
-      pile.heading,
-      0,
-      Math.min(MOST_AHEAD, Math.max(0, needed - ahead)),
-    );
     pileStacks(pile).forEach(([atX, atZ], i) => {
       const variant = loadVariant(
         HOMELY.has(kind) ? BY_HOMES[i % BY_HOMES.length]! : 'openings',
@@ -226,10 +202,10 @@ export function planOnSurvey(
     });
     if (i === 0) lead(row, drawnFrom('stones'));
   });
-  // Robots took the rocks from every lot before anybody came, so none goes when people stake one out.
+  // Rocks lie where they lie, whatever people do. Whoever builds there clears them away.
   const rocks: Placement[] = [];
   scatterBlocks(rocks, probe, freeOfTown(survey), survey.key);
-  const isClear = freeOfLots(lotsOf(survey));
+  const isClear = freeOfLots(taken);
   placements.push(...rocks.filter(({ x, z, scale }) => isClear(x, z, scale)));
   const leveled = [
     leveledAt({ ...ship, width: 2 * SHIP_LEVEL, depth: 2 * SHIP_LEVEL }, heightAt),
@@ -377,10 +353,10 @@ function freeOfTown(survey: Survey): Free {
   };
 }
 
-/** The same for the ground of lots, with their piles and their ways. */
-function freeOfLots(lots: readonly Lot[]): Free {
-  const boxes = lots.flatMap((lot) => [lot, ...pilesOf(lot)]);
-  const pieces = lots.flatMap(({ way }) => piecesOf(CLEAR.way, spotsIn(way)));
+/** The same for the ground that people have staked out by now, with its pile and its way. */
+function freeOfLots(taken: readonly Lot[]): Free {
+  const boxes = taken.flatMap((lot) => [lot, ...pilesOf(lot)]);
+  const pieces = taken.flatMap(({ way }) => piecesOf(CLEAR.way, spotsIn(way)));
   return (x, z, r) =>
     boxes.every((box) => awayFromBox(box, [x, z]) > r + CLEAR.walls) &&
     isOffLines(pieces, dotAt(x, z), r);

@@ -6,7 +6,6 @@
 
 import { make } from '../dom.ts';
 import { ownStore } from '../own.ts';
-import { wayIn } from '../shared.ts';
 import { endedWords, lastSeenWords } from '../visit-words.ts';
 import type { Visit } from '../visit.ts';
 import { heldKey } from './held-key.ts';
@@ -21,21 +20,6 @@ const HOPELESS = 'Nobody can settle on this planet.';
 
 /** What the key says. It does not ask for the whole colony, because it is written often. */
 export const ownKeyWords = (): string => (ownStore().plan ? 'Your colony' : 'Start your own');
-
-/** The way to the colony that is the same for everybody, or nothing while nobody has landed there. */
-function wayToShared(): HTMLElement | null {
-  const words = wayIn();
-  if (words === null) return null;
-  const address = new URL(location.href);
-  const ui = address.searchParams.get('ui');
-  address.search = ui === null ? '?shared' : `?ui=${ui}&shared`;
-  return make(
-    'p',
-    { class: 'instead' },
-    'One colony is the same for everybody. ',
-    make('a', { text: words, attributes: { href: address.href, 'data-do': 'shared' } }),
-  );
-}
 
 /** `close` runs before anything happens, so that the tray goes back into its key. */
 export function ownTray(visit: Visit, close: () => void): HTMLElement {
@@ -52,7 +36,6 @@ export function ownTray(visit: Visit, close: () => void): HTMLElement {
     if (visit.foundOwn()) close();
     else node.replaceChildren(make('p', { text: REFUSED, attributes: { role: 'alert' } }));
   };
-  const shared = wayToShared();
   if (!plan?.experiment) {
     node.append(
       make('p', { text: WHAT }),
@@ -63,7 +46,6 @@ export function ownTray(visit: Visit, close: () => void): HTMLElement {
             { class: 'deeds' },
             key({ class: 'main', words: 'Start it here', data: { own: 'found' }, act: found }),
           ),
-      ...(shared ? [shared] : []),
     );
     return node;
   }
@@ -87,7 +69,6 @@ export function ownTray(visit: Visit, close: () => void): HTMLElement {
       }),
     ),
   );
-  if (shared) node.append(shared);
   if (visit.isHopeless) return node;
   node.append(
     make('p', { class: 'quiet instead', text: ended === null ? ONLY_ONE : ONLY_ONE_KEPT }),

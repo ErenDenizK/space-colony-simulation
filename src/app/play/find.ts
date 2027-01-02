@@ -16,8 +16,6 @@ export interface Found {
 }
 
 const MOST = 7;
-/** Fewer letters than this stand in almost every sentence that is told. */
-const LETTERS_OF_A_WORD = 3;
 
 /** What the letters may mean on a day. Whoever lives comes first, then buildings, then the past. */
 export function find(
@@ -62,7 +60,7 @@ export function find(
       };
     });
   const moments = told
-    .filter(({ text }) => wanted.length >= LETTERS_OF_A_WORD && text.toLowerCase().includes(wanted))
+    .filter(({ text }) => text.toLowerCase().includes(wanted))
     .map((beat): Found => ({ title: beat.text, note: `year ${yearOf(beat.day)}`, to: beat }));
   // Each kind gets a share, so that a common name does not hide the house of the same letters.
   const share = Math.ceil(MOST / 2);

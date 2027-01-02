@@ -125,10 +125,9 @@ class Words {
 
   /** What somebody carries, from where, and to where. */
   private load(from: Goal | undefined, to: Goal): string {
-    const isFromHold = !!from && 'place' in from && from.place === 'hold';
-    // Nobody carries a wall panel out of the hold in their arms.
-    const what = isFromHold ? 'supplies' : 'wall panels';
-    const source = isFromHold ? 'the hold of the ship' : 'the yard';
+    const what = 'place' in to && to.place === 'shelves' ? 'supplies' : 'wall panels';
+    const source =
+      from && 'place' in from && from.place === 'hold' ? 'the hold of the ship' : 'the yard';
     const goal = 'site' in to ? this.onPlot(to.site) : 'place' in to ? `the ${to.place}` : 'there';
     return `${what} from ${source} to ${goal}`;
   }
@@ -347,8 +346,6 @@ export function answerTo(state: ColonyState, asked: Asked, day: number): Reply |
       return { text: words.sitters(asked.people), person: asked.people[0]! };
     case 'stone':
       return { text: words.stone(asked.person), person: asked.person };
-    case 'remain':
-      return { text: state.log[asked.event]!.text, person: null };
     case 'structure':
       return { text: words.structure(state.structures[asked.structure]!), person: null };
   }

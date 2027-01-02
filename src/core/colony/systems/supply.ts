@@ -9,7 +9,6 @@ import {
   ageYears,
   countOf,
   endLife,
-  eventsOf,
   fate,
   isSpared,
   isUndone,
@@ -38,8 +37,6 @@ import { bestGenerator, missingBackup } from './planner.ts';
 import { addPerson, scarcestTrade } from './population.ts';
 
 const REACTOR_KIT_KILOGRAMS = 10_500;
-/** Support at home below which a single cut can be the last one (invented). */
-const GOODWILL_GONE = 0.3;
 const PASSENGER_KILOGRAMS = 1_200;
 /** How far beyond its seats a ship is filled when everyone wants to leave. */
 const CROWDING = 1.25;
@@ -88,8 +85,7 @@ export function departureDay({ facts }: ColonyContext, window: number): number {
 /** How a cut or the end of the program is told, with the ships that nobody can call back. */
 function describeCut(forGood: boolean, missed: number, underWay: number): string {
   if (forGood) {
-    if (underWay === 0)
-      return 'The program ends. One last ship will be sent. No more ships will come after it.';
+    if (underWay === 0) return 'The program ends. No more ships will come.';
     return underWay === 1
       ? 'The program ends. One ship is still on its way. It is the last.'
       : `The program ends. ${underWay} ships are still on their way. They are the last.`;
@@ -120,15 +116,14 @@ function cutShips(context: ColonyContext, missed: number): number {
   let underWay = 0;
   for (; departureDay(context, window) <= state.clock.day; window += 1)
     if (!supply.unsent.includes(window)) underWay += 1;
-  // Nobody is left behind without being asked, so one last ship leaves for whoever wants to go.
-  if (missed === Infinity) supply.last = underWay === 0 ? window : window - 1;
+  if (missed === Infinity) supply.last = window - 1;
   else
     for (let left = missed; left > 0; window += 1) {
       if (supply.unsent.includes(window)) continue;
       supply.unsent.push(window);
       left -= 1;
     }
-  if (underWay === 0 && missed !== Infinity) {
+  if (underWay === 0) {
     supply.window -= 1;
     scheduleNext(context);
   }
@@ -172,9 +167,7 @@ function updateSupport(context: ColonyContext): void {
   const rate = 0.016 + 0.1 * Math.max(0, 0.5 - supply.support);
   const random = luck(context, 'support-cut');
   if (isSpared(context, 'support-changed') || !random.chance(chanceWithin(rate, STEP_DAYS))) return;
-  // Nobody gives up at the first trouble. The end follows an earlier cut, or years of ill will.
-  const isShaky = supply.support < GOODWILL_GONE || eventsOf(state, 'support-changed').length > 0;
-  const forGood = random.chance(0.22) && isShaky;
+  const forGood = random.chance(0.22);
   const interval = context.facts.supply?.intervalYears ?? Infinity;
   const missed = Math.max(
     1,
@@ -407,8 +400,7 @@ export function receiveShip(context: ColonyContext, left = context.state.clock.d
   // A ship that was already on its way when the money was cut ends no trouble.
   const cut = trouble !== null && state.log[trouble]!.kind === 'support-changed';
   const old = cut && state.log[trouble]!.day >= left;
-  const isLast = cut && state.supply.nextShipDay === null;
-  const waited = cut && !old && !isLast;
+  const waited = cut && !old;
   if (!ordered && !isSpared(context, 'ship-lost') && random.chance(LANDING_LOSS)) {
     const lost = record(state, {
       kind: 'ship-lost',
@@ -416,7 +408,7 @@ export function receiveShip(context: ColonyContext, left = context.state.clock.d
       text: 'The supply ship is lost on the way down, with everything on board.',
       causes: [{ fact: 'About one landing in twenty fails.' }],
     });
-    if (!old && !isLast) state.supply.trouble = lost;
+    if (!old) state.supply.trouble = lost;
     return;
   }
   const seats = welcome(context, capacity);
@@ -431,18 +423,15 @@ export function receiveShip(context: ColonyContext, left = context.state.clock.d
         : `A ship lands with ${cargo}.`,
     causes: ordered
       ? [{ fact: 'You sent this ship.' }]
-      : isLast
-        ? [{ event: trouble }, { fact: 'It is the last ship.' }]
-        : waited
-          ? [{ event: trouble }, { fact: 'The delayed ship has come at last.' }]
-          : [
-              {
-                fact: `Ships come every ${spokenDays(context.facts.supply?.intervalDays ?? 0)}.`,
-              },
-            ],
+      : waited
+        ? [{ event: trouble }, { fact: 'The delayed ship has come at last.' }]
+        : [
+            {
+              fact: `Ships come every ${spokenDays(context.facts.supply?.intervalDays ?? 0)}.`,
+            },
+          ],
   });
-  // No ship after the last one makes up for the end of the program.
-  if (!old && !isLast) state.supply.trouble = null;
+  if (!old) state.supply.trouble = null;
   thinkAgain(context, event);
   takeLeavers(context, seatsOf(capacity), event);
 }
@@ -460,8 +449,6 @@ export const supplySystem: ColonySystem = {
     'air',
     'shortages',
     'projects',
-    'farm',
-    'ship',
     'ties',
   ],
   writes: ['supply', 'people', 'counters', 'stocks', 'flows', 'society', 'log'],

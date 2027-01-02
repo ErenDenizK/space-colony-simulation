@@ -22,9 +22,6 @@ function hungry(share: number): ColonyContext {
   assignHomes(context);
   const beds = Math.round((120 / 12) * share);
   while (structuresOf(state, 'greenhouse').length < beds) addStructure(context, 'greenhouse');
-  // Whoever builds beds builds the power for their lamps as well.
-  for (let i = 3; i < beds; i += 1) addStructure(context, 'solar-field');
-  for (let i = 3; i < beds; i += 1) addStructure(context, 'battery-bank');
   state.stocks.food = 0;
   state.supply.nextShipDay = null;
   return context;
@@ -56,8 +53,6 @@ describe('hunger', () => {
     expect(first).not.toBeNull();
     expect(first).toBeGreaterThan(60);
     const { state } = context;
-    // What follows the first death takes some months more.
-    while (state.clock.day < first! + 200 && !state.outcome) stepColony(context);
     const dead = (day: number): number =>
       state.people.filter((person) => person.end?.cause === 'hunger' && person.end.day <= day)
         .length;

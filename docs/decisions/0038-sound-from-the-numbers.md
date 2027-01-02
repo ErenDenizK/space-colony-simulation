@@ -19,18 +19,15 @@ Eren asked for sound. There was none. The picture follows from the numbers of a 
 
 ## Handover to the page
 
-The new interface plays it: `src/app/edges/sound.ts` holds the key, and a click or the letter M begins it. It comes down to these lines.
+The page needs these lines. Nothing in `src/app/` has been changed for them.
 
 ```ts
-// In the click itself, or browsers refuse. Only then the rest is loaded.
-const context = new AudioContext({ latencyHint: 'playback' });
-const { Sound } = await import('../../sound/sound.ts');
-const sound = new Sound(context);
-sound.set(true);
-sound.hear(() => view.heard()); // after each picture, and as often while the picture stands still
+const sound = new Sound(); // from '../sound/sound.ts'; it is silent and costs nothing yet
+button.addEventListener('click', () => sound.set(!sound.on)); // a gesture, or browsers refuse
+sound.hear(() => view.heard()); // after each picture, or on any timer
 ```
 
-`hear` takes a function, so that nothing is worked out while sound is off or between two looks. It looks about ten times in a second, however often it is called. At most one finished sample is handed to the browser with each call. One look costs 0.03 to 0.16 ms of the main thread, also in a town of 944 parts, and nothing while sound is off. While years pass, it cost 0.8 ms in the page, on a very busy machine. The first look at a world costs more, so the search for its shore is spread over many looks. The page draws only when something changes, but sound goes on. So `hear` has to be called while the picture stands still too, a few times in a second. `node tools/listen-page.ts` measures in the built page what turning it on costs.
+`hear` takes a function, so that nothing is worked out while sound is off or between two looks. It looks about ten times in a second, however often it is called. One look costs 0.03 to 0.16 ms of the main thread, also in a town of 944 parts, and nothing while sound is off. While years pass, it cost 0.8 ms in the page, on a very busy machine. The first look at a world costs more, once: up to about a third of a second there. That still has to be measured on a quiet machine. The page draws only when something changes, but sound goes on. So `hear` has to be called while the picture stands still too, a few times in a second.
 
 ## Reasons for the details
 
@@ -44,6 +41,6 @@ sound.hear(() => view.heard()); // after each picture, and as often while the pi
 ## Consequences
 
 - **Nobody has listened to it.** Levels, spectra, clipping, and clicks were checked as numbers and pictures, from files that `tools/listen.ts` writes. Whether it sounds good is open until somebody hears it.
-- `node tools/listen.ts <folder> tools/listen.json` renders six scenes to files, without a loudspeaker. Since [0106](0106-an-ear-that-settles.md), everything is played about 7 dB lower than at first, and `tools/listen-first.json` holds five scenes of 40 seconds.
+- `node tools/listen.ts <folder> tools/listen.json` renders six scenes to files, without a loudspeaker. Five of them lie between -15.9 and -18.7 LUFS, and none reaches full scale. In the sixth, the power fails.
 - The class has run in Chromium with its worker, from a click to a hidden page and back. It has also run beside the real view of a town, without the interface. Other browsers and phones were not tried.
 - There is no music. A very quiet bed of tones is possible, for example from the hum of the town itself, but it would no longer come from the world. It is not proposed for now.

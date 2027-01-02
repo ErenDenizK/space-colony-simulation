@@ -73,21 +73,6 @@ export function accountOf(
   };
 }
 
-/** Steps of a chain beside the news of three people, who need the room. The story has them all. */
-const FEW_STEPS = 2;
-
-/**
- * The same account where three people are told of beside it. What is so on every day, and strangers
- * who were born or died, are left to the story. The one whose window was looked at stays.
- */
-export const besidePeople = (account: Account): Account => ({
-  ...account,
-  chain: account.chain.filter(({ moment }) => moment !== null).slice(0, FEW_STEPS),
-  also: account.also.filter(({ text }) =>
-    /, whose window you looked into,| is still there\./.test(text),
-  ),
-});
-
 /** A word about the page alone, for whoever has read the rest. */
 export const onlyNote = (note: string | null): Account => ({
   opening: '',

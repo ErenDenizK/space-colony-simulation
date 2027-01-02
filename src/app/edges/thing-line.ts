@@ -41,7 +41,7 @@ export class ThingLine {
    * run while the line is in the page, because it takes the room that the words leave.
    */
   write(past: ThingPast, own: number | null, isSomebody: boolean): void {
-    const written = JSON.stringify([past, own, innerWidth]);
+    const written = JSON.stringify([past, own]);
     if (written === this.written) return;
     this.written = written;
     const { from, until, isOver, marks, start } = past;

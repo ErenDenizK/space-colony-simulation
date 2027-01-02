@@ -188,11 +188,10 @@ Not done: the globe of the interface (`globe-air.ts`) works out its own air and 
 
 ### Step 7. Coasts and shallows
 
-**Built on 2 January 2027, in another way,** together with rivers, regions of dust, blooms in the sea, cracks in frozen seas, and belts in deep haze: [0100](../decisions/0100-what-only-orbit-sees.md) ([before left, after right](orbit-0102.jpg)). The finer mesh that stood here would have cost 2 to 4 s of loading and would have changed only the coasts. Left:
-
-- On the way down, ragged coasts and rivers fade away between 14 and 4 km, because the ground near the eye does not know them.
-- The edge of a world without air is a little angular far from the town, where triangles are largest.
-- A world that is nearly closed by clouds, such as TRAPPIST-1e, shows hardly anything of it.
+- In `terrain-mesh.ts`, beyond the fine part, halve every edge whose triangle crosses sea level, twice: 450 -> 112 m. Split by edge, so both neighbors get the same corner and no gap opens. New corners ask `Terrain`, so the coast is the same from orbit and from the beach. Maren has about 8,800 such cells and TRAPPIST-1e 15,700 (computed). At 25 us per sample here, that is about 2 to 4 s of loading on this machine, less on a Mac. Measure `worldMs`.
+- `waterAt` in `sea.ts`: the bed through a pixel that spans depths. `w = 0.5*fwidth(depth)`, `k = 2.2*uSwallow`, `clear = exp(-k*depth) * sinh(k*w)/(k*w)`, with `w` at most `depth`. The shelf turns into a soft turquoise line and not into a saw.
+- Foam and wet sand narrower than a pixel count by their share. **Other worlds:** frozen seas get the same finer coast. A world of water has no such triangles. Methane has its own `uSwallow`.
+- **Before step 8:** at 22 m per pixel, no straight piece of coast longer than 8 pixels on Maren. The mesh is closed (test: each edge has two triangles).
 
 ### Step 8. Pay for it, then go below today
 
@@ -242,7 +241,7 @@ Expected on other worlds after step 2, star sine 0.8, straight down, +-12 (compu
 ## 7. Left out, and why
 
 - **One lit surface instead of the march:** drawn and rejected, see section 2.
-- **A drawn map of the land with rivers and rain:** 2048x1024 samples cost 15 to 60 s here, and the coast needs more. Steps 6 and 7 get most of it from the mesh, and the rivers as well.
+- **A drawn map of the land with rivers and rain:** 2048x1024 samples cost 15 to 60 s here, and the coast needs more. Steps 6 and 7 get most of it from the mesh. Rivers follow later, if somebody misses them.
 - **Rows, cells, and storms with an eye:** nothing in our numbers asks for them. Only belts, swirls, spin, wind, and star side are given.
 - **A rim of true width:** 3 % of R would leave no air to fall through on the way down, and air is our subject.
 - **Bloom, lens flare, grain, a stronger contrast curve:** they hide flatness and do not repair it.

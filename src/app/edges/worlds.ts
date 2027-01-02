@@ -1,8 +1,7 @@
 /**
  * The worlds that somebody can choose from, each as itself, and one that nobody has seen yet. A
  * world under the mouse rises out of the glass and says what it is. The chosen one flies to the
- * upper left corner, so that everybody sees that the planet up there is this one. A finger that stays on
- * a world hears the same as a mouse, may slide on to the next, and chooses the one it has come down on.
+ * upper left corner, so that everybody sees that the planet up there is this one.
  */
 
 import { clamp, smoothstep } from '../../core/math.ts';
@@ -18,15 +17,15 @@ import type { Visit } from '../visit.ts';
 import { Flight, cornerGlobe, holdCorner } from './flight.ts';
 import { Layers } from './layers.ts';
 import { key, mark, show } from './parts.ts';
-import { KEY, type Room, edge } from './room.ts';
+import { HAS_FINGERS, KEY, type Room, edge, isNarrow } from './room.ts';
 
 /** The hour at which the small planets are drawn: most of them in the light. */
 export const HOUR = 0.38;
 /** Width of a planet in the row and of the one under the mouse, in pixels. */
 const SMALL = 18;
 const LARGE = 38;
-/** Seconds that a finger rests on a world before it is told what it is. */
-const PATIENCE = 0.26;
+/** Distance from one world to the next. */
+const PITCH = HAS_FINGERS && !isNarrow() ? KEY : 28;
 /** How far from the mouse a world still answers, in worlds. */
 const REACH = 1.4;
 /** How far the world under the mouse rises, in pixels, and the distance from it to its words. */
@@ -85,8 +84,6 @@ export class WorldRow {
   private readonly onArrival: () => void;
   /** Where the mouse is in the row, in pixels from its left edge, or null. */
   private pointer: number | null = null;
-  /** Where a finger is that has come down on the row, and for how many seconds it has stayed. */
-  private finger: { x: number; rested: number } | null = null;
   private said: Place | null = null;
   private flight: Flight | null = null;
   /** Seconds that a new world still shows itself. */
@@ -118,30 +115,14 @@ export class WorldRow {
     this.told = new Layers('told', 0, () => this.words.measure());
     this.words.fill(this.told.node);
     this.node.addEventListener('pointermove', ({ clientX, pointerType }) => {
-      const x = clientX - this.node.getBoundingClientRect().left;
-      if (pointerType !== 'touch') this.pointer = x;
-      else if (this.finger) this.finger.x = x;
+      if (pointerType !== 'touch') this.pointer = clientX - this.node.getBoundingClientRect().left;
     });
-    this.node.addEventListener('pointerleave', () => this.leave());
-    this.node.addEventListener('pointerdown', (event) => {
-      if (event.pointerType !== 'touch') return;
-      const { left } = this.node.getBoundingClientRect();
-      this.finger = { x: event.clientX - left, rested: 0 };
-    });
-    for (const end of ['pointerup', 'pointercancel'] as const)
-      this.node.addEventListener(end, ({ pointerType }) => {
-        if (pointerType === 'touch') this.leave();
-      });
+    this.node.addEventListener('pointerleave', () => (this.pointer = null));
     this.node.addEventListener('focusin', ({ target }) => {
       if (target instanceof HTMLElement && target.matches(':focus-visible'))
-        this.pointer = target.offsetLeft + target.offsetWidth / 2;
+        this.pointer = target.offsetLeft + PITCH / 2;
     });
     this.node.addEventListener('focusout', () => (this.pointer = null));
-  }
-
-  private leave(): void {
-    this.pointer = null;
-    this.finger = null;
   }
 
   private place(name: string, picture: Place['picture'], planet: Place['planet']): Place {
@@ -224,9 +205,6 @@ export class WorldRow {
   /** Lets time pass. Runs for every picture. */
   advance(seconds: number): void {
     if (this.flight && !this.flight.advance(seconds)) this.flight = null;
-    const { finger } = this;
-    // A short touch only chooses. Words that come and go with it would be a flicker.
-    if (finger && (finger.rested += seconds) > PATIENCE) this.pointer = finger.x;
     const isThere = this.node.isConnected && !this.node.inert;
     const pointer = isThere ? this.pointer : null;
     let nearest: Place | null = null;
@@ -236,7 +214,7 @@ export class WorldRow {
       const away =
         pointer === null
           ? Infinity
-          : Math.abs(pointer - place.key.offsetLeft - place.key.offsetWidth / 2) / KEY;
+          : Math.abs(pointer - place.key.offsetLeft - place.key.offsetWidth / 2) / PITCH;
       if (away <= 0.5) nearest = place;
       const isNew = place === this.imaginedPlace && this.showsNew > 0;
       place.raised.aim(isNew ? 1 : smoothstep(0, 1, 1 - away / REACH));
@@ -250,7 +228,7 @@ export class WorldRow {
   private draw({ key: own, picture, raised, born }: Place): void {
     // The row makes room for a new world while it grows.
     own.classList.toggle('being-born', !born.rests);
-    own.style.width = born.rests ? '' : `${KEY * Math.min(1, born.value)}px`;
+    own.style.width = born.rests ? '' : `${PITCH * Math.min(1, born.value)}px`;
     const isGlobe = picture instanceof HTMLCanvasElement;
     const small = isGlobe ? SMALL / LARGE : 1;
     const large = isGlobe ? 1 : 1.5;
@@ -272,11 +250,11 @@ export class WorldRow {
     const { name, line } = planet ? { name: planet.name, line: lineOf(planet) } : UNKNOWN;
     told.show(make('div', {}, make('b', { text: name }), make('p', { text: line })));
     words.measure();
-    const { left, top, width, height } = place.key.getBoundingClientRect();
+    const { left, top, width } = place.key.getBoundingClientRect();
     const half = told.node.offsetWidth / 2 + edge.left;
     const at = {
       left: clamp(left + width / 2, half, innerWidth - half),
-      top: top + height / 2 - RISE - LARGE / 2 - AWAY,
+      top: top + PITCH / 2 - RISE - LARGE / 2 - AWAY,
       x: 0.5,
       y: 1,
     };

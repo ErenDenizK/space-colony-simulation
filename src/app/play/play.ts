@@ -46,8 +46,6 @@ export const FRESH_DAYS = 3 * DAYS_PER_YEAR;
 const STONE_VIEW = 14;
 /** Distance to a point of the sky, in meters. Any will do that no head can walk around. */
 const SKY_AWAY = 20_000;
-/** Height of a window of a home, in meters. */
-const WINDOW_HEIGHT = 1.2;
 
 export class Play {
   readonly visit: Visit;
@@ -149,7 +147,7 @@ export class Play {
     this.refresh();
     const { visit, holds } = this;
     this.holds = false;
-    if (holds && !visit.playing && visit.run) visit.goOn();
+    if (holds && !visit.playing && visit.run) visit.togglePlay();
   }
 
   private wait(): void {
@@ -303,8 +301,7 @@ export class Play {
     const { thing, place, visit } = this;
     if (!thing || !place) return;
     const { x, z } = place.foot;
-    if (thing.kind === 'stone' || thing.kind === 'remain')
-      visit.view.camera.goTo({ x, z, size: STONE_VIEW });
+    if (thing.kind === 'stone') visit.view.camera.goTo({ x, z, size: STONE_VIEW });
     else this.eye.goToThing(thing);
     visit.redraw();
   }
@@ -356,14 +353,8 @@ export class Play {
       least = away;
       best = { foot, height: one.size[1] };
     }
-    // Somebody who is not outside is at home. The eye goes to their window, and so near to it, the
-    // middle of a row of houses may lie far outside of the picture.
+    // Somebody who is not outside is at home.
     if (!best && thing.kind === 'person') {
-      const window = view.windowOf(thing.person);
-      if (window) {
-        window.y -= WINDOW_HEIGHT / 2;
-        return { foot: window, height: WINDOW_HEIGHT };
-      }
       const { run, other, day } = this.visit;
       const state = this.future === 1 ? other?.state : run?.state;
       const house = state?.people[thing.person]?.homes.findLast((home) => home.day <= day)?.house;

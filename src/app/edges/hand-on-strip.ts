@@ -15,8 +15,6 @@ export interface Doing {
   readonly isOpen: () => boolean;
   /** Whether a point of the surface belongs to the years. */
   readonly isOver: (event: PointerEvent) => boolean;
-  /** Whether a point only names the shown year. Whoever presses it asks for nothing else. */
-  readonly isOnName?: (event: PointerEvent) => boolean;
   /** Runs whenever the hand means something else, or nothing. */
   readonly mean: (meant: Meant | null) => void;
   readonly goTo: (day: number) => void;
@@ -40,7 +38,7 @@ export class HandOnStrip {
       if (event.button !== 0 || !doing.isOver(event)) return;
       event.preventDefault();
       const { clientX: x, clientY: y } = event;
-      if ((event.pointerType === 'touch' && !doing.isOpen()) || doing.isOnName?.(event)) {
+      if (event.pointerType === 'touch' && !doing.isOpen()) {
         this.look(x, y);
         return;
       }

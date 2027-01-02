@@ -1,10 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { standsSince, wordsForCard, wordsForFirstDraws } from '../../src/app/arrival/words.ts';
 import { wantsWhole } from '../../src/app/device.ts';
 import type { Notes } from '../../src/app/leaving.ts';
-import { notedPlace, notePlace, placeBefore, writeAddress } from '../../src/app/place.ts';
+import { notedPlace, notePlace } from '../../src/app/place.ts';
 
 function notes(): Notes {
   const kept = new Map<string, string>();
@@ -32,41 +32,6 @@ describe('the place of a page that is loaded anew', () => {
       expect(notedPlace(kept, address(`planet=maren&${other}`))).toBeNull();
     kept.setItem('place', 'written by a later build');
     expect(notedPlace(kept, address('planet=maren&seed=1&settle=yes'))).toBeNull();
-  });
-});
-
-describe('a page that the browser loads again', () => {
-  afterEach(() => void vi.unstubAllGlobals());
-
-  const placeAfter = (type: string): unknown => {
-    const kept = notes();
-    const place = { day: 25_550, clock: 0.9, at: 'window' } as const;
-    notePlace(kept, address('planet=maren&seed=1&settle=yes'), place);
-    vi.stubGlobal('sessionStorage', kept);
-    vi.stubGlobal('document', {});
-    vi.stubGlobal('performance', { getEntriesByType: () => [{ type }] });
-    return placeBefore(address('planet=maren&seed=1&settle=yes&still=30'))?.day ?? null;
-  };
-
-  it('begins where somebody was, also after Safari has thrown it away', () => {
-    expect(placeAfter('reload')).toBe(25_550);
-    // So says WebKit of a page whose process has ended.
-    expect(placeAfter('back_forward')).toBe(25_550);
-    expect(placeAfter('navigate')).toBeNull();
-  });
-
-  it('goes on where Safari takes no more addresses, and writes the last one later', () => {
-    vi.useFakeTimers();
-    const replaceState = vi.fn<(...of: unknown[]) => void>().mockImplementation(() => {
-      throw new Error('SecurityError');
-    });
-    vi.stubGlobal('window', { history: { replaceState } });
-    writeAddress(new URL('https://example.org/?seed=1'));
-    writeAddress(new URL('https://example.org/?seed=2'));
-    replaceState.mockClear().mockImplementation(() => undefined);
-    vi.advanceTimersByTime(20_000);
-    vi.useRealTimers();
-    expect(replaceState.mock.calls).toEqual([[null, '', new URL('https://example.org/?seed=2')]]);
   });
 });
 

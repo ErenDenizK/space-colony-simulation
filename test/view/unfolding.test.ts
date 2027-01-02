@@ -165,7 +165,6 @@ describe('the bench on the heap', () => {
 describe('people at home', () => {
   const somebody = (variant: number): Inside => ({
     key: 'person 3',
-    person: 3,
     house: 7,
     placement: {
       kind: 'person',

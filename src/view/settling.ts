@@ -76,8 +76,6 @@ export interface Pad {
   slope: readonly [number, number];
   /** How far the thing has sunk in, drawn as ground that rises around it, in meters. */
   sunk: number;
-  /** How wide its bank may be at most, in meters, because of what stands beside it. */
-  bank?: number;
   /** Whether machines have cleared it: no slab of rock and no puddle is left there. */
   isCleared?: boolean;
 }
@@ -150,7 +148,6 @@ const PASSING = new Set<ObjectKind>([
   'grown',
   // Its feet stand in the ground that is there.
   'beside',
-  'remains',
   'walker',
   'rover',
   'sitter',
@@ -418,7 +415,7 @@ export function settlingOf(
     // At a door, everybody takes several steps on the same spot, and the house keeps off the wind.
     if (door) doorsteps.push({ ...door, used, worn: left.bowl * trampled(8 * walks) });
     const foot = measured === undefined ? guessedFoot(model) : measured;
-    if (p.kind === 'beside' || p.kind === 'remains') sills.push(clearedAround(p, model, used));
+    if (p.kind === 'beside') sills.push(clearedAround(p, model, used));
     if (PASSING.has(p.kind)) return;
     const grown = driftAfter(years, footing) * risen;
     const contact = isStone ? null : contactOf(model);
@@ -459,7 +456,6 @@ export function settlingOf(
     const lies = Math.max(0.4 * wall.banked, 0.15 * grown) * wall.height;
     sills.push(...sillsOf(p, model, slope, ground, used, lies, kept));
   });
-  keepApart(pads);
   return {
     ...{ fresh, pads, obstacles, doorsteps, touching, sills, isRough },
     traces: lying,
@@ -470,85 +466,6 @@ export function settlingOf(
 
 /** How wide the bank around a pad is, in meters, where the ground lies so far above or below it. */
 const bankWidth = (level: number): number => 1.2 + 2 * Math.abs(level);
-
-/** Even between two walls that touch, the ground needs some room to go from one level to the other. */
-const LEAST_BANK = 0.5;
-/** In the shader, a bank wanders, so it reaches beyond its usual width by about this much. */
-const WANDERS = 1.25;
-
-/** How far a place lies outside of the lot of a pad, in meters. */
-function beyondLot({ x, z, heading, halfWidth, halfDepth }: Pad, px: number, pz: number): number {
-  const [sin, cos, dx, dz] = [Math.sin(heading), Math.cos(heading), px - x, pz - z];
-  return Math.hypot(
-    Math.max(Math.abs(cos * dx - sin * dz) - halfWidth, 0),
-    Math.max(Math.abs(sin * dx + cos * dz) - halfDepth, 0),
-  );
-}
-
-const cornersOf = ({ x, z, heading, halfWidth, halfDepth }: Pad): [x: number, z: number][] => {
-  const [sin, cos] = [Math.sin(heading), Math.cos(heading)];
-  return [-1, 1].flatMap((a) =>
-    [-1, 1].map((b): [number, number] => {
-      const [right, ahead] = [a * halfWidth, b * halfDepth];
-      return [x + cos * right + sin * ahead, z - sin * right + cos * ahead];
-    }),
-  );
-};
-
-/** A smaller lot would leave a wall without level ground below it, as a share of the lot. */
-const LEAST_LOT = 0.7;
-
-/** Draws a lot in on two of its sides where it lies over a neighbor, so that each keeps its half. */
-function shareWith(pad: Pad, was: Pad, other: Pad): void {
-  const [dx, dz] = [other.x - pad.x, other.z - pad.z];
-  const [sin, cos] = [Math.sin(pad.heading), Math.cos(pad.heading)];
-  const turned = other.heading - pad.heading;
-  const [s, c] = [Math.abs(Math.sin(turned)), Math.abs(Math.cos(turned))];
-  const right = was.halfWidth + other.halfWidth * c + other.halfDepth * s;
-  const ahead = was.halfDepth + other.halfWidth * s + other.halfDepth * c;
-  const overRight = right - Math.abs(cos * dx - sin * dz);
-  const overAhead = ahead - Math.abs(sin * dx + cos * dz);
-  const gives = (half: number, over: number): number =>
-    clamp(half - 0.5 * over, LEAST_LOT * half, half);
-  if (overRight < overAhead)
-    pad.halfWidth = Math.min(pad.halfWidth, gives(was.halfWidth, overRight));
-  else pad.halfDepth = Math.min(pad.halfDepth, gives(was.halfDepth, overAhead));
-}
-
-/**
- * Ends each leveled ground where the next one begins. All of them add up, so one that reached under
- * a neighbor would lift or lower it once more, and on a slope its walls would hover.
- */
-function keepApart(pads: Pad[]): void {
-  const lots = pads.map((pad) => ({
-    ...{ pad, was: { ...pad }, corners: cornersOf(pad) },
-    ...{ reach: Math.hypot(pad.halfWidth, pad.halfDepth), free: PAD_BANK * WANDERS },
-  }));
-  // From west to east, so that each has to be compared with those around it only.
-  lots.sort((a, b) => a.was.x - b.was.x);
-  const widest = Math.max(0, ...lots.map(({ reach }) => reach));
-  let first = 0;
-  for (const lot of lots) {
-    const { pad, was, corners, reach } = lot;
-    const near = PAD_BANK * WANDERS + reach + widest;
-    while (lots[first]!.was.x < was.x - PAD_BANK * WANDERS - 2 * widest) first += 1;
-    if (pad.slope[0] === 0 && pad.slope[1] === 0) continue;
-    for (let i = first; i < lots.length; i += 1) {
-      const other = lots[i]!;
-      if (other.was.x > was.x + near) break;
-      if (other === lot) continue;
-      const apart = Math.hypot(pad.x - other.was.x, pad.z - other.was.z);
-      if (apart > lot.free + reach + other.reach) continue;
-      const between = Math.min(
-        ...other.corners.map(([x, z]) => beyondLot(was, x, z)),
-        ...corners.map(([x, z]) => beyondLot(other.was, x, z)),
-      );
-      if (between < LEAST_BANK && apart > 1) shareWith(pad, was, other.was);
-      lot.free = Math.min(lot.free, between);
-    }
-    pad.bank = Math.max(LEAST_BANK, lot.free / WANDERS);
-  }
-}
 
 /** Farther than this beside a pad, its bank has ended, in meters. */
 export const PAD_BANK = 12;
@@ -592,9 +509,13 @@ export function padLift(pads: readonly Pad[], x: number, z: number): number {
     const [dx, dz] = [x - pad.x, z - pad.z];
     const reach = padReach(pad);
     if (Math.abs(dx) > reach || Math.abs(dz) > reach) continue;
+    const [sin, cos] = [Math.sin(pad.heading), Math.cos(pad.heading)];
+    const away = Math.hypot(
+      Math.max(Math.abs(cos * dx - sin * dz) - pad.halfWidth, 0),
+      Math.max(Math.abs(sin * dx + cos * dz) - pad.halfDepth, 0),
+    );
     const level = pad.sunk - (dx * pad.slope[0] + dz * pad.slope[1]);
-    const bank = Math.min(bankWidth(level), pad.bank ?? PAD_BANK);
-    lift += level * (1 - smoothstep(0, bank, beyondLot(pad, x, z)));
+    lift += level * (1 - smoothstep(0, bankWidth(level), away));
   }
   return lift;
 }

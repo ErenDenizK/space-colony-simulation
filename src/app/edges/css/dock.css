@@ -34,80 +34,28 @@
 /* A narrow window has no room for the words of one's own colony. Its sign stays, and the worlds move
  * closer together. With a mouse, the column of distances stands in the same row. */
 @media (width < 760px) {
-  :root:not(.fingers) .landing {
+  .landing {
     --pitch: 24px;
     max-width: calc(100vw - var(--key) - 36px);
   }
 
-  :root:not(.fingers) .landing .worlds {
+  .fingers .landing {
+    max-width: calc(100vw - 28px);
+  }
+
+  .landing .worlds {
     min-width: 0;
   }
 
-  :root:not(.fingers) .landing .key:not(.globe-key) {
+  .landing .key:not(.globe-key) {
     flex-shrink: 0;
   }
 
-  :root:not(.fingers) .landing .key.own {
+  .landing .key.own {
     padding: 0;
   }
 
-  :root:not(.fingers) .landing .key.own > span {
-    display: none;
-  }
-}
-
-/* Fingers slide along the worlds and hear of each. */
-.fingers .worlds {
-  touch-action: none;
-}
-
-/*
- * On a phone held upright, the worlds have the whole width, and the keys stand below them. So each
- * world is as wide as a finger, and every key keeps its words.
- */
-@media (width < 760px) and (height >= 460px) {
-  .fingers .landing {
-    flex-wrap: wrap;
-    width: calc(100vw - var(--edge-left, 14px) - var(--edge-right, 14px));
-    height: calc(2 * var(--key) + 2px);
-    padding: 1px;
-  }
-
-  .fingers .landing .worlds {
-    flex: 0 0 100%;
-    justify-content: space-between;
-    padding: 0 3px;
-  }
-
-  .fingers .landing .globe-key {
-    flex: 1 1 0;
-    max-width: var(--key);
-  }
-
-  .fingers .landing .globe-key.being-born {
-    flex: none;
-  }
-
-  .fingers .landing .key.own {
-    order: 1;
-  }
-
-  .fingers .landing .key:not(.own, .globe-key) {
-    order: 2;
-  }
-
-  .fingers .landing .key.main {
-    margin: 0 4px 4px auto;
-  }
-}
-
-/* On a small phone on its side, one row has to do for all of them, without the words of one key. */
-@media (width < 760px) and (height < 460px) {
-  .fingers .landing .key.own {
-    padding: 0;
-  }
-
-  .fingers .landing .key.own > span {
+  .landing .key.own > span {
     display: none;
   }
 }
@@ -115,8 +63,6 @@
 /* The one under the mouse rises out of the glass, over its edge. */
 .pane.choosing {
   overflow: visible;
-  /* Glass usually keeps all paint inside of itself, and would cut the planet. */
-  contain: layout style;
 }
 
 .choosing > .pane-content {
@@ -199,14 +145,6 @@
   height: 36px;
   padding: 0 16px;
   border-radius: 18px;
-  position: relative;
-}
-
-/* A finger may miss the white by as much as the glass reaches beyond it. */
-.fingers .key.main::after {
-  content: '';
-  position: absolute;
-  inset: -5px 0;
 }
 
 .key.main:hover {
@@ -277,17 +215,6 @@ p.running {
   .done .key.worded,
   .futures .key.worded {
     padding: 0 7px;
-  }
-}
-
-/* On a phone held upright, what is in the hand needs the room of the words that led to it. */
-@media (width < 760px) and (height >= 460px) {
-  .fingers .tools:has(> .drawer-words:not([inert])) > .bar .key > span {
-    display: none;
-  }
-
-  .fingers .tools:has(> .drawer-words:not([inert])) > .bar .key.worded {
-    padding: 0;
   }
 }
 

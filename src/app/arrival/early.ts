@@ -4,7 +4,6 @@
  */
 
 import { freeAspect, onCanvas, orbitLens, placeOf, type Margins } from '../../view/orbit-view.ts';
-import { faceIn } from '../faces.ts';
 import type { Arrival } from './arrival.ts';
 import { REACH, stillFor, type Still } from './stills.ts';
 
@@ -94,11 +93,11 @@ class Early implements Arrival {
     }, LONG_SECONDS * 1000);
   }
 
-  count(step: string, { done, all }: { done: number; all: number | null }, note: string): void {
+  count(step: string, { done, all }: { done: number; all: number }, note: string): void {
     this.say(step);
     if (this.hasFailed) return;
     this.note = note;
-    this.line.style.setProperty('--done', `${all === null ? 0 : done / all}`);
+    this.line.style.setProperty('--done', `${done / all}`);
     this.line.classList.add('counts');
     this.write();
   }
@@ -169,10 +168,10 @@ class Early implements Arrival {
   }
 }
 
-/** What the old face covers, and the others cover nothing. Its own numbers follow as soon as it is there. */
+/** What the usual face covers. Its own numbers follow as soon as it is there. */
 function guessMargins(): Margins {
   const none = { left: 0, right: 0, top: 0, bottom: 0 };
-  if (faceIn(new URLSearchParams(location.search)) !== 'old') return none;
+  if (new URLSearchParams(location.search).has('ui')) return none;
   if (matchMedia('(max-width: 760px) and (max-aspect-ratio: 1)').matches)
     return { ...none, bottom: 0.58 };
   const isLow = matchMedia('(max-height: 560px) and (min-aspect-ratio: 1)').matches;
@@ -187,7 +186,7 @@ arrival.say(LOADING);
 window.arrival = arrival;
 
 const askAhead = (): void => {
-  for (const file of AHEAD[faceIn(options)] ?? AHEAD.others ?? []) {
+  for (const file of AHEAD[options.get('ui') ?? ''] ?? AHEAD.others ?? []) {
     const link = document.createElement('link');
     link.rel = 'modulepreload';
     // The scripts that import them ask without a cookie of another site, and so must this.

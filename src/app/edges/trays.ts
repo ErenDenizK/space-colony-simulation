@@ -7,7 +7,6 @@ import type { Play } from '../play/play.ts';
 import { SIGHTS, type DeedName, type DeedTool, type Sight } from '../play/tools.ts';
 import type { Offer, Visit } from '../visit.ts';
 import { heldKey } from './held-key.ts';
-import type { Hour } from './hour.ts';
 import { key, say } from './parts.ts';
 
 export const TOOL_SIGNS: Record<DeedName, IconName> = {
@@ -34,8 +33,6 @@ export interface TrayOptions {
   readonly takeBack: Offer | undefined;
   /** The comparison with what would have been without it, likewise. */
   readonly without: Offer | undefined;
-  /** The hour belongs to the ways of seeing: it changes the light, and nobody's life. */
-  readonly hour: Hour;
   /** Runs before a choice does its work, so that the tray goes back into its key. */
   readonly close: () => void;
 }
@@ -50,7 +47,7 @@ export function trayOf(
   return name === 'hands' ? tools(visit, play, options) : questions(visit, options);
 }
 
-function sights(play: Play, { close, hour }: TrayOptions): HTMLElement {
+function sights(play: Play, { close }: TrayOptions): HTMLElement {
   const row = ({ eye, name, words }: Sight): HTMLElement => {
     const node = key({
       class: `line${play.sight === eye ? ' lit' : ''}`,
@@ -66,7 +63,7 @@ function sights(play: Play, { close, hour }: TrayOptions): HTMLElement {
     node.setAttribute('aria-pressed', String(play.sight === eye));
     return node;
   };
-  return make('div', { class: 'sheet tray-list told-list' }, ...SIGHTS.map(row), hour.node);
+  return make('div', { class: 'sheet tray-list told-list' }, ...SIGHTS.map(row));
 }
 
 /** What stands below the tools while the hand rests on none of them. */

@@ -18,8 +18,6 @@ import { Choice } from './choice.ts';
 import type { Dial } from './dial.ts';
 import { Flyout } from './flyout.ts';
 import { heldKey } from './held-key.ts';
-import { Hour } from './hour.ts';
-import { linkKey, offerLink } from './link-key.ts';
 import { key, mark, say, show } from './parts.ts';
 import { type Room, edge, underTop } from './room.ts';
 import { GROUPS, dialsOf, familiesOf, type Group } from './values.ts';
@@ -69,10 +67,6 @@ export class World {
   /** What somebody can do with a colony of their own: leave it alone, or let it go. */
   private readonly ownDeeds: HTMLElement;
   private readonly luckKey: HTMLButtonElement;
-  private readonly letGoKey: HTMLButtonElement;
-  private readonly linkKey: HTMLButtonElement;
-  /** The hour at which the planet is seen from space. In a town it stands with the ways of seeing. */
-  private readonly hour: Hour;
   private readonly shelves: Shelf[];
   private shelf: Shelf;
   /** The line that the mouse rests on, and the one that somebody has clicked. */
@@ -130,8 +124,6 @@ export class World {
       this.locked,
     );
     this.families = new Choice(familiesOf(visit), () => this.isFixed);
-    this.hour = new Hour(visit);
-    this.linkKey = linkKey();
     this.deeds = make('div', { class: 'deeds' }, this.luckKey, leaveKey);
     const leave = (isForGood: boolean): void => {
       const plan = visit.shared?.ownPlan;
@@ -139,20 +131,19 @@ export class World {
       if (plan && isForGood) void ownStore().letGo(plan);
       afterPicture(() => visit.leaveLiving());
     };
-    this.letGoKey = heldKey({
-      ...{ words: 'Let it go', data: { own: 'let go' } },
-      name: 'let this colony go for good',
-      act: () => leave(true),
-    });
     this.ownDeeds = make(
       'div',
       { class: 'deeds' },
       key({
         ...{ words: 'Other worlds', data: { own: 'leave' } },
-        name: 'Back to where all worlds are. This colony lives on',
+        name: 'Back to where all worlds are. Your colony lives on',
         act: () => leave(false),
       }),
-      this.letGoKey,
+      heldKey({
+        ...{ words: 'Let it go', data: { own: 'let go' } },
+        name: 'let this colony go for good',
+        act: () => leave(true),
+      }),
     );
     this.page = make(
       'section',
@@ -161,17 +152,11 @@ export class World {
         'div',
         { class: 'scroll' },
         make('header', {}, this.globe.node, make('div', {}, this.name, this.facts)),
-        this.hour.node,
         make('div', { class: 'tabs' }, ...this.shelves.map((shelf) => shelf.key)),
         this.list,
         this.words,
-        make(
-          'div',
-          { class: 'foot' },
-          this.deeds,
-          this.ownDeeds,
-          make('div', { class: 'deeds' }, this.linkKey),
-        ),
+        this.deeds,
+        this.ownDeeds,
       ),
     );
     this.list.addEventListener('pointerover', ({ target }) => this.point(target));
@@ -202,10 +187,7 @@ export class World {
   }
 
   toggle(origin: HTMLElement): void {
-    if (!this.isOpen) {
-      this.turnTo(this.shelf.group);
-      offerLink(this.linkKey);
-    }
+    if (!this.isOpen) this.turnTo(this.shelf.group);
     this.flyout.toggle(origin, this.page);
   }
 
@@ -339,13 +321,7 @@ export class World {
     this.findIssues();
     this.say();
     show(this.deeds, run !== null && !this.visit.shared);
-    show(this.ownDeeds, visit.shared !== null);
-    const isOwn = visit.shared?.ownPlan != null;
-    show(this.letGoKey, isOwn);
-    // One's own colony lives in this browser, and a link leads nobody else to it.
-    show(this.linkKey, !isOwn);
-    if (run) show(this.hour.node, false);
-    else this.hour.write();
+    show(this.ownDeeds, this.visit.shared?.ownPlan != null);
     this.luckKey.disabled = !this.luck;
   }
 

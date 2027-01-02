@@ -6,20 +6,12 @@
  */
 
 import { lerp, smoothstep } from '../core/math.ts';
-import {
-  closesAt,
-  DRY,
-  dryingIn,
-  showerClimate,
-  Showers,
-  type Wetness,
-} from '../core/planet/showers.ts';
+import { closesAt, DRY, showerClimate, Showers, type Wetness } from '../core/planet/showers.ts';
 import { dampOf, fallingNow, type RainFacts, type Shower } from './rain.ts';
 import type { Place } from './reading.ts';
 import type { ShownColony } from './shown.ts';
 import { opensUnder } from './weather-field.ts';
 import { stormDepthOn, wetStorm, type StormRecord } from './weather.ts';
-import { WATER_ANSWERS } from './wet-switch.ts';
 
 /** Seconds in which the picture goes over from one weather to another that does not follow from it. */
 const TURNS_SECONDS = 1.6;
@@ -72,16 +64,6 @@ export const rainFactsOf = ({ facts }: Pick<Place, 'facts'>): RainFacts => ({
   airDensity: facts.site.airDensity,
   windMetersPerSecond: facts.site.windMetersPerSecond,
   light: facts.site.panelLight,
-  ...(WATER_ANSWERS && {
-    dries: {
-      kelvin: facts.site.temperatureKelvin,
-      airDensity: facts.site.airDensity,
-      molarMass: facts.meanMolarMass,
-      windMetersPerSecond: facts.site.windMetersPerSecond,
-      light: facts.site.panelLight,
-      gravity: facts.gravity,
-    },
-  }),
 });
 
 const NOTHING: Pictured = { ...DRY, shown: 0 };
@@ -155,13 +137,11 @@ export class Rains {
     const { liquid } = world.surface.footing;
     if (!liquid) throw new Error('Nothing here is liquid.');
     const strengthAt = (on: number): number => wetStorm(world.look, stormDepthOn(one.record, on));
-    const rain = rainFactsOf(place);
-    const drying = rain.dries ? dryingIn(liquid, rain.dries) : null;
     const one: Followed = {
       seed,
       record,
-      showers: new Showers(showerClimate(facts, liquid), seed, strengthAt, drying),
-      facts: rain,
+      showers: new Showers(showerClimate(facts, liquid), seed, strengthAt),
+      facts: rainFactsOf(place),
       shown: NOTHING,
       before: NOTHING,
       wanted: NOTHING,

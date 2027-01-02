@@ -456,7 +456,7 @@ export class HeatSight implements Sight {
   ): Pick<Told, 'tables' | 'things' | 'air' | 'ground'> {
     const { facts, planet, world } = place;
     const { cloud, radius } = world.look;
-    const { cloudOpticalDepth } = facts;
+    const { cloudOpticalDepth } = planet.parameters;
     const clouds = {
       coverage: cloud.coverage,
       opticalDepth: cloudOpticalDepth,

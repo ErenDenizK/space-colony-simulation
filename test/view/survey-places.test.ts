@@ -45,13 +45,13 @@ describe('the lots of a colony', () => {
   });
 
   it('go from a wreck to a later building, and still never change', () => {
-    // No building has ever fallen in the trial. On Titan, some do.
-    const titan = new SharedLife({ ...FOUNDING_TRIAL, world: 'titan', rehearsal: 14 });
+    // No building has ever fallen in the trial. On Mars, some do.
+    const mars = new SharedLife({ ...FOUNDING_TRIAL, world: 'mars', rehearsal: 1 });
     const kinds = Object.keys(SIZES) as Lot['kind'][];
     const plenty = kinds.flatMap((kind) =>
       Array.from({ length: 200 }, (_, i) => ({ ...lotsOf(survey)[0]!, kind, number: i + 1 })),
     );
-    expect(liveOn(titan, { sheets: [plenty] })).toBeGreaterThan(2);
+    expect(liveOn(mars, { sheets: [plenty] })).toBeGreaterThan(2);
   });
 
   it('leave the foundry of the robots where it is', () => {

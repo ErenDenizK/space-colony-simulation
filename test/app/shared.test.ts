@@ -333,8 +333,8 @@ describe('one visit', () => {
   });
 
   it('shows the empty town for as long as somebody comes', async () => {
-    // With 24 people, this luck ends in its tenth year.
-    const small = rehearsalOf({ world: 'maren', crew: 24, cargoTonnes: 260 }, 98);
+    // With 24 people, this luck ends in its seventh year.
+    const small = rehearsalOf({ world: 'maren', crew: 24, cargoTonnes: 260 }, 10);
     const { page, means } = pageAt(2000, small);
     const colony = new SharedColony(small, means);
     await colony.catchUp();

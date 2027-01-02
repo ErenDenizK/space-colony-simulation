@@ -33,14 +33,7 @@ import {
 } from 'three';
 import { clamp, smoothstep } from '../core/math.ts';
 import { ContactImages } from './contact-images.ts';
-import {
-  PAD_BANK,
-  type Bank,
-  type Doorstep,
-  type Obstacle,
-  type Settling,
-  type Treading,
-} from './settling.ts';
+import type { Bank, Doorstep, Obstacle, Settling, Treading } from './settling.ts';
 import { SETTLING_FRAGMENT, SETTLING_VERTEX } from './shaders/settled.ts';
 import { TRACE_CODES } from './traces.ts';
 import type { Ring } from './warmth.ts';
@@ -287,7 +280,7 @@ export class GroundMap {
       (row) => widthOf(row) + 12,
       pads.map((p) => [
         ...[p.x, p.z, Math.sin(p.heading), Math.cos(p.heading)],
-        ...[p.halfWidth, p.halfDepth, p.bank ?? PAD_BANK, Math.abs(p.x * 0.37 + p.z * 0.61) % 1],
+        ...[p.halfWidth, p.halfDepth, 0, Math.abs(p.x * 0.37 + p.z * 0.61) % 1],
         ...[p.slope[0], p.slope[1], p.sunk, p.isCleared ? 1 : 0],
       ]),
     );

@@ -130,7 +130,7 @@ describe('the record for the picture', () => {
     const TOLD: Record<Ending, RegExp> = {
       'taken apart': /is taken apart (for|so that)|keeps (its|their) parts|The council closes/,
       spent: /burned the last of its fuel/,
-      fallen: /is worn out|is given up|falls into ruin/,
+      fallen: /is worn out|is given up/,
       burned: /[Ff]ire/,
       struck: /meteorite/,
       'cut loose': /cuts loose/,

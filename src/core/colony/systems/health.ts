@@ -167,9 +167,6 @@ function placeOfAccident(
   return { detail: `in an accident at ${name}`, causes: [{ fact: did }] };
 }
 
-/** An illness that takes everybody only once takes more of those whom it finds (fitted). */
-const ONCE = 1.8;
-
 export const healthSystem: ColonySystem = {
   id: 'health',
   purpose: 'Decides who falls ill, who recovers, and who dies, and of what.',
@@ -201,7 +198,6 @@ export const healthSystem: ColonySystem = {
     const watched = ruleOf(state, 'never-alone') ? WATCHED_ACCIDENTS : 1;
     const fed = 1 - (state.shortages.food?.depth ?? 0);
     const outbreak = runOutbreak(context, people, care);
-    const immune = outbreak && new Set(outbreak.had);
     settleIllnesses(context, care);
     const sick = new Set(state.ship?.sick.map(({ person }) => person));
 
@@ -229,8 +225,7 @@ export const healthSystem: ColonySystem = {
       );
       person.health += (best - person.health) * (0.06 + 0.08 * care) * fed;
 
-      if (outbreak && infection < outbreak.spread && !immune?.has(person.id)) {
-        outbreak.had.push(person.id);
+      if (outbreak && infection < outbreak.spread) {
         person.health = Math.max(0, person.health - 0.25);
         const frail = 0.5 + (age > 60 || age < 4 ? 1.5 : 0) + (1 - clamp(person.health, 0, 1));
         if (survival < outbreak.lethality * frail * (1.25 - care)) {
@@ -404,16 +399,14 @@ function runOutbreak(context: ColonyContext, people: readonly Person[], care: nu
         endDay: state.clock.day + random.between(60, 130),
         // A careful council shuts the doors early.
         spread: random.between(0.3, 0.45) * (1.2 - 0.4 * society.caution),
-        lethality: random.between(0.05, 0.16) * ONCE,
-        had: [],
+        lethality: random.between(0.05, 0.16),
       }
     : {
         event,
         name,
         endDay: state.clock.day + random.between(20, 70),
         spread: clamp(0.1 + 0.25 * severity * crowding, 0, 0.6),
-        lethality: (0.004 + 0.075 * severity * severity * severity * (1.3 - care)) * ONCE,
-        had: [],
+        lethality: 0.004 + 0.075 * severity * severity * severity * (1.3 - care),
       };
   const serious = plague || severity > 0.7;
   if (ruleOf(state, 'distance')) {

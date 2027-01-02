@@ -44,8 +44,6 @@ const EARTH_ESCAPE_KMS = 11.186;
 const SOLAR_CONSTANT = 1361;
 const SOLAR_TEMPERATURE = 5772;
 const BAR = 100_000;
-/** How warm the thin air high up stays, as a share of the warmth at which its planet glows (Eddington). */
-const SKIN = 0.841;
 
 /** Grams per mole. */
 const MOLAR_MASS: AirMix = { co2: 44.01, n2: 28.01, o2: 32.0, h2: 2.016, ch4: 16.04 };
@@ -142,12 +140,6 @@ export interface PlanetFacts {
   /** The gas that is left after some of it froze, and its pressure. */
   air: AirMix;
   surfacePressureBar: number;
-  /**
-   * How much dust, mist, and cloud hangs over the ground (optical depths). That is what the
-   * parameters say, as far as the air is dense enough to carry it.
-   */
-  hazeOpticalDepth: number;
-  cloudOpticalDepth: number;
   /** Pressure of each gas that lies frozen on the ground. */
   frozenBar: AirMix;
   /** Total of `frozenBar`. More than about 0.0001 whitens the ground. */
@@ -255,9 +247,6 @@ function plantLightShare(temperatureKelvin: number): number {
   return (inside * 300e-9) / (STEFAN_BOLTZMANN * power(temperatureKelvin, 4));
 }
 
-/** Warmth of the triple point, above which a gas that condenses runs (textbook values). */
-export const MELTING_KELVIN: AirMix = { co2: 216.6, n2: 63.15, o2: 54.36, h2: 13.8, ch4: 90.69 };
-
 /** Vapor pressure of a gas over its own ice, in bar. Infinite where it cannot freeze. */
 export function frostPressureBar(gas: GasName, temperatureKelvin: number): number {
   const t = Math.max(temperatureKelvin, 5);
@@ -307,13 +296,6 @@ function infraredDepth(
   return co2 + vapor + hydrogen + methane;
 }
 
-/** Between which temperatures a sea stays open, and the least air that keeps it from boiling away. */
-const SEA = { fromKelvin: 268, toKelvin: 390, leastBar: 0.01 };
-
-/** Whether a sea would stay open in this climate, if there were one. */
-export const isOpenSea = (surfaceKelvin: number, pressureBar: number): boolean =>
-  surfaceKelvin > SEA.fromKelvin && surfaceKelvin < SEA.toKelvin && pressureBar > SEA.leastBar;
-
 function deriveWaterState(
   parameters: PlanetParameters,
   surfaceKelvin: number,
@@ -323,8 +305,8 @@ function deriveWaterState(
     return parameters.cloudOpticalDepth > 0.5 ? 'cloud-droplets' : 'scarce';
   }
   if (parameters.waterCoverage > SHEET_FROM) {
-    if (isOpenSea(surfaceKelvin, pressureBar)) return 'sea';
-    if (surfaceKelvin <= SEA.fromKelvin) return 'ice';
+    if (surfaceKelvin > 268 && surfaceKelvin < 390 && pressureBar > 0.01) return 'sea';
+    if (surfaceKelvin <= 268) return 'ice';
   }
   if (isIceBedrock(parameters, surfaceKelvin)) return 'ice';
   if (parameters.groundIceShare > 0.02 && surfaceKelvin < 300) return 'ground-ice';
@@ -369,15 +351,6 @@ export function cosmicDose(columnGrams: number, cutoff: number, hasStar: boolean
   const open = hasStar ? 336 : 336 * 2.3;
   return open * shield * fieldShield(columnGrams, cutoff);
 }
-
-/**
- * Share of its dust and its clouds that the air can carry. On Pluto, a hundred-thousandth of Earth's
- * air still holds thin haze. Without any, each grain falls at once, as on the Moon (limits estimated).
- *
- * The range ends below the air that is left on the coldest Mars. Clouds cool a planet until its air
- * freezes, and if they thinned out with the first of it, it would never settle.
- */
-const carries = (bar: number): number => smoothstep(1e-6, 1e-4, bar);
 
 /**
  * People need between about 0.16 and 0.4 bar of oxygen, fall ill from one hundredth of a bar of
@@ -429,6 +402,8 @@ export function derivePlanet(stated: PlanetParameters): PlanetFacts {
 
   const mix = normalizeAir(parameters.air);
   const pressure = parameters.pressureBar;
+  const cloudShare = 1 - exp(-parameters.cloudOpticalDepth * 0.11);
+
   // Temperature, frozen gas, and albedo depend on each other, so settle them together.
   // Starting warm picks the warm answer where both a thawed and a frozen planet are stable.
   let surfaceKelvin = 290;
@@ -473,8 +448,7 @@ export function derivePlanet(stated: PlanetParameters): PlanetFacts {
       surfaceKelvin,
     });
     const { veil, swallowedHigh } = shadeOf(smog);
-    const clouds = parameters.cloudOpticalDepth * carries(surfacePressureBar);
-    const below = ground + (0.76 - ground) * (1 - exp(-clouds * 0.11));
+    const below = ground + (0.76 - ground) * cloudShare;
     albedo = clamp((below + (SMOG_ALBEDO - below) * veil) * calibration.albedo, 0.02, 0.9);
     const absorbed = (starlight * (1 - albedo)) / 4;
     equilibriumKelvin = power(absorbed / STEFAN_BOLTZMANN, 0.25);
@@ -495,8 +469,6 @@ export function derivePlanet(stated: PlanetParameters): PlanetFacts {
   }
 
   const air = surfacePressureBar > 0 ? normalizeAir(pressures) : mix;
-  const hazeOpticalDepth = parameters.hazeOpticalDepth * carries(surfacePressureBar);
-  const cloudOpticalDepth = parameters.cloudOpticalDepth * carries(surfacePressureBar);
   const molarMass = meanMolarMass(air);
   const scaleHeightKilometers =
     (GAS_CONSTANT * surfaceKelvin) / ((molarMass / 1000) * gravity) / 1000;
@@ -539,9 +511,6 @@ export function derivePlanet(stated: PlanetParameters): PlanetFacts {
     star,
     giant,
     starlight,
-    hazeOpticalDepth,
-    cloudOpticalDepth,
-    glowKelvin: power(power(equilibriumKelvin, 4) + heatFromBelow / STEFAN_BOLTZMANN, 0.25),
     surfaceKelvin,
     surfacePressureBar,
     molarMass,
@@ -572,8 +541,6 @@ export function derivePlanet(stated: PlanetParameters): PlanetFacts {
     densityGramsPerCubicCentimeter,
     air,
     surfacePressureBar,
-    hazeOpticalDepth,
-    cloudOpticalDepth,
     frozenBar: { ...frozenBar },
     frostBar,
     meanMolarMass: molarMass,
@@ -638,10 +605,6 @@ interface SiteInputs {
   star: StarFacts | null;
   giant: GiantFacts | null;
   starlight: number;
-  hazeOpticalDepth: number;
-  cloudOpticalDepth: number;
-  /** Warmth at which the planet gives off all that it receives, from its star and from below. */
-  glowKelvin: number;
   surfaceKelvin: number;
   surfacePressureBar: number;
   molarMass: number;
@@ -669,26 +632,20 @@ function deriveSite(parameters: PlanetParameters, inputs: SiteInputs): SiteFacts
           cos(parameters.siteAngleDegrees * DEGREES),
         )
       : 1);
-  // Air cools upward only until it glows as much as it receives, and keeps that warmth above.
-  const highKelvin = Math.min(groundKelvin, inputs.glowKelvin * SKIN);
-  const temperatureKelvin = Math.max(groundKelvin - inputs.lapseRate * altitude, highKelvin);
-  // Pressure along the same temperatures, so that density, buoyancy, and warmth agree.
-  const weight = inputs.gravity * (inputs.molarMass / 1000);
-  const exponent = weight / (GAS_CONSTANT * (inputs.lapseRate / 1000));
-  const evenKilometers = Math.max(0, altitude - (groundKelvin - highKelvin) / inputs.lapseRate);
-  const pressureBar =
-    inputs.surfacePressureBar *
-    power(temperatureKelvin / groundKelvin, exponent) *
-    exp((-weight * evenKilometers * 1000) / (GAS_CONSTANT * highKelvin));
+  const temperatureKelvin = Math.max(groundKelvin - inputs.lapseRate * altitude, 20);
+  // Pressure along the same lapse rate, so that density, buoyancy, and warmth agree.
+  const exponent =
+    (inputs.gravity * (inputs.molarMass / 1000)) / (GAS_CONSTANT * (inputs.lapseRate / 1000));
+  const pressureBar = inputs.surfacePressureBar * power(temperatureKelvin / groundKelvin, exponent);
   const share = inputs.surfacePressureBar > 0 ? pressureBar / inputs.surfacePressureBar : 0;
   const airDensity =
     (pressureBar * BAR * (inputs.molarMass / 1000)) / (GAS_CONSTANT * temperatureKelvin);
 
   // A floating settlement rides in the upper cloud, with an eighth of it overhead.
   const smog = smogAbove(inputs.smog, share);
-  const hazeAbove = inputs.hazeOpticalDepth * share + smog;
+  const hazeAbove = parameters.hazeOpticalDepth * share + smog;
   const cloudAbove =
-    inputs.cloudOpticalDepth * (kind === 'floating' ? 0.12 : cloudShareHere(parameters)) +
+    parameters.cloudOpticalDepth * (kind === 'floating' ? 0.12 : cloudShareHere(parameters)) +
     inputs.rayleighGreen * share;
 
   const { dayHours, nightHours, starSine, meanSine } = deriveDaylight(
@@ -790,26 +747,6 @@ export function groundKelvinAt(
   return facts.surfaceKelvin * localWarmth(parameters, surfacePressureBar, gravity, height);
 }
 
-/**
- * How much of the ground frozen air covers where it is this warm, from 0 to 1. What froze on the
- * dark side of a planet boils off where the star stands high, so it lies only where the gas above it
- * is dense enough to keep it.
- */
-export function frostCoverAt(
-  { air, surfacePressureBar, frozenBar }: PlanetFacts,
-  kelvin: number,
-): number {
-  let cover = 0;
-  for (const gas of GAS_NAMES) {
-    if (frozenBar[gas] <= 0 || kelvin > MELTING_KELVIN[gas] + 2) continue;
-    const pulls = frostPressureBar(gas, kelvin) / Math.max(air[gas] * surfacePressureBar, 1e-15);
-    const lies = smoothstep(0.0002, 0.05, frozenBar[gas]) * smoothstep(3, 1.2, pulls);
-    // Above its triple point, it lies there as a liquid.
-    cover = Math.max(cover, lies * smoothstep(2, 0, kelvin - MELTING_KELVIN[gas]));
-  }
-  return cover;
-}
-
 /** On a locked planet, clouds gather where the star stands high (Yang et al. 2013, simplified). */
 function cloudShareHere(parameters: PlanetParameters): number {
   if (!parameters.tidallyLocked || parameters.starMassSolar <= 0) return 1;
@@ -886,7 +823,7 @@ function deriveDaylight(
   const latitude = parameters.siteAngleDegrees * DEGREES;
   // Half of every cycle is dark at an equinox; tilt makes winter nights longer.
   const lean = leanDegrees(parameters);
-  const winter = clamp((lean * Math.abs(parameters.siteAngleDegrees)) / (45 * 90), 0, 0.9);
+  const winter = clamp((lean * parameters.siteAngleDegrees) / (45 * 90), 0, 0.9);
   const meanSine = Math.max(0.05, (cos(latitude * 0.6) / PI) * 1.08);
   const starSine = 0.25 + 0.4 * cos(latitude);
   return { dayHours, nightHours: dayHours * (0.5 + 0.35 * winter), starSine, meanSine };

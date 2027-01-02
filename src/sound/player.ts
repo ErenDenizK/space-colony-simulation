@@ -6,18 +6,58 @@
  * for a while is taken out, so that a quiet world costs nothing.
  */
 
-import type { Score, Single, Stroke, VoiceState } from './listening.ts';
-import { LASTING, RECIPES, type Lasting, type Recipe } from './recipes.ts';
+import {
+  LASTING,
+  type Lasting,
+  type Score,
+  type Single,
+  type Stroke,
+  type VoiceState,
+} from './listening.ts';
 import { USUAL, VERSIONS, type HitName, type LoopName, type Sample } from './samples.ts';
 
 /** Gets the numbers of a sound. They may take a while, if somebody else works them out. */
 export type Maker = (name: LoopName | HitName, version: number) => Sample | Promise<Sample>;
 
-/** Draws a number from 0 to 1. A tool can keep apart what it is for, so that two takes compare. */
-export type Lots = (what: string) => number;
-
 /** Decibels that the guard adds by itself: 0.6 of what it takes from the loudest sound (Web Audio). */
 const MAKES_UP = 4.9;
+
+interface Recipe {
+  loop: LoopName;
+  filter: 'lowpass' | 'bandpass';
+  /** How narrow the filter is. */
+  q: number;
+  /** Filters in a row, each like the first. */
+  times: number;
+  /** Makes up for what a narrow filter takes from noise. */
+  lift: number;
+  /** Seconds in which it follows a change. */
+  follows: number;
+}
+
+const lasting = (
+  loop: LoopName,
+  filter: Recipe['filter'],
+  { q = 0.5, times = 1, lift = 1, follows = 0.15 } = {},
+): Recipe => ({ loop, filter, q, times, lift, follows });
+
+const RECIPES: Record<Lasting, Recipe> = {
+  rush: lasting('wind', 'lowpass', { times: 2, follows: 0.25 }),
+  left: lasting('pink', 'bandpass', { q: 0.75, lift: 1.8, follows: 0.25 }),
+  right: lasting('pink', 'bandpass', { q: 0.75, lift: 1.8, follows: 0.25 }),
+  rope: lasting('pink', 'bandpass', { q: 14, times: 2, lift: 10, follows: 0.3 }),
+  kite: lasting('pink', 'bandpass', { q: 26, times: 2, lift: 14, follows: 0.5 }),
+  grains: lasting('grains', 'lowpass', { follows: 0.12 }),
+  rain: lasting('rain', 'lowpass', { follows: 0.6 }),
+  surf: lasting('pink', 'lowpass', { q: 0.4, follows: 0.6 }),
+  fans: lasting('fans', 'lowpass', { follows: 0.12 }),
+  pumps: lasting('pumps', 'lowpass', { follows: 0.12 }),
+  works: lasting('works', 'lowpass', { follows: 0.12 }),
+  rotor: lasting('pink', 'bandpass', { q: 0.9, lift: 1.9, follows: 0.07 }),
+  talk: lasting('talk', 'lowpass', { times: 2, follows: 0.4 }),
+  ship: lasting('ship', 'lowpass', { follows: 0.4 }),
+  suit: lasting('suit', 'lowpass', { follows: 0.8 }),
+};
 
 /** Change of a filter or a pitch that is worth telling the browser, as a share. */
 const WORTH = 0.01;
@@ -43,7 +83,7 @@ export class Player {
   readonly out: GainNode;
   private readonly context: BaseAudioContext;
   private readonly make: Maker;
-  private readonly random: Lots;
+  private readonly random: () => number;
   private readonly voices = new Map<Lasting, Playing>();
   private readonly buffers = new Map<string, AudioBuffer | 'coming'>();
   private readonly lastVersion = new Map<Single, number>();
@@ -53,7 +93,7 @@ export class Player {
     context: BaseAudioContext,
     target: AudioNode,
     make: Maker,
-    random: Lots = Math.random,
+    random: () => number = Math.random,
   ) {
     this.context = context;
     this.make = make;
@@ -165,7 +205,7 @@ export class Player {
     let last: AudioNode = source;
     for (const filter of filters) last = last.connect(filter);
     last.connect(gain).connect(pan).connect(this.out);
-    source.start(0, this.random('start') * buffer.duration);
+    source.start(0, this.random() * buffer.duration);
     return { source, filters, gain, pan, told: { ...state, gain: 0 }, silentSince: null };
   }
 
@@ -174,7 +214,7 @@ export class Player {
     if (stroke.sound === 'wave') return this.breaks(stroke);
     const { sound, inSeconds, gain, pan, hertz, rate } = stroke;
     const versions = VERSIONS[sound];
-    let version = Math.floor(this.random(sound) * versions);
+    let version = Math.floor(this.random() * versions);
     if (versions > 1 && version === this.lastVersion.get(sound)) version = (version + 1) % versions;
     this.lastVersion.set(sound, version);
     const buffer = this.bufferOf(sound, version);
@@ -208,8 +248,7 @@ export class Player {
   private breaks({ inSeconds, gain, pan, hertz, rate, lasts = 8 }: Stroke): void {
     const buffer = this.bufferOf('pink');
     if (!buffer) return;
-    const { context } = this;
-    const random = (): number => this.random('wave');
+    const { context, random } = this;
     const at = context.currentTime + inSeconds;
     const long = Math.min(lasts, 14);
     const place = context.createStereoPanner();

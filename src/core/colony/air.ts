@@ -19,7 +19,7 @@ import {
 import { safetyFromKnowledge } from './trouble.ts';
 
 /** Pressure in a room, in bar, close to the 0.56 bar that NASA plans for the Moon and Mars. */
-export const ROOM_BAR = 0.6;
+const ROOM_BAR = 0.6;
 /** The part of it that is oxygen: what people breathe at sea level on Earth. */
 const OXYGEN_BAR = 0.21;
 const NITROGEN_BAR = ROOM_BAR - OXYGEN_BAR;

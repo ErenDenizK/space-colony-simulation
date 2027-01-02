@@ -20,7 +20,6 @@ import { planDeckWays, type AtRail } from './deck-ways.ts';
 import { heapAt, lookoutInSteps, standOn, type Lookout } from './lookout.ts';
 import type { Pattern } from './look.ts';
 import { layLines } from './moorings.ts';
-import { bulkOf } from './objects/bulk.ts';
 import { objectModel, type ObjectKind } from './objects/catalog.ts';
 import { CRATES, dugDepth } from './objects/homes.ts';
 import type { Movement } from './objects/motions.ts';
@@ -69,10 +68,6 @@ export interface Placement {
   since?: number;
   /** Row of the house whose lamps light it, for people indoors. */
   host?: number;
-  /** For what a blow has left in the town: the number of the line in the log that tells of it. */
-  tells?: number;
-  /** The same: the number of the structure at whose wall it stands. */
-  atWallOf?: number;
   /** For what moves outside: whether its lamps are off, and how neglected it looks, packed. */
   dark?: boolean;
   neglect?: number;
@@ -272,26 +267,14 @@ export function unitsOf(
   const fitting = (UNITS[kind] ?? [{ right: 0, ahead: 0 }]).filter(
     (unit, _, all) => all.length === 1 || Math.abs(unit.ahead) + model.depth / 2 <= depth / 2 + 1,
   );
-  /** How far the ends of a row would hang over ground that bends away below it, in meters. */
-  const hangs = (unit: Unit): number => {
+  return fitting.map((unit, i) => {
     const at = ahead(heading, unit.right * scale, unit.ahead * scale);
-    const end = ahead(heading + (unit.turn ?? 0), 0.45 * model.width * scale, 0);
-    const [one, other] = [1, -1].map((side) =>
-      heightAt(x + at.x + side * end.x, z + at.z + side * end.z),
-    ) as [number, number];
-    return Math.abs(heightAt(x + at.x, z + at.z) - (one + other) / 2);
-  };
-  // Whoever lays out many rows leaves out the one that would hang over a hole.
-  const laid = fitting.length > 6 ? fitting.filter((unit) => hangs(unit) <= BENT_METERS) : fitting;
-  return (laid.length > 0 ? laid : fitting).map((unit) => {
-    const i = fitting.indexOf(unit);
-    const at = ahead(heading, unit.right * scale, unit.ahead * scale);
-    // Everything else stands on that level as well. Measured at its door, a long one on a slope would
-    // hover over the ground that people have leveled for it, or sink into it.
+    // The doorstep meets the ground. The back digs into a slope or stands on its footing.
+    const step = ahead(heading, 0, model.depth * 0.4);
     const y =
       kind === 'house'
         ? lowestUnder(x + at.x, z + at.z) - dugDepth(version + i)
-        : heightAt(x + at.x, z + at.z);
+        : heightAt(x + at.x + step.x, z + at.z + step.z);
     return {
       kind,
       variant: version + i,
@@ -326,46 +309,6 @@ function isDry(
     [-0.5, 0, 0.5].every((forward) => {
       const at = ahead(heading, right * width, forward * depth);
       return !probe(x + at.x, z + at.z).flooded;
-    }),
-  );
-}
-
-/** Most that the ground may rise or fall from the middle to the edge of what is built there, in meters. */
-const LEVELED_METERS = 5;
-/** Most that it may bend down or up on both sides of it. A level floor cannot follow that. In meters. */
-const BENT_METERS = 1.5;
-/** Half the width of what the probe has looked at already, in meters. */
-const LOOKED_AT = 14;
-
-/** Places in one half of a lot, as shares of its width and depth. Those across are the other half. */
-const HALF = [-0.5, -0.25, 0, 0.25, 0.5].flatMap((right) =>
-  [0, 0.25, 0.5].filter((ahead) => ahead > 0 || right > 0).map((ahead) => [right, ahead] as const),
-);
-
-/**
- * How much people would have to dig to level the ground below something as wide as a field. Up to 1,
- * they need no wall for it.
- */
-function diggingAt(
-  probe: GroundProbe,
-  { x, z, heading }: Pick<Slot, 'x' | 'z' | 'heading'>,
-  { width, depth }: { width: number; depth: number },
-): number {
-  if (Math.max(width, depth) <= 2 * LOOKED_AT) return 0;
-  const { y } = probe(x, z);
-  const rise = (right: number, forward: number): number => {
-    const at = ahead(heading, right * width, forward * depth);
-    return probe(x + at.x, z + at.z).y - y;
-  };
-  // From the middle to twelve places of one half, and to those across from them. With fewer, a
-  // crater could hide between them.
-  return Math.max(
-    ...HALF.map(([right, forward]) => {
-      const [one, across] = [rise(right, forward), rise(-right, -forward)];
-      return Math.max(
-        Math.max(Math.abs(one), Math.abs(across)) / LEVELED_METERS,
-        Math.abs(one + across) / 2 / BENT_METERS,
-      );
     }),
   );
 }
@@ -700,28 +643,6 @@ interface Circle {
   r: number;
 }
 
-/** The ground that a building covers, as a rectangle turned with it. */
-interface Lot {
-  kind: ObjectKind;
-  x: number;
-  z: number;
-  heading: number;
-  width: number;
-  depth: number;
-  /** All that stands there. Most lots are never asked for it. */
-  units: () => readonly Placement[];
-}
-
-/** Works out what stands on a lot when somebody asks for the first time. */
-function unitsOnce(
-  structure: { id: number | null; kind: StructureKind },
-  version: number,
-  at: { x: number; z: number; heading: number },
-): Lot['units'] {
-  let units: readonly Placement[] | null = null;
-  return () => (units ??= unitsOf(structure, version, at, () => 0));
-}
-
 function* planOnGround(
   structures: readonly Structure[],
   probe: GroundProbe,
@@ -827,54 +748,6 @@ function* planOnGround(
 
 function isFree(taken: readonly Circle[], x: number, z: number, r: number): boolean {
   return taken.every((other) => (other.x - x) ** 2 + (other.z - z) ** 2 > (other.r + r) ** 2);
-}
-
-/** Two buildings may share so much ground with their lowest edges, in square meters. */
-const SHARED = 2;
-/** Steps and ropes, which are lower, may touch. In meters. */
-const STANDS = 0.6;
-
-/** Square meters of ground on which walls of both things stand, as far as their heights are known. */
-export function sharedGround(a: Placement, b: Placement): number {
-  const [first, second] = [
-    bulkOf(objectModel(a.kind, a.variant)),
-    bulkOf(objectModel(b.kind, b.variant)),
-  ];
-  const [as, ac] = [Math.sin(a.heading), Math.cos(a.heading)];
-  const [bs, bc] = [Math.sin(b.heading), Math.cos(b.heading)];
-  let shared = 0;
-  for (let row = 0; row < first.rows; row += 1)
-    for (let column = 0; column < first.columns; column += 1) {
-      if (first.heights[row * first.columns + column]! < STANDS) continue;
-      const [right, ahead] = [(first.x + column + 0.5) * a.scale, (first.z + row + 0.5) * a.scale];
-      const [dx, dz] = [a.x + ac * right + as * ahead - b.x, a.z - as * right + ac * ahead - b.z];
-      const i = Math.floor((bc * dx - bs * dz) / b.scale - second.x);
-      const k = Math.floor((bs * dx + bc * dz) / b.scale - second.z);
-      if (i < 0 || k < 0 || i >= second.columns || k >= second.rows) continue;
-      if (second.heights[k * second.columns + i]! >= STANDS) shared += a.scale * a.scale;
-    }
-  return shared;
-}
-
-/**
- * Whether two lots leave each other alone. Long fields and tunnels reach out of the circle that
- * stands for them, so the circles alone let a corner of one into the next. Homes stand wall to wall
- * in some towns, and their pattern sees to them.
- */
-function areApart(a: Lot, b: Lot): boolean {
-  if (a.kind === 'house' && b.kind === 'house') return true;
-  const turned = b.heading - a.heading;
-  const [s, c] = [Math.abs(Math.sin(turned)), Math.abs(Math.cos(turned))];
-  return [
-    [a, b],
-    [b, a],
-  ].some(([one, other]) => {
-    const [sin, cos] = [Math.sin(one!.heading), Math.cos(one!.heading)];
-    const [dx, dz] = [other!.x - one!.x, other!.z - one!.z];
-    const right = (one!.width + other!.width * c + other!.depth * s) / 2;
-    const forward = (one!.depth + other!.width * s + other!.depth * c) / 2;
-    return Math.abs(cos * dx - sin * dz) > right || Math.abs(sin * dx + cos * dz) > forward;
-  });
 }
 
 /** What stands beside the homes, so that whoever looks at the town sees how it fares. */
@@ -1018,31 +891,10 @@ function* layTown(
     const { width, depth } = footprint(structure.kind, versionOf(structure, homes));
     return Math.hypot(width, depth) * 0.36;
   };
-  const lotAt = (structure: Structure, { x, z, heading }: Slot): Lot => {
-    const { kind } = structure;
-    const version = versionOf(structure, homes);
-    return {
-      ...{ x, z, heading, kind },
-      ...footprint(kind, version),
-      units: unitsOnce(structure, version, { x, z, heading }),
-    };
-  };
-  /** The lots of all buildings so far. */
-  const lots: Lot[] = [];
-  const isClear = (structure: Structure, slot: Slot): boolean => {
-    const lot = lotAt(structure, slot);
-    return lots.every(
-      (other) =>
-        areApart(lot, other) ||
-        // Most lots that overlap do so with their empty corners. Only walls count.
-        lot.units().every((one) => other.units().every((two) => sharedGround(one, two) <= SHARED)),
-    );
-  };
   const unitsAt = (structure: Structure, slot: Slot): Placement[] =>
     unitsOf(structure, versionOf(structure, homes), slot, heightAt);
   const settle = (structure: Structure, slot: Slot): void => {
     taken.push({ x: slot.x, z: slot.z, r: radiusOf(structure) });
-    lots.push(lotAt(structure, slot));
     placements.push(...unitsAt(structure, slot));
   };
   const put = (kind: ObjectKind, slot: Slot): void => {
@@ -1081,9 +933,6 @@ function* layTown(
       ? { ...ahead(front, 44, -30), heading: front - 0.96, cost: 0 }
       : { ...ahead(front, 29, -20), heading: front - 0.9, cost: 0 },
   };
-  // Where the sea or a cliff comes so close to the square, they look for a place like all others.
-  for (const [kind, slot] of Object.entries(heart) as [StructureKind, Slot][])
-    if (probe(slot.x, slot.z).steep || !isDry(probe, slot, footprint(kind, 0))) delete heart[kind];
   for (const slot of Object.values(heart)) taken.push({ x: slot.x, z: slot.z, r: 16 });
   for (const [kind, slot] of Object.entries(chosenPlaces) as [Shown, Slot][]) {
     taken.push({ x: slot.x, z: slot.z, r: sizeOf(kind).reach });
@@ -1100,29 +949,14 @@ function* layTown(
   }
 
   const fixed = [...taken];
-  for (const [kind, { x, z, heading }] of Object.entries(heart) as [StructureKind, Slot][])
-    lots.push({
-      ...{ kind, x, z, heading },
-      ...footprint(kind, 0),
-      units: unitsOnce({ id: null, kind }, 0, { x, z, heading }),
-    });
 
   const used = new Set<Slot>();
   const low = new Set<Slot>();
-  const digging = new Map<StructureKind, Map<Slot, number>>();
-  /**
-   * The best place that is left in its district, or else the one that needs the least digging. Where
-   * the sea may come in, only with `anywhere`.
-   */
+  /** The best place that is left in its district. Where the sea may come in, only with `anywhere`. */
   const choose = (structure: Structure, anywhere: boolean): Slot | undefined => {
     const { district } = STRUCTURE_TYPES[structure.kind];
     const radius = radiusOf(structure);
     const list = slots[district];
-    const size = footprint(structure.kind, versionOf(structure, homes));
-    const known = digging.get(structure.kind) ?? new Map<Slot, number>();
-    digging.set(structure.kind, known);
-    let gentlest: Slot | undefined;
-    let least = Infinity;
     for (let i = next[district]; i < list.length; i += 1) {
       const slot = list[i]!;
       if (used.has(slot)) {
@@ -1130,21 +964,16 @@ function* layTown(
         continue;
       }
       if (low.has(slot) && !anywhere) continue;
-      if (!free(slot.x, slot.z, radius) || !isClear(structure, slot)) continue;
+      if (!free(slot.x, slot.z, radius)) continue;
       if (probe(slot.x, slot.z).steep) {
         used.add(slot);
         continue;
       }
-      if (!anywhere && !isDry(probe, slot, size)) {
-        low.add(slot);
-        continue;
-      }
-      const digs = known.get(slot) ?? diggingAt(probe, slot, size);
-      known.set(slot, digs);
-      if (digs <= 1) return slot;
-      if (digs < least) [gentlest, least] = [slot, digs];
+      const size = footprint(structure.kind, versionOf(structure, homes));
+      if (anywhere || isDry(probe, slot, size)) return slot;
+      low.add(slot);
     }
-    return gentlest;
+    return undefined;
   };
   // Without this, one place that is no longer free would make all later homes move up.
   const found = new Map<number, Slot>();
@@ -1153,15 +982,13 @@ function* layTown(
     const slot = before.get(structure.id);
     // The first of its kind goes to the place that was chosen for it.
     if (!slot || moving.delete(structure.kind)) continue;
-    if (isFree(fixed, slot.x, slot.z, radiusOf(structure)) && isClear(structure, slot))
-      found.set(structure.id, slot);
+    if (isFree(fixed, slot.x, slot.z, radiusOf(structure))) found.set(structure.id, slot);
   }
   for (const structure of structures) {
     const slot = found.get(structure.id);
     if (!slot) continue;
     used.add(slot);
     taken.push({ x: slot.x, z: slot.z, r: radiusOf(structure) });
-    lots.push(lotAt(structure, slot));
   }
   const fallen = new Map<StructureKind, { day: number; structure: number; slot: Slot }[]>();
   for (const structure of structures) {

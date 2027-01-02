@@ -98,7 +98,7 @@ export function foamLevel(air: AirSound, whitecaps: number): number {
 
 /** Water that slaps against a hull right below the ear, in decibels (estimate). */
 export const slapLevel = (air: AirSound, heightMeters: number): number =>
-  60 + 14 * Math.log10(Math.max(heightMeters, 0.02)) - weakerBy(air, 'power');
+  48 + 14 * Math.log10(Math.max(heightMeters, 0.02)) - weakerBy(air, 'power');
 
 /** How often joints and ropes of a floating town give a creak, per second (invented). */
 export const creaksPerSecond = (strain: number): number => 0.5 * smoothstep(0.03, 1, strain);

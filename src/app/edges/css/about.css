@@ -327,15 +327,6 @@
   position: relative;
 }
 
-/* It keeps its corner, and the corner of the glass answers as far as a finger reaches. */
-.fingers .about .let-go {
-  position: absolute;
-}
-
-.fingers .about .let-go::after {
-  inset: -3px -3px -19px -19px;
-}
-
 .fingers :is(.name, .kin) {
   height: 38px;
   line-height: 38px;

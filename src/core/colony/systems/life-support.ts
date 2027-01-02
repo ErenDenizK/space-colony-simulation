@@ -22,14 +22,16 @@ import {
   FOOD_USE,
   GREENHOUSE_FEEDS,
   GREENHOUSE_WATER,
+  OXYGEN_PLANT_OUTPUT,
   OXYGEN_USE,
   WATER_LOSS,
   WATER_PER_OXYGEN,
+  WATER_PLANT_OUTPUT,
 } from '../content.ts';
 import { mainLoss } from '../burden.ts';
 import { AIR_WON_BACK, peopleAboard } from '../home-ship.ts';
 import { blameLapse, praiseRule, sealedDays, SEALED_SPOILS } from '../rules.ts';
-import { lastLoss, longestOutage, outageCauses, updateShortage } from '../trouble.ts';
+import { outageCauses, updateShortage } from '../trouble.ts';
 import {
   DAYS_PER_YEAR,
   STEP_DAYS,
@@ -38,7 +40,6 @@ import {
   type DeathCause,
   type EventCause,
 } from '../types.ts';
-import { pumpWork } from '../pumps.ts';
 import { powerCauses } from './power.ts';
 
 /** Days of use that the colony tries to keep in store. */
@@ -97,9 +98,17 @@ export function dailyHarvest(context: ColonyContext): number {
 
 function winWater(context: ColonyContext, daily: DailyNeeds): void {
   const { state } = context;
-  const { lifeSupport, digging } = state.power;
-  const { water, dug } = pumpWork(context, daily);
-  const won = Math.min(water, dug * digging) * lifeSupport * STEP_DAYS;
+  const people = Math.max(1, living(state).length);
+  const target = Math.max(daily.water * WATER_TARGET_DAYS, people * 60);
+  const room = Math.max(0, target - state.stocks.water);
+  let output = 0;
+  for (const plant of structuresOf(state, 'water-plant')) {
+    output += WATER_PLANT_OUTPUT * (0.5 + 0.5 * plant.condition);
+  }
+  output *=
+    (state.power.lifeSupport * (0.2 + 0.8 * state.labor.coverage.miner) * STEP_DAYS) /
+    state.site.waterEffort;
+  const won = Math.min(room + daily.water * STEP_DAYS, output);
   if (won > 0) {
     move(state, 'water won', { water: won });
     state.site.waterTaken += won;
@@ -108,8 +117,14 @@ function winWater(context: ColonyContext, daily: DailyNeeds): void {
 
 function makeOxygen(context: ColonyContext, daily: DailyNeeds): void {
   const { state } = context;
-  const wanted = pumpWork(context, daily).oxygen * state.power.lifeSupport * STEP_DAYS;
-  const made = Math.min(wanted, (state.stocks.water * 0.8) / WATER_PER_OXYGEN);
+  const target = daily.oxygen * OXYGEN_TARGET_DAYS + living(state).length * 15;
+  const room = Math.max(0, target - state.stocks.oxygen) + daily.oxygen * STEP_DAYS;
+  let output = 0;
+  for (const plant of structuresOf(state, 'oxygen-plant')) {
+    output += OXYGEN_PLANT_OUTPUT * (0.5 + 0.5 * plant.condition);
+  }
+  output *= state.power.lifeSupport * (0.4 + 0.6 * state.labor.coverage.engineer) * STEP_DAYS;
+  const made = Math.min(room, output, (state.stocks.water * 0.8) / WATER_PER_OXYGEN);
   if (made > 0) move(state, 'oxygen made', { oxygen: made, water: -made * WATER_PER_OXYGEN });
 }
 
@@ -295,8 +310,6 @@ function reportShortages(context: ColonyContext, daily: DailyNeeds, missing: Mis
       ...outageCauses(state, ['oxygen-plant']),
       ...weakPower(),
       ...(state.stocks.water < daily.water * 3 ? shortageCause(state, 'water') : []),
-      ...lastLoss(state, ['oxygen-plant']),
-      ...longestOutage(state, ['oxygen-plant']),
     ],
     otherwise: 'More people breathe here than the oxygen plants can supply.',
   });
@@ -310,8 +323,6 @@ function reportShortages(context: ColonyContext, daily: DailyNeeds, missing: Mis
       ...outageCauses(state, ['water-plant']),
       ...weakPower(),
       ...(state.site.waterEffort > 1.4 ? recentEvents(state, ['deposit'], 4000, 1) : []),
-      ...lastLoss(state, ['water-plant']),
-      ...longestOutage(state, ['water-plant']),
     ],
     otherwise: 'The water plants cannot win as much as the colony uses.',
   });
@@ -360,7 +371,6 @@ function blameForHunger(context: ColonyContext, daily: DailyNeeds): EventCause[]
         ...(state.air.noNewRooms === null ? [] : [{ event: state.air.noNewRooms }]),
         ...outageCauses(state, ['greenhouse']),
         ...shortageCause(state, 'parts'),
-        ...lastLoss(state, ['greenhouse']),
         {
           fact: `${countOf(working, 'greenhouse still feeds', 'greenhouses still feed')} ${living(state).length} people.`,
         },
@@ -429,9 +439,6 @@ function sealRooms(context: ColonyContext, daily: DailyNeeds): void {
   }
 }
 
-/** What the log says when the council begins to ration. */
-export const RATIONS_FOOD = 'The council rations food.';
-
 function updateRationing(
   context: ColonyContext,
   foodDays: number,
@@ -448,7 +455,7 @@ function updateRationing(
     record(state, {
       kind: 'decision',
       weight: 1,
-      text: RATIONS_FOOD,
+      text: 'The council rations food.',
       causes: [
         { fact: `The stores last ${spokenDays(foodDays)}, and the harvest does not keep up.` },
         ...(state.farm.blight ? [{ event: state.farm.blight.event }] : []),

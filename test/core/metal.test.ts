@@ -12,7 +12,7 @@ import { PRESETS, findPreset } from '../../src/core/planet/presets.ts';
 
 /** A town on Titan to which no ship will ever come. */
 const CUT_OFF = {
-  ...createExperiment(findPreset('titan'), 1, { crew: 60, cargoTonnes: 500 }, 45),
+  ...createExperiment(findPreset('titan'), 2, { crew: 60, cargoTonnes: 500 }, 45),
   interventions: [{ kind: 'end-ships' as const, day: 5 }],
 };
 

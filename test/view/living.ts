@@ -220,16 +220,6 @@ export class Living {
     return people.map(({ key }) => Number(key.replace('person ', '')));
   }
 
-  /** The crate in the hands of somebody who empties a hold. */
-  crateOf(person: number): { id: number; folded: number } | null {
-    const { unloading } = this.colony as unknown as {
-      unloading: {
-        carriers: ReadonlyMap<number, { crate: { id: number; folded: number } | null }>;
-      };
-    };
-    return unloading.carriers.get(person)?.crate ?? null;
-  }
-
   /** Everybody on foot. */
   get people(): Outsider[] {
     return this.colony.outside.filter(({ kind }) => kind === 'walker');
@@ -455,11 +445,8 @@ const waysOut = oncePerPlan(({ placements }) =>
     (p, row) => passageOf(p, row, () => p.y)?.points.map(([x, , z]) => [x, z] as const) ?? [],
   ),
 );
-const doorsOf = ({ colony, told }: Living): (readonly [number, number])[] => [
-  ...waysOut(colony.plan).flatMap((ways, row) => (told.growth[row]! > 0 ? ways : [])),
-  // In the hold of a ship, people go behind the load or behind the wall beside its door.
-  ...(colony.hold?.points.slice(-1).map(([x, , z]) => [x, z] as const) ?? []),
-];
+const doorsOf = ({ colony, told }: Living): (readonly [number, number])[] =>
+  waysOut(colony.plan).flatMap((ways, row) => (told.growth[row]! > 0 ? ways : []));
 
 /** Nothing that stands ever moves, so its place says which one it is. */
 const namesIn = oncePerPlan(({ placements }) => {

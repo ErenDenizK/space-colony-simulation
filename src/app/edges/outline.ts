@@ -44,7 +44,7 @@ export class Outline {
 
   /** The box around the chosen thing in this picture, or null while it is not in it. */
   read(thing: Thing, future: number, spot: Spot): Box | null {
-    if (thing.kind === 'structure' || thing.kind === 'remain') {
+    if (thing.kind === 'structure') {
       const { view, day } = this.visit;
       // The list is made anew whenever somebody walks, but a building only changes with the days.
       if (thing !== this.thing || day !== this.day) {

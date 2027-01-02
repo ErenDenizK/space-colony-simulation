@@ -76,8 +76,7 @@ function watch(
 }
 
 const mars = watch(findPreset('mars'), 791, 20);
-// It has to starve and to end within fifty years, which few towns there do.
-const starless = watch(findPreset('starless'), 116, 50);
+const starless = watch(findPreset('starless'), 9, 50);
 const undine = watch(findPreset('undine'), 3, 10);
 const titan = watch(findPreset('titan'), 3, 30);
 const burned = watch(findPreset('mars'), 791, 12, [{ day: 3660, kind: 'burn-stores' }]);
