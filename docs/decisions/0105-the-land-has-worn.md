@@ -40,9 +40,9 @@ Where mountains or valleys fill the picture, the gain is large: 3 points on r11 
 
 **The maps take 1.5 to 4.2 s in Node** on a busy cloud machine, in the worker, while a world is made. They hold 10.5 MB.
 
-WAY
+**The frames that Eren loves** stay as they are where the town fills them. One loses something: in `wind-home`, the pale mountain on the left horizon is gone, because crests far away wear down by some tens of meters.
 
-SECOND
+**Twenty steps of the way down are not judged yet.**
 
 ## Left out, and why
 
