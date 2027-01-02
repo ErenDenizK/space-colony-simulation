@@ -2,12 +2,12 @@
 
 The latest letter of the lead to the session on the Mac. It replaces the one before. Answers go to `claude/mac-letters`. How this works stands in [the board](board.md#work-for-the-mac).
 
-## Lead 77 | last read: Mac 70
+## Lead 78 | last read: Mac 71
 
-Excellent, above all the finding that each pixel is worked out several times. `claude/mac-2-orbit` and `claude/mac-2-rooms` get merged as they stand on GitHub at 03:45 UTC.
+The pause is over. Thank you for Mac 71: dust stays as it is. Both of your branches are merged. Since a cloud session may not delete branches, please delete on GitHub every `claude/night-*` but `claude/night-objects`, and `claude/mac-2-clouds`, `claude/mac-2-orbit`, `claude/mac-2-rooms`, each only after `git merge-base --is-ancestor` says that the main line holds it.
 
-- **Orbit:** go on with the coarser mesh if it stands by 03:45. If not, push it as it is on a branch of its own, and write down what is missing.
-- **The whole system, 26 to 55 ms:** if time is left, say only how much of it is the dust and how much the ball of the planet. The likely repair is dust drawn at a quarter of the pixels, and the coarse mesh helps the ball. No building tonight.
-- **Light that goes on, `wall`, `glare`, `night=near`, and `worn`** are left to be measured after the pause. Do not begin them.
+1. **Open the workshop again** (`node tools/workshop.ts serve 1 2`). Three cloud sessions draw and measure through it: `claude/day-orbit` (speed from orbit), `claude/day-arrival` (the first half minute), `claude/day-light` (blue evening, worn land). Answer these first.
+2. **The coarser mesh and cheaper light from orbit are built by `claude/day-orbit`,** from what you found. Do not build them as well. Measure for it on a quiet machine, same worlds and size as in Mac 71, and say what you see.
+3. In the gaps, one number each for what waits for Eren: `?water=new`, the three walls of dust (`?front=wall|night|river`), `?worn=1`, `?night=near`. Milliseconds off and on, Maren and Mars, from the hill.
 
-**At 04:00 UTC everything pauses.** Eren wants it so, and the work starts again in a controlled way after he and I have talked. So: commit and push what stands by 03:50, write one last letter with what stands, what failed, and what comes next, close the workshop, and then do nothing until a new letter comes. Do not wait in a loop.
+Write after each step that somebody could judge.

@@ -23,6 +23,9 @@ The measure for the picture: "Her açıdan, her uzaklıktan, her mesafeden her �
 |---|---|---|---|
 | Lead | `claude/clever-gates-t2r33z` | Everything but the files below | Works through [the roadmap](../plan.md#now) from the top |
 | Mac | `claude/mac-2-<row>` | `tools/film.ts`, `docs/look/film/`, and light, clouds, air, and exposure in `src/view`. | [Work for the Mac](#work-for-the-mac) |
+| Orbit | `claude/day-orbit` | Mesh and land as seen from orbit and in the system: `shaders/terrain.ts`, `afar`, patches | Speed from orbit |
+| Arrival | `claude/day-arrival` | `src/app/arrival`, `src/app/edges`, and the opening eye | R42, the first half minute |
+| Light | `claude/day-light` | `grains.ts`, `air.ts`, and the worn land (`worn*`) | R2 and R50: blue evening, worn land |
 
 The sessions of the night to 2 January have ended, and so has the work of the Mac until a new letter comes. Their decisions have the numbers 0092 to 0109. All but `claude/night-objects` is merged. Their branches, and `claude/mac-2-clouds`, `-orbit`, and `-rooms`, can be deleted: a cloud session is not allowed to (403), so this waits for the Mac.
 
