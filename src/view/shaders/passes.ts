@@ -2100,13 +2100,19 @@ ${ifAnswers('  float reach = 0.65 * max(0.5 * float(looks - 1), 1.0); // looks f
     // Light that would come up through the water comes over the next wave instead.
     float climb = dot(way, up);
     way = normalize(way + up * (max(climb, 0.0) + 0.003 - climb));
-    vec2 met = metAlong(p, way, looks == 1 ? 0.16 : 0.3);
+    vec2 met = metAlong(p, way, looks == 1 ? 0.16 : ${ifAnswers('looks == 5 ? 0.5 : 0.3', '0.3')});
     climb = dot(way, up);
     if (looks == 1) return light + ${ifAnswers('lampsOf(')}picturedPast(met, climb, 0, 6)${ifAnswers(', 2.5)')} * fresnel * share;
     if (i > 0)
-      for (int k = 0; k < 4; k++) {
+${ifAnswers(
+  `      // Five soft looks may cost no more than three sharp ones. So each takes longer steps, and half as many spots.
+      for (int k = 0; k < (looks == 5 ? 2 : 4); k++) {
+        float at = (float(k) + chance) / (looks == 5 ? 2.0 : 4.0);
+`,
+  `      for (int k = 0; k < 4; k++) {
         float at = (float(k) + chance) / 4.0;
-        float leans = lean - (1.0 - at) / ${ifAnswers('reach', '0.65')};
+`,
+)}        float leans = lean - (1.0 - at) / ${ifAnswers('reach', '0.65')};
         float weight = exp(-0.5 * leans * leans);
         image += weight * ${ifAnswers('lampsOf(')}picturedPast(mix(before, met, at), mix(climbed, climb, at), (4 * i + k) * 5, 2)${ifAnswers(', 10.0)')};
         sum += weight;
