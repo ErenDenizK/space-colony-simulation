@@ -108,7 +108,10 @@ const GATHERED = /* glsl */ `      // Rain that finds no way into the ground run
  */
 const GATHERS = /* glsl */ `      float stands_ = max(told - SKIN, 0.0);
       float full = 1.0 - exp(-stands_ / 3.5);
-      rained = basin - 0.085 * mix(0.62, 0.0, full) - 0.14 * exp(-stands_ / 0.6);
+      rained = basin - 0.085 * mix(0.62, -0.3, full) - 0.14 * exp(-stands_ / 0.6);
+      // Down a slope it runs in threads, which join below.
+      float thread = smoothstep(0.03, 0.1, length(tilted)) * runnels(at * 4.0, -tilted);
+      rained = max(rained, 0.03 * thread - 0.012 - 0.03 * exp(-stands_ / 1.5));
 `;
 /** How much of the ground is dark with rain, as it was told at first. */
 const DRIED = /* glsl */ `    // Later, the highest places turn pale first, long before the puddles are gone.
@@ -135,11 +138,14 @@ const DRIES = /* glsl */ `    vec2 broad_ = vec2(max(1.1, wide), 0.0);
       flakes += 0.5 * (texture(uNoise, cutAt(at / 0.09 + 6.0)).b - 0.5) * (1.0 - smoothstep(0.01, 0.06, skin.foot));
       float early = 0.5 + flakes - 7.0 * clamp(basin, -0.07, 0.07) + 9.0 * clamp(here.x - around, -0.05, 0.05) * covered;
       early += 0.2 * worn - 0.5 * (1.0 - smoothstep(0.45, 0.95, unpressed));
-      float holds_ = clamp(told / SKIN, 0.0, 1.0);
+      // While the last puddles stand, what rises above them has long begun to dry.
+      float front = 1.6 * (1.0 - exp(-told / 1.6)) + 0.06 * told - 0.45;
       float crisp = mix(0.07, 0.35, smoothstep(0.02, 0.3, skin.foot));
-      float damp_ = smoothstep(-crisp, crisp, 2.0 * holds_ - 0.45 - early) * smoothstep(0.0, 0.12, holds_);
-      // Below the pale grains it is still damp, and a little of that shows.
-      each = mix(max(damp_, 0.25 * holds_), each, falls);
+      float damp_ = smoothstep(-crisp, crisp, front - early) * smoothstep(0.0, 0.15, told);
+      // Rain has washed the finest grains up, and they dry to a thin, pale crust.
+      color *= 1.0 + 0.16 * (1.0 - falls) * (1.0 - damp_) * smoothstep(0.0, 0.5, told) * (1.0 - cover);
+      // Below it the soil is still damp, and a little of that shows.
+      each = mix(max(damp_, 0.15 * smoothstep(0.0, SKIN, told)), each, falls);
     }
     soak = each * (1.0 - cover);
 `;
