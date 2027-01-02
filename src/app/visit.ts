@@ -885,14 +885,16 @@ export class Visit {
     this.redraw();
   }
 
-  /** Lets the star go on to a later hour while the eye is on its way, or chooses that hour at once. */
-  passTo(share: number): void {
+  /**
+   * Lets the star go on to a later hour while the eye is on its way, or chooses that hour at once.
+   * The light then stays there, unless it `goesOn`, as after a page was loaded anew.
+   */
+  passTo(share: number, goesOn = false): void {
     const { clock } = this;
     if (this.view.skyLength > 0 || share < clock || share > clock + 0.2) {
       this.chooseHour(share);
     } else this.evening = { from: clock, to: share, passed: 0, seconds: EVENING_ON_THE_WAY };
-    // Nobody has chosen it just now. It only comes back to where it was, and goes on from there.
-    this.holdsHour = false;
+    this.holdsHour = !goesOn;
   }
 
   /** Where somebody is now, for a page that is loaded anew, or null without a colony of one's own. */

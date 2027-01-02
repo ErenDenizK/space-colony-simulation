@@ -92,10 +92,18 @@ describe('light while nobody touches the page', () => {
     expect(ahead(busy.visit)).toBe(0);
   });
 
+  it('stays where a part of the page has sent it', () => {
+    const { visit, wait } = lookingAt('mars', { clock: 0.68 });
+    visit.passTo(0.76);
+    while (visit.passEvening(0.1));
+    wait(60);
+    expect(visit.clock).toBeCloseTo(0.76, 6);
+  });
+
   it('goes on after a reload that brought it back to its hour', () => {
     for (const light of [0.3, 0.8, 0.95]) {
       const { visit, wait } = lookingAt('mars', { holdsHour: true, clock: 0.68 });
-      visit.passTo(light);
+      visit.passTo(light, true);
       while (visit.passEvening(0.1));
       wait(60);
       // It may have passed midnight meanwhile.
