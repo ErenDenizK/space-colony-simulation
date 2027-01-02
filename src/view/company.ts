@@ -10,7 +10,10 @@ import type { ColonyState } from '../core/colony/types.ts';
 import type { Planet } from '../core/planet/parameters.ts';
 import type { PlanetFacts } from '../core/planet/physics.ts';
 import { steadyCompanions } from '../core/planet/neighbors.ts';
+import { findThaw, type Thaw } from '../core/planet/thaw.ts';
 import type { ShownBody } from './bodies.ts';
+import type { CausesShown } from './causes.ts';
+import { MOON_AT, TOWN_AT, eyeSide, type CloserPath } from './closer.ts';
 import { riseOver, skyFor, type Rise, type SkyGiant } from './descent.ts';
 import type { Look, Rgb } from './look.ts';
 import type { OutwardPath } from './outward.ts';
@@ -20,15 +23,21 @@ import {
   TAU,
   anglesOn,
   createSystem,
+  drawnTogether,
   flownBy,
   glide,
+  nearOrbit,
+  nearPlace,
+  nearRadius,
   onOrbit,
   phaseLight,
   planeOf,
   shortWay,
+  starPlace,
   visibleShare,
   type Angles,
   type Bearings,
+  type Closer,
   type System,
 } from './system.ts';
 
@@ -44,6 +53,17 @@ const GIANT_BRIGHTNESS = 0.54;
 const SIDE_LIGHT = (66 * Math.PI) / 180;
 /** Planets larger than this, in Earths, are giants themselves. */
 const GIANT_RADIUS_EARTH = 3.5;
+
+/** Seconds of the picture for an hour there, while the eye hangs outside and the world turns. */
+const SECONDS_PER_HOUR = 0.8;
+/** Shortest and longest time that one day may take in this picture, in seconds. */
+const DAY_SECONDS = [7, 150] as const;
+/** Seconds in which the eye follows a star whose distance somebody has changed. */
+const FOLLOWS_SECONDS = 1.1;
+/** The bright middle of the galaxy, along the axes of the sky. Matches `GALAXY_FRAGMENT`. */
+const GALAXY_CORE = new Vector3(-0.628, 0.05, -0.777);
+/** Smaller pictures of a world that never turns against what it circles, on one way around it. */
+const TWINS = 8;
 
 /** Where people come from has seas and clouds, or nobody would have left from there. */
 const HOME_COLOR: Rgb = [0.3, 0.38, 0.5];
@@ -114,6 +134,12 @@ export interface Landmark {
   radius: number;
 }
 
+/** A place that words can stand at. */
+export interface Note {
+  id: 'belt' | 'shadow';
+  position: Vector3;
+}
+
 /** Everything that circles, flies, and shines around one planet. */
 export class Surroundings {
   readonly system: System;
@@ -126,7 +152,7 @@ export class Surroundings {
   private day = 0;
   private clock = 0.8;
   private settled = true;
-  private readonly passingHour: number | null;
+  private passingHour: number | null;
   /** Where the giant stands over the town, if a view of the town can take it in. */
   readonly sky: SkyGiant | null;
   /** Where the eye begins, so that the giant is in the first picture. Null without one. */
@@ -139,6 +165,17 @@ export class Surroundings {
   /** How far the eye is on its way out, from 0 to 1. */
   way = 0;
   private landings: readonly number[] = [];
+  /** Whether the system is drawn together for an eye outside. Without it, all distances stay true. */
+  isCloser = true;
+  /** Hours of the day, as a share of it, by which the world has turned on while the eye was outside. */
+  private lingered = 0;
+  /** Distance of the star in the picture that the eye has got used to. Null before the first look. */
+  private usedTo: number | null = null;
+  /** How far a hand has turned the eye outside. */
+  readonly turned = { round: 0, over: 0 };
+  private isSettled = false;
+  /** Where water flows around this star. Nobody asks for it before the eye leaves the planet. */
+  private thawing: { world: string; belt: Thaw | null } | null = null;
   /** How far this world has gone around its star while the eye was outside. */
   private spun = 0;
   /** Angle by which the last step has turned the eye with the fixed stars. */
@@ -179,8 +216,15 @@ export class Surroundings {
     this.rise = giant && star && !look.cloudWorld ? riseOver(giant.direction, half) : null;
   }
 
+  /** Leaves every distance as it is. The moon then has another hour beside its giant. */
+  drawTrue(): void {
+    this.isCloser = false;
+    this.passingHour = this.findPassingHour();
+  }
+
   /** The colony whose ships fly, or null while nobody has settled. */
   setColony(state: ColonyState | null): void {
+    this.isSettled = state !== null;
     this.landings = state ? landingsOf(state, this.system.home?.flightDays ?? 0) : [];
   }
 
@@ -196,6 +240,48 @@ export class Surroundings {
    * with every day. Returns whether anything moved.
    */
   advance(
+    seconds: number,
+    { wait, follow, calm }: Record<'wait' | 'follow' | 'calm', boolean>,
+  ): boolean {
+    const turns = follow && !calm && this.linger(seconds);
+    return this.moveOn(seconds, { wait, follow, calm }) || turns;
+  }
+
+  /** Goes on where another picture of the same system was, after somebody has changed its values. */
+  goOnFrom(before: Surroundings): void {
+    this.thawing = before.thawing;
+    this.lingered = before.lingered;
+    this.usedTo = before.usedTo;
+    this.way = before.way;
+    this.spun = before.spun;
+    Object.assign(this.turned, before.turned);
+    this.landings = before.landings;
+    this.isSettled = before.isSettled;
+    this.setMoment(before.day, before.clock);
+  }
+
+  /** It does not depend on where the world is now, so a hand that moves the orbit does not wait for it. */
+  private get thaw(): Thaw | null {
+    const { parameters } = this.planet;
+    const world = JSON.stringify({ ...parameters, orbitAu: 0 });
+    if (this.thawing?.world !== world) this.thawing = { world, belt: findThaw(parameters) };
+    return this.thawing.belt;
+  }
+
+  /** Lets the world turn, and the eye follow its star. Returns whether anything moved. */
+  private linger(seconds: number): boolean {
+    if (!this.isCloser || !this.system.star) return false;
+    const { star } = drawnTogether(this.system, 1);
+    const missing = star!.distance - (this.usedTo ?? star!.distance);
+    this.usedTo = star!.distance - missing * Math.exp(-seconds / FOLLOWS_SECONDS);
+    const { dayHours } = this.facts.site;
+    if (dayHours > 0 && this.way > 0.9)
+      this.lingered =
+        (this.lingered + seconds / clamp(dayHours * SECONDS_PER_HOUR, ...DAY_SECONDS)) % 1;
+    return dayHours > 0 || Math.abs(missing) > 1e-3;
+  }
+
+  private moveOn(
     seconds: number,
     { wait, follow, calm }: Record<'wait' | 'follow' | 'calm', boolean>,
   ): boolean {
@@ -221,7 +307,9 @@ export class Surroundings {
    * the light falls on the giant and its moon from the side, so that both look round.
    */
   get hour(): number {
-    return this.clock + this.laterHours * smoothstep(0.02, 0.27, this.way);
+    if (!this.isCloser) return this.clock + this.laterHours * smoothstep(0.02, 0.27, this.way);
+    const later = this.laterHours + this.lingered;
+    return this.clock + (later - Math.round(later)) * smoothstep(0.05, 0.9, this.way);
   }
 
   /** Part of a day between the hour below and the one at which the eye passes the giant. */
@@ -233,12 +321,22 @@ export class Surroundings {
 
   private findPassingHour(): number | null {
     const { giant, star } = this.system;
-    if (!giant || !star) return null;
+    if (!star || (!giant && (!this.isCloser || this.facts.site.dayHours <= 0))) return null;
     let best = 0;
     let least = Infinity;
     for (let i = 0; i < 480; i += 1) {
       const toStar = trueDirection(this.planet.parameters, this.facts, i / 480);
-      const lit = Math.acos(clamp(-toStar.dot(giant.direction), -1, 1));
+      if (this.isCloser) {
+        // A moon is on its way toward the shadow of its giant then, and a town toward its evening.
+        const place = giant ? giant.direction.clone().negate() : new Vector3(0, 1, 0);
+        const around = giant ? this.system.pole : planeOf(this.system, toStar, false);
+        const aside = around.clone().cross(toStar).normalize();
+        const at = Math.atan2(place.dot(aside), place.dot(toStar));
+        const miss = Math.abs(shortWay(giant ? MOON_AT : TOWN_AT, at));
+        if (miss < least) [best, least] = [i / 480, miss];
+        continue;
+      }
+      const lit = Math.acos(clamp(-toStar.dot(giant!.direction), -1, 1));
       const miss = Math.abs(lit - SIDE_LIGHT) + 4 * Math.max(0, toStar.y + 0.2);
       if (miss < least) [best, least] = [i / 480, miss];
     }
@@ -384,10 +482,14 @@ export class Surroundings {
         rings: planet.parameters.ringShare,
       });
     }
+    const closer = this.closer;
+    const nearStar = system.star && starPlace(system, closer, toStar);
+    if (closer.share > 0)
+      bodies.forEach((body, i) => {
+        bodies[i] = this.drawnNear(body, closer, toStar, nearStar);
+      });
     // Fixed stars turn around the pole with the hour, and around the orbit with the year.
-    const turn = new Matrix4().makeRotationAxis(plane, -this.spun);
-    if (!planet.parameters.tidallyLocked)
-      turn.multiply(new Matrix4().makeRotationAxis(system.pole, -TAU * this.hour));
+    const turn = this.skyTurn(bearings);
     return {
       bodies,
       own: {
@@ -399,10 +501,173 @@ export class Surroundings {
         dark: this.color,
         light: look.star?.irradiance ?? 0.02,
       },
-      star: system.star && place(toStar.clone().multiplyScalar(system.star.distance)),
+      star: nearStar && place(nearStar),
+      causes: this.causes(bearings, closer),
       starShare,
       giant: giantLight,
       turn,
+    };
+  }
+
+  private skyTurn({ plane }: Bearings): Matrix4 {
+    const turn = new Matrix4().makeRotationAxis(plane, -this.spun);
+    if (!this.planet.parameters.tidallyLocked)
+      turn.multiply(new Matrix4().makeRotationAxis(this.system.pole, -TAU * this.hour));
+    return turn;
+  }
+
+  /** How far the system is drawn together at this place of the eye. */
+  private get closer(): Closer {
+    return drawnTogether(this.system, this.isCloser ? smoothstep(0.04, 0.96, this.way) : 0);
+  }
+
+  /** One of the bodies as it stands in the picture that is drawn together. */
+  private drawnNear(
+    body: ShownBody,
+    closer: Closer,
+    toStar: Vector3,
+    nearStar: Vector3 | null,
+  ): ShownBody {
+    const { radius } = this.look;
+    const { giant } = closer;
+    if (body.kind === 'star')
+      return {
+        ...body,
+        position: nearStar!.clone().multiplyScalar(radius),
+        radius: closer.star!.radius * radius,
+      };
+    const at = body.position.clone().divideScalar(radius);
+    const isOwnGiant = giant !== null && at.distanceTo(this.ownGiant!) < 1e-3 * at.length();
+    return {
+      ...body,
+      position: (isOwnGiant
+        ? this.system.giant!.direction.clone().multiplyScalar(giant.distance)
+        : nearPlace(this.system, closer, toStar, at)
+      ).multiplyScalar(radius),
+      radius: (isOwnGiant ? giant.radius : nearRadius(body.radius / radius, closer.share)) * radius,
+    };
+  }
+
+  private get ownGiant(): Vector3 | null {
+    const { giant } = this.system;
+    return giant && giant.direction.clone().multiplyScalar(giant.distance);
+  }
+
+  /** The side from which the disc of the galaxy shines, which is all that lights a world without a star. */
+  private get galaxySide(): Vector3 {
+    return GALAXY_CORE.clone().applyMatrix4(this.skyTurn(this.bearings));
+  }
+
+  /** What explains the day, the cold, and the eclipses, once the eye is outside. */
+  private causes(bearings: Bearings, closer: Closer): CausesShown | null {
+    const shown = smoothstep(0.35, 1, closer.share);
+    if (shown <= 0) return null;
+    const { system, look, facts, angles } = this;
+    const { toStar, plane } = bearings;
+    const { tidallyLocked } = this.planet.parameters;
+    const town = new Vector3(0, 1, 0);
+    const star = system.star && starPlace(system, closer, toStar);
+    const giant = closer.giant && {
+      at: system.giant!.direction.clone().multiplyScalar(closer.giant.distance),
+      radius: closer.giant.radius,
+      way: closer.giant.distance,
+    };
+    // The same two directions in the plane as in the shader.
+    const first = plane
+      .clone()
+      .cross(Math.abs(plane.y) < 0.9 ? new Vector3(0, 1, 0) : new Vector3(1, 0, 0))
+      .normalize();
+    const second = plane.clone().cross(first);
+    const own = star ? (giant ? giant.at : new Vector3()).clone().sub(star) : new Vector3(1, 0, 0);
+    const start = Math.atan2(own.dot(second), own.dot(first));
+    const others = [
+      ...(system.home ? [{ one: system.home, ahead: angles.home }] : []),
+      ...system.neighbors.map((one, i) => ({ one, ahead: angles.neighbors[i]! })),
+    ].map(({ one, ahead }) => {
+      const at = nearPlace(system, closer, toStar, onOrbit(system, bearings, one.orbit, ahead));
+      return {
+        orbit: {
+          radius: nearOrbit(system, closer, one.orbit),
+          at: start + ahead,
+          strength: 0.4,
+          way: 1,
+        },
+        ball: [at, nearRadius(one.radius, closer.share)] as const,
+      };
+    });
+    const { light, tint } = look.star
+      ? { light: star && ([star, closer.star!.radius] as const), tint: look.star.color }
+      : { light: null, tint: [1, 1, 1] as Rgb };
+    // A moon and a world that never turns get their day, or none, from the way that they go.
+    const axis = giant ? system.pole : plane;
+    const middle = giant ? giant.at : (star ?? new Vector3());
+    const twins =
+      star && (tidallyLocked || giant)
+        ? Array.from({ length: TWINS - 1 }, (_, i) => {
+            const angle = ((i + 1) / TWINS) * TAU;
+            return {
+              at: middle.clone().negate().applyAxisAngle(axis, angle).add(middle),
+              radius: giant ? 0.5 : 0.46,
+              town: town.clone().applyAxisAngle(axis, angle),
+              share: shown,
+            };
+          })
+        : [];
+    const { thaw } = this;
+    const perAu = (orbitAu: number): number =>
+      nearOrbit(system, closer, (orbitAu / this.planet.parameters.orbitAu) * system.star!.distance);
+    return {
+      share: shown,
+      light,
+      tint,
+      lit: star ? toStar : this.galaxySide,
+      plane,
+      pole: system.pole,
+      dayHours: tidallyLocked || !star ? 0 : facts.site.dayHours,
+      town,
+      hasDay: true,
+      belt: thaw && star && { inner: perAu(thaw.innerAu), outer: perAu(thaw.outerAu) },
+      likeEarth: star
+        ? perAu(this.planet.parameters.orbitAu * Math.sqrt(facts.insolationEarth))
+        : 1,
+      orbits: star
+        ? [
+            { radius: closer.star!.distance, at: start, strength: 1, way: 1 },
+            ...others.map(({ orbit }) => orbit),
+          ]
+        : [],
+      balls: [
+        [new Vector3(), 1],
+        ...(star ? [[star, closer.star!.radius] as const] : []),
+        ...(giant ? [[giant.at, giant.radius] as const] : []),
+        ...others.map(({ ball }) => ball),
+      ],
+      twins,
+      ground: this.color,
+      giant,
+    };
+  }
+
+  /** What the eye needs to know for its way to the picture that is drawn together. */
+  closerWay(center: Vector3): CloserPath {
+    const { system, look } = this;
+    const { toStar, plane } = this.bearings;
+    const whole = drawnTogether(system, 1);
+    const star = system.star && starPlace(system, whole, toStar);
+    return {
+      center,
+      radius: look.radius,
+      toStar: star && toStar,
+      star,
+      giant: whole.giant && {
+        at: system.giant!.direction.clone().multiplyScalar(whole.giant.distance),
+        radius: whole.giant.radius,
+      },
+      plane,
+      pole: system.pole,
+      locked: this.planet.parameters.tidallyLocked,
+      moved: whole.star ? whole.star.distance - (this.usedTo ?? whole.star.distance) : 0,
+      turned: this.turned,
     };
   }
 
@@ -444,19 +709,60 @@ export class Surroundings {
     };
   }
 
+  /** Two places that only mean something in this picture: where water flows, and where a giant hides the star. */
+  private notesIn(bearings: Bearings, closer: Closer): Note[] {
+    const { system, thaw } = this;
+    if (!system.star || closer.share < 1) return [];
+    const { toStar, plane } = bearings;
+    const star = starPlace(system, closer, toStar);
+    const notes: Note[] = [];
+    if (thaw) {
+      const { orbitAu } = this.planet.parameters;
+      const orbit = (Math.sqrt(thaw.innerAu * thaw.outerAu) / orbitAu) * system.star.distance;
+      // Between the star and the eye, where the belt is widest.
+      const side = eyeSide(this.closerWay(new Vector3()));
+      const way = toStar.clone().negate().addScaledVector(side, 1.15).normalize();
+      way.addScaledVector(plane, -way.dot(plane)).normalize();
+      notes.push({
+        id: 'belt',
+        position: star.clone().addScaledVector(way, nearOrbit(system, closer, orbit)),
+      });
+    }
+    if (closer.giant && this.facts.giant!.eclipseHours > 0) {
+      const giant = system.giant!.direction.clone().multiplyScalar(closer.giant.distance);
+      const behind = toStar.clone().negate();
+      behind.addScaledVector(system.pole, -behind.dot(system.pole)).normalize();
+      notes.push({
+        id: 'shadow',
+        position: giant.addScaledVector(behind, closer.giant.distance),
+      });
+    }
+    return notes.map(({ id, position }) => ({
+      id,
+      position: position.multiplyScalar(this.look.radius),
+    }));
+  }
+
   /** Orbits, flown ways, and names, from the center of this world in meters of the picture. */
-  chart(): { orbits: Vector3[][]; moonOrbit: Vector3[]; flown: Vector3[][]; marks: Landmark[] } {
+  chart(): {
+    orbits: Vector3[][];
+    moonOrbit: Vector3[];
+    flown: Vector3[][];
+    marks: Landmark[];
+    notes: Note[];
+  } {
     const { system, look, angles } = this;
     const bearings = this.bearings;
     const scaled = (at: Vector3): Vector3 => at.multiplyScalar(look.radius);
     const circle = (point: (angle: number) => Vector3): Vector3[] =>
       Array.from({ length: 129 }, (_, i) => scaled(point((i / 128) * TAU)));
     const { star, home, giant, neighbors } = system;
+    const closer = this.closer;
     const marks: Landmark[] = [
       {
         id: 'colony',
         kind: 'colony',
-        name: 'The colony',
+        name: this.isSettled || !this.isCloser ? 'The colony' : this.planet.name,
         position: new Vector3(),
         radius: look.radius,
       },
@@ -519,6 +825,38 @@ export class Surroundings {
         radius: one.radius * look.radius,
       });
     });
-    return { orbits, moonOrbit, flown, marks };
+    if (closer.share === 0) return { orbits, moonOrbit, flown, marks, notes: [] };
+    const { radius } = look;
+    const near = (at: Vector3): Vector3 =>
+      nearPlace(system, closer, bearings.toStar, at.clone().divideScalar(radius)).multiplyScalar(
+        radius,
+      );
+    // The orbits are part of the picture then, and light falls on them.
+    return {
+      orbits: [],
+      moonOrbit: [],
+      flown: flown.map((path) => path.map(near)),
+      notes: this.notesIn(bearings, closer),
+      marks: marks.map((mark) => {
+        if (mark.kind === 'colony') return mark;
+        if (mark.kind === 'star')
+          return {
+            ...mark,
+            position: scaled(starPlace(system, closer, bearings.toStar)),
+            radius: closer.star!.radius * radius,
+          };
+        if (mark.kind === 'giant')
+          return {
+            ...mark,
+            position: scaled(giant!.direction.clone().multiplyScalar(closer.giant!.distance)),
+            radius: closer.giant!.radius * radius,
+          };
+        return {
+          ...mark,
+          position: near(mark.position),
+          radius: nearRadius(mark.radius / radius, closer.share) * radius,
+        };
+      }),
+    };
   }
 }
