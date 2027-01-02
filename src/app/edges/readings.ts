@@ -264,6 +264,7 @@ export class Readings {
   open(from: HTMLElement, name: MeasureName | null = null): void {
     // Whoever came with the keyboard goes on inside, and comes back to the key.
     const isByKeyboard = document.activeElement === from && from.matches(':focus-visible');
+    this.room.call(this);
     this.origin = from;
     mark(from, 'aria-expanded', 'true');
     this.refresh();

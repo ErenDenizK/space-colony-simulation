@@ -133,3 +133,44 @@
 .far-words .gone {
   display: none;
 }
+
+/* ---------------------------------------------------------------------------------------------- */
+/* Writing */
+
+/* For smaller letters, Safari makes the whole page larger and leaves it so. */
+.fingers :is(input, textarea):not([type='range'], [type='checkbox']) {
+  font-size: 16px;
+}
+
+/* ---------------------------------------------------------------------------------------------- */
+/* Fingers */
+
+/* The glass of these keys keeps its height, and the gaps between their rows answer as well. */
+.fingers :is(.key.tab, .deeds .key:not(.held-key, .doing), .absent .key) {
+  position: relative;
+}
+
+.fingers :is(.key.tab, .deeds .key:not(.held-key, .doing), .absent .key)::before {
+  content: '';
+  position: absolute;
+  inset: -3px -2px;
+}
+
+/*
+ * A phone on its side has hardly any height. The distances lie in the lowest row, so the story ends
+ * over that one, and every tray scrolls between the state of the world and the tools.
+ */
+@media (height < 460px) {
+  .fingers .story-page {
+    --around: calc(var(--edge-top, 14px) + var(--edge-bottom, 14px) + var(--bar) + 6px);
+  }
+
+  .fingers .tray-list {
+    max-height: calc(
+      100vh - var(--edge-top, 14px) - var(--edge-bottom, 14px) - 3 * var(--bar) - 18px
+    );
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+  }
+}

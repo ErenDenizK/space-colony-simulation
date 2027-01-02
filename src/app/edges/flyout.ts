@@ -41,6 +41,7 @@ export class Flyout {
     if (this.key && this.key !== key) mark(this.key, 'aria-expanded', 'false');
     // Whoever came with the keyboard goes on inside.
     const isByKeyboard = document.activeElement === key && key.matches(':focus-visible');
+    this.room.call(this);
     this.key = key;
     mark(key, 'aria-expanded', 'true');
     this.pane.fill(content);
