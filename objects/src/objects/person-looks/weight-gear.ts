@@ -35,9 +35,16 @@ export function addYoke(put: Put, suit: Suit): void {
     ...{ cell: 0.0115, triangles: 500, color: TONE.shell, deep: 0.5, pale: 0.9, size: 0.016 },
     keep: (p) => Math.hypot(p.x, p.z) > 0.13 || p.y < 0.38,
   });
-  addSolid(put, 'chest', 'hard', collarOf(0.148, 0.02), [at(-0.2, 0.37, -0.2), at(0.2, 0.47, 0.21)], {
-    ...{ cell: 0.013, triangles: 180, color: TONE.strap, deep: 0.3, pale: 0.8, size: 0.016 },
-  });
+  addSolid(
+    put,
+    'chest',
+    'hard',
+    collarOf(0.148, 0.02),
+    [at(-0.2, 0.37, -0.2), at(0.2, 0.47, 0.21)],
+    {
+      ...{ cell: 0.013, triangles: 180, color: TONE.strap, deep: 0.3, pale: 0.8, size: 0.016 },
+    },
+  );
   // The box on the breast: pressure, air, and a valve that a glove can turn.
   const { bin } = put;
   bin.addTo(
@@ -156,7 +163,12 @@ export function addPack(put: Put): void {
     keep: (p) => p.z < -0.18 && p.y > 0.25,
   });
   for (const x of [-0.1, 0.1])
-    bin.addTo('pack', 'canvas', softBox([0.028, 0.24, 0.012], [x, 0.29, -0.378], 0.004), TONE.strap);
+    bin.addTo(
+      'pack',
+      'canvas',
+      softBox([0.028, 0.24, 0.012], [x, 0.29, -0.378], 0.004),
+      TONE.strap,
+    );
   // The frame underneath carries the weight.
   bin.addTo('pack', 'hard', softBox([0.34, 0.07, 0.17], [0, -0.07, -0.255], 0.02), TONE.shell);
   addRoll(put, [0, 0.515, -0.255], 0.235, 0.064);

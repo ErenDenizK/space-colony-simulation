@@ -70,7 +70,9 @@ export const folded =
   (point, normal) => {
     const own = typeof color === 'function' ? color(point) : color;
     const close = Math.min(1, closeness(form, point, normal, height));
-    return own.clone().multiply(new Color(1 - deep * close, 1 - deep * 1.1 * close, 1 - deep * 1.2 * close));
+    return own
+      .clone()
+      .multiply(new Color(1 - deep * close, 1 - deep * 1.1 * close, 1 - deep * 1.2 * close));
   };
 
 /** Lays a skin over a form between two corners of a box and puts it on the bones. */

@@ -78,8 +78,14 @@ export function addHelmet(put: Put, cut: Cut): void {
     blendMax(blendMax(dome(x, y, z), -hollow(x, y, z), 0.004), -window(x, y, z), 0.008);
   const box = [at(-0.22, -0.05, -0.21), at(0.22, 0.35, 0.21)] as const;
   addSolid(put, 'head', 'hard', shell, box, {
-    ...{ cell: 0.0115, triangles: child ? 800 : old ? 900 : 720, deep: 0.3, pale: 0, size: 0.008,
-    color: (p) => (hollow(p.x, p.y, p.z) < 0.01 ? TONE.sleeve : TONE.helmet) },
+    ...{
+      cell: 0.0115,
+      triangles: child ? 800 : old ? 900 : 720,
+      deep: 0.3,
+      pale: 0,
+      size: 0.008,
+      color: (p) => (hollow(p.x, p.y, p.z) < 0.01 ? TONE.sleeve : TONE.helmet),
+    },
   });
   const off = level - middle[1];
   const pane = Array.from({ length: 7 }, (_, row) =>
@@ -100,7 +106,13 @@ export function addHelmet(put: Put, cut: Cut): void {
   });
   bin.addTo('head', 'hard', rope(seal, isLow ? 0.0125 : 0.0095, 5, true), TONE.strap);
   const line = Array.from({ length: 9 }, (_, i) =>
-    ahead(size, middle, (i / 8 - 0.5) * 1.1, off + (isLow ? 0.014 - high : high - 0.008), isLow ? 0 : -0.01),
+    ahead(
+      size,
+      middle,
+      (i / 8 - 0.5) * 1.1,
+      off + (isLow ? 0.014 - high : high - 0.008),
+      isLow ? 0 : -0.01,
+    ),
   );
   bin.addTo('head', 'glow', rope(line, isLow ? 0.007 : 0.006, 5), WHITE);
   if (!child) return;
@@ -145,7 +157,14 @@ export function addHead(put: Put, cut: Cut): void {
     return blendMin(d, neck(x, y, z), 0.02);
   };
   addSolid(put, 'head', 'skin', moved(face), [to(-0.11, 0.01, -0.13), to(0.11, 0.28, 0.13)], {
-    ...{ cell: 0.0095, triangles: child ? 480 : 560, color: WHITE, deep: 0.45, pale: 0, size: 0.012 },
+    ...{
+      cell: 0.0095,
+      triangles: child ? 480 : 560,
+      color: WHITE,
+      deep: 0.45,
+      pale: 0,
+      size: 0.012,
+    },
     keep: (p) => p.z > -0.03 + forward,
   });
   for (const x of [-0.031, 0.031])
@@ -162,7 +181,14 @@ export function addHead(put: Put, cut: Cut): void {
     return blendMax(cap, line - y - (z < -0.01 ? 0.09 : 0), 0.012);
   };
   addSolid(put, 'head', 'hair', moved(hair), [to(-0.11, 0.05, -0.14), to(0.11, 0.3, 0.1)], {
-    ...{ cell: 0.0115, triangles: child ? 220 : 240, color: WHITE, deep: 0.5, pale: 0, size: 0.014 },
+    ...{
+      cell: 0.0115,
+      triangles: child ? 220 : 240,
+      color: WHITE,
+      deep: 0.5,
+      pale: 0,
+      size: 0.014,
+    },
     keep: (p) => p.z > -0.08,
   });
   for (const x of [-1, 1])

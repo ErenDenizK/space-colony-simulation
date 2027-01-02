@@ -73,11 +73,7 @@ export const figureOf = (
     const stance = createStance('walk', 0.014, random);
     const rest = solvePose(stance.sculptAt);
     const bones = solvePose(stance.sculptAt, stature);
-    const bin = new SkinBin(
-      rest,
-      0.5,
-      stature === GROWN ? undefined : fitTo(stature, rest, bones),
-    );
+    const bin = new SkinBin(rest, 0.5, stature === GROWN ? undefined : fitTo(stature, rest, bones));
     sculpt({ bin, rest, age, stature, random });
 
     const open = { vertexColors: true, side: DoubleSide } as const;
@@ -98,8 +94,7 @@ export const figureOf = (
     };
     const root = new Group();
     root.add(...bin.skeleton.bones);
-    for (const group of GROUPS)
-      if (bin.has(group)) root.add(bin.mesh(group, materials[group]));
+    for (const group of GROUPS) if (bin.has(group)) root.add(bin.mesh(group, materials[group]));
     if (bin.has('glow')) root.add(bin.mesh('glow', surfaces.createGlow(LAMP_LIGHT, 1.6), false));
     if (bin.has('glass'))
       root.add(bin.mesh('glass', surfaces.createGlass({ opacity: 0.06, dust: 0.05 }), false));
