@@ -181,7 +181,7 @@ Cloud marchFront(vec3 from, vec3 ray, float t0, float t1, float cosine) {
   if (inner.x < inner.y && inner.x > a) b = min(b, inner.x);
   // Its nose and its rear cut the rest. Both bow a little, so some room is left.
   vec3 site = from + uCenter;
-  float before = (runs ? 120.0 * size : 0.9 * size + uFrontShape.x + uFrontShape.y);
+  float before = (runs ? 62.0 * size : 0.9 * size + uFrontShape.x + uFrontShape.y);
   float nose = uFront.z + before - dot(site.xz, uFront.xy);
   float goes = dot(ray.xz, uFront.xy);
   float meets = nose / (abs(goes) < 1e-4 ? 1e-4 : goes);
@@ -196,7 +196,7 @@ Cloud marchFront(vec3 from, vec3 ray, float t0, float t1, float cosine) {
   float lift = down * clamp(length(ends) - uRadius - ground, 0.0, 3000.0);
   vec3 way = towardFront(uStarDirection);
   float extinction = uFrontSize.w;
-  float finest = runs ? 0.16 * size : 0.025 * size;
+  float finest = runs ? 0.4 * size : 0.025 * size;
   float t = a;
   float last = a;
   float sum = 0.0;
@@ -215,7 +215,8 @@ Cloud marchFront(vec3 from, vec3 ray, float t0, float t1, float cosine) {
     if (runs) {
       // Sand lies lower than a step is long. So each step asks for it in its middle, and gets the mean over its
       // heights. A single look would draw each step as a ring around the eye.
-      runsOn = max(finest, 0.13 * t * (1.0 - down)) + max(at.z - 10.0 * size, 0.0) * 0.5;
+      // With 30 of them, they also have to reach the horizon.
+      runsOn = max(finest, 0.24 * t * (1.0 - down)) + max(at.z - 10.0 * size, 0.0) * 0.5;
       runsOn = min(min(runsOn, 0.35 * (t + 6.0)), b - t + 0.01);
       vec3 ahead = from + ray * (t + runsOn) + uCenter;
       vec3 next = inFront(ahead) - vec3(0.0, 0.0, lift);

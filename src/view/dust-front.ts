@@ -53,7 +53,7 @@ const MANNERS: Record<DustKind, Manner> = {
     ...{ darkens: 1.5, open: 0.14, sparks: 11, runs: 0 },
   },
   river: {
-    ...{ tall: 1, dense: 0.3, leans: 0, billows: 0.8 },
+    ...{ tall: 1, dense: 0.15, leans: 0, billows: 0.8 },
     ...{ darkens: 1.6, open: 0.8, sparks: 0, runs: 1 },
   },
 };
