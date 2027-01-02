@@ -89,6 +89,11 @@ export interface LabShot {
   s?: number;
   /** Stands where the eye rests on its way. */
   rest?: boolean;
+  /**
+   * On the day on which the page shows this world to somebody who comes for the first time, and at the hour
+   * too unless `clock` or `sine` says another one.
+   */
+  opens?: boolean;
   year?: number;
   /**
    * Instead of a year, a moment in the life of the colony: its day with its fraction. The hour of that
@@ -186,6 +191,10 @@ export interface LabShot {
   /** Another way of seeing the scene, and how far it has opened, from 0 to 1. */
   sight?: EyeKind;
   opened?: number;
+  /** Outside, every distance stays true, as before the system was drawn together. To compare. */
+  apart?: boolean;
+  /** Seconds that the world has turned on under an eye outside. */
+  lingers?: number;
   /** A free eye drawn by lot. See `tools/lots.ts`. */
   look?: Look;
   /** An eye in space, placed by the star, so that every planet shows the same phase of light. */
@@ -412,18 +421,21 @@ export const lab = {
   shoot(shot: LabShot): Record<string, unknown> {
     if (!view || !planet) throw new Error('Load a planet first.');
     const facts = derivePlanet(planet.parameters);
+    const opensOn = shot.opens ? view.clearDayFrom(0, 6) : undefined;
+    const isAsked = shot.clock !== undefined || shot.sine !== undefined;
+    const opening = shot.opens && !isAsked ? view.openingClock() : null;
     const clock = shot.lives
       ? moment.clock
       : shot.day !== undefined && shot.clock === undefined && shot.sine === undefined
         ? clockThere(planet, shot.day)
-        : clockOf(shot, planet);
+        : clockOf(opening === null ? shot : { clock: opening }, planet);
     const t0 = performance.now();
     if (view.camera.isFree) view.camera.leave();
     view.stage.hasGrayDays = shot.grayDay ?? true;
     view.livesAt = shot.paced && shot.day !== undefined ? () => shot.day! : null;
     // From orbit, the eye is at its next place at once instead of walking there.
     if (!shot.lives) view.position = 0;
-    const day = founded ?? shot.day ?? (shot.year ?? 20) * 365;
+    const day = founded ?? shot.day ?? opensOn ?? (shot.year ?? 20) * 365;
     const near = shot.near && { ...shot.near, ...(shot.near.now && { day }) };
     const host = near && view.placeOf(near);
     const { x = 0, z = 0, heading = 0 } = host ?? {};
@@ -475,6 +487,8 @@ export const lab = {
       view.camera.goTo(shot.goes);
       for (let passed = 0; passed < 15; passed += 0.05) view.camera.advance(0.05);
     }
+    if (shot.apart) view.showTrueDistances();
+    for (let passed = 0; passed < (shot.lingers ?? 0); passed += 0.1) view.advance(0.1);
     view.weather(1);
     view.stage.unseen = shot.unseen ? deriveUnseen(planet.parameters, facts) : null;
     view.setEye(null, true);
@@ -587,7 +601,8 @@ export const lab = {
       ...(found && { found, above: Math.round(eyeAbove(pose ?? own) * 10) / 10 }),
       star: Math.round(starDirection(planet.parameters, facts, clock).y * 100) / 100,
       ...(shot.grayDay !== false && { gray: view.stage.darkness }),
-      ...(shot.day !== undefined && {
+      ...(opensOn !== undefined && { day: opensOn }),
+      ...((shot.day !== undefined || shot.opens) && {
         clock: Math.round(clock * 1000) / 1000,
         rain: Math.round(view.stage.rainOver(view.stage.town) * 10) / 10,
       }),

@@ -219,6 +219,8 @@ Where clouds are, one map around the whole planet says (`uCloudMap`). `buildClou
 
 After sunset, most of the light that is left comes from a wide, low band above the star (`duskOver` in `shaders/air.ts`, `Stage.sideTheSky`). Slopes that face it glow and the others go blue, so the land keeps its shape without shadows. Level ground is meant to stay as bright as without the band.
 
+`own-hour.ts` chooses the hour at which a world opens, from its air, its dust, its giant, and the hills that take the last light (`last-light.ts`). `going-on.ts` in `src/app` then lets the light go on by itself, and the calendar does not follow it ([0092](decisions/0092-every-world-has-its-own-hour.md)).
+
 `Stage.adapt` sets the exposure from the light at the settlement and the height of the eye, never from the image. Nothing in the picture can therefore make it flicker. For an eye in orbit, `exposure.ts` opens it for the brightest large thing on that planet, which then looks nearly white. It closes further for a planet that is bright all over, as under snow, because craters and clouds could not be told from the ground otherwise. Where the star stands low in the middle of the view, it opens again, by half a stop at most, so the edge of the night stays darker than the day.
 
 From orbit, clouds are lit in another way than from the ground. The simulation knows one optical depth for the whole sky, and `cloudGrowth` turns it into thin edges and thick cores that send back the same light together. `marchCloud` then takes the light of each place from its depth, with the formula by which the simulation lights the solar panels, and the shade below follows the same depth. A side of a cloud that faces a low star gets its light as a wall does (`litShare`). Only long waves bend the pattern of the clouds for a ray that looks down on them (`SMOOTH_BEND`), because short ones fold it into closed loops. Such rays also see its heaps. That depends on the ray (`lookingDown`) and not on the height of the eye, or clouds would change their shape on the way down. The air over open sea reads a table of its own (`scatterOverDark`), because dark water sends nearly nothing up into it. The sea marks its pixels for that (`SEA_MARK`). `uFar` blends from one way to the other, between 0.6 and 3 times the height of the air, so nothing changes at once on the way down and nothing at all near the ground.
@@ -433,6 +435,8 @@ A real sky would whirl while years go by. The bodies wait at their places instea
 ### The way out
 
 `outwardPose` goes on where `descentPose` begins. `view.position` runs from 1 at the window through 0 in orbit to −1, where the star, the orbits, and home are in view. The eye turns around the world, then around its giant, and at last around the star. A test walks the way for all known worlds and for 50 drawn ones, and checks that the world stays in the picture. When the world is only a few pixels wide, one of the bodies replaces it, and ground, town, and air are not drawn any more.
+
+That is the way with true distances. The page takes another one: `closerPose`, while `drawnTogether` brings the star, the orbits, and a giant nearer around a world that keeps its size. `Surroundings` holds both, and `causes.ts` draws the light and the shadows between them ([0098](decisions/0098-a-system-drawn-together.md)). `test/view/closer.test.ts` walks it for all known worlds and 40 drawn ones, on four shapes of screen.
 
 The way has one strong picture in the middle, and which one depends on the world.
 

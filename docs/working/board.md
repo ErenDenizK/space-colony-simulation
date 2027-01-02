@@ -23,12 +23,10 @@ The measure for the picture: "Her açıdan, her uzaklıktan, her mesafeden her �
 |---|---|---|---|
 | Lead | `claude/clever-gates-t2r33z` | Everything but the files below | Works through [the roadmap](../plan.md#now) from the top |
 | Mac | `claude/mac-2-<row>` | `tools/film.ts`, `docs/look/film/`, and light, clouds, air, and exposure in `src/view`. | [Work for the Mac](#work-for-the-mac) |
-| Hours | `claude/night-hours` | The hour at which a world opens, and how light moves on | R5 |
 | Page | `claude/night-page` | `src/app/edges`, the bare address, fingers, and phones | R42 |
 | Founding | `claude/night-founding` | A town that its people build: sites, ship, and moving in | R9 |
 | Dust | `claude/night-dust` | A wall of dust that comes, swallows the evening, and goes | R12 |
 | Landing | `claude/night-landing` | Choosing where the ship comes down, and the proposed places | R14, R1 |
-| System | `claude/night-system` | The planet in its system: star, moons, orbit, and what they cause | R20 |
 | Figures | `claude/night-figures` | How people look from 4 m and from 15 m, in `objects` and the crowd | R36 |
 | Black sky | `claude/night-black-sky` | Day and night of a world without air, and the night near the ground | R12, R53 |
 | Rules | `claude/night-rules` | `src/core/colony/systems`, after the leader and opponent are merged | R15 |

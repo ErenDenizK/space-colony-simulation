@@ -12,6 +12,7 @@ import {
 import * as eyes from '../../src/view/eyes/shaders.ts';
 import * as stores from '../../src/view/eyes/stores-shaders.ts';
 import * as bodies from '../../src/view/shaders/bodies.ts';
+import * as causes from '../../src/view/shaders/causes.ts';
 import * as cloudShade from '../../src/view/shaders/cloud-shade.ts';
 import * as floor from '../../src/view/shaders/floor.ts';
 import * as gather from '../../src/view/shaders/gather.ts';
@@ -46,6 +47,7 @@ const BORROWED: readonly (readonly [string, string])[] = [
 export const PROGRAMS: ReadonlyMap<string, string> = new Map([
   ...[
     bodies,
+    causes,
     cloudShade,
     eyes,
     floor,
