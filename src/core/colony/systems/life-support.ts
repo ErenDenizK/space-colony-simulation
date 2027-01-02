@@ -98,7 +98,8 @@ export function dailyHarvest(context: ColonyContext): number {
 function winWater(context: ColonyContext, daily: DailyNeeds): void {
   const { state } = context;
   const { lifeSupport, digging } = state.power;
-  const won = pumpWork(context, daily).water * lifeSupport * digging * STEP_DAYS;
+  const { water, dug } = pumpWork(context, daily);
+  const won = Math.min(water, dug * digging) * lifeSupport * STEP_DAYS;
   if (won > 0) {
     move(state, 'water won', { water: won });
     state.site.waterTaken += won;

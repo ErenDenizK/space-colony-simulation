@@ -108,7 +108,7 @@ export function safetyFromKnowledge(state: ColonyState): number {
 const FLOODED =
   'The air outside presses harder than the air in the rooms, and nobody can breathe it.';
 
-/** What kills where heavy air pushes in through a wall: its heat, its cold, or what it is made of. */
+/** What kills where heavy air pushes in through a wall: its heat, its cold, or what it is made of (limits invented). */
 function floodKills({ site }: PlanetFacts): DeathCause {
   if (site.temperatureKelvin > 340) return 'heat';
   return site.temperatureKelvin < 230 ? 'cold' : 'suffocation';
@@ -205,9 +205,9 @@ export function outageCauses(
   return causes;
 }
 
-/** Days in which a pump that stood still has emptied the tanks, even if it runs again by now. */
+/** Days in which a pump that stood still has emptied the tanks, even if it runs again by now (invented). */
 const OUTAGE_DAYS = 1_100;
-/** Days out of these from which on it counts. A pump that is mended at once empties nothing. */
+/** Days out of these from which on it counts. A pump that is mended at once empties nothing (invented). */
 const LONG_OUTAGE = 60;
 
 /** The longest outage of the last years among some kinds, whether it is over or not. */

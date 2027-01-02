@@ -1,8 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { addStructure, endStructure, record, structuresOf } from '../../src/core/colony/colony.ts';
+import { nitrogenInIce } from '../../src/core/colony/air.ts';
+import {
+  addStructure,
+  endStructure,
+  record,
+  standing,
+  structuresOf,
+} from '../../src/core/colony/colony.ts';
+import { WATER_PER_OXYGEN } from '../../src/core/colony/content.ts';
 import { foundColony, runColonyUntil, stepColony } from '../../src/core/colony/engine.ts';
 import { fuelYears, reactorLoads } from '../../src/core/colony/fuel.ts';
 import { pumpWork } from '../../src/core/colony/pumps.ts';
+import { dailyNeeds } from '../../src/core/colony/systems/life-support.ts';
 import {
   measurePowerDemand,
   powerCauses,
@@ -43,17 +52,36 @@ describe('the plants for water', () => {
     expect(due / paid).toBeLessThan(1.07);
   });
 
-  it('rest while the lamps are dark and the tanks are full, and not when they are low', () => {
+  it('leave the refill for later while the lamps are dark, and never what is used today', () => {
     const context = landed();
     const { state } = context;
     for (let i = 0; i < 20; i += 1) addStructure(context, 'greenhouse');
     for (let i = 0; i < 4; i += 1) addStructure(context, 'water-plant');
-    state.stocks.water = 200_000;
-    const rested = sharePower(context);
-    expect(rested.farming).toBeLessThan(1);
-    expect(rested.digging).toBe(0);
+    const daily = dailyNeeds(context);
+    const used = daily.water + pumpWork(context).oxygen * WATER_PER_OXYGEN;
+    state.stocks.water = used * 60;
+    const { digging, farming } = sharePower(context);
+    expect(farming).toBeLessThan(1);
+    expect(digging).toBeLessThan(1);
+    expect(digging * pumpWork(context).dug).toBeCloseTo(used, 6);
     state.stocks.water = 500;
     expect(sharePower(context).digging).toBe(1);
+  });
+
+  it('win no nitrogen out of ice that nobody dug', () => {
+    // Here the same plants win both.
+    const context = landed(generatePlanet(4), 400);
+    const { state, facts } = context;
+    const share = nitrogenInIce(facts);
+    expect(share).toBeGreaterThan(0);
+    for (let i = 0; i < 400; i += 1) {
+      stepColony(context);
+      const { digging, lifeSupport } = state.power;
+      const dug = pumpWork(context).dug * digging * lifeSupport;
+      // Machines that break after the work was done make the last number a little smaller.
+      if (structuresOf(state, 'water-plant').length === standing(state, 'water-plant').length)
+        expect(state.air.wonPerDay).toBeLessThanOrEqual(dug * share * 1.1 + 1e-6);
+    }
   });
 });
 

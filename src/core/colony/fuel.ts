@@ -18,7 +18,7 @@ export const EMPTY_AT = 0.02;
 const NOTICE_YEARS = 2;
 /** What a reactor burns while nobody needs it, so that it can start at once (invented). */
 const STANDBY = 0.1;
-/** Output below which a generator is not worth its bolts, in kilowatts. */
+/** Output below which a generator is not worth its bolts, in kilowatts (invented). */
 const WORTHLESS_KILOWATTS = 3;
 
 /** Why a reactor stops for good. */

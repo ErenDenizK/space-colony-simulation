@@ -1,6 +1,5 @@
 /** What the water and oxygen plants have to make in a day, what that costs, and when they rest. */
 
-import { clamp } from '../math.ts';
 import { nitrogenCapacity, nitrogenInIce, nitrogenWanted } from './air.ts';
 import { living, structuresOf } from './colony.ts';
 import {
@@ -19,8 +18,8 @@ import type { ColonyContext } from './types.ts';
 
 /** Days over which the plants make up for what the tanks lack (invented). */
 const REFILL_DAYS = 60;
-/** With water for so many days, the plants can rest while the lamps are dark (invented). */
-const REST_DAYS = 40;
+/** With water for so many days, nobody fills the tanks while the lamps are dark (invented). */
+const SAFE_DAYS = 40;
 
 export interface PumpWork {
   /** Water to win in a day, in kilograms, as far as the plants and their crews can. */
@@ -30,7 +29,9 @@ export interface PumpWork {
   /** Power for both, and the part of it that goes into digging. */
   kilowatts: number;
   digging: number;
-  /** The part of the digging that the town can do without for some weeks, because its tanks are full. */
+  /** Ground or ice to dig in a day, in kilograms of water. */
+  dug: number;
+  /** The part of the digging that only fills the tanks, where they hold enough to wait. */
   canWait: number;
 }
 
@@ -71,13 +72,16 @@ export function pumpWork(
       : 0;
   const dug = Math.max(water, ice);
   const digging = (dug * site.waterEffort * facts.waterKilowattHoursPerKilogram) / 24;
-  const full = stocks.water > used * REST_DAYS;
-  const needed = state.air.filling < 1 ? ice / Math.max(dug, 1e-9) : 0;
+  // The refill of the tanks can wait, and so can the nitrogen while the rooms are full. What is
+  // used in a day cannot: on the day when the only plant breaks, the tanks are all that is left.
+  const needed = Math.max(Math.min(used, water), state.air.filling < 1 ? ice : 0);
+  const isSafe = stocks.water > used * SAFE_DAYS;
   return {
     water,
     oxygen,
     kilowatts: digging + (oxygen * OXYGEN_KILOWATT_HOURS) / 24,
     digging,
-    canWait: full ? digging * clamp(1 - needed, 0, 1) : 0,
+    dug,
+    canWait: isSafe ? digging * (1 - needed / Math.max(dug, 1e-9)) : 0,
   };
 }

@@ -68,6 +68,8 @@ describe('ships on their way', () => {
             if (underWay === 0) expect(event.text).toContain('One last ship will be sent.');
             expect(later).toHaveLength(Math.max(1, underWay));
             expect(state.supply.nextShipDay).toBeNull();
+            // The last ship lands, and the end of the program is still the trouble that it was.
+            expect(state.supply.trouble).toBe(event.id);
             continue;
           }
           cuts += 1;

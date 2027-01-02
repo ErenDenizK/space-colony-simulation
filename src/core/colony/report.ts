@@ -287,7 +287,7 @@ function wornSince(
 
 /** Days after which what a town has come through is no longer the reason for its end (invented). */
 const LONG_LIVED = 15 * DAYS_PER_YEAR;
-/** Share of the best years' people whose loss in one blow has to be on the trail of an end. */
+/** Share of the best years' people whose loss in one blow has to be on the trail of an end (invented). */
 const DECISIVE = 0.3;
 
 /**

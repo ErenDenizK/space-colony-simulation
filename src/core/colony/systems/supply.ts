@@ -407,7 +407,8 @@ export function receiveShip(context: ColonyContext, left = context.state.clock.d
   // A ship that was already on its way when the money was cut ends no trouble.
   const cut = trouble !== null && state.log[trouble]!.kind === 'support-changed';
   const old = cut && state.log[trouble]!.day >= left;
-  const waited = cut && !old;
+  const isLast = cut && state.supply.nextShipDay === null;
+  const waited = cut && !old && !isLast;
   if (!ordered && !isSpared(context, 'ship-lost') && random.chance(LANDING_LOSS)) {
     const lost = record(state, {
       kind: 'ship-lost',
@@ -415,7 +416,7 @@ export function receiveShip(context: ColonyContext, left = context.state.clock.d
       text: 'The supply ship is lost on the way down, with everything on board.',
       causes: [{ fact: 'About one landing in twenty fails.' }],
     });
-    if (!old) state.supply.trouble = lost;
+    if (!old && !isLast) state.supply.trouble = lost;
     return;
   }
   const seats = welcome(context, capacity);
@@ -430,15 +431,18 @@ export function receiveShip(context: ColonyContext, left = context.state.clock.d
         : `A ship lands with ${cargo}.`,
     causes: ordered
       ? [{ fact: 'You sent this ship.' }]
-      : waited
-        ? [{ event: trouble }, { fact: 'The delayed ship has come at last.' }]
-        : [
-            {
-              fact: `Ships come every ${spokenDays(context.facts.supply?.intervalDays ?? 0)}.`,
-            },
-          ],
+      : isLast
+        ? [{ event: trouble }, { fact: 'It is the last ship.' }]
+        : waited
+          ? [{ event: trouble }, { fact: 'The delayed ship has come at last.' }]
+          : [
+              {
+                fact: `Ships come every ${spokenDays(context.facts.supply?.intervalDays ?? 0)}.`,
+              },
+            ],
   });
-  if (!old) state.supply.trouble = null;
+  // No ship after the last one makes up for the end of the program.
+  if (!old && !isLast) state.supply.trouble = null;
   thinkAgain(context, event);
   takeLeavers(context, seatsOf(capacity), event);
 }

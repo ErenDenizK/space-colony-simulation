@@ -145,7 +145,7 @@ function warnAboutFuel(context: ColonyContext): void {
   record(state, {
     kind: 'milestone',
     weight: 2,
-    text: `${FUEL_LEFT} ${countOf(Math.max(1, Math.round(years)), 'year')} of fuel left, and no ship will bring more.`,
+    text: `${FUEL_LEFT} ${countOf(Math.max(1, Math.round(years)), 'year')} of fuel left at this rate, and no ship will bring more.`,
     causes: [
       ...fuelEnds(state),
       {

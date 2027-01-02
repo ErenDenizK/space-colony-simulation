@@ -22,7 +22,7 @@ Over the 47 worlds of that page, with at least 20 seeds each:
 
 **A machine is charged for its work, and not for standing there.**
 
-- **Water and oxygen plants pay by the kilogram** ([`pumps.ts`](../../src/core/colony/pumps.ts)). They win what is used in a day and a part of what the tanks lack. Poor ground costs more for each kilogram. While the lamps are dark and the tanks hold more than 40 days, they rest.
+- **Water and oxygen plants pay by the kilogram** ([`pumps.ts`](../../src/core/colony/pumps.ts)). They win what is used in a day and a part of what the tanks lack. Poor ground costs more for each kilogram. While the lamps are dark and the tanks hold more than 40 days, they win only what is used that day, and the refill waits.
 - **Reactor fuel burns with the load** ([`fuel.ts`](../../src/core/colony/fuel.ts)): what nothing else covers, in power or in heat, and a tenth on standby. The emptiest reactors carry the town, so they go dark one after another.
 - **Dark weeks count for as long as they last.** A sun that is gone for 9 of 103 days is still a sun, so the council builds solar fields there.
 - **Batteries carry homes and farms through the night.** Foundries and workshops run by day.
