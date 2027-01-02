@@ -44,7 +44,7 @@ Causes that were found and not repaired stand on [the board](../working/board.md
 | Things buried by more than 2.5 m | 382 on 9 worlds | **4 on 3** |
 | Pairs that cut into each other | 100 on 18 worlds | **5 on 3** |
 
-"Before" is the same tool on the commit from which this work began, for 47 of these 54 worlds.
+"Before" is the same tool on the commit from which this work began.
 
 **Three strangers rated 19 pictures blind,** seven presets and twelve worlds by lot that nobody had looked at, all from the hill in the evening. The worlds by lot got 6.1 of 10 on average and the presets 6.1, with medians of 6.7 and 5.7. A first round had shown most worlds by lot at noon and the presets in the evening, which was our mistake, and gave 5.2 against 7.2. So **flat noon light costs more than any world does**. That round also found the town under the sea of r1011. Models judged, and not people.
 
