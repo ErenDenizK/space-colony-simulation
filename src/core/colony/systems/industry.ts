@@ -1,16 +1,16 @@
 /** Turns ground or air into building material, material into parts, and parts into electronics. */
 
 import { clamp } from '../../math.ts';
-import { electronicsFor, living, move, structureIndex, structuresOf } from '../colony.ts';
+import { electronicsFor, eventsOf, living, move, structureIndex, structuresOf } from '../colony.ts';
 import {
   ELECTRONICS_OUTPUT,
   FOUNDRY_OUTPUT,
   STRUCTURE_TYPES,
   WORKSHOP_OUTPUT,
 } from '../content.ts';
-import { outageCauses, updateShortage } from '../trouble.ts';
+import { longestOutage, outageCauses, updateShortage } from '../trouble.ts';
 import { ageYears, living as livingPeople, record } from '../colony.ts';
-import { heaviestBurden, mainLoss, shipTrouble } from '../burden.ts';
+import { heaviestBurden, mainLoss, raysAbove, shipTrouble } from '../burden.ts';
 import { hasOre, keepWorn, makeParts, metalCauses, mostParts, watchMetal } from '../metal.ts';
 import {
   DAYS_PER_YEAR,
@@ -144,6 +144,8 @@ function watchWorks(context: ColonyContext, full: number): void {
       weight: 2,
       text: `Half of the workshops stand empty. There are not enough hands for them.`,
       causes: [
+        // Where rays keep people inside, the work outside takes the hands from the benches.
+        ...raysAbove(context),
         describeHands(state),
         ...mainLoss(state, 9 * DAYS_PER_YEAR, 0.1),
         {
@@ -192,6 +194,15 @@ function missedCargo(state: ColonyState): number {
   return (brought / Math.max(1, day)) * (state.clock.day - day);
 }
 
+/** The last lack of power, also where the lamps burn again since. The works still miss its years. */
+function darkWorks(state: ColonyState): EventCause[] {
+  const last = state.shortages.power?.event;
+  if (last !== undefined) return [{ event: last }];
+  const since = state.clock.day - FADE_YEARS * DAYS_PER_YEAR;
+  const before = eventsOf(state, 'shortage').findLast(({ shortage }) => shortage === 'power');
+  return before && before.day > since ? [{ event: before.id }] : [];
+}
+
 /** Why there are no spares, by what each reason cost in kilograms. */
 function partsCauses(context: ColonyContext): EventCause[] {
   const { state, facts } = context;
@@ -204,7 +215,7 @@ function partsCauses(context: ColonyContext): EventCause[] {
     { lost: works.missed.hands, causes: [...empty, ...(empty.length > 0 ? [] : outages)] },
     {
       lost: works.missed.power,
-      causes: state.shortages.power ? [{ event: state.shortages.power.event }] : [],
+      causes: darkWorks(state),
     },
   ];
   const ordered = weighed
@@ -213,6 +224,11 @@ function partsCauses(context: ColonyContext): EventCause[] {
     .flatMap(({ causes }) => causes);
   const burden = heaviestBurden(context, wearFactor(context), output);
   const metal = metalCauses(context, yearlyUpkeep(context).parts);
+  // Benches without anything to work on stand still whatever else is wrong.
+  const isBare =
+    metal.length === 0 && mostParts(context) < fullOutput(context, 'workshop', WORKSHOP_OUTPUT);
+  const bare = isBare ? longestOutage(state, ['foundry']) : [];
+  if (bare.length > 0) return [...bare, ...ordered, ...burden];
   return structuresOf(state, 'workshop').length === 0
     ? [...outages, ...metal, ...ordered, ...burden]
     : [...metal, ...ordered, ...burden, ...outages];

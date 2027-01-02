@@ -269,6 +269,35 @@ function wornSince(state: ColonyState, until: number): { first: ColonyEvent; tex
   return { first, text: first.text };
 }
 
+/** Share of the best years' people whose loss in one blow has to be on the trail of an end. */
+const DECISIVE = 0.4;
+
+/**
+ * Leads the trail through the blow that took most people, where it only tells how the last of them
+ * died. Whoever asks why a town ended wants to hear of the day on which half of it was gone.
+ */
+function throughTheBlow(state: ColonyState, chain: CauseStep[]): CauseStep[] {
+  const peak = Math.max(0, ...state.history.map((sample) => sample.population));
+  const worst = listCrises(state).reduce<Blow | null>(
+    (best, blow) => (best && best.count >= blow.count ? best : blow),
+    null,
+  );
+  if (!worst || worst.count < peak * DECISIVE) return chain;
+  const told = chain.findIndex(({ event }) => event !== null && state.log[event]!.kind === 'death');
+  const last = chain[told];
+  if (!last || last.day <= worst.first.day) return chain;
+  if (chain.some(({ event }) => event === worst.first.id)) return chain;
+  const left = state.history.findLast((sample) => sample.day <= last.day)?.population ?? 0;
+  const text = `${worst.count} people die ${HOW_THEY_DIE[worst.cause]}.`;
+  const [, ...behind] = traceCauses(state, worst.first.id);
+  return [
+    ...chain.slice(0, told + 1),
+    { day: last.day, text: `By then, only ${left} of ${peak} people were left.`, event: null },
+    { day: worst.first.day, text, event: worst.first.id },
+    ...behind,
+  ];
+}
+
 /**
  * Leads the trail on where it stops too late.
  *
@@ -276,7 +305,7 @@ function wornSince(state: ColonyState, until: number): { first: ColonyEvent; tex
  * others were dead by then, what killed those is the better answer.
  */
 function traceEnding(state: ColonyState, end: number): CauseStep[] {
-  let chain = traceCauses(state, end);
+  let chain = throughTheBlow(state, traceCauses(state, end));
   for (let round = 0; round < 3; round += 1) {
     const at = chain.findLastIndex((step) => step.event !== null);
     const root = chain[at];

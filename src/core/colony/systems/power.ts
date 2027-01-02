@@ -3,7 +3,7 @@
 import { clamp } from '../../math.ts';
 import type { PlanetFacts } from '../../planet/physics.ts';
 import { nitrogenFromAir, nitrogenKilowattHours } from '../air.ts';
-import { living, outsideKelvin, structuresOf } from '../colony.ts';
+import { living, outsideKelvin, shortageCause, structuresOf } from '../colony.ts';
 import {
   BATTERY_KILOWATT_HOURS,
   CROP_LIGHT,
@@ -33,7 +33,6 @@ import {
   type EventCause,
   type PowerGroup,
   type PowerState,
-  type Structure,
   type StructureKind,
 } from '../types.ts';
 import { isDusty } from './environment.ts';
@@ -76,6 +75,8 @@ export function powerCauses(state: ColonyState): EventCause[] {
 
 /** Years in which a town still misses the power of a reactor that has burned its fuel (invented). */
 const MISSED_YEARS = 15;
+/** Days before the first one went dark in which others were built in its place (invented). */
+const REPLACED_BEFORE_DAYS = 550;
 /** Share of the power that is needed from which on the lost fuel is the reason (invented). */
 const MISSED_SHARE = 0.25;
 
@@ -84,23 +85,22 @@ const MISSED_SHARE = 0.25;
  * much of what is needed now. One empty reactor beside twelve solar fields is no reason.
  */
 function fuelLost(state: ColonyState): EventCause[] {
+  // Full reactors that stand in their crates are waiting for something else.
+  if (state.supply.reactorKits >= 1) return shortageCause(state, 'parts');
   const since = state.clock.day - MISSED_YEARS * DAYS_PER_YEAR;
-  const spent = state.structures.filter(
-    ({ kind, timeline }) =>
-      kind === 'reactor' && timeline.at(-1)?.ending === 'spent' && timeline.at(-1)!.day >= since,
-  );
-  const first = Math.min(...spent.map(({ timeline }) => timeline.at(-1)!.day));
+  // Nothing but its fuel wears a reactor out. Whatever else ends one is given another name.
+  const spent = state.structures.flatMap(({ kind, status, brokenBy }) => {
+    const event = kind === 'reactor' && status === 'ruined' ? state.log[brokenBy ?? -1] : undefined;
+    return event?.kind === 'worn-out' && event.day >= since ? [event] : [];
+  });
+  if (spent.length === 0) return [];
+  const last = spent.reduce((a, b) => (b.day >= a.day ? b : a));
+  const first = Math.min(...spent.map(({ day }) => day));
   const replaced = structuresOf(state, 'reactor').filter(
-    ({ builtDay }) => builtDay >= first - 1.5 * DAYS_PER_YEAR,
+    ({ builtDay }) => builtDay >= first - REPLACED_BEFORE_DAYS,
   );
   const missing = (spent.length - replaced.length) * REACTOR_KILOWATTS;
-  const last = spent.reduce<Structure | null>(
-    (best, one) => (best && best.timeline.at(-1)!.day > one.timeline.at(-1)!.day ? best : one),
-    null,
-  );
-  return last?.brokenBy != null && missing > MISSED_SHARE * state.power.demand
-    ? [{ event: last.brokenBy }]
-    : [];
+  return missing > MISSED_SHARE * state.power.demand ? [{ event: last.id }] : [];
 }
 
 /** Mean output of one new generator on this world, in kilowatts. */

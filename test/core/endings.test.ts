@@ -22,6 +22,9 @@ function hungry(share: number): ColonyContext {
   assignHomes(context);
   const beds = Math.round((120 / 12) * share);
   while (structuresOf(state, 'greenhouse').length < beds) addStructure(context, 'greenhouse');
+  // A town of this size would have built the power for its lamps as well.
+  for (let i = 0; i < 6; i += 1) addStructure(context, 'solar-field');
+  for (let i = 0; i < 12; i += 1) addStructure(context, 'battery-bank');
   state.stocks.food = 0;
   state.supply.nextShipDay = null;
   return context;
