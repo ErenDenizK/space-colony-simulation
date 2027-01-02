@@ -54,6 +54,7 @@ import { remember, remembered } from './memory.ts';
 import { MOMENT, type Place } from './place.ts';
 import { lifeOf, type Life } from './lives.ts';
 import type { Arrival } from './arrival/arrival.ts';
+import { TakingTurns } from './arrival/taking-turns.ts';
 import {
   FIRST_PICTURE,
   LANDS_BY_ITSELF,
@@ -1331,13 +1332,15 @@ export class Visit {
     let world: WorldData | null;
     let survey: Survey | null;
     let doing = wordsForStep('place', wanted.name);
-    // The card has nothing to do yet, and much before it that is the same for every world.
-    let warming = curtain?.isUp ? this.warmUp(curtain, wanted, () => doing) : null;
-    /** What is counted moves more often, and two that write one line would only hide each other. */
+    const turns = new TakingTurns(doing, (words) => {
+      if (wanted === this.planet) curtain?.say(words);
+    });
     const say = (words: string): void => {
       doing = words;
-      if (wanted === this.planet && !warming?.counts) curtain?.say(words);
+      turns.step(words);
     };
+    // The card has nothing to do yet, and much before it that is the same for every world.
+    let warming = curtain?.isUp ? this.warmUp(curtain, wanted, turns) : null;
     try {
       survey = (await shared?.survey()) ?? null;
       const { name } = wanted;
@@ -1380,7 +1383,7 @@ export class Visit {
     if (wanted !== this.planet) return;
     this.worldReady = true;
     if (curtain?.isUp) {
-      warming ??= this.warmUp(curtain, wanted, () => doing);
+      warming ??= this.warmUp(curtain, wanted, turns);
       await warming.finish();
       if (view.stage.isSlowCard) remember(MACHINE, new Set(['slow-card']));
       if (wanted !== this.planet) return;
@@ -1406,18 +1409,18 @@ export class Visit {
   /**
    * Lets the card draw once with each program behind the still picture. The first picture needs many of them,
    * and would stop the page for seconds without a sign. Begun before the world is there, it takes what all
-   * worlds share, and with `finish` the rest. `doing` tells what else the page does, for a pause between the two.
+   * worlds share, and with `finish` the rest. What it counts takes turns with what else the page does.
    */
   private warmUp(
     curtain: Arrival,
     wanted: Planet,
-    doing: () => string,
-  ): { readonly counts: boolean; stop: () => void; finish: () => Promise<void> } {
-    let [isWhole, isOver, counts] = [false, false, false];
+    turns: TakingTurns,
+  ): { stop: () => void; finish: () => Promise<void> } {
+    let [isWhole, isOver] = [false, false];
     const isWanted = (): boolean => wanted === this.planet && !isOver;
     const count = (progress: Progress): void => {
       if (!isWanted()) return;
-      counts = true;
+      turns.count(isWhole);
       curtain.count(wordsForFirstDraws(progress), progress, ONLY_ONCE);
     };
     const begin = (): Promise<void> =>
@@ -1427,10 +1430,7 @@ export class Visit {
             ...{ ...WARMING_MILLISECONDS, isWanted, isWhole: () => isWhole },
             // What the glass draws meanwhile would be taken for the time that a first draw needs.
             free: Promise.all([this.patterns, this.rehearsed]),
-            onIdle: () => {
-              counts = false;
-              if (isWanted()) curtain.say(doing());
-            },
+            onIdle: () => turns.pause(),
             onBegin: () => curtain.say(FIRST_PICTURE),
           },
           count,
@@ -1439,10 +1439,10 @@ export class Visit {
         .catch(console.error);
     const done = begin();
     return {
-      get counts() {
-        return counts;
+      stop: () => {
+        isOver = true;
+        turns.stop();
       },
-      stop: () => (isOver = true),
       finish: () => {
         isWhole = true;
         return done;
