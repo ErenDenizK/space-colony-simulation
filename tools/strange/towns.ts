@@ -7,9 +7,8 @@ import { runColony } from '../../src/core/colony/engine.ts';
 import { createExperiment } from '../../src/core/experiment.ts';
 import { meanOf } from '../../src/view/exposure.ts';
 import { objectModel } from '../../src/view/objects/catalog.ts';
-import { bulkOf } from '../../src/view/objects/bulk.ts';
 import { allArrived, setReader } from '../../src/view/objects/library.ts';
-import type { Placement } from '../../src/view/settlement.ts';
+import { sharedGround, type Placement } from '../../src/view/settlement.ts';
 import { ShownColony } from '../../src/view/shown.ts';
 import type { Town } from '../../src/view/town.ts';
 import { buildWorld, shoreAt, terrainOf, type WorldData } from '../../src/view/world.ts';
@@ -20,8 +19,6 @@ import { brokenIn, soundText, type Fault } from './numbers.ts';
 const HOLE = 0.6;
 /** Two buildings cut into each other from this much common ground on, in square meters. */
 const SHARED = 3;
-/** Lower things, such as steps and ropes, may touch. In meters. */
-const STANDS = 0.6;
 /** What carries a town on water or in the air. */
 const CARRIES: ReadonlySet<string> = new Set([
   'platform',
@@ -51,28 +48,6 @@ function lotOf({ kind, variant, x, z, heading, scale }: Placement): [x: number, 
     const [right, ahead] = [0.45 * a! * width * scale, 0.45 * b! * depth * scale];
     return [x + c * right + s * ahead, z - s * right + c * ahead];
   });
-}
-
-/** Square meters of ground on which walls of both things stand, as far as their heights are known. */
-export function sharedGround(a: Placement, b: Placement): number {
-  const [first, second] = [
-    bulkOf(objectModel(a.kind, a.variant)),
-    bulkOf(objectModel(b.kind, b.variant)),
-  ];
-  const [as, ac] = [Math.sin(a.heading), Math.cos(a.heading)];
-  const [bs, bc] = [Math.sin(b.heading), Math.cos(b.heading)];
-  let shared = 0;
-  for (let row = 0; row < first.rows; row += 1)
-    for (let column = 0; column < first.columns; column += 1) {
-      if (first.heights[row * first.columns + column]! < STANDS) continue;
-      const [right, ahead] = [(first.x + column + 0.5) * a.scale, (first.z + row + 0.5) * a.scale];
-      const [dx, dz] = [a.x + ac * right + as * ahead - b.x, a.z - as * right + ac * ahead - b.z];
-      const i = Math.floor((bc * dx - bs * dz) / b.scale - second.x);
-      const k = Math.floor((bs * dx + bc * dz) / b.scale - second.z);
-      if (i < 0 || k < 0 || i >= second.columns || k >= second.rows) continue;
-      if (second.heights[k * second.columns + i]! >= STANDS) shared += a.scale * a.scale;
-    }
-  return shared;
 }
 
 /** What is wrong with the picture's own numbers. */

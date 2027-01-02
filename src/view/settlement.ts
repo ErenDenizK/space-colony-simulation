@@ -20,6 +20,7 @@ import { planDeckWays, type AtRail } from './deck-ways.ts';
 import { heapAt, lookoutInSteps, standOn, type Lookout } from './lookout.ts';
 import type { Pattern } from './look.ts';
 import { layLines } from './moorings.ts';
+import { bulkOf } from './objects/bulk.ts';
 import { objectModel, type ObjectKind } from './objects/catalog.ts';
 import { CRATES, dugDepth } from './objects/homes.ts';
 import type { Movement } from './objects/motions.ts';
@@ -703,6 +704,18 @@ interface Lot {
   heading: number;
   width: number;
   depth: number;
+  /** All that stands there. Most lots are never asked for it. */
+  units: () => readonly Placement[];
+}
+
+/** Works out what stands on a lot when somebody asks for the first time. */
+function unitsOnce(
+  structure: { id: number | null; kind: StructureKind },
+  version: number,
+  at: { x: number; z: number; heading: number },
+): Lot['units'] {
+  let units: readonly Placement[] | null = null;
+  return () => (units ??= unitsOf(structure, version, at, () => 0));
 }
 
 function* planOnGround(
@@ -812,8 +825,32 @@ function isFree(taken: readonly Circle[], x: number, z: number, r: number): bool
   return taken.every((other) => (other.x - x) ** 2 + (other.z - z) ** 2 > (other.r + r) ** 2);
 }
 
-/** Two buildings may come this close with their steps and ropes, in meters. */
-const LEANS = 1;
+/** Two buildings may share so much ground with their lowest edges, in square meters. */
+const SHARED = 2;
+/** Steps and ropes, which are lower, may touch. In meters. */
+const STANDS = 0.6;
+
+/** Square meters of ground on which walls of both things stand, as far as their heights are known. */
+export function sharedGround(a: Placement, b: Placement): number {
+  const [first, second] = [
+    bulkOf(objectModel(a.kind, a.variant)),
+    bulkOf(objectModel(b.kind, b.variant)),
+  ];
+  const [as, ac] = [Math.sin(a.heading), Math.cos(a.heading)];
+  const [bs, bc] = [Math.sin(b.heading), Math.cos(b.heading)];
+  let shared = 0;
+  for (let row = 0; row < first.rows; row += 1)
+    for (let column = 0; column < first.columns; column += 1) {
+      if (first.heights[row * first.columns + column]! < STANDS) continue;
+      const [right, ahead] = [(first.x + column + 0.5) * a.scale, (first.z + row + 0.5) * a.scale];
+      const [dx, dz] = [a.x + ac * right + as * ahead - b.x, a.z - as * right + ac * ahead - b.z];
+      const i = Math.floor((bc * dx - bs * dz) / b.scale - second.x);
+      const k = Math.floor((bs * dx + bc * dz) / b.scale - second.z);
+      if (i < 0 || k < 0 || i >= second.columns || k >= second.rows) continue;
+      if (second.heights[k * second.columns + i]! >= STANDS) shared += a.scale * a.scale;
+    }
+  return shared;
+}
 
 /**
  * Whether two lots leave each other alone. Long fields and tunnels reach out of the circle that
@@ -832,10 +869,7 @@ function areApart(a: Lot, b: Lot): boolean {
     const [dx, dz] = [other!.x - one!.x, other!.z - one!.z];
     const right = (one!.width + other!.width * c + other!.depth * s) / 2;
     const forward = (one!.depth + other!.width * s + other!.depth * c) / 2;
-    return (
-      Math.abs(cos * dx - sin * dz) > right - LEANS ||
-      Math.abs(sin * dx + cos * dz) > forward - LEANS
-    );
+    return Math.abs(cos * dx - sin * dz) > right || Math.abs(sin * dx + cos * dz) > forward;
   });
 }
 
@@ -982,13 +1016,23 @@ function* layTown(
   };
   const lotAt = (structure: Structure, { x, z, heading }: Slot): Lot => {
     const { kind } = structure;
-    return { ...{ x, z, heading, kind }, ...footprint(kind, versionOf(structure, homes)) };
+    const version = versionOf(structure, homes);
+    return {
+      ...{ x, z, heading, kind },
+      ...footprint(kind, version),
+      units: unitsOnce(structure, version, { x, z, heading }),
+    };
   };
   /** The lots of all buildings so far. */
   const lots: Lot[] = [];
   const isClear = (structure: Structure, slot: Slot): boolean => {
     const lot = lotAt(structure, slot);
-    return lots.every((other) => areApart(lot, other));
+    return lots.every(
+      (other) =>
+        areApart(lot, other) ||
+        // Most lots that overlap do so with their empty corners. Only walls count.
+        lot.units().every((one) => other.units().every((two) => sharedGround(one, two) <= SHARED)),
+    );
   };
   const unitsAt = (structure: Structure, slot: Slot): Placement[] =>
     unitsOf(structure, versionOf(structure, homes), slot, heightAt);
@@ -1053,7 +1097,11 @@ function* layTown(
 
   const fixed = [...taken];
   for (const [kind, { x, z, heading }] of Object.entries(heart) as [StructureKind, Slot][])
-    lots.push({ ...{ kind, x, z, heading }, ...footprint(kind, 0) });
+    lots.push({
+      ...{ kind, x, z, heading },
+      ...footprint(kind, 0),
+      units: unitsOnce({ id: null, kind }, 0, { x, z, heading }),
+    });
 
   const used = new Set<Slot>();
   const low = new Set<Slot>();

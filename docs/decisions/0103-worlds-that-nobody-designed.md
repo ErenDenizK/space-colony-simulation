@@ -23,7 +23,7 @@ Visitors draw worlds by lot and push dials to their ends within a minute. Our te
 | Leveled ground of neighbors added up | Each leveled ground ends where the next one begins |
 | Long buildings stood at the height of their door, over ground that was leveled through their middle | Both take the middle |
 | Fields and tunnels lay over ridges and hollows, and houses with their backs over cliffs | A place may rise by 5 m and bend by 1.5 m from the middle to the edge of what is built there, on all sides |
-| Lots reached out of the circles that stood for them | Lots are compared as rectangles |
+| Lots reached out of the circles that stood for them | Where two lots overlap, their walls are compared |
 | Dust, fog, and closed clouds hung in a vacuum | The air that is left after freezing carries them, or does not |
 | Air that froze on the dark side lay as snow on the day side | Frozen air lies where the gas above it keeps it there, and only below its triple point |
 | Under 20 bar or in deep dust, a town 200 m away was gone | The air of the picture is ten times too shallow, so its depth levels off |
@@ -56,5 +56,5 @@ Causes that were found and not repaired stand on [the board](../working/board.md
 
 - **The presets keep every number** to the last bit, and the land of all of them its heights. So do 500 of 507 worlds, presets and the first by lot. In the others, air high up is warmer now.
 - **17 of the first 1,000 worlds by lot are others than before.** Eleven float a little higher, or take to the air. Six are another planet altogether (r213, r590, r675, r690, r939, r996), because their first draw would no longer pass. An old link to one of them opens that other planet, and colonies there live differently. **This belongs into the next version of the rules,** so nobody should merge it without one.
-- **Some buildings stand elsewhere.** On Titan, 33 of 137 moved by a place, because two tunnels had cut into their neighbors. On TRAPPIST-1e it was 4 of 33, on the starless planet 1 of 83, and on the others none. The loved frames have to be drawn again before the merge.
+- **Some buildings stand elsewhere.** On Titan, 14 of 137 moved by a place, because two tunnels had cut into their neighbors. On TRAPPIST-1e it was 3 of 33, and on the others none. The loved frames have to be drawn again before the merge.
 - No program of the graphics card was added. One number that was always 0 now says how wide a bank may be.

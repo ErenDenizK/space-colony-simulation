@@ -20,10 +20,16 @@ import { shaderFunctions } from './glsl.ts';
 /** Ten kinds of land: with a sea and without, with air and without, with lava, and with much snow. */
 const WORLDS = ['maren', 'mars', 'trappist-1e', 'r2', 'r13', 'r17', 'r18', 'r29', 'r34', 'r36'];
 
+/** On r29 the town lies far from its volcanoes, where the mesh has few points, so it gets a finer one. */
+const segmentsOf = (name: string): number => (name === 'r29' ? 160 : 120);
+
 const worlds = new Map(
   WORLDS.map((name) => [
     name,
-    buildWorld(PRESETS.find(({ id }) => id === name) ?? generatePlanet(Number(name.slice(1))), 120),
+    buildWorld(
+      PRESETS.find(({ id }) => id === name) ?? generatePlanet(Number(name.slice(1))),
+      segmentsOf(name),
+    ),
   ]),
 );
 
