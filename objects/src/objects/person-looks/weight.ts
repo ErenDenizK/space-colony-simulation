@@ -1,30 +1,45 @@
-import { Color, Vector3 } from 'three';
-import { capsule, ellipsoid, type Field } from '../person/sculpt';
+/**
+ * People in heavy suits that have been worn for years. Their outline says what they carry: a hard
+ * yoke on the shoulders, a tall pack, cloth that hangs and piles up, and big dusty boots.
+ */
+
 import { figureOf, type Sculpt } from './figure';
-import { addForm, carriedBy, folded, spanOf } from './forms';
+import { cutOf } from './weight-cloth';
+import { addBoots, addGauntlets } from './weight-ends';
+import {
+  addBelt,
+  addPack,
+  addShawl,
+  addShoulders,
+  addSmallPack,
+  addVest,
+  addYoke,
+} from './weight-gear';
+import { addHead, addHelmet } from './weight-head';
+import { addGaiters, addKnees, addSuit, createSuit } from './weight-suit';
 
-const WHITE = new Color(1, 1, 1);
-const BONES = [
-  ...(['pelvis', 'chest', 'armL', 'armR', 'foreL', 'foreR'] as const),
-  ...(['thighL', 'thighR', 'shinL', 'shinR', 'footL', 'footR', 'handL', 'handR'] as const),
-];
-
-function sculpt({ bin, rest }: Sculpt): void {
-  const limbs = BONES.map((bone): Field => {
-    const [a, b] = spanOf(rest, bone);
-    const r = bone === 'pelvis' || bone === 'chest' ? 0.13 : bone.startsWith('th') ? 0.08 : 0.055;
-    return capsule([a.x, a.y, a.z], [b.x, b.y, b.z], r);
-  });
-  const body: Field = (x, y, z) => Math.min(...limbs.map((limb) => limb(x, y, z)));
-  addForm(bin, 'cloth', body, [new Vector3(-0.5, 0, -0.5), new Vector3(0.5, 1.5, 0.5)], {
-    ...{ cell: 0.02, triangles: 3000, paint: folded(body, WHITE) },
-    carried: carriedBy(rest, BONES),
-  });
-  const [neck] = spanOf(rest, 'head');
-  const head = ellipsoid([neck.x, neck.y + 0.16, neck.z], [0.13, 0.15, 0.14]);
-  addForm(bin, 'skin', head, [neck.clone().addScalar(-0.2), neck.clone().addScalar(0.4)], {
-    ...{ cell: 0.02, triangles: 400, paint: WHITE, carried: 'head' },
-  });
+function sculpt(on: Sculpt): void {
+  const cut = cutOf(on);
+  const suit = createSuit(on.rest, cut);
+  addKnees(on, suit, cut);
+  addGaiters(on, cut);
+  addBoots(on, cut);
+  addGauntlets(on, cut);
+  addBelt(on, cut);
+  if (cut.child) addVest(on, suit);
+  else if (cut.old) {
+    addShawl(on, suit, cut);
+    addSmallPack(on);
+  } else {
+    addYoke(on, suit);
+    addShoulders(on, suit);
+    addPack(on);
+  }
+  // Last, since it leaves out what the others cover.
+  addSuit(on, suit, cut);
+  addHelmet(on, cut);
+  addHead(on, cut);
 }
 
+/** The look of people outside that tells the weight of their suits. */
 export const definition = figureOf('person-weight', 'Person in a heavy suit', sculpt);

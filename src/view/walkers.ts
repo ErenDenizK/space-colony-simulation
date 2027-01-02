@@ -309,7 +309,8 @@ export class Walkers {
       },
     };
     const { stature, size, girth } = outlineOf(self, this.world.gravity);
-    if (!jointsOf(stature.version)) return null;
+    const variant = figureAt(stature.version, self.ageYears);
+    if (!jointsOf(variant)) return null;
     const [place] = this.rehearsing.length > 0 ? [this.rehearsing.pop()!] : MOTIONS.claim(1);
     if (place === undefined) return null;
     this.rehearsed.push(place);
@@ -330,7 +331,6 @@ export class Walkers {
         ...{ heading, scale, height, wind, pace: 1 - (isNewLook() ? (does?.still ?? 0) : 0) },
       });
     }
-    const variant = figureAt(stature.version, self.ageYears);
     const own = lot(self.key, 91);
     const bearing: Bearing = {
       ...{ manner: 'walks', still: 0, looks: [0, 0], lot: own, seconds },

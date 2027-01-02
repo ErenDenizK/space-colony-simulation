@@ -364,7 +364,10 @@ void main() {
     // The cloth of the household, or the color that somebody brings along. Skin and hair are behind a
     // pane, so they are lit like a room.
     int part = finish - ${FINISH.skin};
-    vColor *= part == 2 ? dyeFor(fract(state.z)) : dyeOf(min(part, 2), floor(state.z));
+    vec3 dye = part == 2 ? dyeFor(fract(state.z)) : dyeOf(min(part, 2), floor(state.z));
+    // The colors of clothes were mixed for the bright lamps of a room. By day they would all be brown.
+    if (part == 3) dye = max(mix(vec3(dot(dye, vec3(0.3333))), dye, 1.25) * 1.7, vec3(0.01));
+    vColor *= dye;
     finish = part < 2 ? ${FINISH.room} : ${FINISH.solid};
     // The lamp of the helmet shines down on it.
     vec3 toLamp = uLamps[0].xyz - at;
