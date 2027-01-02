@@ -127,6 +127,7 @@ export class Story {
   });
   private state: ColonyState | null = null;
   private beats: readonly Beat[] = [];
+  private readonly moments = new Map<Beat, HTMLElement>();
   private told = 0;
   /** Whether every line is shown, and not only the moments that carry the story. */
   private deep = false;
@@ -170,6 +171,14 @@ export class Story {
   get verdict(): string | null {
     return this.why?.verdict ?? null;
   }
+
+  /** Who can find out why it ended, or null where nobody can. */
+  get doubts(): Why | null {
+    return this.why;
+  }
+
+  /** What a face shows below a moment that somebody has touched, or null where there is nothing. */
+  besides: (event: ColonyEvent) => HTMLElement | null = () => null;
 
   private goDeeper(deep: boolean): void {
     this.deep = deep;
@@ -277,6 +286,7 @@ export class Story {
     this.state = state;
     this.beats = beats;
     this.told = 0;
+    this.moments.clear();
     this.beatList.replaceChildren();
     this.events = [];
     this.why?.stop();
@@ -446,7 +456,7 @@ export class Story {
     writeWhen(when, yearOf(beat.day), beat.future);
     const event = beat.event === null || beat.future ? undefined : this.state!.log[beat.event];
     const question = event && questionAbout(this.state!, event);
-    return make(
+    const node = make(
       'li',
       { class: `line weight-${beat.weight}${fresh ? ' new' : ''}${sideOf(beat)}` },
       make(
@@ -459,7 +469,14 @@ export class Story {
           make('button', {
             text: beat.text,
             attributes: { type: 'button' },
-            on: { click: () => this.jump(beat.day) },
+            on: {
+              click: () => {
+                this.jump(beat.day);
+                // On the way to an earlier day, the line may have been written anew.
+                const beside = event && this.besides(event);
+                if (beside) this.moments.get(beat)?.append(beside);
+              },
+            },
           }),
         ),
         beat.after && make('p', { class: 'why', text: beat.after }),
@@ -474,6 +491,8 @@ export class Story {
           }),
       ),
     );
+    this.moments.set(beat, node);
+    return node;
   }
 
   /** Brings the full list of lines up to a day. */
