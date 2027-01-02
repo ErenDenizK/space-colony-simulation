@@ -15,6 +15,7 @@
 import { RULES_VERSION } from '../core/colony/engine.ts';
 import { ownPlan, type Beginning } from '../core/own.ts';
 import { millisOfDay, sharedDay, type Era, type Landing, type SharedPlan } from '../core/shared.ts';
+import { faceIn } from './faces.ts';
 import { asText, fromText } from './packed.ts';
 import { lastVisit, SharedColony, type Halt, type Means, type Own } from './shared.ts';
 import { vaultHere, type Vault } from './vault.ts';
@@ -328,7 +329,7 @@ export function ownColony(
 
 /** One's own colony, if the address asks for it and there is one. */
 export function openOwn(options: URLSearchParams, live: Means['live']): SharedColony | null {
-  if (options.get('ui') !== 'edges' || options.get('shared') !== OWN) return null;
+  if (faceIn(options) !== 'edges' || options.get('shared') !== OWN) return null;
   return keptOwn(live);
 }
 

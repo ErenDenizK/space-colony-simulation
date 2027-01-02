@@ -8,6 +8,14 @@ import { planGroundAt, shoreAt, type WorldData } from './world.ts';
 /** How far above the highest waves people put their floors, in meters (invented). */
 const FREEBOARD_METERS = 0.5;
 
+/** Where the ground beside a house may not lie much higher or lower, in meters. */
+const AROUND = [
+  [14, 0],
+  [-14, 0],
+  [0, 14],
+  [0, -14],
+] as const;
+
 type Found = ReturnType<GroundProbe>;
 
 /**
@@ -28,9 +36,9 @@ function lookAt(world: WorldData, terrain: Terrain): GroundProbe {
     look.sea.kind === 'none' ? -Infinity : highestReach(look, frame.up[1]) + FREEBOARD_METERS;
   return (x, z) => {
     const y = planGroundAt(world, terrain, x, z);
+    // On all sides, or a house would stand with its back over a cliff.
     const lean = Math.max(
-      Math.abs(planGroundAt(world, terrain, x + 14, z) - y),
-      Math.abs(planGroundAt(world, terrain, x, z + 14) - y),
+      ...AROUND.map(([dx, dz]) => Math.abs(planGroundAt(world, terrain, x + dx, z + dz) - y)),
     );
     const { wet, aboveSea } = shoreAt(world, terrain, x, z);
     // People build between the holes, not in them.

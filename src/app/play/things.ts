@@ -7,6 +7,7 @@ import { countOf, spokenDays, structureName, typeOf } from '../../core/colony/co
 import { type ColonyState, type Person, type Structure } from '../../core/colony/types.ts';
 import type { PlanetFacts } from '../../core/planet/physics.ts';
 import type { Asked } from '../../view/asking.ts';
+import type { RemainKind } from '../../view/objects/remains/kinds.ts';
 import { statusAt } from '../../view/windows.ts';
 import { answerTo } from '../answers.ts';
 import type { Sky } from '../deeds.ts';
@@ -16,11 +17,13 @@ import { isHere, knownLine } from '../known.ts';
 import { HOW_ONE_DIES } from '../people.ts';
 import { ageAndTrade, ageOn, closeTo, homeOn, residentsOf, type Near } from './close-by.ts';
 import { pastOf, type ThingPast } from './past-of.ts';
+import { aboutRemain, nameOfRemain } from './remain-words.ts';
 
 export type Thing =
   | { readonly kind: 'structure'; readonly structure: number }
   | { readonly kind: 'person'; readonly person: number }
   | { readonly kind: 'stone'; readonly person: number }
+  | { readonly kind: 'remain'; readonly event: number; readonly of: RemainKind }
   | Sky;
 
 /** What there is to say about a thing on a day. */
@@ -51,6 +54,7 @@ export function thingOf(asked: Asked | Sky): Thing {
 export function isSame(a: Thing | null, b: Thing | null): boolean {
   if (!a || !b || a.kind !== b.kind) return a === b;
   if (a.kind === 'structure') return a.structure === (b as typeof a).structure;
+  if (a.kind === 'remain') return a.event === (b as typeof a).event && a.of === (b as typeof a).of;
   return a.kind === 'sky' || a.person === (b as typeof a).person;
 }
 
@@ -102,6 +106,8 @@ export function nameOf(
         isTrouble,
       };
     }
+    case 'remain':
+      return nameOfRemain(thing, state, day);
     case 'structure': {
       const structure = state.structures[thing.structure];
       if (!structure || structure.builtDay > day) return null;
@@ -196,6 +202,8 @@ export function cardOf(
   switch (thing.kind) {
     case 'sky':
       return { ...name, past, near: [], text: aboutShips(state, facts, day) };
+    case 'remain':
+      return { ...name, past, near: [], text: aboutRemain(thing, state) };
     case 'structure': {
       const structure = state.structures[thing.structure]!;
       const near = structure.kind === 'house' ? residentsOf(state, structure.id, day) : [];

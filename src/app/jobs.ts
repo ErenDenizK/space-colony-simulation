@@ -5,6 +5,7 @@ import type { Question } from '../core/colony/questions.ts';
 import type { Report } from '../core/colony/report.ts';
 import type { ColonyState, Experiment } from '../core/colony/types.ts';
 import { clamp } from '../core/math.ts';
+import type { Prospect } from '../core/land/prospects.ts';
 import type { Planet } from '../core/planet/parameters.ts';
 import type { Look } from '../view/look.ts';
 import type { Patterns } from '../view/patterns.ts';
@@ -26,6 +27,8 @@ function startWorker(): Worker {
 class LatestOnly {
   private worker = this.start();
   private task: Task | null = null;
+  /** Whether the worker has failed. One whose script did not load never hears anything again. */
+  private isBroken = false;
   /** Hears what the worker does while somebody waits for its answer. */
   onStep: (step: WorldStep) => void = () => {};
 
@@ -44,6 +47,7 @@ class LatestOnly {
     worker.onerror = (event) => {
       const { task } = this;
       this.task = null;
+      this.isBroken = true;
       task?.reject(new Error(event.message || 'The worker did not start.'));
     };
     return worker;
@@ -52,6 +56,8 @@ class LatestOnly {
   /** The answer, or null if something newer was asked or the work was stopped. */
   ask(request: Request): Promise<Response | null> {
     this.stop();
+    // Only now, because without a connection the next one would fail as well, and again and again.
+    if (this.isBroken) this.replace();
     return new Promise((resolve, reject) => {
       this.task = { resolve, reject };
       this.worker.postMessage(request);
@@ -61,10 +67,15 @@ class LatestOnly {
   stop(): void {
     if (!this.task) return;
     // A worker deep in its work hears nothing, so it is replaced.
-    this.worker.terminate();
-    this.worker = this.start();
+    this.replace();
     this.task.resolve(null);
     this.task = null;
+  }
+
+  private replace(): void {
+    this.worker.terminate();
+    this.isBroken = false;
+    this.worker = this.start();
   }
 }
 
@@ -82,15 +93,27 @@ export class Jobs {
    * Makes the patterns that all worlds share. A worker of its own does it once, beside the one that
    * builds the first world, and is gone afterwards.
    */
-  patterns(): Promise<Patterns> {
+  async patterns(): Promise<Patterns> {
+    const answer = await this.once({ kind: 'patterns' });
+    if (answer.kind !== 'patterns') throw new Error('The worker made no patterns.');
+    return answer.patterns;
+  }
+
+  /** Looks for places to come down on a planet. Few visitors ask, so no worker waits for it. */
+  async places(planet: Planet): Promise<Prospect[]> {
+    const answer = await this.once({ kind: 'places', planet });
+    return answer.kind === 'places' ? answer.places : [];
+  }
+
+  /** One answer from a worker that is gone afterwards. */
+  private once(request: Request): Promise<Response> {
     const worker = startWorker();
-    return new Promise<Patterns>((resolve, reject) => {
+    return new Promise<Response>((resolve, reject) => {
       worker.onmessage = ({ data }: MessageEvent<Response>) => {
-        if (data.kind === 'patterns') resolve(data.patterns);
         if (data.kind === 'error') reject(new Error(data.message));
+        else resolve(data);
       };
       worker.onerror = ({ message }) => reject(new Error(message || 'The worker did not start.'));
-      const request: Request = { kind: 'patterns' };
       worker.postMessage(request);
     }).finally(() => worker.terminate());
   }
@@ -100,11 +123,12 @@ export class Jobs {
    */
   async world(
     planet: Planet,
-    segments: number,
+    how: { segments: number; wears: boolean },
     tell: (step: WorldStep) => void,
+    isWild = false,
   ): Promise<WorldData | null> {
     this.builder.onStep = tell;
-    const answer = await this.builder.ask({ kind: 'world', planet, segments });
+    const answer = await this.builder.ask({ kind: 'world', planet, ...how, isWild });
     return answer?.kind === 'world' ? answer.world : null;
   }
 
@@ -144,14 +168,16 @@ export class Jobs {
   }
 
   /**
-   * Asks a question again under other lucks, and tells each result as soon as it is known.
+   * Asks a question again under other lucks, and tells each result as soon as it is known. `fail` runs
+   * when some of them will never come.
    * One core stays free for the picture.
    */
   tryLucks(
-    experiment: Experiment,
+    both: readonly [was: Experiment, now: Experiment],
     question: Question,
     count: number,
     tell: (trial: Trial) => void,
+    fail: () => void,
   ): void {
     this.stopLucks();
     const hands = clamp((navigator.hardwareConcurrency || 4) - 1, 1, 4);
@@ -162,9 +188,13 @@ export class Jobs {
       );
       worker.onmessage = ({ data }: MessageEvent<Response>) => {
         if (data.kind === 'trial') tell(data.trial);
-        if (data.kind === 'error') console.error(data.message);
+        if (data.kind !== 'error') return;
+        console.error(data.message);
+        fail();
       };
-      const request: Request = { kind: 'lucks', experiment, question, lucks };
+      // Without a connection, there may be no script for it any more.
+      worker.onerror = fail;
+      const request: Request = { kind: 'lucks', both, question, lucks };
       worker.postMessage(request);
       return worker;
     });

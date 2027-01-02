@@ -3,9 +3,12 @@
 import { TEAR } from '../../core/planet/weather-systems.ts';
 import { GRAZED, SHEET_BELOW } from '../rim.ts';
 import { AIR, CLOUDS, LAY, SKY_SIDE, STAR_SHADOW } from './air.ts';
+import { CLOUD_BODY } from './cloud-body.ts';
 import { CLOUD_DECK } from './cloud-deck.ts';
+import { FRONT_BODY, FRONT_SHADE_OF_AIR } from './dust-front.ts';
 import { RAINED } from './rained.ts';
 import { GLINT, TREMBLE } from './wet.ts';
+import { ifAnswers } from '../wet-switch.ts';
 
 export const SCREEN_VERTEX = /* glsl */ `
 precision highp float;
@@ -95,6 +98,7 @@ const GRAZE = {
 export const AIR_FRAGMENT = /* glsl */ `
 precision highp float;
 precision highp sampler2DShadow;
+uniform vec3 uLots; // where this world begins in the block of noise, in widths of it
 ${AIR}
 ${CLOUDS}
 ${SKY_SIDE}
@@ -924,6 +928,10 @@ Cloud marchCloud(vec3 from, vec3 ray, float t0, float t1, float cosine) {
   return cloud;
 }
 
+${CLOUD_BODY}
+${FRONT_SHADE_OF_AIR}
+${FRONT_BODY}
+
 #ifdef CLOUD_DECK
 ${CLOUD_DECK}
 #endif
@@ -991,6 +999,14 @@ void throughLow(vec3 ray, float t1, float foot, float cosine, inout vec3 light, 
     around = mix(around, vec3(dot(around, vec3(0.33, 0.45, 0.22))) * 0.8 * uShower.w, under);
   }
   around = mix(around, uRainVeil * 3.0 / 7.0, uCloses);
+  // In the front of a storm of dust it gets no more light than that dust, and lies behind it.
+  float buried = uFront.w > 0.0 ? uFrontTint.a : 0.0;
+  if (uFront.w > 0.0) {
+    float past = pastFront(airEye);
+    star *= past * (1.0 - buried);
+    around *= mix(0.5, 1.0, past) * mix(1.0, 0.25, buried);
+  }
+  float dusty = buried * uFrontSize.w * (1.0 - uFrontShape.z);
   float before = 0.0;
   float gone = 0.0;
   vec3 sum = vec3(0.0);
@@ -1024,7 +1040,7 @@ void throughLow(vec3 ray, float t1, float foot, float cosine, inout vec3 light, 
         * (1.0 + 5.0 * uFogBanks) / PI;
     }
     vec3 here = star * nearShadow(p) + around + lamps;
-    sum += here * exp(-gone) * (1.0 - exp(-loss));
+    sum += here * exp(-gone - dusty * t) * (1.0 - exp(-loss));
     gone += loss;
   }
   light = uLowColor * sum + light * exp(-gone);
@@ -1415,7 +1431,9 @@ void main() {
       if (inner.x < inner.y && inner.y > 0.0) {
         float b0 = inner.y;
         float b1 = min(min(outer.y, t1), b0 + 26000.0);
-        if (b1 > b0) second = marchCloud(from, ray, b0, b1, cosine);
+        // Only an eye below the clouds has their base behind it.
+        if (b0 < t1 && inner.x < 0.0) second = cloudsOver(from, ray, b0, b1, t1, cosine);
+        else if (b1 > b0) second = marchCloud(from, ray, b0, b1, cosine);
       }
       // From below, the ray meets the deck on its way out, and that is the second of the two.
       if (uLid.x > 0.0) {
@@ -1457,6 +1475,21 @@ void main() {
     first.kept *= shower.kept;
   }
 
+  if (uFront.w > 0.0) {
+    // Whatever stands nearer hides the other, and both are one cloud from here on.
+    Cloud front = marchFront(from, ray, t0, t1, cosine);
+    if (front.kept < 1.0) {
+      bool isNearer = front.at < first.at;
+      float behind = isNearer ? front.kept * (1.0 - first.kept) : first.kept * (1.0 - front.kept);
+      float nearer = 1.0 - (isNearer ? front.kept : first.kept);
+      vec2 places = isNearer ? vec2(front.at, first.at) : vec2(first.at, front.at);
+      first.at = (nearer * places.x + behind * places.y) / max(nearer + behind, 1e-4);
+      first.light = isNearer ? front.light + front.kept * first.light : first.light + first.kept * front.light;
+      first.kept *= front.kept;
+      t1 = mix(min(t1, first.at + 300.0), t1, first.kept);
+    }
+  }
+
 #ifdef CLOUD_DECK
   gatherTown();
   first = marchDeck(from, ray, t0, t1, cosine);
@@ -1476,6 +1509,24 @@ void main() {
     float thick = textureLod(uNoise, d / vec3(83000.0, 26000.0, 83000.0), 0.0).r * 0.6
       + textureLod(uNoise, d / vec3(47000.0, 7300.0, 47000.0), 0.0).g * 0.4;
     filtered = pow(uHazeAlbedo, vec3(smog * 0.9 * smoothstep(0.1, 0.9, thick)));
+  }
+  float veiled = uFar * smoothstep(0.3, 1.1, uHaze.g * uAirShape.z);
+  if (veiled > 0.0) {
+    vec2 face = sphere(from, ray, uRadius + shownHeight(uAirShape.z));
+    vec3 at = from + ray * (face.x < face.y ? max(face.x, 0.0) : max(-dot(from, ray), 0.0));
+    vec3 d = turned(at);
+    // A ray that only grazes the sheet crosses all of its belts at once.
+    veiled *= smoothstep(0.08, 0.5, -dot(ray, normalize(at)));
+    d += uLots * 110000.0;
+    vec3 swirl = textureLod(uNoise, d / 61000.0, 0.0).rgb - 0.5;
+    // From outside one sees the whole sheet at once. Winds run faster at some latitudes than at others, and draw
+    // it out into belts with curled borders. What hangs there longer is darker and redder. The last
+    // number takes away what such a spread adds on average: half the square of the deviation of the belts.
+    float along = d.y + swirl.r * 7000.0 + (textureLod(uNoise, d / vec3(64000.0, 30000.0, 64000.0), 0.0).g - 0.5) * 2600.0;
+    float belts = textureLod(uNoise, vec3(0.31, along / 78000.0, 0.77), 0.0).r * 0.5 + textureLod(uNoise, vec3(0.63, along / 24000.0, 0.17), 0.0).g * 0.3
+      + textureLod(uNoise, d / vec3(110000.0, 11000.0, 110000.0), 0.0).a * 0.2;
+    vec3 strength = veiled * (3.0 * log(max(uHazeAlbedo, 0.01)) - 0.55);
+    filtered *= exp(strength * (belts - 0.5) - 0.0165 * strength * strength);
   }
   filtered *= skySide(cosine);
   Cloud plume = plumeOf(ray, t1);
@@ -1532,6 +1583,8 @@ void main() {
   // What clouds leave of a light behind them. The march below forgets where they were.
   vec4 hang = vec4(first.at, first.kept, second.at, second.kept);
   float before = 0.0;
+  float pastHere = 1.0;
+  float pastNext = 1.0;
   vec3 along[STEPS + 1];
   along[0] = kept;
   for (int i = 0; i < steps; i++) {
@@ -1616,7 +1669,19 @@ void main() {
       grays = roofed * smoothstep(-0.06, 0.2, cloudWeather(p, 700.0).x - 1.0 + uCloud.x);
       dims *= mix(1.0, uShower.w, grays);
     }
-    vec3 direct = starlightAt(height, sine) * farShadow(site) * (1.0 - hides);
+    float past = 1.0;
+    if (uFront.w > 0.0) {
+      // Its shade is wide and soft, so a look at every fourth step says enough.
+      if (i % 4 == 0) {
+        pastHere = i == 0 ? pastFront(from + ray * t0 + uCenter) : pastNext;
+        float ahead = pow(min(float(i + 4) / float(steps), 1.0), crowd);
+        pastNext = pastFront(from + ray * (t0 + (t1 - t0) * ahead) + uCenter);
+      }
+      past = mix(pastHere, pastNext, (float(i % 4) + 0.5) / 4.0);
+    }
+    // So large a body takes half of the sky as well.
+    dims *= mix(0.5, 1.0, past);
+    vec3 direct = starlightAt(height, sine) * farShadow(site) * (1.0 - hides) * past;
     vec3 many = scatteredAt(height, sine, bright) * filtered * dims;
     many = mix(many, vec3(dot(many, vec3(0.33, 0.45, 0.22))), 0.8 * grays);
     // What haze throws straight on is neither scattered nor lost.
@@ -1784,6 +1849,42 @@ void shorten(inout vec3 light, inout vec3 kept, float far, float near) {
   vec3 some = pow(all, vec3(near / length));
   light *= (1.0 - some) / (1.0 - all);
   kept = some;
+}
+`;
+
+/**
+ * In the rain, a skin of water follows each grain and each plank below it, so what it mirrors is drawn
+ * out from the foot of a house to one's own feet. Only where water stands does it show an image.
+ */
+const DRAWN_OUT = /* glsl */ `  rough = max(rough, mix(0.13, 0.1, smoothstep(0.05, 0.75, share)) * (1.0 - still) * smoothstep(0.0, 0.5, uRain.x));
+`;
+
+/** Needs `RAINED`, and the veil of the rain. */
+const LAMPS_MIRRORED = /* glsl */ `/**
+ * At its edge, a pixel holds something wet and something dry, and the mean of their last numbers would
+ * pass for clear ice. Then one beside it has the mark of water.
+ */
+bool isEdgeOfWet() {
+  ivec2 at = ivec2(gl_FragCoord.xy);
+  ivec2 last = textureSize(uScene, 0) - 1;
+  float most = 0.0;
+  for (int i = 0; i < 4; i++) {
+    ivec2 off = i < 2 ? ivec2(2 * i - 1, 0) : ivec2(0, 2 * i - 5);
+    most = max(most, texelFetch(uScene, clamp(at + off, ivec2(0), last), 0).a);
+  }
+  return most > WATER_MARK;
+}
+/**
+ * Light as a wet place mirrors it. A lit window is drawn hardly brighter than white paper, or one would
+ * see nothing in it, while by night it outshines a wet floor a thousand times. So its image gets \`more\`
+ * light (invented, by eye). Only what far outshines the sky is a lamp, so by day nothing changes.
+ */
+vec3 lampsOf(vec3 light, float more) {
+  const vec3 GRAY = vec3(0.25, 0.6, 0.15);
+  float sky = dot(uRainVeil, GRAY);
+  if (sky <= 0.0) return light;
+  float shines = dot(light, GRAY);
+  return light * (1.0 + more * smoothstep(4.0, 30.0, shines / sky) * smoothstep(0.1, 0.5, shines * uExposure));
 }
 `;
 
@@ -2010,7 +2111,7 @@ vec2 metAlong(vec3 p, vec3 way, float stride) {
   }
   return at.xy;
 }
-/**
+${ifAnswers(LAMPS_MIRRORED)}/**
  * Adds what water on the ground mirrors, whoever has brought it, see WATER_MARK. Standing water shows an
  * image, and ground that is full of water a soft one, drawn out toward the eye. \`share\` is how much
  * of the pixel mirrors at all. The less of it does, the more grains reach out of the water, and the
@@ -2034,40 +2135,73 @@ vec3 waterMirror(vec3 light, float share, vec3 ray, float away) {
   vec3 calm = normalize(up + vec3(tilt.x, 0.0, tilt.y));
   float still = smoothstep(0.86, 0.99, share);
   float rough = mix(mix(0.05, 0.014, smoothstep(0.05, 0.75, share)), 0.0015, still);
-  // Far out, a pixel holds many small waves, and shows a little of what each of them does.
+${ifAnswers(DRAWN_OUT)}  // Far out, a pixel holds many small waves, and shows a little of what each of them does.
   rough = max(rough, max(0.02 * beaten * reached, 0.008 * smoothstep(0.02, 0.12, long_)));
-  float fresnel = mirrorOf(WATER_LEAST, clamp(dot(-ray, calm), 0.0, 1.0), 2.0 * rough);
+  float fresnel = mirrorOf(WATER_LEAST, clamp(dot(-ray, calm), 0.0, 1.0), ${ifAnswers('min(2.0 * rough, 0.1)', '2.0 * rough')});
   vec3 ahead = normalize(ray - up * dot(ray, up));
   // Each look finds where the picture holds what it meets, and all that lies between two of them is
   // mirrored as well. So a lamp becomes a streak, and not a row of dots.
   // Where one looks down into it, water mirrors a fiftieth of the light, and nobody sees more than one look.
-  int looks = rough < 0.003 || fresnel * share < 0.015 ? 1 : 3;
-  float chance = looks == 1 ? 0.5 : textureLod(uNoise, vec3(p.xz * vec2(4.7, 6.1), 0.2), log2(max(long_ * 300.0, 1.0))).b;
+  int looks = rough < 0.003 || fresnel * share < ${ifAnswers('(rough > 0.05 ? 0.006 : 0.015)', '0.015')} ? 1 : ${ifAnswers('rough > 0.05 ? 5 : 3', '3')};
+${ifAnswers('  float reach = 0.65 * max(0.5 * float(looks - 1), 1.0); // looks for each step of the lean\n')}  float chance = looks == 1 ? 0.5 : textureLod(uNoise, vec3(p.xz * vec2(4.7, 6.1), 0.2), log2(max(long_ * 300.0, 1.0))).b;
   vec3 image = vec3(0.0);
   float sum = 0.0;
   vec2 before = vec2(0.0);
   float climbed = 0.0;
   for (int i = 0; i < looks; i++) {
-    float lean = looks == 1 ? 0.0 : (float(i) - 1.0) / 0.65;
+    float lean = looks == 1 ? 0.0 : ${ifAnswers('(float(i) - 0.5 * float(looks - 1)) / reach', '(float(i) - 1.0) / 0.65')};
     vec3 way = reflect(ray, normalize(calm - ahead * lean * rough));
     // Light that would come up through the water comes over the next wave instead.
     float climb = dot(way, up);
     way = normalize(way + up * (max(climb, 0.0) + 0.003 - climb));
-    vec2 met = metAlong(p, way, looks == 1 ? 0.16 : 0.3);
+    vec2 met = metAlong(p, way, looks == 1 ? 0.16 : ${ifAnswers('looks == 5 ? 0.5 : 0.3', '0.3')});
     climb = dot(way, up);
-    if (looks == 1) return light + picturedPast(met, climb, 0, 6) * fresnel * share;
+    if (looks == 1) return light + ${ifAnswers('lampsOf(')}picturedPast(met, climb, 0, 6)${ifAnswers(', 2.5)')} * fresnel * share;
     if (i > 0)
-      for (int k = 0; k < 4; k++) {
+${ifAnswers(
+  `      // Five soft looks may cost no more than three sharp ones. So each takes longer steps, and half as many spots.
+      for (int k = 0; k < (looks == 5 ? 2 : 4); k++) {
+        float at = (float(k) + chance) / (looks == 5 ? 2.0 : 4.0);
+`,
+  `      for (int k = 0; k < 4; k++) {
         float at = (float(k) + chance) / 4.0;
-        float leans = lean - (1.0 - at) / 0.65;
+`,
+)}        float leans = lean - (1.0 - at) / ${ifAnswers('reach', '0.65')};
         float weight = exp(-0.5 * leans * leans);
-        image += weight * picturedPast(mix(before, met, at), mix(climbed, climb, at), (4 * i + k) * 5, 2);
+        image += weight * ${ifAnswers('lampsOf(')}picturedPast(mix(before, met, at), mix(climbed, climb, at), (4 * i + k) * 5, 2)${ifAnswers(', 10.0)')};
         sum += weight;
       }
     before = met;
     climbed = climb;
   }
   return light + image / sum * fresnel * share;
+}
+
+uniform float uCloudBodies; // see cloud-body.ts
+/**
+ * Clouds with a body begin their steps at another place in each of four air samples side by side, see
+ * \`marchBody\`. These weights give each of the four the same share, so nothing is left of that pattern.
+ */
+void smoothSky(vec2 base, vec2 f, float farthest, inout vec4 light, inout vec3 kept) {
+  vec4 across = vec4(1.0 - f.x, 2.0 - f.x, 1.0 + f.x, f.x);
+  vec4 down = vec4(1.0 - f.y, 2.0 - f.y, 1.0 + f.y, f.y);
+  ivec2 last = ivec2(uAirSize) - 1;
+  vec4 sum = vec4(0.0);
+  vec3 through = vec3(0.0);
+  float all = 0.0;
+  for (int y = 0; y < 4; y++)
+    for (int x = 0; x < 4; x++) {
+      ivec2 at = clamp(ivec2(base) + ivec2(x, y) - 1, ivec2(0), last);
+      vec4 one = texelFetch(uAirLight, at, 0);
+      if (one.a < farthest * 0.999) continue;
+      float w = across[x] * down[y];
+      sum += one * w;
+      through += texelFetch(uAirKept, at, 0).rgb * w;
+      all += w;
+    }
+  if (all <= 0.0) return;
+  light = sum / all;
+  kept = through / all;
 }
 
 void main() {
@@ -2128,6 +2262,7 @@ void main() {
   }
   float goal = depth >= 1.0 ? nearest : own;
   float solidSum = 0.0;
+  float solid = clamp(scene.a, 0.0, 1.0);
   for (int i = 0; i < 4; i++) {
     float like = 1.0 / (0.02 + abs(distances[i] - goal) / max(goal, 0.25));
     float w = weights[i] * like;
@@ -2146,14 +2281,14 @@ void main() {
   solidKept /= solidSum;
   skyLight /= skySum;
   skyKept /= skySum;
+  if (uCloudBodies > 0.5 && solid < 1.0 && farthest > 16000.0) smoothSky(base, f, farthest, skyLight, skyKept);
 
-  float solid = clamp(scene.a, 0.0, 1.0);
   float lies = own * 4.0 + airless(ray);
   if (scene.a > WATER_MARK + 0.002 && depth < 1.0) {
     // Between water and something before it, a pixel holds both. Then the number says less.
     float share = scene.a < WATER_MARK + 1.0 ? 0.3 * (scene.a - WATER_MARK) : scene.a - WATER_MARK - 1.0;
     if (share > 0.004) scene.rgb = waterMirror(scene.rgb, min(share, 1.0), ray, lies);
-  } else if (scene.a > 1.004 && depth < 1.0 && own < 1500.0) scene.rgb = mirrored(scene.rgb, min(scene.a - 1.0, 1.0), ray, lies);
+  } else if (scene.a > 1.004 && depth < 1.0 && own < 1500.0${ifAnswers(' && !isEdgeOfWet()')}) scene.rgb = mirrored(scene.rgb, min(scene.a - 1.0, 1.0), ray, lies);
   vec3 color = scene.rgb * mix(skyKept, solidKept, solid);
   color += solidLight * solid + skyLight.rgb * (1.0 - solid);
   // How clearly the eye sees what is here. Light spreads where the air is thick. The sky gets a minus,

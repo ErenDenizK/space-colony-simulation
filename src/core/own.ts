@@ -101,7 +101,8 @@ export class OwnLife {
       this.life = new SharedLife(stored);
       return;
     }
-    if (checkpoint.day < lastStepDay(readUntil))
+    // Nobody lives any day after the end, so a colony that has ended is kept whole.
+    if (!checkpoint.state.outcome && checkpoint.day < lastStepDay(readUntil))
       throw new CannotGoOn(`Rules ${rules} have lived days that nobody has kept.`);
     try {
       const adopted = adopt(checkpoint, '', ways);

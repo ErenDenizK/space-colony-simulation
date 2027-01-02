@@ -1,0 +1,61 @@
+[
+  {
+    "name": "1-evening-on-maren",
+    "planet": "maren",
+    "seed": 1,
+    "years": 25,
+    "at": "house",
+    "strings": true,
+    "meters": 6,
+    "hour": 0.83,
+    "seconds": 40,
+    "storm": 0,
+    "begins": 8
+  },
+  {
+    "name": "2-storm-reaches-maren",
+    "planet": "maren",
+    "seed": 1,
+    "years": 25,
+    "at": "house",
+    "meters": 5,
+    "hour": 0.6,
+    "seconds": 40,
+    "storms": { "from": 6, "to": 24, "before": 0, "after": 1 },
+    "doors": [29]
+  },
+  {
+    "name": "3-street-on-trappist-1e",
+    "planet": "trappist-1e",
+    "seed": 1,
+    "years": 25,
+    "at": "house",
+    "meters": 5,
+    "seconds": 40,
+    "storm": 0,
+    "street": 10
+  },
+  {
+    "name": "4-power-fails-on-the-starless-planet",
+    "planet": "starless",
+    "seed": 1,
+    "years": 25,
+    "at": "oxygen-plant",
+    "meters": 3,
+    "seconds": 40,
+    "storm": 0,
+    "fails": 18
+  },
+  {
+    "name": "5-quake-without-air",
+    "planet": 27,
+    "seed": 1,
+    "years": 25,
+    "at": "oxygen-plant",
+    "meters": 2,
+    "hour": 0.5,
+    "seconds": 40,
+    "storm": 0,
+    "happens": [{ "kind": "quake", "at": 15 }]
+  }
+]

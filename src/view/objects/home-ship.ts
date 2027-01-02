@@ -20,6 +20,7 @@ import type { ObjectModel } from './model.ts';
 
 export {
   bedsOf,
+  CARGO_STEPS,
   enginesOf,
   loadingOf,
   SHIP_SIZES,

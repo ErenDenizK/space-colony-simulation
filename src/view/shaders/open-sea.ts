@@ -12,7 +12,9 @@ import { ICE } from './ice.ts';
 import { GUSTS, STONES, SURF, SWELL, WATER } from './sea.ts';
 import { GLINT } from './wet.ts';
 import { SETTLED_VERTEX } from './settled.ts';
+import { STANDING } from './sea-standing.ts';
 import { WASH } from './wash.ts';
+import { ifAnswers } from '../wet-switch.ts';
 
 /** Puts each corner exactly where `TERRAIN_VERTEX` puts it, so the water meets the ground without a seam. */
 export const OPEN_SEA_VERTEX = /* glsl */ `
@@ -89,7 +91,7 @@ ${CLOUDS}
 ${GLINT}
 ${WATER}
 ${WASH}
-in vec3 vPosition;
+${ifAnswers(STANDING)}in vec3 vPosition;
 in float vLift;
 in float vSea;
 centroid in vec3 vBeam;
@@ -126,7 +128,9 @@ void main() {
   Shore shore = shoreAt(vPosition.xz, vLift, coast, fallOf(vPosition.xz, coast.x), max(fwidth(coast.x), 0.02), away, eye);
 #endif
   float foot = away / uPixelsPerRadian / sqrt(max(dot(eye, up), 0.03));
-  float under = uAfloat.z > 0.5 ? washed(vPosition.xz, vLift, foot, shore) : 1.0;
-  outColor = vec4(waterAt(vPosition, up, eye, away, uPlain * 0.6, vWater.y, light, shore) * under, 1.0 + SEA_MARK);
+  float under = uAfloat.z > 0.5 ? washed(vPosition.xz, vLift, foot, shore) : 1.0;${ifAnswers(`
+  float gusts = vWater.y;
+  under *= aroundStanding(vPosition.xz, vLift, foot, shore, gusts);`)}
+  outColor = vec4(waterAt(vPosition, up, eye, away, uPlain * 0.6, ${ifAnswers('gusts', 'vWater.y')}, light, shore) * under, 1.0 + SEA_MARK);
 }
 `;

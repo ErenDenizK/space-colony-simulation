@@ -7,7 +7,7 @@ import { createExperiment } from '../../src/core/experiment.ts';
 import { findPreset } from '../../src/core/planet/presets.ts';
 import { statusAt } from '../../src/view/windows.ts';
 
-const experiment = createExperiment(findPreset('mars'), 4, {}, 30);
+const experiment = createExperiment(findPreset('mars'), 6, {}, 30);
 const lived = runColony(experiment);
 const { state } = lived;
 const day = 12 * DAYS_PER_YEAR;

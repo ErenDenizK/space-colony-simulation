@@ -41,6 +41,17 @@ describe('pointing at the picture', () => {
     expect(askAt(camera, at(20, 2, 0), things)).toBe(null);
   });
 
+  it('means what stands before a wall, and what it is beside it', () => {
+    const left: Answering = {
+      asked: { kind: 'remain', event: 12, of: 'quake' },
+      ...{ x: 0, y: 0, z: 4, heading: 0, size: [3, 2, 2] },
+    };
+    const things = [house(1, 0, 0), left];
+    expect(askAt(camera, at(0, 1, 5), things)).toEqual({ kind: 'remain', event: 12, of: 'quake' });
+    expect(askAt(camera, at(3, 2, 2), things)).toEqual({ kind: 'structure', structure: 1 });
+    expect(askAt(camera, at(0, 1, 5), [...things, walker(7, 0, 8)])).toMatchObject({ person: 7 });
+  });
+
   it('turns with a building', () => {
     const side = at(0, 1, 4.5);
     expect(askAt(camera, side, [house(1, 0, 0, Math.PI / 2)])).not.toBe(null);

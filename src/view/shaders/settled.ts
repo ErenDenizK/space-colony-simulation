@@ -257,6 +257,7 @@ in vec4 life; // how far its drift has grown, how far it lies buried, 1 for a st
 // For what touches the ground, size holds half the size of its image, the number of that image, and
 // the scale of the thing. Life holds the middle of the image in the space of the thing, how far its
 // drift has grown, and how often somebody comes there.
+// For level ground, the height is the most that its bank may be wide.
 // Or for a trace: how much of it is left, how much of its soot, and its number in TRACE_CODES. Its height is its depth.
 out vec2 vAt;
 ${DRIFT_SIZE}
@@ -466,7 +467,7 @@ void main() {
   vec2 off = abs(vec2(dot(q, vec2(vSpot.w, -vSpot.z)), dot(q, vSpot.zw))) - vSize.xy;
   vec2 near = max(off, 0.0);
   float level = vLife.z - dot(q, vLife.xy);
-  float bank = length(near) * (1.0 + 0.5 * wavy(vAt, 17.0)) / (1.2 + 2.0 * abs(level));
+  float bank = length(near) * (1.0 + 0.5 * wavy(vAt, 17.0)) / min(1.2 + 2.0 * abs(level), vSize.z);
   float held = 1.0 - smoothstep(0.0, 1.0, bank);
   // Whoever clears a place stops here and there, a little beyond it, and never along a line. Twice as
   // much as counts, so that no gravel in the wind brings a puddle back.

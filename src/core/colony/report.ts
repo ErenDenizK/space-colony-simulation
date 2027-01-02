@@ -36,7 +36,7 @@ export const HOW_THEY_DIE: Record<DeathCause, string> = {
   accident: 'in accidents at work',
   hunger: 'of hunger',
   thirst: 'of thirst',
-  suffocation: 'when the air runs out',
+  suffocation: 'for want of air',
   cold: 'of cold',
   heat: 'of heat',
   decompression: 'behind walls that lose their air',
@@ -152,7 +152,7 @@ export const WAVE = 4;
  * One broken machine starves no town. Where many of a kind went within a year, tells of all of
  * them, and otherwise repeats the event.
  */
-function waveOf(state: ColonyState, event: ColonyEvent): string {
+export function waveOf(state: ColonyState, event: ColonyEvent): string {
   const verb = EVENT_TYPES[event.kind].machines;
   const kind = state.structures[event.structures[0] ?? -1]?.kind;
   // Whoever gives up a whole street has said so.
@@ -179,9 +179,17 @@ export function traceCauses(state: ColonyState, start: number): CauseStep[] {
   const steps: CauseStep[] = [];
   const visited = new Set<number>();
   let current = state.log[start];
+  /** Spares that run out again within a year or two never lasted. The first time has the reason. */
+  const firstTime = (event: ColonyEvent): ColonyEvent => {
+    const { kind, shortage } = event;
+    if (kind !== 'shortage' || (shortage !== 'parts' && shortage !== 'electronics')) return event;
+    const first = wornSince(state, event.day, shortage, AGAIN)?.first;
+    return first && !visited.has(first.id) ? first : event;
+  };
   while (current && !visited.has(current.id)) {
     const previous = steps.at(-1);
-    const event: ColonyEvent = current;
+    const event: ColonyEvent = firstTime(current);
+    if (event !== current) visited.add(current.id);
     // Skip steps that would only repeat the last one, such as one more death by the same cause.
     const sameKind =
       previous?.event !== undefined &&
@@ -252,21 +260,60 @@ const LONG_SHORTAGE = 2 * DAYS_PER_YEAR;
 /** Shortages of spares with fewer days than this between them are one long shortage. */
 const SHORTAGE_GAP = 4 * DAYS_PER_YEAR;
 
+/** Spares that are back for less than this are not back. */
+const AGAIN = 1.5 * DAYS_PER_YEAR;
+
 /** Where the shortage of spares began that a colony never got over before a certain day. */
-function wornSince(state: ColonyState, until: number): { first: ColonyEvent; text: string } | null {
+function wornSince(
+  state: ColonyState,
+  until: number,
+  kind: ShortageKind = 'parts',
+  gap = SHORTAGE_GAP,
+): { first: ColonyEvent; text: string } | null {
   let first: ColonyEvent | null = null;
   let ended = -Infinity;
   for (const event of state.log) {
     if (event.day >= until) break;
-    if (event.shortage !== 'parts') continue;
+    if (event.shortage !== kind) continue;
     if (event.kind === 'shortage-ended') ended = event.day;
     else {
-      if (event.day - ended > SHORTAGE_GAP) first = event;
+      if (event.day - ended > gap) first = event;
       ended = Infinity;
     }
   }
-  if (!first || until - ended > SHORTAGE_GAP) return null;
+  if (!first || until - ended > gap) return null;
   return { first, text: first.text };
+}
+
+/** Days after which what a town has come through is no longer the reason for its end (invented). */
+const LONG_LIVED = 15 * DAYS_PER_YEAR;
+/** Share of the best years' people whose loss in one blow has to be on the trail of an end (invented). */
+const DECISIVE = 0.3;
+
+/**
+ * Leads the trail through the blow that took most people, where it only tells how the last of them
+ * died. Whoever asks why a town ended wants to hear of the day on which half of it was gone.
+ */
+function throughTheBlow(state: ColonyState, chain: CauseStep[]): CauseStep[] {
+  const peak = Math.max(0, ...state.history.map((sample) => sample.population));
+  const worst = listCrises(state).reduce<Blow | null>(
+    (best, blow) => (best && best.count >= blow.count ? best : blow),
+    null,
+  );
+  if (!worst || worst.count < peak * DECISIVE) return chain;
+  const told = chain.findIndex(({ event }) => event !== null && state.log[event]!.kind === 'death');
+  const last = chain[told];
+  if (!last || last.day <= worst.first.day) return chain;
+  if (chain.some(({ event }) => event === worst.first.id)) return chain;
+  const left = state.history.findLast((sample) => sample.day <= last.day)?.population ?? 0;
+  const text = `${worst.count} people die ${HOW_THEY_DIE[worst.cause]}.`;
+  const [, ...behind] = traceCauses(state, worst.first.id);
+  return [
+    ...chain.slice(0, told + 1),
+    { day: last.day, text: `By then, only ${left} of ${peak} people were left.`, event: null },
+    { day: worst.first.day, text, event: worst.first.id },
+    ...behind,
+  ];
 }
 
 /**
@@ -276,7 +323,7 @@ function wornSince(state: ColonyState, until: number): { first: ColonyEvent; tex
  * others were dead by then, what killed those is the better answer.
  */
 function traceEnding(state: ColonyState, end: number): CauseStep[] {
-  let chain = traceCauses(state, end);
+  let chain = throughTheBlow(state, traceCauses(state, end));
   for (let round = 0; round < 3; round += 1) {
     const at = chain.findLastIndex((step) => step.event !== null);
     const root = chain[at];
@@ -288,7 +335,11 @@ function traceEnding(state: ColonyState, end: number): CauseStep[] {
     const known = new Set(chain.map((step) => step.event));
     const earlier = greatestLosses(state, root.day).find(
       ({ first, count }) =>
-        first.day < root.day && !known.has(first.id) && count >= Math.max(4, (peak - left) * 0.3),
+        first.day < root.day &&
+        // Losses that the town lived with for so long did not end it.
+        first.day > root.day - LONG_LIVED &&
+        !known.has(first.id) &&
+        count >= Math.max(4, (peak - left) * 0.3),
     );
     // Where nobody died in a blow, people grew old and few, and the machines felt it first.
     const step = earlier ?? wornSince(state, root.day);
@@ -368,7 +419,7 @@ function findDangers(context: ColonyContext): string[] {
   );
   if (peak && people.length < peak.population * 0.75) {
     dangers.push(
-      `${countOf(peak.population - people.length, 'person', 'people')} fewer live here than in year ${Math.round(peak.day / DAYS_PER_YEAR)}.`,
+      `${countOf(peak.population - people.length, 'person', 'people')} fewer live here than in year ${Math.floor(peak.day / DAYS_PER_YEAR)}.`,
     );
   }
   if (sample && sample.foodDays < 120) {
@@ -592,6 +643,9 @@ function leadOn(context: ColonyContext, chain: CauseStep[]): CauseStep[] {
       ...behind,
     ];
   }
+  // What makes the power counts only where the trail has led through a lack of it.
+  const isDark = chain.some((step) => state.log[step.event ?? -1]?.shortage === 'power');
+  if (!isDark) return chain;
   const sources = sourcesOn(state, root.day);
   const [only] = sources.keys();
   const backup =

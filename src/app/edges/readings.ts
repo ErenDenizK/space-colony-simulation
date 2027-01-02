@@ -18,7 +18,7 @@ import { asideOf } from './aside.ts';
 import { Detail, type Reach, type Size } from './detail.ts';
 import { key, mark, originOf } from './parts.ts';
 import { isTrouble, type Shown } from './reading.ts';
-import { HAS_FINGERS, type Room, edge, isNarrow, underTop } from './room.ts';
+import { GAP, HAS_FINGERS, type Room, edge, inset, isLying, isNarrow, underTop } from './room.ts';
 import { Turn } from './one-line.ts';
 
 const QUESTIONS: Record<Field, { readonly words: string; readonly asks: string }> = {
@@ -34,6 +34,8 @@ const SIZE: Size = { width: 240, row: 24, small: 18, number: 72 };
 const DOUBLE: Partial<Size> = { width: 300, number: 128 };
 /** For a finger. */
 const LARGE: Partial<Size> = { row: 44, small: 36 };
+/** Width that the larger questions need beside the key that closes them. */
+const WIDE = 300;
 const WIDEST = 420;
 /** Height of the questions above the rows, for a mouse, and room below the rows. */
 const HEAD = 32;
@@ -264,6 +266,7 @@ export class Readings {
   open(from: HTMLElement, name: MeasureName | null = null): void {
     // Whoever came with the keyboard goes on inside, and comes back to the key.
     const isByKeyboard = document.activeElement === from && from.matches(':focus-visible');
+    this.room.call(this);
     this.origin = from;
     mark(from, 'aria-expanded', 'true');
     this.refresh();
@@ -271,7 +274,10 @@ export class Readings {
     this.pages[this.field].opened?.detail.renew();
     if (!this.isMoved) {
       // It hangs below its key, and ends where the glass with the key does.
-      this.left = isNarrow() ? edge.left : from.getBoundingClientRect().right + 1 - this.size.width;
+      const { right } = from.getBoundingClientRect();
+      this.left = isNarrow() ? edge.left : right + 1 - this.size.width;
+      // On a phone on its side, the tools stand there.
+      if (isLying()) this.left = right + GAP;
       this.top = underTop();
     }
     this.stepAside();
@@ -330,12 +336,14 @@ export class Readings {
 
   /** Takes the size that the window of the browser and the number of futures ask for. */
   private fit(): void {
-    const width = Math.min(innerWidth - edge.left - edge.right, WIDEST);
+    // Beside the larger keys of a finger, the column of distances has to stay free.
+    const taken = edge.left + (HAS_FINGERS ? inset.right() : edge.right);
+    const width = Math.min(innerWidth - taken, WIDEST);
     const { content, isDouble } = this;
     const size = {
       ...SIZE,
       ...(isDouble && DOUBLE),
-      ...(HAS_FINGERS && LARGE),
+      ...(HAS_FINGERS && { ...LARGE, width: WIDE }),
       ...(isNarrow() && { ...LARGE, width }),
     };
     this.size = size;
@@ -430,7 +438,7 @@ export class Readings {
     if (!this.isOpen) return;
     this.fit();
     this.settleRows(false);
-    if (isNarrow() && !this.isMoved) this.left = edge.left;
+    if (isNarrow() && !this.isMoved) [this.left, this.top] = [edge.left, underTop()];
     this.moveTo(this.left, this.top);
     this.pane.follow(this.place);
   }

@@ -56,8 +56,8 @@ function isFree(root: Object3D, from: Vector3, to: Vector3): boolean {
 function standsIn(root: Object3D, middle: Vector3, { window, living, bed }: Pick<RoomPlan, 'window' | 'living' | 'bed'>): Stand[] {
   const [left, right] = STOOLS;
   const all: [x: number, z: number, heading: number, seated: boolean, mark?: Stand['task'] | 'low'][] = [
-    // In front of the pot on the sill.
-    [window - 2, 1.32, -0.2, false, 'plant'],
+    // In front of the pots on the sill, and so far from a curtain that the can shows beside it.
+    [window - 1.72, 1.32, -0.2, false, 'plant'],
     [living + left[0], left[1], 0.8, true],
     [living + right[0], right[1], -0.3, true],
     // Between the stools and beside the bowl, for those not much higher than the table.

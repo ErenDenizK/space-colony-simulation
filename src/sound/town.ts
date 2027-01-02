@@ -84,11 +84,18 @@ export function rotorLevel(density: number, turnsPerSecond: number, meters: numb
 
 /** People who talk in a room, one meter outside of its window, in Earth's air (estimate). */
 export const talkLevel = (people: number): number => 40 + 6 * Math.log10(Math.max(people, 1));
-/** Somebody who plucks strings there. */
-export const STRING_LEVEL = 47;
+/** Somebody who plucks strings there: about 75 in the room, and its window keeps in 23 (estimates). */
+export const STRING_LEVEL = 52;
+/** A door that stands open lets out what its wall keeps in, in decibels (estimate). */
+export const OPEN_DOOR = 16;
+/** People who talk outside without a helmet, and a boot on loose ground, one meter away (estimates). */
+export const STREET_LEVEL = 60;
+export const STEP_LEVEL = 50;
+/** What a mask takes from a voice: some of all of it, and most above this tone (estimates). */
+export const MASK = { decibels: 6, hertz: 1_800 };
 /** A blow in a workshop outside of its wall, a door that falls shut, and a bell in the open. */
 export const BLOW_LEVEL = 58;
-export const DOOR_LEVEL = 56;
+export const DOOR_LEVEL = 66;
 export const BELL_LEVEL = 92;
 /** Ships at 100 m, in Earth's air, and what the ground passes on of them at the same distance. */
 export const SHIP_LEVEL = 118;
@@ -99,3 +106,16 @@ export const SUIT_LEVEL = 40;
 
 /** Turns to dB what a machine loses while it runs down: a fan at half its speed is 15 dB weaker. */
 export const runDown = (spin: number): number => 50 * Math.log10(Math.max(spin, 1e-3));
+
+/** Steps in a second. A leg swings like a pendulum, but muscles even out half of it (estimate). */
+export const paceOf = (gravity: number): number => 1.8 * (gravity / 9.81) ** 0.25;
+
+/** Energy with which an arm shuts a heavy door, in joules, and the way of the wind with its leaf. */
+const ARM_JOULES = 10;
+const LEAF_CUBIC_METERS = 1.6;
+
+/** What a wind adds to a door that falls shut, in decibels. Its push on the leaf becomes the blow. */
+export function slammed(density: number, metersPerSecond: number): number {
+  const push = 0.5 * density * metersPerSecond ** 2 * LEAF_CUBIC_METERS;
+  return 10 * Math.log10(1 + push / ARM_JOULES);
+}

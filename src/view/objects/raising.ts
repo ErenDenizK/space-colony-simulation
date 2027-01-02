@@ -78,11 +78,18 @@ export interface TimedAct extends Act {
   sticks: readonly Stick[];
 }
 
-/** Most acts of one model. A copy knows only 63 steps between nothing and all, see `marks.ts`. */
-export const MOST_ACTS = 31;
+/** A copy knows only so many steps between nothing and all, see `marks.ts`. */
+const COPY_STEPS = 63;
+/**
+ * Most acts of one model. Each has a step of its own in which its parts are on their way, and at
+ * both ends of that step, all of them are still. A model with more acts joins some, see `inFewActs`.
+ */
+export const MOST_ACTS = COPY_STEPS - 1;
 /** How much of a model stands after some of its acts, so that no part of it is on its way. */
 export const afterActs = (done: number, all: number): number =>
-  done >= all ? 1 : (2 * done) / (2 * MOST_ACTS + 1);
+  done >= all ? 1 : done / COPY_STEPS;
+/** The acts of one stage of the work have numbers with the same thousand. See `Acts`. */
+export const ACTS_IN_STAGE = 1000;
 /** Meters of work in a second, and the seconds that an act takes at least and at most. */
 const PACE = 0.55;
 const ACT_SECONDS = [6, 18] as const;
@@ -130,6 +137,7 @@ interface Part extends Turn {
   ends: readonly [Point, Point] | null;
 }
 
+/** Collects the parts of a thing, and draws them so that each goes up in its turn. */
 export class Raising {
   shape = new Shape();
   /** The mesh of all parts, once `build` has drawn it. */
@@ -194,6 +202,36 @@ export class Raising {
       spans.set(act.order, span);
     }
     return new Map([...spans].sort(([a], [b]) => a - b));
+  }
+
+  /**
+   * Joins acts that follow each other in one stage until there are no more than `MOST_ACTS`. Nobody
+   * can tell in advance how many acts a roof has. It goes by their numbers alone, because the fine
+   * drawing and the plain one have to agree.
+   */
+  private inFewActs(): void {
+    const stages = new Map<number, number[]>();
+    for (const order of this.spans().keys()) {
+      const stage = Math.floor(order / ACTS_IN_STAGE);
+      stages.set(stage, [...(stages.get(stage) ?? []), order]);
+    }
+    if (stages.size > MOST_ACTS) throw new Error(`${stages.size} stages are too many.`);
+    const kept = new Map([...stages].map(([stage, orders]) => [stage, orders.length]));
+    const count = (): number => [...kept.values()].reduce((sum, one) => sum + one, 0);
+    while (count() > MOST_ACTS) {
+      const [stage, most] = [...kept].reduce((a, b) => (b[1] > a[1] ? b : a));
+      kept.set(stage, most - 1);
+    }
+    const joined = new Map(
+      [...stages].flatMap(([stage, orders]) =>
+        orders.map((order, i) => {
+          const into = Math.floor((i * kept.get(stage)!) / orders.length);
+          return [order, orders[Math.ceil((into * orders.length) / kept.get(stage)!)]!] as const;
+        }),
+      ),
+    );
+    for (const part of this.parts)
+      if (part.act) part.act = { ...part.act, order: joined.get(part.act.order)! };
   }
 
   get acts(): TimedAct[] {
@@ -326,11 +364,10 @@ export class Raising {
   private inActs(): readonly Part[] {
     const spans = this.spans();
     const orders = [...spans.keys()];
-    if (orders.length > MOST_ACTS) throw new Error(`${orders.length} acts are too many.`);
     return this.parts.map((part) => {
       const act = orders.indexOf(part.act!.order);
-      const steps = 2 * MOST_ACTS + 1;
-      return { ...part, begins: (2 * act + 0.5) / steps, takes: 1 / steps };
+      // A corner knows its time in a thousandth, so its parts keep away from both ends.
+      return { ...part, begins: (act + 0.25) / COPY_STEPS, takes: 0.5 / COPY_STEPS };
     });
   }
 
@@ -340,6 +377,7 @@ export class Raising {
     const mesh = this.shape.build();
     const origin = new Float32Array(this.shape.count * 4);
     const hasActs = this.parts.some(({ act }) => act !== null);
+    if (hasActs) this.inFewActs();
     const parts = hasActs ? this.inActs() : this.parts;
     const whole = hasActs ? 1 : this.whole;
     for (const part of parts) {
