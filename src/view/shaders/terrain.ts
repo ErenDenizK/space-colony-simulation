@@ -12,13 +12,14 @@ import { ICE, ICE_LOOK } from './ice.ts';
 import { MIDDLE_GROUND } from './middle.ts';
 import { FIND_KEY } from './night-light.ts';
 import { ROCK } from './rock.ts';
-import { ON_SKETCH } from './pages.ts';
+import { LEVELED, ON_SKETCH } from './pages.ts';
 import { BEACH, BESIDE_SEA, STONES, SURF, SWELL, WATER } from './sea.ts';
 import { CLIMATE_ROW, ROCK_ROW, TABLE_SIZE } from '../ground-table.ts';
 import { BED, BED_LOOK } from './sea-bed.ts';
 import { SETTLED, SETTLED_MAP, SETTLED_VERTEX } from './settled.ts';
 import { WASH } from './wash.ts';
 import { GLINT, WET } from './wet.ts';
+import { WORN, WORN_KEEPS } from './worn-land.ts';
 
 export const TERRAIN_VERTEX = /* glsl */ `
 precision highp float;
@@ -899,7 +900,9 @@ ${SETTLED}
 ${CRATERS}
 #ifndef PAGE
 ${LAND_AFAR}
+${LEVELED}
 #endif
+${WORN}
 #ifdef WETTED
 ${RAINED}
 #endif
@@ -990,7 +993,15 @@ void main() {
   vec3 up = fromCenter / r;
   float altitude = r - uRadius;
   vec3 planet = onPlanet(vPosition);
-  vec3 n = normalize(vNormal);
+  vec2 mapped = onWorn(up);
+#ifdef BLOCK
+  WornAt aged = NOT_WORN;
+#else
+  WornAt aged = wornAt(mapped, dFdx(mapped), dFdy(mapped));
+  aged.share *= smoothstep(0.0, 4.0, vSea);
+#endif
+  vec3 broad = wornNormal(normalize(vNormal), up, aged);
+  vec3 n = broad;
   vec3 toEye = cameraPosition - vPosition;
 #ifdef SEA
   toEye.y -= vLift;
@@ -1046,7 +1057,7 @@ void main() {
   }
   float open = vGround.a;
 #ifndef PAGE
-  open *= standingShade(vPosition);
+  open *= standingShade(vPosition) * wornOpen(aged);
 #endif
   float level = dot(n, up);
 
@@ -1132,7 +1143,7 @@ void main() {
   // Halfway down, hills are too gentle to read. Drawn steeper, as on a map, they give the land its shape.
 #ifndef PAGE
   float region = smoothstep(700.0, 2400.0, away) * (1.0 - smoothstep(9000.0, 24000.0, away));
-  if (!block) n = normalize(up + (n - up * dot(n, up)) / max(dot(n, up), 0.2) * (1.0 + 1.5 * region));
+  if (!block) n = normalize(up + (n - up * dot(n, up)) / max(dot(n, up), 0.2) * (1.0 + 1.5 * region * (1.0 - ${WORN_KEEPS} * aged.share)));
 #endif
   vec2 rises = isOpen ? vec2(0.0) : settledSlope(vPosition.xz, foot);
   if (!block) n = normalize(n - vec3(rises.x, 0.0, rises.y));
@@ -1163,7 +1174,7 @@ void main() {
     Land land = Land(0.0, 0.1, block ? 1.0 : 0.0, 0.5, 0.5, 0.5);
     // The wall of a young crater shows rock, and stones lie around it.
     vec3 thrown = vec3(clamp(craters.rocky, 0.0, 1.0), craters.coarse, vCover.z);
-    vec4 lies = vCover;
+    vec4 lies = wornCover(vCover, aged);
 #ifdef SEA
     lies.y *= unburied(coast);
 #ifdef BARED
@@ -1242,7 +1253,7 @@ void main() {
 #if defined(DRY) && !defined(PAGE)
     cover.damp = max(cover.damp, rimOnLand(vPosition, planet, still, away * uFree.x, foot));
 #endif
-    color = coverColor(cover, land, planet, altitude, foot, color);
+    color = wornTone(coverColor(cover, land, planet, altitude, foot, color), aged);
     // The same rock as the body that takes the block's place near the eye. Its size counts as 1.
     if (block) color = rockColor(vPosition, vPosition, up, 1.0, 0.5 * vCover.y - 0.12, vCover.z, away, n);
     color = blackened(color, settled.dark);
@@ -1274,8 +1285,9 @@ void main() {
   float wide_ = length(vec2(dFdx(vRiver.x), dFdy(vRiver.x)));
   if (!floats && afar > 0.0) {
     Afar land = landAfar(planet, up, normalize(vNormal), vGround, vCover.w, pixel, afar);
-    land.color = rivered(land.color, vRiver, pixel, wide_);
+    land.color = rivered(wornTone(land.color, aged), vRiver, pixel, wide_);
     color = mix(color, blackened(land.color, settled.dark), afar);
+    land.n = wornFar(normalize(vNormal), land.n, up, aged);
     n = normalize(mix(n, land.n, afar));
     seenAfar(skin, land, afar);
     cover.damp *= 1.0 - afar;
@@ -1391,9 +1403,12 @@ void main() {
   isWet = isWet || (wetness.under > 0.01 && ruled * max(wetness.under, wetness.gloss) > 0.01);
 #endif
   vec3 across = cross(dFdx(vPosition), dFdy(vPosition));
+  // At night another lamp throws the shadows, and no map knows what shades the sea.
+  float stays = key.night <= 0.0 ? mix(1.0, aged.lit, aged.share) : 1.0;
   for (int i = isOpen ? 1 : 0; i < (isWet ? 2 : 1); i++) {
     bool onLand = i == 0;
     facet = onLand ? across : vec3(0.0);
+    farLit = onLand ? stays : 1.0;
     Light one = lightAt(onLand ? vPosition + up * settled.lift : vPosition, onLand ? n : up, onLand ? open * mix(1.0, craters.open, dug) : openSea, uPlain);
     if (onLand) light = one;
     else calm = one;

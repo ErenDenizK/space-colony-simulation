@@ -8,7 +8,7 @@ import { buildAirTables, type AirTables } from './air.ts';
 import { frontAloft } from './aloft.ts';
 import { buildCloudMap, type CloudMap } from './clouds.ts';
 import { ADAPTATION, adaptedBy, exposureInSpace, lightOnWalls, WHITE_SINE } from './exposure.ts';
-import { createLook, type Look, type Rgb, type Trials } from './look.ts';
+import { createLook, type Look, type Rgb } from './look.ts';
 import { lerp, smoothstep } from '../core/math.ts';
 import { pageMapOf, type PageMap } from './page-map.ts';
 import { tonesOf, type LandTones } from './afar.ts';
@@ -22,10 +22,12 @@ import { highestMark } from './sea-marks.ts';
 import { surfDepth } from './water.ts';
 import { refineSurf } from './shore-mesh.ts';
 import { placesAround, surfaceHeights, type SurfaceHeights } from './rim.ts';
-import { chooseSite, type Site } from './site.ts';
+import { directionOf } from '../core/land/point.ts';
+import { chooseSite, siteAt, type Site } from './site.ts';
 import { giantBearing, starDirection } from './sky.ts';
 import { bedAt, bedHalf, layBed, lower, type SeaBed } from './sea-bed.ts';
 import { surfaceOf, type Surface } from './surface.ts';
+import { changeOf, wearLand, type WornLand } from './worn-land.ts';
 import { tideAtSite } from '../core/planet/tide-at.ts';
 import {
   LAVA_LAKE,
@@ -39,6 +41,9 @@ import {
 
 /** Radius of the level ground under a settlement, and where it runs out, in meters. */
 const PAD = { inner: 190, outer: 430 };
+
+/** Whether the land away from the town is worn. Off, every picture is as before. */
+export const WEARS_LAND = false;
 
 /** Meshes with at least so many segments get smaller triangles in the surf. */
 export const FINE_SEGMENTS = 500;
@@ -89,8 +94,12 @@ export interface WorldData {
   lay: Lay | null;
   /** The values of that land in the half numbers that the graphics card wants. */
   layHalves: Uint16Array<ArrayBuffer> | null;
+  /** The land as wind, water, and slides have worn it, or null where it is not. See `worn-land.ts`. */
+  worn: WornLand | null;
   /** What the tide bares, or null. A trial. */
   bed: SeaBed | null;
+  /** Whether the ground is as nature made it, because nobody has built there yet. */
+  isWild: boolean;
   /** Share of the second kind of soil at the settlement, and how it changes per meter along x and z. */
   soil: [number, number, number];
 }
@@ -103,31 +112,42 @@ export interface Tide {
 /** What is being worked out about a world, in this order. A sea of clouds has no land. */
 export type WorldStep = 'place' | 'air' | 'site' | 'land' | 'surf' | 'clouds';
 
-/** Works out a world. `tell` hears of each step as it begins. */
+/** What a picture may ask for besides the planet. */
+export interface WorldWishes {
+  tide?: Tide;
+  /** Whether water and slides have worn the land away from the town. See `worn-land.ts`. */
+  wears?: boolean;
+  /** Leaves the ground as it is, for a place at which nobody has built. */
+  isWild?: boolean;
+  /** Hears of each step as it begins. */
+  tell?: (step: WorldStep) => void;
+}
+
+/** Works out a world. */
 export function buildWorld(
   planet: Planet,
   segments: number,
-  {
-    tide,
-    trials,
-    tell = () => {},
-  }: { tide?: Tide; trials?: Trials; tell?: (step: WorldStep) => void } = {},
+  { tide, wears = WEARS_LAND, isWild = false, tell = () => {} }: WorldWishes = {},
 ): WorldData {
   tell('place');
   const facts = derivePlanet(planet.parameters);
-  const look = createLook(planet, facts, trials);
+  const look = createLook(planet, facts);
   const terrain = new Terrain(look);
   const { siteAngleDegrees, tidallyLocked } = planet.parameters;
   const giant = giantBearing(planet.parameters, facts);
-  const site = chooseSite(terrain, siteAngleDegrees, tidallyLocked, giant);
+  const { landing } = planet;
+  const site = landing
+    ? siteAt(terrain, directionOf(landing.point), planet.parameters, giant)
+    : chooseSite(terrain, siteAngleDegrees, tidallyLocked, giant);
   const { up, against } = site;
   const front = look.landless
     ? frontAtSea(eveningAt(planet, facts))
     : look.cloudWorld
       ? frontAloft(eveningAt(planet, facts))
       : site.front;
-  const frame = prepareSite(terrain, up);
-  terrain.bringVolcano(frame, volcanoBearing(front, against, giant));
+  const frame = prepareSite(terrain, up, isWild);
+  // Whoever has chosen a place has seen where the volcanoes stand.
+  if (!landing) terrain.bringVolcano(frame, volcanoBearing(front, against, giant));
   tell('air');
   const air = buildAirTables(look);
   const surface = surfaceOf(planet, facts, { front, against });
@@ -153,6 +173,8 @@ export function buildWorld(
       ? null
       : layAround(terrain, frame, sea);
   if (!look.cloudWorld) tell('land');
+  const worn = wears ? wearLand(terrain, frame) : null;
+  if (worn) terrain.change = changeOf(worn, frame, look);
   // The picture draws clouds without a mesh. See `shaders/cloud-deck.ts`.
   const rings = buildTerrainMesh(terrain, frame, look.cloudWorld ? LEAST_SEGMENTS : segments);
   const breaks = sea !== null && lay !== null && segments >= FINE_SEGMENTS;
@@ -197,8 +219,10 @@ export function buildWorld(
     ice,
     seaRadius: look.radius + terrain.seaLevel - ebb,
     bed,
+    worn,
     front,
     against,
+    isWild,
     soil: soilAround(terrain, frame),
     lay,
     layHalves: lay && Uint16Array.from(lay.values, (value) => DataUtils.toHalfFloat(value)),
@@ -365,8 +389,9 @@ function soilAround(terrain: Terrain, frame: SiteFrame): [number, number, number
   ];
 }
 
-function prepareSite(terrain: Terrain, up: Vector): SiteFrame {
-  terrain.prepare(up, PAD.inner, PAD.outer);
+function prepareSite(terrain: Terrain, up: Vector, isWild: boolean): SiteFrame {
+  if (isWild) terrain.leaveWild(up);
+  else terrain.prepare(up, PAD.inner, PAD.outer);
   const height = terrain.look.cloudWorld ? terrain.look.floatHeight : terrain.sample(up, 1).height;
   return frameAt(up, terrain.look.radius + height);
 }
@@ -374,9 +399,11 @@ function prepareSite(terrain: Terrain, up: Vector): SiteFrame {
 /** The terrain of a finished world, for standing things on it. */
 export function terrainOf(world: WorldData): Terrain {
   const terrain = new Terrain(world.look);
-  if (!world.look.cloudWorld) terrain.prepare(world.frame.up, PAD.inner, PAD.outer);
+  if (world.isWild) terrain.leaveWild(world.frame.up);
+  else if (!world.look.cloudWorld) terrain.prepare(world.frame.up, PAD.inner, PAD.outer);
   if (world.vents[0]) terrain.moveVolcano(world.vents[0]);
   if (world.bed) terrain.bed = { map: world.bed, frame: world.frame };
+  if (world.worn) terrain.change = changeOf(world.worn, world.frame, world.look);
   return terrain;
 }
 

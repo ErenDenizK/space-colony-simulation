@@ -1,6 +1,6 @@
 # Depth on the ground and in the distance
 
-**A design with a sketch behind it. Nothing of it is built.** Several people made it on 26 and 27 December: some looked for the causes, one designed, and one drew the design and changed much of it. The base is `src/view` at `08bfba3`. The sketch is the commit "wip: sketch depth and distance" on `work/depth`. It is there to read and not to merge.
+**A design with a sketch behind it.** In place of the gullies of step 2, [water runs over the land](../decisions/0105-the-land-has-worn.md) before anybody sees it. That is built and switched off, because it missed its goal. Nothing else of this page is built. Several people made it on 26 and 27 December: some looked for the causes, one designed, and one drew the design and changed much of it. The base is `src/view` at `08bfba3`. The sketch is the commit "wip: sketch depth and distance" on `work/depth`. It is there to read and not to merge.
 
 **Tried** means drawn by the engine and seen, or measured on such a picture. Pictures of the sketch are 480 x 300 at quality medium, drawn in software, unless a size is named. **Computed** means run in Node on the real land without the engine. **Estimate** means neither. No picture of the sketch has run on a graphics card.
 
