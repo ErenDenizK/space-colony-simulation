@@ -1,11 +1,8 @@
 /** How close people stand and walk, and where they look, by what they are to each other. */
 
 import { describe, expect, it } from 'vitest';
-import { runColony } from '../../src/core/colony/engine.ts';
 import { stonesOf } from '../../src/core/colony/stones.ts';
 import { quarrelOf, tiesOf } from '../../src/core/colony/ties.ts';
-import { createExperiment } from '../../src/core/experiment.ts';
-import { findPreset, PRESETS } from '../../src/core/planet/presets.ts';
 import { ErrandRecord, type Errand } from '../../src/view/errands.ts';
 import { Places } from '../../src/view/places.ts';
 import { planSettlement } from '../../src/view/settlement.ts';
@@ -20,8 +17,9 @@ import {
 import { companyFor, regrouped, type Spot } from '../../src/view/together.ts';
 import { Traffic, type Outsider } from '../../src/view/traffic.ts';
 import { statusAt } from '../../src/view/windows.ts';
+import { storedTown } from './stored.ts';
 
-const { state } = runColony(createExperiment(PRESETS[0]!, 2, {}, 45));
+const state = storedTown('mars', 2, 45);
 const stones = stonesOf(state);
 const flat = (): number => 0;
 const plan = planSettlement(state.structures, () => ({ y: 0, steep: false }), 'lanes', 0, 'mars', {
@@ -65,7 +63,7 @@ function sendOut(
 
 /** A town at sea, where people stand along the rail. */
 function seaTown(): { plan: typeof plan; places: Places; state: typeof state } {
-  const sea = runColony(createExperiment(findPreset('undine'), 1, {}, 60)).state;
+  const sea = storedTown('undine', 1, 60);
   const level = (): { y: number; steep: boolean } => ({ y: 0, steep: false });
   const town = planSettlement(sea.structures, level, 'sea', 0.7, 'undine');
   return { plan: town, places: new Places(town, [], flat), state: sea };

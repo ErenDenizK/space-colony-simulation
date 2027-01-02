@@ -12,6 +12,7 @@ import {
   figureOf,
   type Pose,
   RESIDENTS,
+  unlike,
 } from '../../src/view/objects/people.ts';
 
 describe('life at home', () => {
@@ -111,5 +112,14 @@ describe('figures', () => {
         expect(choices[1]! >= 6).toBe(ageYears > 58);
       }
     }
+  });
+
+  it('dresses nobody like somebody else in the room', () => {
+    const worn: number[] = [];
+    for (let i = 0; i < DYES[2].length; i += 1) worn.push(unlike(3, worn));
+    expect(worn[0]).toBe(3);
+    expect(new Set(worn).size).toBe(DYES[2].length);
+    // Only the top is another one.
+    for (const dyes of worn) expect(dyes % DYE_STEP ** 2).toBe(3);
   });
 });
