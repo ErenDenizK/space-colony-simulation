@@ -1,12 +1,12 @@
-import { CatmullRomCurve3, Vector3 } from 'three';
+import { CatmullRomCurve3, QuadraticBezierCurve3, Vector3 } from 'three';
 import type { Footing } from '../../contract';
 import { pressureGauge } from '../../kit/hard-parts';
 import { hexagon } from '../../kit/hard-space';
-import { PALETTE, shade, wornEdges } from '../../kit/palette';
+import { blend, PALETTE, shade, wornEdges } from '../../kit/palette';
 import { gridSurface, lerp, type PartBin, rod, rope, softBox, turned } from '../../kit/shapes';
-import { circleLoop, soilLip } from '../../kit/soft-parts';
 import { thinTube, v } from '../../../../buildings/power-kit/plain';
 import { CRATE, HOT_FROM, HOT_TO, WELL } from './form';
+import { block } from './ground';
 
 const UP = v(0, 1, 0);
 
@@ -36,10 +36,41 @@ export function flange(parts: PartBin, at: Vector3, out: Vector3, radius: number
   }
 }
 
+/** Where two lengths of a line meet: both rings as one, seen from far more often than from near. */
+function joint(parts: PartBin, at: Vector3, out: Vector3, radius: number): void {
+  const half = out.clone().multiplyScalar(0.05);
+  parts.add('hard', rod(at.clone().sub(half), at.clone().add(half), radius, 14), PALETTE.fitting);
+  const a = (Math.abs(out.y) > 0.8 ? v(1, 0, 0) : UP).clone().cross(out).normalize();
+  const b = out.clone().cross(a);
+  for (let i = 0; i < 5; i += 1) {
+    const angle = ((i + 0.5) / 5) * Math.PI * 2;
+    const spot = at
+      .clone()
+      .addScaledVector(a, Math.cos(angle) * radius * 0.84)
+      .addScaledVector(b, Math.sin(angle) * radius * 0.84)
+      .addScaledVector(out, -0.075);
+    parts.add(
+      'fittings',
+      rod(spot, spot.clone().addScaledVector(out, 0.15), 0.03, 4),
+      PALETTE.steel,
+    );
+  }
+}
+
 /** A wheel on a stem, for two hands. */
-function handWheel(parts: PartBin, at: Vector3, out: Vector3, radius: number): void {
+export function handWheel(
+  parts: PartBin,
+  at: Vector3,
+  out: Vector3,
+  radius: number,
+  group?: string,
+): void {
   const hub = at.clone().addScaledVector(out, 0.2);
-  parts.add('fittings', rod(at, hub.clone().addScaledVector(out, 0.03), 0.026, 10), PALETTE.steel);
+  parts.add(
+    group ?? 'fittings',
+    rod(at, hub.clone().addScaledVector(out, 0.03), 0.026, 10),
+    PALETTE.steel,
+  );
   const a = (Math.abs(out.y) > 0.8 ? v(1, 0, 0) : UP).clone().cross(out).normalize();
   const b = out.clone().cross(a);
   const on = (angle: number, r: number): Vector3 =>
@@ -48,7 +79,7 @@ function handWheel(parts: PartBin, at: Vector3, out: Vector3, radius: number): v
       .addScaledVector(a, Math.cos(angle) * r)
       .addScaledVector(b, Math.sin(angle) * r);
   parts.add(
-    'hard',
+    group ?? 'hard',
     rope(
       Array.from({ length: 28 }, (_, i) => on((i / 28) * Math.PI * 2, radius)),
       0.021,
@@ -58,20 +89,17 @@ function handWheel(parts: PartBin, at: Vector3, out: Vector3, radius: number): v
     PALETTE.accent,
   );
   for (let i = 0; i < 4; i += 1)
-    parts.add('hard', rod(hub, on((i / 4) * Math.PI * 2 + 0.4, radius), 0.013, 7), PALETTE.fitting);
+    parts.add(
+      group ?? 'hard',
+      rod(hub, on((i / 4) * Math.PI * 2 + 0.4, radius), 0.013, 7),
+      PALETTE.fitting,
+    );
 }
 
 /** What closes the well: flange on flange, two valves, and a way out to the side. */
 export function addWellHead(parts: PartBin, footing: Footing): void {
   const { x, z } = WELL;
-  parts.add('hard', softBox([1.7, 0.16, 1.7], [x, 0.03, z], 0.03, [0, 0, 0], 2), PALETTE.shellDark);
-  soilLip(parts, footing, circleLoop(v(x, 0, z), 0.98, 40), {
-    heightMeters: 0.1,
-    reachMeters: 0.7,
-    overlapMeters: 0.22,
-    detail: 0.6,
-    seed: 5,
-  });
+  block(parts, footing, [x, z], [1.7, 1.7], 0.11);
   parts.add(
     'hard',
     turned(
@@ -131,7 +159,7 @@ function laggedPipe(
   curve.arcLengthDivisions = 400;
   const length = curve.getLength();
   const bays = Math.round(length / pitch);
-  const around = 20;
+  const around = 12;
   const inBay = [0, 0.07, 0.17, 0.36, 0.64, 0.83, 0.93];
   const shares = [
     ...Array.from({ length: bays }, (_, i) => inBay.map((f) => (i + f) / bays)).flat(),
@@ -147,7 +175,7 @@ function laggedPipe(
     const b = along.clone().cross(a);
     return Array.from({ length: around }, (_, k) => {
       const angle = (k / around) * Math.PI * 2;
-      const fold = 1 + 0.018 * Math.sin(angle * 7 + share * 60);
+      const fold = 1 + 0.018 * Math.sin(angle * 3 + share * 60);
       return point
         .clone()
         .addScaledVector(a, Math.cos(angle) * r * fold)
@@ -187,53 +215,173 @@ function laggedPipe(
   return at;
 }
 
-/** Hot out, cool back. The hot one makes a bow, so that it can grow when it warms up. */
-export function addPipes(parts: PartBin, footing: Footing): void {
-  const [a, b] = [HOT_FROM, HOT_TO];
-  const hot = [
-    a.clone().add(v(0.06, 0, 0)),
-    a.clone().add(v(0.4, 0.02, 0)),
-    a.clone().add(v(0.85, 0.42, 0)),
-    a.clone().add(v(1.05, 1.15, 0)),
-    v(lerp(a.x, b.x, 0.4), 3.12, 0),
-    v(lerp(a.x, b.x, 0.62), 3.12, 0),
-    b.clone().add(v(-1.05, 1.1, 0)),
-    b.clone().add(v(-0.85, 0.36, 0)),
-    b.clone().add(v(-0.4, 0, 0)),
-    b.clone().add(v(-0.08, 0, 0)),
-  ];
-  const along = laggedPipe(parts, hot, { radius: 0.28, pitch: 0.6, color: PALETTE.canvas });
-  flange(parts, b.clone().add(v(-0.04, 0, 0)), v(1, 0, 0), 0.4, 10);
-  // Two posts with a saddle carry the bow. It is high enough to walk below.
-  for (const share of [0.37, 0.63]) {
-    const { point } = along(share);
-    const x = point.x;
-    const top = point.y - 0.36;
-    parts.add('hard', thinTube([v(x, 0, 0), v(x, top + 0.02, 0)], 0.06, 12), PALETTE.shellDark);
-    for (const side of [-1, 1])
-      parts.add(
-        'hard',
-        thinTube([v(x, 0.05, side * 0.62), v(x, 1.15, 0)], 0.036, 9),
-        PALETTE.shellDark,
-      );
-    const saddle = Array.from({ length: 9 }, (_, i) => {
-      const angle = Math.PI * (1.12 + (0.76 * i) / 8);
-      return v(x, point.y + Math.sin(angle) * 0.345, Math.cos(angle) * 0.345);
+/** The coat of a hot pipe: cloth that years of steam and dust have toned down. */
+const COAT = blend(PALETTE.canvas, PALETTE.canvasSoil, 0.5);
+
+/** A straight length in its coat. Bands hold the coat, and it hangs a little full below. */
+function coated(parts: PartBin, from: Vector3, to: Vector3, radius: number): void {
+  const along = to.clone().sub(from);
+  const length = along.length();
+  along.normalize();
+  const a = (Math.abs(along.y) > 0.8 ? v(0, 0, 1) : UP).clone();
+  const b = along.clone().cross(a);
+  const around = 12;
+  const bays = Math.max(1, Math.round(length / 0.52));
+  const ring = (at: number, r: number, full = 0): Vector3[] =>
+    Array.from({ length: around }, (_, k) => {
+      const angle = (k / around) * Math.PI * 2;
+      const wrinkle = 1 + 0.02 * Math.sin(angle * 5 + at * 9);
+      const point = from
+        .clone()
+        .addScaledVector(along, at)
+        .addScaledVector(a, Math.cos(angle) * r * wrinkle)
+        .addScaledVector(b, Math.sin(angle) * r * wrinkle);
+      point.y -= full * (1 - Math.abs(along.y)) * Math.max(0, -Math.cos(angle));
+      return point;
     });
-    parts.add('hard', rope(saddle, 0.035, 8), PALETTE.fitting);
-    parts.add('hard', softBox([0.3, 0.06, 1.5], [x, 0.01, 0], 0.012), PALETTE.fitting);
-    soilLip(
-      parts,
-      footing,
-      [v(x - 0.15, 0, -0.75), v(x + 0.15, 0, -0.75), v(x + 0.15, 0, 0.75), v(x - 0.15, 0, 0.75)],
-      {
-        heightMeters: 0.06,
-        reachMeters: 0.3,
-        detail: 0.4,
-        seed: share * 9,
-      },
+  const inBay = [0, 0.1, 0.32, 0.68, 0.9];
+  const shares = [
+    ...Array.from({ length: bays }, (_, i) => inBay.map((f) => (i + f) / bays)).flat(),
+    1,
+  ];
+  const swell = (index: number): number => [0, 0.72, 1, 1, 0.72][index % 5]!;
+  parts.add(
+    'canvas',
+    gridSurface(
+      shares.map((share, i) => ring(share * length, radius + 0.016 * swell(i), 0.035 * swell(i))),
+      { closed: true },
+    ),
+    (_p, normal, index) =>
+      shade(COAT, (0.74 + 0.26 * swell(Math.floor(index / around))) * (0.92 + 0.1 * normal.y)),
+  );
+  for (let i = 0; i <= bays; i += 1) {
+    const at = lerp(0.05, length - 0.05, i / bays);
+    parts.add(
+      'canvas',
+      gridSurface(
+        [
+          [-0.035, -0.01],
+          [-0.03, 0.02],
+          [0.03, 0.02],
+          [0.035, -0.01],
+        ].map(([d, lift]) => ring(at + d!, radius + lift!)),
+        { closed: true },
+      ),
+      shade(PALETTE.webbing, 0.62),
     );
   }
+}
+
+/**
+ * A hot pipe as fitters lay one: straight lengths in coats, and bare iron bends bolted between them.
+ * `corners` are the points at which the line turns.
+ */
+export function pipeRun(
+  parts: PartBin,
+  corners: readonly Vector3[],
+  radius: number,
+  bend = 0.4,
+): void {
+  const bare = radius * 0.86;
+  const last = corners.length - 1;
+  corners.forEach((corner, i) => {
+    if (i === last) return;
+    const next = corners[i + 1]!;
+    const along = next.clone().sub(corner).normalize();
+    const from = corner.clone().addScaledVector(along, i === 0 ? 0 : bend);
+    const to = next.clone().addScaledVector(along, i + 1 === last ? 0 : -bend);
+    coated(parts, from, to, radius);
+    if (i + 1 === last) return;
+    const on = corners[i + 2]!.clone().sub(next).normalize();
+    const out = next.clone().addScaledVector(on, bend);
+    parts.add(
+      'hard',
+      thinTube(new QuadraticBezierCurve3(to, next, out).getPoints(6), bare, 12),
+      PALETTE.shell,
+    );
+    joint(parts, to, along, radius * 1.5);
+    joint(parts, out, on, radius * 1.5);
+  });
+}
+
+/** A trestle that carries a pipe: two legs on deep blocks, a tie, and a clamp over the pipe. */
+export function trestle(
+  parts: PartBin,
+  footing: Footing,
+  pipe: Vector3,
+  radius: number,
+  spread = 0.62,
+): void {
+  const { x, y, z } = pipe;
+  const top = y - radius - 0.1;
+  for (const side of [-1, 1]) {
+    const foot = z + side * spread;
+    block(parts, footing, [x, foot], [0.36, 0.36], 0.1);
+    parts.add('hard', rod(v(x, 0.1, foot), v(x, 0.15, foot), 0.11, 8), PALETTE.fitting);
+    parts.add(
+      'hard',
+      thinTube([v(x, 0.1, foot), v(x, top, z + side * 0.13)], 0.048, 8),
+      PALETTE.shellDark,
+    );
+  }
+  const tie = spread * 0.66;
+  parts.add(
+    'hard',
+    thinTube([v(x, top * 0.42, z - tie), v(x, top * 0.42, z + tie)], 0.034, 7),
+    PALETTE.shellDark,
+  );
+  parts.add('hard', softBox([0.22, 0.12, 0.66], [x, top + 0.03, z], 0.02), PALETTE.shellDark);
+  const clamp = Array.from({ length: 11 }, (_, i) => {
+    const angle = Math.PI * (i / 10);
+    return v(x, y + Math.sin(angle) * (radius + 0.03), z + Math.cos(angle) * (radius + 0.03));
+  });
+  parts.add(
+    'hard',
+    rope(
+      [v(x, top + 0.08, z + radius + 0.03), ...clamp, v(x, top + 0.08, z - radius - 0.03)],
+      0.03,
+      7,
+    ),
+    PALETTE.fitting,
+  );
+}
+
+/** Height of the hot pipe above the way below it. */
+const BRIDGE = 3.02;
+
+/** Hot out, cool back. The hot one climbs over a bridge, so that it can grow when it warms up. */
+export function addPipes(parts: PartBin, footing: Footing): void {
+  const [a, b] = [HOT_FROM, HOT_TO];
+  const radius = 0.22;
+  const [up, down] = [-2.42, 0.42];
+  const high = (x: number): Vector3 => v(x, BRIDGE, a.z * 0.5);
+  pipeRun(
+    parts,
+    [
+      a.clone().add(v(0.04, 0, 0)),
+      v(up, a.y, a.z),
+      high(up),
+      high(down),
+      v(down, b.y, b.z),
+      b.clone().add(v(-0.08, 0, 0)),
+    ],
+    radius,
+  );
+  flange(parts, b.clone().add(v(-0.04, 0, 0)), v(1, 0, 0), 0.4, 10);
+  const posts = [-1.72, -0.28];
+  for (const x of posts) trestle(parts, footing, high(x), radius);
+  // A wire from foot to head keeps the two from leaning.
+  const [near, far] = posts as [number, number];
+  for (const side of [-1, 1])
+    parts.add(
+      'hard',
+      thinTube(
+        [v(side < 0 ? near : far, 0.3, side * 0.58), v(side < 0 ? far : near, 2.5, side * 0.2)],
+        0.02,
+        6,
+      ),
+      PALETTE.fitting,
+    );
   // The way back lies low behind, in a coat of the darker cloth.
   const z = -1.05;
   const back = [
@@ -248,6 +396,5 @@ export function addPipes(parts: PartBin, footing: Footing): void {
     v(WELL.x + 0.3, 0.38, WELL.z - 0.02),
   ];
   laggedPipe(parts, back, { radius: 0.15, pitch: 0.6, color: PALETTE.ballast });
-  for (const x of [-2.4, -0.6])
-    parts.add('hard', softBox([0.22, 0.24, 0.62], [x, 0.08, z], 0.015), PALETTE.woodDark);
+  for (const x of [-2.4, -0.6]) block(parts, footing, [x, z], [0.22, 0.62], 0.2, PALETTE.woodDark);
 }

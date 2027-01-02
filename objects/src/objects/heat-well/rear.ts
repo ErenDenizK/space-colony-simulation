@@ -1,14 +1,14 @@
 import { type BufferGeometry, type Color, Vector3 } from 'three';
-import { bent, laggedPipe } from '../../../../buildings/power-kit/lagging';
+import { bent } from '../../../../buildings/power-kit/lagging';
 import { thinTube } from '../../../../buildings/power-kit/plain';
 import type { Footing } from '../../contract';
 import { blend, PALETTE, shade } from '../../kit/palette';
 import { lerp, type PartBin, rod, smoothstep, softBox } from '../../kit/shapes';
-import { boxLoop, contactShade } from '../../kit/soft-parts';
-import { dune, pressed, sheet, stepAt, steppedBox, turnedAlong } from '../../kit/yard';
+import { pressed, sheet, stepAt, steppedBox, turnedAlong } from '../../kit/yard';
 import { slab } from '../house/plain';
 import { CRATE } from './form';
-import { flange } from './pipes';
+import { below } from './ground';
+import { flange, pipeRun, trestle } from './pipes';
 
 const at3 = (x: number, y: number, z: number): Vector3 => new Vector3(x, y, z);
 const [X, Y] = [at3(1, 0, 0), at3(0, 1, 0)];
@@ -25,7 +25,7 @@ const FINS = { half: 1.36, count: 12, reach: 0.16 } as const;
  * long as the crate. Its bare fins give to the sky what the town does not need, and the water goes
  * back into the rock. That is why the well does not run dry.
  */
-function addCondenser(parts: PartBin): void {
+function addCondenser(parts: PartBin, footing: Footing): void {
   const { x, y, z, radius: r, half } = VESSEL;
   const middle = at3(x, y, z);
   const sides = 18;
@@ -64,7 +64,7 @@ function addCondenser(parts: PartBin): void {
       at3(x + dx, -0.06, z),
       [0.34, 1.36, 0.06],
       [
-        [0.08, 0],
+        [0.08, 0.02 - below(footing)],
         [0.08, 0.16],
         [0, 0.19],
         [-0.03, 0.72],
@@ -76,59 +76,57 @@ function addCondenser(parts: PartBin): void {
   }
   // One wide elbow brings the steam over from the turbine.
   const top = at3(x - 1.02, y + r, z);
-  laggedPipe(
-    parts,
-    [
-      at3(top.x, 1.86, BACK + 0.02),
-      at3(top.x, 1.96, BACK - 0.22),
-      at3(top.x, 2.32, BACK - 0.5),
-      at3(top.x, 2.36, z + 0.16),
-      at3(top.x, 2.12, z),
-      at3(top.x, y + r - 0.04, z),
-    ],
-    { radius: 0.27, pitch: 0.5, sides: 12 },
+  parts.add(
+    'hard',
+    thinTube(
+      bent(
+        [
+          at3(top.x, 1.86, BACK + 0.02),
+          at3(top.x, 1.9, BACK - 0.16),
+          at3(top.x, 2.24, BACK - 0.42),
+          at3(top.x, 2.28, z + 0.2),
+          at3(top.x, 2.08, z),
+          at3(top.x, y + r - 0.04, z),
+        ],
+        12,
+      ),
+      0.23,
+      14,
+    ),
+    PALETTE.shell,
   );
   flange(parts, at3(top.x, 1.86, BACK - 0.03), at3(0, 0, -1), 0.38, 8);
   flange(parts, top.clone().add(at3(0, 0.02, 0)), Y, 0.4, 8);
-  addMain(parts);
-  addPump(parts);
+  addMain(parts, footing);
+  addPump(parts, footing);
 }
 
 /** Where the main goes below the ground, on its way to the houses. */
-const MAIN = { x: 7.42, top: 2.72, radius: 0.27 } as const;
+const MAIN = { x: 7.42, top: 2.6, radius: 0.21 } as const;
 
 /**
  * What the wheel leaves is still enough to warm a town. It goes there in the thickest coat of the
  * whole place, and in a bow, because a hot pipe grows and has to have somewhere to grow to.
  */
-function addMain(parts: PartBin): void {
+function addMain(parts: PartBin, footing: Footing): void {
   const { x, y, z, half } = VESSEL;
   const from = x + half + 0.2;
   const rise = from + 0.42;
   const { x: down, top, radius } = MAIN;
-  const lift = 0.45;
-  laggedPipe(
+  pipeRun(
     parts,
-    [
-      at3(from, y, z),
-      at3(from + 0.18, y, z),
-      at3(rise, y + 0.28, z),
-      at3(rise + 0.02, top - lift, z),
-      at3(rise + 0.36, top, z),
-      at3(down - 0.36, top, z),
-      at3(down, top - lift, z),
-      at3(down, 1.2, z),
-      at3(down, 0.12, z),
-    ],
-    { radius, pitch: 0.6, sides: 12 },
+    [at3(from, y, z), at3(rise, y, z), at3(rise, top, z), at3(down, top, z), at3(down, 0.12, z)],
+    radius,
+    0.36,
   );
+  trestle(parts, footing, at3((rise + down) / 2, top, z), radius, 0.5);
   flange(parts, at3(from - 0.02, y, z), X, 0.37, 8);
   // A collar that is let into the soil, wide enough for the pipe to move in it.
   const collar = steppedBox(
     at3(down, 0, z),
     [0.94, 0.94, 0.16],
     [
-      [0.05, -0.08],
+      [0.05, -below(footing)],
       [0.05, 0.2],
       [0, 0.22],
       [0, 0.34],
@@ -143,7 +141,7 @@ function addMain(parts: PartBin): void {
 }
 
 /** What has become water collects at the low end, and a small pump sends it off. */
-function addPump(parts: PartBin): void {
+function addPump(parts: PartBin, footing: Footing): void {
   const { x, y, z, radius, half } = VESSEL;
   const at = at3(x - half - 0.42, 0.42, z + 0.05);
   parts.add(
@@ -152,7 +150,7 @@ function addPump(parts: PartBin): void {
       at.clone().setY(-0.05),
       [0.62, 0.62, 0.05],
       [
-        [0, 0],
+        [0, 0.05 - below(footing)],
         [0, 0.2],
         [-0.03, 0.22],
       ],
@@ -219,9 +217,9 @@ function load(
   [reach, long]: readonly [reach: number, long: number],
   heightAt: (far: number) => number,
   seed: number,
+  shares: readonly number[] = [0.05, 0.22, 0.42, 0.62, 0.82, 1],
 ): BufferGeometry {
   const sides = 18;
-  const shares = [0.05, 0.22, 0.42, 0.62, 0.82, 1];
   const rows = shares.map((share) =>
     Array.from({ length: sides + 1 }, (_, i) => {
       const angle = ((i % sides) / sides) * Math.PI * 2;
@@ -248,7 +246,14 @@ function addCuttings(parts: PartBin, footing: Footing): void {
   const at = at3(-7.0, 0, -1.2);
   const reach = 1.45;
   // The oldest load has the color of the place, and wind has drawn its foot out into the plain.
-  const skirt = load(at, [reach, 1.3], (far) => 1.02 * (1 - far / reach) ** 1.25 - 0.02, 1);
+  // It falls on below the plain, because that lies lower here and there.
+  const skirt = load(
+    at,
+    [reach, 1.3],
+    (far) => (far < reach ? 1.02 * (1 - far / reach) ** 1.25 : -0.55 * (far - reach)),
+    1,
+    [0.05, 0.25, 0.45, 0.65, 0.85, 1, 1.5, 3],
+  );
   const [normal, position] = [skirt.getAttribute('normal'), skirt.getAttribute('position')];
   for (let i = 0; i < normal.count; i += 1) {
     const own = smoothstep(0, 0.2, position.getY(i));
@@ -308,20 +313,7 @@ function addWall(parts: PartBin): void {
 }
 
 export function addRear(parts: PartBin, footing: Footing): void {
-  addCondenser(parts);
+  addCondenser(parts, footing);
   addWall(parts);
   addCuttings(parts, footing);
-  const { x, z, half } = VESSEL;
-  contactShade(parts, boxLoop(at3(x, 0, z), half * 2, 1.1, 0.3), {
-    reachMeters: 0.6,
-    strength: 0.6,
-    detail: 0.25,
-    steps: 3,
-  });
-  dune(parts, footing, {
-    at: at3(x + 0.9, 0, z - 0.1),
-    reach: [2.2, 2.4, 1.0],
-    height: 0.3,
-    seed: 5,
-  });
 }

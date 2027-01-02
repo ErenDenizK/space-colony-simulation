@@ -2,7 +2,7 @@ import { Vector3 } from 'three';
 import type { Footing } from '../../contract';
 import { crateShell, grabRail, lampStrip, pressureGauge, radiator } from '../../kit/hard-parts';
 import { hexagon } from '../../kit/hard-space';
-import { PALETTE, shade, wornEdges } from '../../kit/palette';
+import { blend, PALETTE, shade, wornEdges } from '../../kit/palette';
 import {
   gridSurface,
   loftLoops,
@@ -13,12 +13,13 @@ import {
   softBox,
   turned,
 } from '../../kit/shapes';
-import { ballastBag, boxLoop, contactShade, soilLip } from '../../kit/soft-parts';
+import { ballastBag } from '../../kit/soft-parts';
 import { gland } from '../antenna/gland';
 import { smooth } from '../antenna/mast';
 import { thinTube, v } from '../../../../buildings/power-kit/plain';
 import { CRATE, HOT_TO, OPENING, VENT } from './form';
-import { flange } from './pipes';
+import { bank, block } from './ground';
+import { flange, handWheel } from './pipes';
 
 const MIDDLE = CRATE.lift + CRATE.height / 2;
 const FRONT = CRATE.z + CRATE.width / 2;
@@ -70,54 +71,48 @@ export function addCrate(parts: PartBin, footing: Footing): void {
       PALETTE.shellDark,
     );
   grabRail(parts, {
-    at: { position: wall(1.62, 0.05, 0.03), facing: [0, 0, 1], turn: Math.PI / 2 },
+    at: { position: wall(1.32, 0.05, 0.03), facing: [0, 0, 1] },
     length: 0.7,
   });
-  const loop = boxLoop(v(x, 0, z), length - 0.12, width - 0.12, 0.26);
   for (const dx of [-1.8, 0, 1.8])
-    parts.add(
-      'hard',
-      softBox([0.34, lift + 0.16, width - 0.2], [x + dx, lift / 2 - 0.06, z], 0.015),
-      PALETTE.woodDark,
-    );
-  contactShade(parts, loop, { reachMeters: 0.5, strength: 0.65, detail: 0.4 });
-  soilLip(parts, footing, loop, {
-    heightMeters: 0.22,
-    reachMeters: 0.85,
-    overlapMeters: 0.12,
-    detail: 0.55,
+    block(parts, footing, [x + dx, z], [0.5, width - 0.1], lift + 0.02);
+  bank(parts, footing, {
+    at: [x, z],
+    size: [length - 0.1, width - 0.1],
+    height: 0.27,
+    reach: 0.85,
     seed: 4,
   });
-  for (const [i, dx] of [-1.25, 0.4].entries())
+  // Whoever reads the dials stands on two slabs, and the bags lie where nobody stands.
+  for (const [i, dx] of [-0.78, 0.1].entries())
+    block(parts, footing, [x + dx, FRONT + 0.36 + 0.03 * i], [0.82, 0.56], 0.2 - 0.02 * i);
+  for (const [i, [from, to]] of (
+    [
+      [-2.5, -1.3],
+      [0.66, 2.3],
+    ] as const
+  ).entries())
     ballastBag(parts, footing, {
-      from: v(x + dx - 0.78, 0, FRONT + 0.3),
-      to: v(x + dx + 0.76, 0, FRONT + 0.33 + 0.04 * i),
+      from: v(x + from, -0.1, FRONT + 0.3),
+      to: v(x + to, -0.1, FRONT + 0.33),
       outward: v(0, 0, 1),
       depthMeters: 0.6,
-      heightMeters: 0.44,
+      heightMeters: 0.5,
+      collar: false,
       detail: 0.5,
       seed: i * 2 + 3,
       tone: 1 - i * 0.05,
     });
-  // Power goes out at the right end.
-  const lie = footing === 'deck' ? 0.05 : 0.03;
-  for (const [i, dz] of [0.25, 0.48].entries()) {
-    const from = v(x + length / 2 - 0.03, 0.62, dz);
+  // Power goes out at the right end, down into a block with a duct.
+  const duct = x + length / 2 + 0.56;
+  block(parts, footing, [duct, 0.38], [0.46, 0.62], 0.24);
+  for (const dz of [0.25, 0.48]) {
+    const from = v(x + length / 2 - 0.03, 0.72, dz);
     gland(parts, from, v(1, 0, 0), 0.05);
     parts.add(
       'hard',
       rope(
-        smooth(
-          [
-            from,
-            from.clone().add(v(0.16, 0, 0)),
-            from.clone().add(v(0.42, -0.2, 0.03)),
-            v(from.x + 0.62, 0.07, dz + 0.08),
-            v(from.x + 1, lie, dz + 0.32 + i * 0.12),
-            v(from.x + 1.5, footing === 'deck' ? lie : -0.07, dz + 0.9 + i * 0.2),
-          ],
-          5,
-        ),
+        smooth([from, v(from.x + 0.22, 0.72, dz), v(duct - 0.06, 0.58, dz), v(duct, 0.2, dz)], 5),
         0.05,
         8,
       ),
@@ -167,20 +162,48 @@ function addBay(parts: PartBin): void {
     );
     parts.add('bay', loftLoops(loops, { capStart: true, capEnd: true }), color);
   };
+  // Each ring is a wheel inside, wider than the last because the steam grows as it cools.
   lathe(
     [
-      [0.2, -1.32],
-      [0.2, -0.98],
-      [0.34, -0.94],
-      [0.34, -0.86],
-      [0.3, -0.84],
-      [0.43, -0.3],
-      [0.43, -0.12],
-      [0.47, -0.1],
-      [0.47, 0],
+      [0.17, -1.32],
+      [0.17, -1.0],
+      [0.29, -0.99],
+      [0.29, -0.92],
+      [0.24, -0.91],
+      [0.26, -0.7],
+      [0.33, -0.69],
+      [0.33, -0.63],
+      [0.3, -0.62],
+      [0.33, -0.42],
+      [0.4, -0.41],
+      [0.4, -0.35],
+      [0.37, -0.34],
+      [0.39, -0.12],
+      [0.48, -0.11],
+      [0.48, 0],
     ],
-    shade(PALETTE.shell, 1.1),
+    blend(PALETTE.shell, PALETTE.canvas, 0.25),
   );
+  // The casing comes apart in two halves, and a row of bolts along its side holds them.
+  for (const side of [-1, 1]) {
+    parts.add(
+      'bay',
+      softBox([0.86, 0.1, 0.12], [x0 - 0.5, y, zt + side * 0.4], 0.012, [0, side * -0.14, 0]),
+      PALETTE.shellDark,
+    );
+    if (side > 0)
+      for (let i = 0; i < 6; i += 1) {
+        const dx = -0.86 + i * 0.145;
+        parts.add(
+          'bay',
+          hexagon(v(x0 + dx, y + 0.05, zt + 0.47 + (dx + 0.5) * 0.14), v(0, 1, 0), 0.034, 0.05),
+          PALETTE.steel,
+        );
+      }
+  }
+  // Two feet carry the casing and the far bearing.
+  for (const dx of [-0.96, 0.13])
+    parts.add('bay', softBox([0.12, 0.44, 0.44], [x0 + dx, y - 0.28, zt], 0.02), PALETTE.fitting);
   lathe(
     [
       [0.1, 0],
@@ -208,27 +231,35 @@ function addBay(parts: PartBin): void {
       ],
       PALETTE.shellDark,
     );
-  for (let i = 0; i < 12; i += 1) {
-    const angle = (i / 12) * Math.PI * 2;
+  for (let i = 0; i < 9; i += 1) {
+    const angle = (i / 9) * Math.PI * 2;
     parts.add(
       'bay',
       hexagon(
-        v(x0 + 0.0, y + Math.sin(angle) * 0.44, zt + Math.cos(angle) * 0.44),
+        v(x0, y + Math.sin(angle) * 0.435, zt + Math.cos(angle) * 0.435),
         v(1, 0, 0),
-        0.02,
-        0.025,
+        0.032,
+        0.04,
       ),
       PALETTE.steel,
     );
   }
   parts.add('bay', softBox([2.2, 0.14, 0.7], [x0, y - 0.52, zt], 0.02), PALETTE.fitting);
-  for (const dx of [0.42, 0.72])
+  for (const [dx, radius, reading] of [
+    [-0.42, 0.15, 0.62],
+    [0.86, 0.1, 0.4],
+  ] as const) {
+    const up = MIDDLE + OPENING.y + 0.6 - radius;
+    parts.add('bay', rod(v(x0 + dx, y, 0.27), v(x0 + dx, up, 0.27), 0.035, 8), PALETTE.steel);
     pressureGauge(parts, {
-      at: { position: [x0 + dx, MIDDLE + OPENING.y + 0.44, -0.04] },
-      radius: 0.09,
-      reading: dx,
+      at: { position: [x0 + dx, up, 0.3] },
+      radius,
+      reading,
       groups: { hard: 'bay', fittings: 'bay' },
     });
+  }
+  // The valve before the wheel: whoever turns it reads the large gauge beside it.
+  handWheel(parts, v(x0 - 1.13, y, zt + 0.16), v(0, 0, 1), 0.2, 'bay');
   parts.add(
     'bay',
     rope(

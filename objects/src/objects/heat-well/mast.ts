@@ -11,16 +11,10 @@ import {
   rope,
   softBox,
 } from '../../kit/shapes';
-import {
-  ballastBag,
-  groundAnchor,
-  soilLip,
-  boxLoop,
-  stay,
-  sweepFrames,
-} from '../../kit/soft-parts';
+import { ballastBag, groundAnchor, stay, sweepFrames } from '../../kit/soft-parts';
 import { thinTube, v } from '../../../../buildings/power-kit/plain';
 import { CROWN, CROWN_HALF, FEET, WELL } from './form';
+import { bank, block } from './ground';
 
 /** Upper ends of the three legs. */
 const HEADS = [
@@ -93,11 +87,13 @@ export function addMast(parts: PartBin, footing: Footing): void {
   // One guy behind holds the mast while a rod is pulled.
   for (const at of [v(-7.6, 0, -4.1), v(-1.3, 0, -4.1)]) {
     const eye = CROWN.clone().add(v(Math.sign(at.x - CROWN.x) * 0.25, -0.25, -0.2));
-    const ring = groundAnchor(parts, footing, {
+    // The ring lies in the face of a block that is heavy enough for the pull.
+    block(parts, footing, [at.x, at.z + 0.06], [0.52, 0.5], 0.07);
+    const ring = groundAnchor(parts, 'deck', {
       at,
+      groundAt: () => 0.07,
       pull: eye.clone().sub(at).normalize(),
       across: v(1, 0, 0),
-      plateRadius: 0.2,
       detail: 0.35,
     });
     stay(parts, eye, ring, { radiusMeters: 0.016, screwMeters: 1.1, detail: 0.45 });
@@ -106,7 +102,8 @@ export function addMast(parts: PartBin, footing: Footing): void {
 
 function addFoot(parts: PartBin, footing: Footing, index: number): void {
   const foot = FEET[index]!;
-  parts.add('hard', softBox([0.82, 0.1, 0.82], [foot.x, 0.02, foot.z], 0.02), PALETTE.fitting);
+  block(parts, footing, [foot.x, foot.z], [0.86, 0.86], 0.12);
+  parts.add('hard', softBox([0.62, 0.06, 0.62], [foot.x, 0.13, foot.z], 0.015), PALETTE.fitting);
   for (const side of [-1, 1])
     parts.add(
       'hard',
@@ -118,11 +115,11 @@ function addFoot(parts: PartBin, footing: Footing, index: number): void {
     rod(foot.clone().add(v(-0.26, 0.3, 0)), foot.clone().add(v(0.26, 0.3, 0)), 0.045, 14),
     PALETTE.steel,
   );
-  soilLip(parts, footing, boxLoop(foot, 0.82, 0.82, 0.04), {
-    heightMeters: 0.1,
-    reachMeters: 0.5,
-    overlapMeters: 0.1,
-    detail: 0.5,
+  bank(parts, footing, {
+    at: [foot.x, foot.z],
+    size: [0.86, 0.86],
+    height: 0.1,
+    reach: 0.55,
     seed: index + 2,
   });
   const out = foot
@@ -130,13 +127,14 @@ function addFoot(parts: PartBin, footing: Footing, index: number): void {
     .sub(v(WELL.x, 0, -0.5))
     .normalize();
   const across = out.clone().cross(v(0, 1, 0));
-  const middle = foot.clone().addScaledVector(out, 0.56);
+  const middle = foot.clone().addScaledVector(out, 0.6).setY(-0.13);
   ballastBag(parts, footing, {
     from: middle.clone().addScaledVector(across, -0.72),
     to: middle.clone().addScaledVector(across, 0.7),
     outward: out,
     depthMeters: 0.6,
-    heightMeters: 0.42,
+    heightMeters: 0.46,
+    collar: false,
     detail: 0.42,
     seed: index * 2.3 + 1,
     tone: 1 - 0.05 * index,
@@ -285,11 +283,11 @@ function addScreen(parts: PartBin): void {
 }
 
 /** Rods that were left over, stacked low on two sleepers between the mast and the crate. */
-export function addRods(parts: PartBin): void {
+export function addRods(parts: PartBin, footing: Footing): void {
   const z = -3.3;
   const [left, right, radius] = [-3.25, 1.05, 0.075];
   for (const x of [left + 0.75, right - 0.75])
-    parts.add('hard', softBox([0.16, 0.16, 0.9], [x, 0.03, z], 0.02), PALETTE.woodDark);
+    block(parts, footing, [x, z], [0.16, 0.9], 0.11, PALETTE.woodDark);
   const layers = [4, 2];
   layers.forEach((count, layer) => {
     for (let i = 0; i < count; i += 1) {

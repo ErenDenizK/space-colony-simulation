@@ -36,7 +36,7 @@ export const definition: ObjectDefinition = {
     const { wear = 0.4, dust = 0.4, lit = 1 } = values;
     const parts = new PartBin();
     addMast(parts, footing);
-    addRods(parts);
+    addRods(parts, footing);
     addWellHead(parts, footing);
     addPipes(parts, footing);
     addCrate(parts, footing);
