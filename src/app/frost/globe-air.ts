@@ -11,7 +11,6 @@
  */
 
 import { clamp, lerp } from '../../core/math.ts';
-import { hazePhase, straightOn } from '../../view/grains.ts';
 import { pressed, type Look, type Rgb } from '../../view/look.ts';
 
 /** Heights of the star for which light is worked out, as sines from -1 to 1. */
@@ -137,7 +136,7 @@ export class GlobeAir {
     const { starlight, around, look } = this;
     // Light that goes on almost straight passes the planet and reaches an eye before the star.
     const phaseGas = (3 / (16 * Math.PI)) * (1 + phase * phase);
-    const phaseHaze = [0, 1, 2].map((c) => hazePhase(look.haze, c, -phase));
+    const phaseHaze = look.haze.forward.map((forward) => hazePhase(forward, -phase));
     const { parts, shell, share, ahead, gas, haze, many } = ways;
     for (let part = 0; part < shell.length; part += 1) {
       if (shell[part]! < 0) continue;
@@ -227,7 +226,7 @@ export class GlobeAir {
   private spread(c: number): void {
     const { look, borders, starlight, around } = this;
     const { gas, haze } = look;
-    const straight = haze.albedo[c]! * straightOn(haze, c);
+    const straight = haze.albedo[c]! * haze.forward[c]! * 0.75;
     const lost = new Float64Array(SHELLS);
     const sent = new Float64Array(SHELLS);
     for (let shell = 0; shell < SHELLS; shell += 1) {
@@ -282,7 +281,7 @@ export class GlobeAir {
         const level = Math.max(sine, 0);
         // Haze throws much of the starlight on toward the ground, only a little beside its way.
         const thrown =
-          haze.extinction[c]! * haze.scaleHeight * haze.albedo[c]! * straightOn(haze, c);
+          haze.extinction[c]! * haze.scaleHeight * haze.albedo[c]! * haze.forward[c]! * 0.75;
         const beside = Math.min(thrown / Math.max(sine, 0.12), 2);
         // Of the light around a place on the ground, a part comes from the ground itself.
         const below = shell === 0 ? ground.plain[c]! : 0;
@@ -400,7 +399,7 @@ export class GlobeAir {
       const all = Math.max(gasLost + hazeLost, 1e-9);
       const kept = Math.exp(-all);
       const sent = (through[c]! * (1 - kept)) / all;
-      const straight = haze.albedo[c]! * straightOn(haze, c);
+      const straight = haze.albedo[c]! * haze.forward[c]! * 0.75;
       ways.gas[at * 3 + c] = sent * gasLost;
       ways.haze[at * 3 + c] = sent * hazeLost * haze.albedo[c]!;
       ways.many[at * 3 + c] =
@@ -426,4 +425,11 @@ function emptyWays(rows: number, parts: number): Ways {
     many: new Float32Array(size * 3),
     kept: new Float32Array(rows * 3).fill(1),
   };
+}
+
+/** How haze turns light aside, by the cosine of the angle. The large picture uses the same mix. */
+function hazePhase(forward: number, cosine: number): number {
+  const lobe = (g: number): number =>
+    (1 - g * g) / (4 * Math.PI * Math.pow(1 + g * g - 2 * g * cosine, 1.5));
+  return 0.82 * lobe(forward) + 0.18 * lobe(-0.25);
 }

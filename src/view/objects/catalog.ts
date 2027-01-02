@@ -35,6 +35,10 @@ import {
   ROLL_STEPS,
   BUNDLE_VARIANTS,
   bundle,
+  CRATE_FOLDS,
+  CRATE_LOOKS,
+  pallet,
+  smallCrate,
   dolly,
   rammer,
 } from './haulage.ts';
@@ -108,6 +112,9 @@ export type SceneryKind =
   | 'rammer'
   | 'dolly'
   | 'bundle'
+  // What comes out of the hold of a ship by hand. See `src/view/unloading.ts`.
+  | 'small-crate'
+  | 'pallet'
   | 'fork-part';
 export type ObjectKind = StructureKind | SceneryKind;
 
@@ -255,6 +262,8 @@ export const CATALOG: Record<ObjectKind, CatalogEntry> = {
   rammer: { variants: 1, create: rammer },
   dolly: { variants: 1, create: dolly },
   bundle: { variants: BUNDLE_VARIANTS, create: bundle },
+  'small-crate': { variants: CRATE_LOOKS * CRATE_FOLDS, create: smallCrate },
+  pallet: { variants: 1, create: pallet },
   'fork-part': { variants: FORK_PARTS, create: forkPart },
   'loose-piece': { variants: LOAD_VARIANTS, create: loosePiece },
   // Its version is what lies there, and how many pieces of it. See `loadVariant`.
