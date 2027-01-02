@@ -120,7 +120,6 @@ export class Dial {
     hand.addEventListener('pointerdown', (event) => {
       if (event.button !== 0 || this.value.idle() || this.isFixed()) return;
       hand.setPointerCapture(event.pointerId);
-      this.swings = false;
       this.hand = { x: event.clientX, y: event.clientY, share: this.share, hasPulled: false };
     });
     hand.addEventListener('pointermove', (event) => this.pull(event));
@@ -153,6 +152,10 @@ export class Dial {
     if (!hand) return;
     const moved = clientX - hand.x;
     if (!hand.hasPulled && Math.abs(moved) < STILL) return;
+    if (this.swings) {
+      this.swings = false;
+      hand.share = this.share;
+    }
     hand.hasPulled = true;
     hand.x = clientX;
     const box = this.line.getBoundingClientRect();
