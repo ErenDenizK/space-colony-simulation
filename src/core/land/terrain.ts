@@ -246,6 +246,8 @@ export class Terrain<Shape extends LandShape = LandShape> {
   private outside = -Infinity;
   /** From 0 near a town to 1 far from it, for the last place that was asked for. */
   private apart = 1;
+  /** Whether nobody has touched the ground. */
+  private wild = false;
 
   constructor(look: Shape) {
     this.look = look;
@@ -406,13 +408,15 @@ export class Terrain<Shape extends LandShape = LandShape> {
     // While a place for the town is looked for, walls have the form near a town everywhere. Otherwise
     // deeper gullies would move whole towns.
     const { frame } = this;
-    this.apart = frame
-      ? smoothstep(
-          SPARED,
-          2 * SPARED,
-          hypot(d[0] - frame.up[0], d[1] - frame.up[1], d[2] - frame.up[2]) * look.radius,
-        )
-      : 0;
+    this.apart = this.wild
+      ? 1
+      : frame
+        ? smoothstep(
+            SPARED,
+            2 * SPARED,
+            hypot(d[0] - frame.up[0], d[1] - frame.up[1], d[2] - frame.up[2]) * look.radius,
+          )
+        : 0;
     this.rock = 0;
     this.raised = 0;
     this.seam = 0;
@@ -967,6 +971,7 @@ export class Terrain<Shape extends LandShape = LandShape> {
 
   /** Levels the ground for a settlement around one direction. */
   prepare(direction: Vector, inner: number, outer: number): void {
+    this.wild = false;
     this.pad = null;
     this.grade = null;
     this.buttes = [];
@@ -981,6 +986,20 @@ export class Terrain<Shape extends LandShape = LandShape> {
     const coast = shore ? this.coastAround(this.frame, outer) : null;
     this.pad = { direction, height: Math.min(height - crater, safe), inner, outer, coast };
     this.craters.settle(direction);
+  }
+
+  /**
+   * Leaves the ground as nature made it, for whoever stands in it before a town is there: no level
+   * circle, no slope laid out toward the walls, and all craters. The place only says around which
+   * direction the mesh is fine, and nothing is moved for it.
+   */
+  leaveWild(direction: Vector | null = null): this {
+    this.pad = null;
+    this.grade = null;
+    this.buttes = [];
+    this.wild = true;
+    if (direction) this.craters.settle(direction, false);
+    return this;
   }
 
   /** Mean height over a few steps around a place. A cliff in the sea would leave a ragged edge. */
@@ -1151,7 +1170,7 @@ export class Terrain<Shape extends LandShape = LandShape> {
     deep = lerp(deep, Math.max(deep, REGOLITH), this.look.grain.pits * (1 - rock));
     // A crater is a hole in whatever ground there is, so nothing levels it.
     // Whoever looks for a place to settle asks about craters separately, in `site.ts`.
-    let crater = pad ? this.craters.heightAt(d, spacing) : 0;
+    let crater = pad || this.wild ? this.craters.heightAt(d, spacing) : 0;
     height += crater;
     const sea = this.look.sea.kind;
     let aboveSea = height - this.seaLevel;

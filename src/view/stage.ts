@@ -171,6 +171,7 @@ import {
 import { landCorners } from './land-corners.ts';
 import { chopImages, NOISE_SIDE, noiseBlock, type ChopImage } from './patterns.ts';
 import { sendOnlyNew } from './only-new.ts';
+import { PlaceMarks } from './place-marks.ts';
 import { Programs } from './programs.ts';
 import { NOT_THINNED, sunk, sunkClouds, thinningAt, type Thinning } from './rim.ts';
 import { SWELL_WAVES } from './sea.ts';
@@ -206,7 +207,7 @@ import { bowAngles, bowBlur, deepAt, thinsAt, throughPart, throughWater } from '
 import { FAR_CUT, SURF_STEP, surfWidening } from './shore-mesh.ts';
 import { sandOf } from './sea-bed.ts';
 import { groundTable, TABLE_SIZE } from './ground-table.ts';
-import { directionFromSite, type Vector } from './terrain.ts';
+import { directionFromSite, type SiteFrame, type Vector } from './terrain.ts';
 import { MAX_VENTS, ventNumbers } from './vents.ts';
 import { afarPart, afarShare, drawersOf, type AfarPart } from './afar.ts';
 import { FINE_SEGMENTS, type WorldData } from './world.ts';
@@ -864,6 +865,7 @@ export class Stage {
   private readonly bodies: Bodies;
   /** The settled world from far away. */
   private readonly point: Bodies;
+  private readonly placeMarks: PlaceMarks;
   /** Spray above the surf. */
   private readonly spray: Mesh<InstancedBufferGeometry, RawShaderMaterial>;
   /** Spray at the outer rafts of a town at sea. Each town brings its own places. */
@@ -1235,7 +1237,8 @@ export class Stage {
       this.rimSpray,
     );
     this.shadowScene.add(this.terrainDepth, this.depths);
-    this.barScene.add(this.lines, this.point.mesh);
+    this.placeMarks = new PlaceMarks(this.shared);
+    this.barScene.add(this.lines, this.point.mesh, this.placeMarks.points);
     this.depthSample = this.objectDepth({ value: new Vector3(1, 1, 1) }, { value: new Vector4() });
     const [part, whole] = [true, false].map((hosted) =>
       this.objectMaterials({ hosted, width: 1, height: 1, depth: 1 }),
@@ -1561,7 +1564,7 @@ export class Stage {
     set('uGrain', new Vector3(look.grain.streaks, look.grain.pits, look.grain.nets));
     set('uBelts', new Vector2(look.belts.count, look.belts.contrast));
     const craters = new Craters(look);
-    craters.settle(frame.up);
+    craters.settle(frame.up, !world.isWild);
     this.craters = craters;
     this.nearFits = '';
     this.shoreIce = world.sea ? shoreIceOf(world.mesh.patches) : 'none';
@@ -1569,7 +1572,7 @@ export class Stage {
     this.fitGround(world);
     const { shares, filled, seed, flatter } = craters.numbers;
     set('uCraters', new Vector4(...shares, filled));
-    set('uCraterSeed', new Vector3(...seed, flatter));
+    set('uCraterSeed', new Vector3(...seed, world.isWild ? -flatter : flatter));
     const young = craters.withRays();
     set(
       'uRays',
@@ -2291,6 +2294,11 @@ export class Stage {
     if (!this.world) return;
     this.fitGround(this.world);
     this.layPages(this.world);
+  }
+
+  /** Puts small lights on the globe, given as directions from the middle of the planet. */
+  setMarks(places: readonly Vector[], frame: SiteFrame): void {
+    this.placeMarks.show(places, frame);
   }
 
   /** How many pages of the land are kept, and how many have been drawn so far. Null without any. */
@@ -4377,6 +4385,7 @@ export class Stage {
       renderer.setRenderTarget(image);
       renderer.clear(false, true, false);
       const late = this.leaveOut(this.barScene);
+      this.placeMarks.adapt(this.exposureNow);
       renderer.render(this.barScene, camera);
       for (const one of late) one.visible = true;
     });
