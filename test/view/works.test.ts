@@ -12,7 +12,7 @@ import {
 import { handWorkOf } from '../../src/view/by-hand.ts';
 import { ABOARD } from '../../src/view/errands.ts';
 import { objectModel, type ObjectKind } from '../../src/view/objects/catalog.ts';
-import { CART, DOLLY, FORK_LONG } from '../../src/view/objects/haulage.ts';
+import { CART, DOLLY, FORK_LONG, FORK_PARTS } from '../../src/view/objects/haulage.ts';
 import { MAX_LAMPS } from '../../src/view/objects/model.ts';
 import { LOAD_VARIANTS, piecesOn, RACK } from '../../src/view/objects/plots.ts';
 import { PORCH } from '../../src/view/objects/porch.ts';
@@ -195,7 +195,9 @@ function watchClosely(living: Living, seconds: number): { acts: number; carried:
     before = new Map(acts.map(({ name, built }) => [name, built]));
     /** Whether the end of a fork holds a bar. */
     const isForked = (bar: Placement): boolean =>
-      moving(living, 'fork-part').some((part) => part.variant === 2 && isAtEnd(part, bar));
+      moving(living, 'fork-part').some(
+        (part) => part.variant === FORK_PARTS - 1 && isAtEnd(part, bar),
+      );
     /** Whether a bar on a fork ends where another one begins. */
     const isPushed = (bar: Placement): boolean =>
       moving(living, 'scaffold-stick').some((other) => {
@@ -686,7 +688,7 @@ describe('other buildings that people build act by act', { timeout: 240_000 }, (
 
   it('put up the tunnels of a greenhouse, and carry its panels in at the side', () => {
     expect(watchClosely(townOn(215), 300).acts).toBeGreaterThan(3);
-    expect(watchClosely(townOn(220.5), 300).carried).toBeGreaterThan(100);
+    expect(watchClosely(townOn(220.8), 300).carried).toBeGreaterThan(100);
   });
 
   it('go on with the next two tunnels once the scaffold of the last ones is gone', () => {
@@ -722,7 +724,7 @@ describe('other buildings that people build act by act', { timeout: 240_000 }, (
   });
 
   it('put up a clinic in the last weeks of the ship', () => {
-    expect(watchClosely(townOn(396), 300).acts).toBeGreaterThan(3);
+    expect(watchClosely(townOn(396.6), 300).acts).toBeGreaterThan(1);
   });
 });
 

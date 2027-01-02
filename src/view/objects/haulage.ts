@@ -204,11 +204,11 @@ export function clothRoll(step: number): ObjectModel {
 export const RAKE_LONG = 1.75;
 /** How long each part of a fork is, in meters, and how many there are. */
 export const FORK_LONG = 1.95;
-export const FORK_PARTS = 3;
+export const FORK_PARTS = 6;
 /** One of the parts of a fork that slide in each other, from the lowest one up. */
 export function forkPart(part: number): ObjectModel {
   const shape = new Shape();
-  const thick = [0.024, 0.019, 0.014][part]!;
+  const thick = 0.026 - 0.0025 * part;
   shape.use({ color: IRON, gloss: 0.35 }).bar([0, 0, 0], [FORK_LONG, 0, 0], thick, 8);
   if (part === FORK_PARTS - 1)
     for (const side of [-1, 1])

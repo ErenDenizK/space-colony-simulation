@@ -78,7 +78,7 @@ import { turnTo } from './walk.ts';
 /** How far before the front of a site its porch begins, in meters. */
 const PORCH_FROM = 0.16;
 /** From a porch to the racks or the wagon beside it, in meters. */
-const BESIDE_PORCH = 1;
+const BESIDE_PORCH = 1.6;
 /** People hang a porch where the cloth behind it is at least so high, if they can, in meters. */
 const PORCH_WALL = 2.9;
 /** What stands beside a site is in the way of a shoulder, in meters. */
@@ -114,9 +114,10 @@ const PACE = { panel: 0.6, load: 0.8 };
 const TAKES = 2.6;
 const STICKS = { bar: 2.8, pole: 5.2, high: 8.8, outer: 12 };
 /** The end of a long bar swings far, so it takes more time. */
-const secondsOf = ({ isPole, lift, part, load }: Stick): number => {
+const secondsOf = ({ isPole, lift, part, load, rod }: Stick): number => {
   const seconds = STICKS[isPole ? 'pole' : !lift ? 'bar' : part === 'outer' ? 'outer' : 'high'];
-  return seconds * (lift ? Math.max(1, load.long / 3) : 1);
+  // So does a fork that has to go up far.
+  return seconds * (lift ? Math.max(1, load.long / 3, (rod.at[1] - lift.floor) / 3.2) : 1);
 };
 const SETS = 2.2;
 /** Where people stand along a wagon who take bars, the rake, and the lamp, in meters. */
@@ -225,6 +226,8 @@ interface Job {
   lost: number;
   /** Leaves to others what they were about to begin, or null once they are at it. */
   undo: (() => void) | null;
+  /** Leaves the bars to others that they have not put up yet, if that is possible just now. */
+  resign: (() => void) | null;
 }
 
 type ActKind = 'scaffold' | 'cloth' | 'porch';
@@ -257,6 +260,8 @@ interface Doing {
   roll: Load | null;
   hasBegun: boolean;
   isOver: boolean;
+  /** Whether somebody had to leave before the last bar, so that another one may go on with it. */
+  isLeft: boolean;
 }
 
 interface Site {
@@ -767,7 +772,9 @@ export class Works {
     const all = racks.map((rack) => inSpaceOf(ground, rack));
     const mean = (axis: 0 | 1): number => all.reduce((sum, at) => sum + at[axis] / all.length, 0);
     const isRight = mean(0) <= 0;
-    const aside = racks.length > 0 ? Math.abs(mean(0)) : ground.half * 0.6;
+    // Its bars stay clear of the porch, so that people get past both of them.
+    const least = PORCH.width / 2 + BESIDE_PORCH + WAGON.bar;
+    const aside = racks.length > 0 ? Math.max(least, Math.abs(mean(0))) : ground.half * 0.6;
     const long = aside + reachOf({ kind: 'gear-wagon' });
     const front = racks.length > 0 ? mean(1) : ground.front + 2.8;
     return {
@@ -1191,6 +1198,7 @@ export class Works {
       job = {
         ...{ person, plot: site.plot, next: [], step: null, began: null, held: null },
         ...{ loads: [], inWork: [], lost: 0, fork: null, rolls: 0, undo: null, again: null },
+        resign: null,
       };
       this.jobs.set(person, job);
     }
@@ -1201,10 +1209,12 @@ export class Works {
     this.facing = at.heading;
     if (job.next.length === 0) {
       job.fork = null;
+      job.resign = null;
       job.undo = () => undefined;
       if (!this.inBed.has(person)) this.plan(site, job, here);
       else if (hasDolly(job)) this.returnDolly(site, job, here);
     }
+    if (this.inBed.has(person)) job.resign?.();
     // Whoever is sick brings a tool back without the rest of what they wanted to do with it.
     if (this.inBed.has(person) && (site.raker === person || site.rammer === person))
       job.next.splice(0, job.next.length - 1);
@@ -1291,11 +1301,12 @@ export class Works {
   /** The number of the next act that is due and can begin beside those that are under way. */
   private nextAct(site: Site): number | null {
     const { doing, acts } = site;
-    let next = site.over;
-    while (doing.has(next)) next += 1;
+    const left = [...doing].find(([, one]) => one.isLeft);
+    let next = left ? left[0] : site.over;
+    while (!left && doing.has(next)) next += 1;
     if (
       next >= this.due(site) ||
-      doing.size >= (next < acts.length ? SIDE_BY_SIDE.up : SIDE_BY_SIDE.down)
+      doing.size - (left ? 1 : 0) >= (next < acts.length ? SIDE_BY_SIDE.up : SIDE_BY_SIDE.down)
     )
       return null;
     // Nothing comes down before the last piece is in the house.
@@ -1405,15 +1416,18 @@ export class Works {
   private work(site: Site, job: Job, here: Spot, number: number): void {
     const act = this.actAt(site.acts, number);
     const isDown = number >= site.acts.length;
-    const doing: Doing = {
+    const left = site.doing.get(number);
+    const doing: Doing = left ?? {
       ...{ act, share: act.kind === 'scaffold' ? null : isDown ? 1 : 0, roll: null },
       ...{ sticks: act.sticks.map((_, i) => this.stickOf(site, act, i)) },
-      ...{ hasBegun: isDown, isOver: false },
+      ...{ hasBegun: isDown, isOver: false, isLeft: false },
     };
-    for (const stick of doing.sticks) stick.isUp = isDown;
+    if (!left) for (const stick of doing.sticks) stick.isUp = isDown;
+    doing.isLeft = false;
     const { lamp: lampBefore } = site;
     job.undo = () => {
-      site.doing.delete(number);
+      if (left) doing.isLeft = true;
+      else site.doing.delete(number);
       site.lamp = lampBefore;
       this.changes += 1;
     };
@@ -1453,7 +1467,8 @@ export class Works {
     doing: Doing,
     { isDown, go, end }: { isDown: boolean; go: Go; end: () => void },
   ): void {
-    const sticks = inOrder(doing.sticks);
+    // Somebody may have put up or taken down some of them before.
+    const sticks = inOrder(doing.sticks).filter(({ isUp }) => isUp === isDown);
     const loadOf = ({ load, rod }: Stick): Load => ({ ...load, rod });
     const own = new Map(sticks.map((stick) => [stick, loadOf(stick)]));
     job.fork = sticks.some(({ lift }) => lift) ? this.freeFork(site) : null;
@@ -1538,6 +1553,18 @@ export class Works {
         },
         hands: hands(stick),
       };
+    };
+    /** How many of them belong into the hands of whoever goes back to the wagon, by what is up now. */
+    job.resign = () => {
+      const rest = sticks.filter(({ isUp }) => isUp === isDown);
+      // Nobody leaves the inner one of two bars behind that hold each other.
+      const isPaired = rest.some(({ other }) => other && !rest.includes(other));
+      if (rest.length === 0 || rest.length === sticks.length || isPaired) return;
+      const back = isDown ? sticks.length - rest.length : rest.length;
+      const task = this.unload(site, job, () => void (site.used.sticks -= back));
+      job.next = [() => go(this.standFor(site, job, near), task)];
+      job.resign = null;
+      doing.isLeft = true;
     };
     const change = (by: number) => (): void => void (site.used.sticks += by * sticks.length);
     /** Takes a fork from the wagon, or brings it back. */
@@ -2632,7 +2659,10 @@ function lifting(
   if (part !== 'outer') return lifted(lift, from, share);
   const isIn = share > GOES_IN;
   if (other?.lift)
-    other.now = pushedOn(other.lift, lift, isIn ? (share - GOES_IN) / (1 - GOES_IN) : 0);
+    other.now =
+      share >= 1
+        ? other.rod
+        : pushedOn(other.lift, lift, isIn ? (share - GOES_IN) / (1 - GOES_IN) : 0);
   if (isIn) return pushedIn(lift, (share - GOES_IN) / (1 - GOES_IN));
   return lifted({ ...lift, to: outside(lift), isWaiting: true }, from, share / GOES_IN);
 }

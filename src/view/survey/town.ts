@@ -62,8 +62,10 @@ const BY_HOMES: readonly Load[] = ['openings', 'frames', 'gables'];
 /** What has a roof on such a frame. */
 const HOMELY: ReadonlySet<StructureKind> = new Set<StructureKind>(['house', 'clinic', 'school']);
 /** From the cloth of a site to the racks before it, and the most that people move them for it, in meters. */
-const LANE = 0.95;
-const MOST_AHEAD = 0.45;
+const LANE = 1.15;
+const MOST_AHEAD = 0.65;
+/** From the cloth of a site past its porch, and the most that people stop earlier for it, in meters. */
+const PORCH_ROOM = { deep: 2.5, most: 1.5 };
 /** Rocks lie at least so far from walls and from the middle of a way, in meters. */
 const CLEAR = { walls: 1.5, way: 0.8 };
 /** Widths of ways, in meters. Rovers need the wide ones. See `paths.ts`. */
@@ -166,8 +168,7 @@ export function planOnSurvey(
       return heightAt(atX, atZ) - middle;
     });
     const variant = stakesAround({ width, depth, rises });
-    // Whoever builds there comes the way that those who live there later will use.
-    lead(put({ kind: 'stakes', plot, variant, x, z, heading }), lot.way);
+    const stakes = put({ kind: 'stakes', plot, variant, x, z, heading });
     const units = unitsOf({ id: null, kind }, versions.get(plot)!, lot, heightAt);
     // It goes up behind cloth. Whatever does not shows only its stakes until it is there.
     if (isCovered(kind)) for (const unit of units) put({ ...unit, plot });
@@ -175,7 +176,17 @@ export function planOnSurvey(
     const pile = pileOf(lot, units.length > 1 ? null : steppedFrom(units[0]!));
     // Somebody has to get between the racks and the scaffold of a building that fills its lot.
     const front = frontOf(lot);
-    const needed = groundOf(units, isEndways(kind)).front + LANE + RACK.depth / 2;
+    const cloth = groundOf(units, isEndways(kind)).front;
+    // Whoever builds there comes the way that those who live there later will use, and stops before
+    // the porch of its site. From the gate, the way leads straight ahead at first.
+    const gate = gateOf(lot);
+    const before = Math.min(
+      PORCH_ROOM.most,
+      Math.max(0, cloth + PORCH_ROOM.deep - Math.hypot(gate[0] - x, gate[1] - z)),
+    );
+    const from = beside(gate, front.heading, 0, before);
+    lead(stakes, [...from, ...lot.way.slice(2)]);
+    const needed = cloth + LANE + RACK.depth / 2;
     const [pileX, pileZ] = [pile.x - front.x, pile.z - front.z];
     const ahead = Math.sin(pile.heading) * pileX + Math.cos(pile.heading) * pileZ;
     [pile.x, pile.z] = beside(
