@@ -322,6 +322,7 @@ export class Outside {
     // In front of a ball, or under the pane, words would belong to something else.
     const pane = this.pane.itself;
     const half = words.belt.offsetWidth / 2;
+    const twins = notesOf('twin');
     const isFree = ({ x, y }: OnCanvas): boolean =>
       x > half + edge.left &&
       x < innerWidth - half - inset.right() &&
@@ -330,6 +331,8 @@ export class Outside {
       [planet, star, giant].every(
         (ball) => !ball || Math.hypot(ball.x - x, ball.y - y) > ball.radius + half + 12,
       ) &&
+      // A small one is about as wide as the words are high, and they may pass over or under it.
+      twins.every((twin) => Math.abs(twin.x - x) > half + 44 || Math.abs(twin.y - y) > 52) &&
       (!this.pane.isOpen ||
         Math.abs(x - pane.x) > (pane.width ?? 0) / 2 + half ||
         Math.abs(y - pane.y) > (pane.height ?? 0) / 2 + 20);

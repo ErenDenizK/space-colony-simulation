@@ -138,7 +138,8 @@ export interface Landmark {
 
 /** A place that words can stand at. */
 export interface Note {
-  id: 'belt' | 'shadow';
+  /** A twin is one of the smaller pictures of the world. No words stand on it. */
+  id: 'belt' | 'shadow' | 'twin';
   position: Vector3;
 }
 
@@ -745,6 +746,8 @@ export class Surroundings {
         position: giant.addScaledVector(behind, 0.62 * closer.giant.distance),
       });
     }
+    for (const { at } of this.causes(bearings, closer)?.twins ?? [])
+      notes.push({ id: 'twin', position: at.clone() });
     return notes.map(({ id, position }) => ({
       id,
       position: position.multiplyScalar(this.look.radius),
