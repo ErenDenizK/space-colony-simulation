@@ -5,3 +5,4 @@ docs
 objects
 *.md
 shared/founding-trial.json
+src/view/sitters.json
