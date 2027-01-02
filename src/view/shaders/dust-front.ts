@@ -214,9 +214,9 @@ Cloud marchFront(vec3 from, vec3 ray, float t0, float t1, float cosine) {
       if (!runs) creases *= 1.0 / (1.0 + 2.2 * extinction * max(frontDust(at + vec3(0.0, 0.0, 0.11 * size), pixel, true).y, 0.0));
       float sees = 1.0 / (1.0 + 0.45 * over) * creases * (runs ? 1.0 : mix(0.45, 1.0, rises));
       // Around a town that lies under it, the light of the sky has come through its dust already.
-      sees = mix(sees * uFrontShape.w, 0.1 + 0.16 * uFrontShape.w, uFrontTint.a);
+      sees = mix(sees * uFrontShape.w, 0.07 + 0.11 * uFrontShape.w, uFrontTint.a);
       vec3 sky = (uStarLight * skyAt(height, sine) / PI + uNight * 0.6) * 0.75 * sees;
-      vec3 source = (lit * mix(1.0, 0.4, uFrontTint.a) + sky) * uFrontTint.rgb;
+      vec3 source = (lit * mix(1.0, 0.25, uFrontTint.a) + sky) * uFrontTint.rgb;
       if (uFrontSpark.w > 0.0) source += sparkAt(at, lost) * mix(vec3(1.0), uFrontTint.rgb, 0.35);
       body.light += shows * source;
       sum += shows * t;

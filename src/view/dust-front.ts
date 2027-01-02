@@ -45,11 +45,11 @@ interface Manner {
 
 const MANNERS: Record<DustKind, Manner> = {
   wall: {
-    ...{ tall: 1, dense: 1.5, leans: 0.12, billows: 0.42 },
+    ...{ tall: 1, dense: 2, leans: 0.12, billows: 0.42 },
     ...{ darkens: 1, open: 1, sparks: 0, runs: 0 },
   },
   night: {
-    ...{ tall: 1.7, dense: 2.5, leans: 0.75, billows: 0.34 },
+    ...{ tall: 1.7, dense: 3.2, leans: 0.75, billows: 0.34 },
     ...{ darkens: 1.9, open: 0.16, sparks: 11, runs: 0 },
   },
   river: {
