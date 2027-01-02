@@ -1053,7 +1053,7 @@ void main() {
   }
   float open = vGround.a;
 #ifndef PAGE
-  open *= standingShade(vPosition);
+  open *= standingShade(vPosition) * wornOpen(aged);
 #endif
   float level = dot(n, up);
 

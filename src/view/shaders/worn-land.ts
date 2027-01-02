@@ -18,7 +18,7 @@ export const WORN_KEEPS = 0.25;
 export const WORN = /* glsl */ `
 // The shore that the tide bares, a trial of the lab, has no room for one more number. Worn land ends above it.
 #ifndef BARED
-uniform highp sampler2DArray uWorn; // rise along x and z on level ground, share of the star's light that no far hill holds back, and wear
+uniform highp sampler2DArray uWorn; // rise along x and z on level ground, share of the star's light that no far hill holds back, and how far it stands out
 uniform vec4 uWornHalf; // half the width of each map in meters, or 0 where there is none, and how much of it an eye this high sees
 #endif
 
@@ -26,7 +26,7 @@ struct WornAt {
   float share; // 0 where the mesh is all that is known
   vec2 rises;
   float lit;
-  float wear; // from -1 where a stream has cut to 1 where it has laid something down
+  float stands; // out of the land around it, from -1 in a narrow valley to 1 on a crest
 };
 const WornAt NOT_WORN = WornAt(0.0, vec2(0.0), 1.0, 0.0);
 
@@ -83,21 +83,24 @@ vec3 wornFar(vec3 n, vec3 up, WornAt worn) {
 
 /**
  * What lies on worn land, see cover.ts: how deep and how coarse. Nothing loose stays on a flank that streams keep
- * cutting, so rock and rubble look out there, and what they took lies deep where they come to rest.
+ * cutting, so rock and rubble look out there. Wind strips a crest, and a hollow collects what comes down.
  */
 vec4 wornCover(vec4 lies, WornAt worn) {
   float steep = worn.share * smoothstep(0.2, 0.55, length(worn.rises));
   lies.x = mix(lies.x, min(lies.x, 0.44), 0.85 * steep);
-  lies.x = mix(lies.x, max(lies.x, 0.72), 0.6 * worn.share * clamp(worn.wear, 0.0, 1.0));
-  lies.y = max(lies.y, max(0.55 * steep, 0.45 * worn.share * clamp(-worn.wear, 0.0, 1.0)));
+  lies.x += worn.share * (0.2 * max(-worn.stands, 0.0) * (1.0 - steep) - 0.05 * max(worn.stands, 0.0));
+  lies.y = max(lies.y, 0.55 * steep);
   return lies;
 }
 
-/** Streams carry off what is pale and fine, and lay it down where they come to rest. */
+/** Dust on a crest is pale and dry, and what a hollow collects is coarse, and damp if anything is. */
 vec3 wornTone(vec3 color, WornAt worn) {
-  float wear = worn.wear * worn.share;
-  color *= 1.0 - 0.12 * clamp(-wear, 0.0, 1.0);
-  return mix(color, uPlain * 1.06, 0.1 * clamp(wear, 0.0, 1.0));
+  return color * (1.0 + worn.share * (0.07 * max(worn.stands, 0.0) + 0.16 * min(worn.stands, 0.0)));
+}
+
+/** How much more or less of the sky a place sees than level ground. Under thick air, that is most of its light. */
+float wornOpen(WornAt worn) {
+  return 1.0 + worn.share * (0.06 * max(worn.stands, 0.0) + 0.42 * min(worn.stands, 0.0));
 }
 `;
 
@@ -113,7 +116,7 @@ export const WORN_MAP_FRAGMENT = /* glsl */ `
 precision highp float;
 ${AIR}
 ${LEVELED}
-uniform highp sampler2DArray uWornLand; // height above the radius, rise along x and z, and wear
+uniform highp sampler2DArray uWornLand; // height above the radius, rise along x and z, and how far it stands out
 uniform vec4 uWornReach; // half the width of each map in meters, or 0 where there is none, and how many there are
 uniform float uWornLayer;
 uniform float uStarWidth; // half of its apparent size, in radians

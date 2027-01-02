@@ -1,5 +1,5 @@
 /**
- * The land around a town as water, wind, and slides have worn it, on two square maps.
+ * The land around a town as water, wind, and slides have worn it, on three square maps.
  *
  * The heights of a planet come from waves of noise. Noise knows nothing of what lies above and below a
  * place, so its valleys lead nowhere, and its plains are as smooth as a sheet. Here, the plains first get the
@@ -28,8 +28,8 @@ export interface WornLand {
   halves: readonly number[];
   /**
    * Four half numbers for each cell, map after map and row after row along z: height above the radius of the
-   * planet without craters, in meters; how steeply that rises along x and z, on level ground; and from -1
-   * where a stream has cut to 1 where it has laid something down.
+   * planet without craters, in meters; how steeply that rises along x and z, on level ground; and how far it
+   * stands out of the land around it, from -1 in a narrow valley to 1 on a crest.
    */
   values: Uint16Array<ArrayBuffer>;
   /**
@@ -50,24 +50,24 @@ const MAPS = [
       { cells: CELLS, steps: 6 },
     ],
   },
-  {
-    half: 6_000,
-    rounds: [
-      { cells: 256, steps: 6 },
-      { cells: CELLS, steps: 6 },
-    ],
-  },
+  { half: 14_000, rounds: [{ cells: CELLS, steps: 6 }] },
+  { half: 6_000, rounds: [{ cells: CELLS, steps: 6 }] },
 ] as const;
 const LIFT_LEVELS = 5;
 
-/** Around the middle of a town, the land stays as its plan knows it, and farther out it is worn in full, in meters. */
-const SPARED = { from: 900, to: 1_900 };
+/**
+ * Around the middle of a town, the land stays as its plan knows it, and farther out it is worn in full, in meters.
+ * That border sways by up to half of `sways`, so that no circle stands around the town.
+ */
+const SPARED = { from: 900, to: 2_500, sways: 1_500, apart: 1_100 };
+/** Near a town, land keeps its height over so many meters, out to where that ends between two distances. */
+const LAY = { broad: 700, from: 1_600, to: 3_400 };
 /** Hills begin where the level ground of a town has run out, in meters. */
-const HILLY = { from: 900, to: 2_800 };
+const HILLY = { from: 900, to: 2_200 };
 /** Heights above the sea between which the coast goes over into land that is worn in full, in meters. */
 const INLAND = { from: 3, to: 45 };
-/** From here to there, in radii of a volcano that is alive, its cone goes over into worn land. */
-const YOUNG = { from: 0.75, to: 1.4 };
+/** From here to there, in radii of a volcano that is alive, its summit goes over into worn land. */
+const YOUNG = { from: 0.16, to: 0.34 };
 /** Distance from one of the low hills to the next, in meters. */
 const HILL_APART = [2_900, 1_350] as const;
 
@@ -89,7 +89,7 @@ export function wearOf(look: Look): Ages {
   const wet = look.sea.kind === 'none' ? 0 : 1;
   const shell = look.landforms.plates;
   // Where it freezes, ice moves slowly and rounds what water would cut. A shell of ice is young and soft.
-  const water = air * lerp(lerp(3, 5, thick), 2.6, wet) * (1 - 0.45 * frost) * (1 - 0.7 * shell);
+  const water = air * lerp(lerp(2.4, 5, thick), 2.6, wet) * (1 - 0.45 * frost) * (1 - 0.7 * shell);
   return {
     water,
     slides: lerp(0.5, 0.55, wet),
@@ -183,6 +183,29 @@ function landOn(
   return [heights, above, rocks];
 }
 
+/** One map when water has done its work: what it changed, and the land and its height above the sea before that. */
+interface Worked {
+  lift: Float32Array<ArrayBuffer>;
+  began: Float32Array;
+  above: Float32Array;
+  half: number;
+}
+
+/**
+ * Takes away what water has changed of the broad lay of the land near a town, and leaves every valley. Without
+ * this, the town would stand on a base or in a pit, because its own ground stays.
+ */
+function keepLay(lift: Float32Array, half: number): void {
+  const wide = (2 * half) / CELLS;
+  const broad = blurred(blurred(lift, Math.round(LAY.broad / wide)), Math.round(LAY.broad / wide));
+  for (let row = 0; row < CELLS; row += 1)
+    for (let i = 0; i < CELLS; i += 1) {
+      const at = row * CELLS + i;
+      const away = Math.hypot((i + 0.5) * wide - half, (row + 0.5) * wide - half);
+      lift[at] = lift[at]! - broad[at]! * smoothstep(LAY.to, LAY.from, away);
+    }
+}
+
 /** Works out how the land around a town has worn, or null where there is none. */
 export function wearLand(terrain: Terrain, frame: SiteFrame): WornLand | null {
   const { look } = terrain;
@@ -193,10 +216,10 @@ export function wearLand(terrain: Terrain, frame: SiteFrame): WornLand | null {
   const noise = new Noise(look.key, 'hills');
   const values = new Uint16Array(CELLS * CELLS * 4 * MAPS.length);
   const lifts: WornLand['lifts'] = [];
+  const sheets: Worked[] = [];
   let coarser: Sheet | null = null;
-  for (const [order, { half, rounds }] of MAPS.entries()) {
+  for (const { half, rounds } of MAPS) {
     const [began, above, rocks] = landOn(terrain, frame, half);
-    let streams = new Float32Array(0);
     for (const { cells, steps } of rounds) {
       const wide = (2 * half) / cells;
       const base = shrunk(began, CELLS, CELLS / cells);
@@ -223,17 +246,22 @@ export function wearLand(terrain: Terrain, frame: SiteFrame): WornLand | null {
           start[at]! += open * wide * (0.09 * wave(wide * 7, 5) + 0.05 * wave(wide * 3.1, 7));
         }
       const walls = shrunk(rocks, CELLS, CELLS / cells);
-      const worn = wearDown(start, sea, cells, wide, { ...wear, steps }, walls);
-      streams = worn.streams;
-      const map = worn.heights;
+      const map = wearDown(start, sea, cells, wide, { ...wear, steps }, walls).heights;
       for (let at = 0; at < map.length; at += 1) map[at] = map[at]! - base[at]!;
       coarser = { map, cells, half };
     }
-    const lift = coarser!.map;
-    settleLift(lift, above, half, order === 0);
+    sheets.push({ lift: coarser!.map, began, above, half });
+  }
+  keepLay(sheets.at(-1)!.lift, sheets.at(-1)!.half);
+  for (const [order, { lift, began, above, half }] of sheets.entries()) {
+    settleLift(lift, above, half, order === 0, noise);
     spareVents(lift, terrain, frame, half);
     const place = MAPS.length - 1 - order;
-    writeMap(values.subarray(place * CELLS * CELLS * 4), { began, lift, streams, half });
+    writeMap(
+      values.subarray(place * CELLS * CELLS * 4),
+      lift.map((meters, at) => meters + began[at]!),
+      half,
+    );
     lifts[place] = Array.from({ length: LIFT_LEVELS }, (_, k) =>
       k === 0 ? lift : shrunk(lift, CELLS, 2 ** k),
     );
@@ -241,8 +269,23 @@ export function wearLand(terrain: Terrain, frame: SiteFrame): WornLand | null {
   return { cells: CELLS, halves: MAPS.map(({ half }) => half).reverse(), values, lifts };
 }
 
+/** From 0 in a town to 1 where its land is worn in full. */
+function spared(noise: Noise, x: number, z: number): number {
+  const away = Math.hypot(x, z);
+  if (away <= SPARED.from) return 0;
+  const sway = noise.value(x / SPARED.apart, 21.4, z / SPARED.apart) * SPARED.sways;
+  const begins = smoothstep(SPARED.from, SPARED.from + 500, away);
+  return begins * smoothstep(SPARED.from, SPARED.to, away + sway);
+}
+
 /** Leaves the town and the coast as they are, and lets the widest map run out at its border. */
-function settleLift(lift: Float32Array, above: Float32Array, half: number, isLast: boolean): void {
+function settleLift(
+  lift: Float32Array,
+  above: Float32Array,
+  half: number,
+  isLast: boolean,
+  noise: Noise,
+): void {
   const wide = (2 * half) / CELLS;
   for (let row = 0; row < CELLS; row += 1)
     for (let i = 0; i < CELLS; i += 1) {
@@ -254,7 +297,7 @@ function settleLift(lift: Float32Array, above: Float32Array, half: number, isLas
       }
       const border = Math.max(Math.abs(x), Math.abs(z)) / half;
       const share =
-        smoothstep(SPARED.from, SPARED.to, Math.hypot(x, z)) *
+        spared(noise, x, z) *
         (isLast ? smoothstep(0.98, 0.78, border) : 1) *
         smoothstep(0, INLAND.to, above[at]!);
       // No valley is cut below the sea that it leads to.
@@ -262,7 +305,7 @@ function settleLift(lift: Float32Array, above: Float32Array, half: number, isLas
     }
 }
 
-/** A volcano from which lava runs grows faster than water cuts it, and its flows lie on the cone as it is. */
+/** The summit of a volcano from which lava runs stays as it is, with the lake in it. Streams only cut its flanks. */
 function spareVents(lift: Float32Array, terrain: Terrain, frame: SiteFrame, half: number): void {
   const wide = (2 * half) / CELLS;
   for (const { direction, radius } of terrain.vents) {
@@ -281,31 +324,50 @@ function spareVents(lift: Float32Array, terrain: Terrain, frame: SiteFrame, half
   }
 }
 
-function writeMap(
-  values: Uint16Array,
-  {
-    began,
-    lift,
-    streams,
-    half,
-  }: { began: Float32Array; lift: Float32Array; streams: Float32Array; half: number },
-): void {
+/** The mean of each cell and all that are up to `reach` cells away along x or z. */
+function blurred(map: Float32Array, reach: number): Float32Array {
+  const across = new Float32Array(map.length);
+  const both = new Float32Array(map.length);
+  const pass = (from: Float32Array, to: Float32Array, step: number, line: number): void => {
+    for (let start = 0; start < CELLS; start += 1) {
+      const first = start * line;
+      const at = (i: number): number => from[first + clamp(i, 0, CELLS - 1) * step]!;
+      let sum = 0;
+      for (let i = -reach; i <= reach; i += 1) sum += at(i);
+      for (let i = 0; i < CELLS; i += 1) {
+        to[first + i * step] = sum / (2 * reach + 1);
+        sum += at(i + reach + 1) - at(i - reach);
+      }
+    }
+  };
+  pass(map, across, 1, CELLS);
+  pass(across, both, CELLS, 1);
+  return both;
+}
+
+/** Cells over which a place is compared with the land around it, and the slope at which that counts in full. */
+const STANDS = [
+  { reach: 3, slope: 0.11 },
+  { reach: 10, slope: 0.1 },
+] as const;
+
+function writeMap(values: Uint16Array, heights: Float32Array, half: number): void {
   const wide = (2 * half) / CELLS;
-  const height = (row: number, i: number): number =>
-    began[row * CELLS + i]! + lift[row * CELLS + i]!;
+  const around = STANDS.map(({ reach }) => blurred(heights, reach));
   for (let row = 0; row < CELLS; row += 1)
     for (let i = 0; i < CELLS; i += 1) {
       const at = row * CELLS + i;
       const [left, right] = [Math.max(i - 1, 0), Math.min(i + 1, CELLS - 1)];
       const [back, front] = [Math.max(row - 1, 0), Math.min(row + 1, CELLS - 1)];
-      const along = (height(row, right) - height(row, left)) / ((right - left) * wide);
-      const down = (height(front, i) - height(back, i)) / ((front - back) * wide);
-      const cut = smoothstep(-0.5, -8, lift[at]!) * smoothstep(3e4, 6e5, streams[at]!);
-      const laid = smoothstep(0.5, 8, lift[at]!) * smoothstep(0.35, 0.1, Math.hypot(along, down));
-      values[at * 4] = DataUtils.toHalfFloat(height(row, i));
-      values[at * 4 + 1] = DataUtils.toHalfFloat(along);
-      values[at * 4 + 2] = DataUtils.toHalfFloat(down);
-      values[at * 4 + 3] = DataUtils.toHalfFloat(laid * (1 - cut) - cut);
+      const along = heights[row * CELLS + right]! - heights[row * CELLS + left]!;
+      const down = heights[front * CELLS + i]! - heights[back * CELLS + i]!;
+      let stands = 0;
+      for (const [k, { reach, slope }] of STANDS.entries())
+        stands += (heights[at]! - around[k]![at]!) / (reach * wide * slope);
+      values[at * 4] = DataUtils.toHalfFloat(heights[at]!);
+      values[at * 4 + 1] = DataUtils.toHalfFloat(along / ((right - left) * wide));
+      values[at * 4 + 2] = DataUtils.toHalfFloat(down / ((front - back) * wide));
+      values[at * 4 + 3] = DataUtils.toHalfFloat(Math.tanh(stands));
     }
 }
 

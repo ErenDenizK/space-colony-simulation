@@ -166,7 +166,7 @@ void main() {
   facet = cross(dFdx(vPosition), dFdy(vPosition));
   // At night another lamp throws the shadows.
   if (key.night <= 0.0) farLit = mix(1.0, aged.lit, aged.share);
-  Light light = lightAt(vPosition + up * vRaise, n, mix(page.open, 1.0, afar) * standingShade(vPosition) * craters.open, uPlain);
+  Light light = lightAt(vPosition + up * vRaise, n, mix(page.open, 1.0, afar) * wornOpen(aged) * standingShade(vPosition) * craters.open, uPlain);
   holeLight(craters, 1.0, uPlain, altitude, dot(up, uStarDirection), color, light);
   vec3 result = answered(skin, color, vPosition, n, up, eye, light);
 #ifdef VENTS
