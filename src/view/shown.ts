@@ -2,6 +2,7 @@
 
 import { Vector3, Vector4 } from 'three';
 import { clamp, lerp, smoothstep } from '../core/math.ts';
+import { LIFE_BELOW } from '../core/planet/neighbors.ts';
 import { inBedOn, tradeOn } from '../core/colony/colony.ts';
 import { STRUCTURE_TYPES } from '../core/colony/content.ts';
 import { shareDone } from '../core/colony/sites.ts';
@@ -495,7 +496,11 @@ export class ShownColony {
     // Until the next moment, everything is what it was, under its new row.
     this.moveTo(this.day, this.clock, this.passed);
     // A page that slept knows the day before it knows what has happened. Nobody does all of that again.
-    if (this.day > before.state.clock.day + STEP_DAYS + LEAP) this.isJump = true;
+    if (this.day <= before.state.clock.day + STEP_DAYS + LEAP) return;
+    this.isJump = true;
+    this.attend([], true);
+    // Somebody may stand where a building has gone up since, so all of them are somewhere else now.
+    this.planned = null;
   }
 
   /** Everything about this moment that gives something to hear. */
@@ -593,9 +598,14 @@ export class ShownColony {
    * follow a single act, and it goes up as all others do.
    */
   private isInActs(placement: Placement): boolean {
-    if (this.isPlaying) return false;
+    if (this.isPlaying || !this.goesOut) return false;
     const tent = this.tentOf(placement);
     return !!tent && (this.works.has(tent.plot) || !!this.projectOn(tent.plot));
+  }
+
+  /** Whether people work outside on this world. Where machines do it, nobody sees an act. */
+  private get goesOut(): boolean {
+    return this.place.facts.site.outsideShare >= LIFE_BELOW;
   }
 
   /** The tent behind which something goes up by hand, or has gone up. */
@@ -639,7 +649,7 @@ export class ShownColony {
 
   /** Whether people stake out a building while somebody watches. */
   private isSurveyedByHand(project: Project): boolean {
-    return !this.isPlaying && isByHand(this.state, project);
+    return !this.isPlaying && this.goesOut && isByHand(this.state, project);
   }
 
   /** Whether the last panel of a building is in its walls, so that people have taken the racks along. */
@@ -852,7 +862,8 @@ export class ShownColony {
         // One thing in the place of another: nobody may see the gap between them.
         const isSwap = this.day >= until ? isReplaced : replaces;
         if (isSwap || this.isInActs(placements[row]!)) return AT_ONCE;
-        if (!this.watched.playing && (kind === 'stakes' || kind === 'panels')) return SETS_UP;
+        if (!this.watched.playing && (kind === 'stakes' || kind === 'panels'))
+          return this.isJump ? AT_ONCE : SETS_UP;
         const height = heightOf(placements[row]!);
         // While the years stand still, a thing is due at once, and rises evenly in its time.
         return this.watched.playing ? paceOf(kind, height) : secondsFor(kind, height) * STEEPEST;

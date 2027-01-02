@@ -131,6 +131,8 @@ const ASKS_ANEW = 24;
 const PUTS_OUT = 30;
 /** Whoever has not been seen for so many seconds does not come back. */
 const LOST = 40;
+/** People are never so many acts behind the state while somebody looks, as a share of a scaffold. */
+const MOST_MISSING = 0.6;
 /** Then they put away one thing after another, each after so many seconds. */
 const PUTS_AWAY = 1;
 /** Bars and rolls that lie on a full wagon. */
@@ -509,21 +511,27 @@ export class Works {
     this.wayBetween = wayBetween;
     const plots = new Set(sites.map(({ plot }) => plot));
     for (const plot of this.sites.keys()) if (!plots.has(plot)) this.sites.delete(plot);
+    this.carts.await(yard && yard.gate);
     for (const now of sites) {
       const { plot, work, done, panels, cover, racks, way } = now;
       let site = this.sites.get(plot);
       if (!site) {
-        if (!cover) continue;
-        site = this.begin(now, cover);
+        // People carry panels there before the first pole stands.
+        if (!cover && panels === 0) continue;
+        site = this.begin(now);
+        // Of what was there before, nobody has seen how it came.
+        site.isNew = done > 0 || panels > 1;
       }
       site.all = done;
       // Once a building is finished, the plan knows nothing of its site any more.
       if (way.length > 0) Object.assign(site, { racks, way });
       Object.assign(site, { walls: now.walls, whole: now.whole });
-      const isSeen = !atOnce && !site.isNew;
+      const isSeen = !atOnce && !site.isNew && !this.isFarBehind(site);
       const due = partAt(work, done);
       // Nobody begins with the next part before the scaffold of the last one is gone.
-      if (site.part < due && (!isSeen || (this.isBare(site) && site.doing.size === 0)))
+      if (
+        isSeen ? site.part < due && this.isBare(site) && site.doing.size === 0 : site.part !== due
+      )
         this.goOn(site, isSeen ? site.part + 1 : due, !isSeen);
       if (cover && now.part === site.part) {
         if (site.acts.length === 0) Object.assign(site, this.around(now, cover));
@@ -539,14 +547,20 @@ export class Works {
       if (panels > site.brought) site.brought = panels;
       site.told = panels;
       if (isSeen) continue;
-      site.isNew = site.acts.length === 0;
+      // Its scaffold is known once the picture shows a share of it.
+      site.isNew = site.acts.length === 0 && done > 0;
       site.over = this.due(site);
       if (this.isClear(plot)) this.bareAt.set(plot, -Infinity);
+      else this.bareAt.delete(plot);
       Object.assign(site, {
         ...{ brought: panels, asked: panels, picked: panels, set: panels, taken: 0 },
       });
+      // After a jump, that is done for all of them together.
+      if (atOnce) continue;
+      this.letGo(site);
+      for (const cart of this.carts.all) if (cart.plot === plot) this.carts.putBack(cart);
+      if (yard && this.carts.all.length > 0) this.putInPlace(site);
     }
-    this.carts.await(yard && yard.gate);
     if (!atOnce) return;
     this.stored = this.wanted;
     this.settle();
@@ -590,11 +604,10 @@ export class Works {
     this.changes += 1;
   }
 
-  private begin(now: SiteNow, cover: Cover): Site {
-    const { plot, work, part, ground, walls, whole } = now;
+  private begin({ plot, work, part, ground, walls, whole }: SiteNow): Site {
     const site: Site = {
       ...{ plot, work, part, ground, walls, whole, isNew: false },
-      ...this.around(now, cover),
+      ...untouched(ground),
       ...{ over: 0, doing: new Map(), done: 0, all: 0 },
       ...{ brought: 0, told: 0, asked: 0, picked: 0, set: 0, taken: 0, bearer: null, atPile: null },
       ...{ racks: [], way: [], used: { sticks: 0, rolls: 0 }, wagon: null, lamp: 'wagon' },
@@ -602,6 +615,19 @@ export class Works {
     };
     this.sites.set(plot, site);
     return site;
+  }
+
+  /**
+   * Whether the state is so far ahead of what people have done that nobody can have looked: a page
+   * has slept, or years have flown past.
+   */
+  private isFarBehind(site: Site): boolean {
+    const { acts, part, work, over, all } = site;
+    if (acts.length === 0) return false;
+    const due = partAt(work, all);
+    const missing =
+      (due - part) * 2 * acts.length + this.due({ ...site, done: doneOn(work, due, all) }) - over;
+    return Math.abs(missing) > MOST_MISSING * acts.length;
   }
 
   /** The scaffold around a part, with the acts in which people put it up. */
@@ -677,24 +703,27 @@ export class Works {
     this.jobs.clear();
     this.atYardPile = null;
     if (this.yard) this.carts.recall();
-    for (const site of this.sites.values()) {
-      site.doing.clear();
-      site.bearer = site.raker = site.rammer = site.wagon = site.atPile = null;
-      const { scaffold, cloth, porch } = this.standing(site);
-      const sticks = site.acts.slice(0, scaffold).reduce((sum, act) => sum + act.sticks.length, 0);
-      site.used = { sticks, rolls: cloth + porch };
-      const hasWork = site.brought > 0 || site.over > 0 || site.all > 0;
-      site.lamp = 'wagon';
-      if (!hasWork || this.isClear(site.plot)) continue;
-      if (site.over > 0 || site.part > 0) site.lamp = 'stands';
-      const wagon = this.freeWagon();
-      if (!wagon) continue;
-      const pose = this.carts.poseAt(wagon, this.parking(site));
-      Object.assign(wagon, { ...pose, plot: site.plot, hooks: this.hooksFor(site) });
-      site.wagon = wagon;
-    }
+    for (const site of this.sites.values()) this.putInPlace(site);
     // Most towns have nobody who builds like this, and nothing there has changed.
     if (this.sites.size > 0 || this.yard) this.changes += 1;
+  }
+
+  /** Puts the wagon and the lamp of a site where they wait while nobody has them. */
+  private putInPlace(site: Site): void {
+    site.doing.clear();
+    site.bearer = site.raker = site.rammer = site.wagon = site.atPile = null;
+    const { scaffold, cloth, porch } = this.standing(site);
+    const sticks = site.acts.slice(0, scaffold).reduce((sum, act) => sum + act.sticks.length, 0);
+    site.used = { sticks, rolls: cloth + porch };
+    const hasWork = site.brought > 0 || site.over > 0 || site.all > 0;
+    site.lamp = 'wagon';
+    if (!hasWork || this.isClear(site.plot)) return;
+    if (site.over > 0 || site.part > 0) site.lamp = 'stands';
+    const wagon = this.freeWagon();
+    if (!wagon) return;
+    const pose = this.carts.poseAt(wagon, this.parking(site));
+    Object.assign(wagon, { ...pose, plot: site.plot, hooks: this.hooksFor(site) });
+    site.wagon = wagon;
   }
 
   /** The side of a wagon that looks at the house once it is there. */
@@ -964,7 +993,8 @@ export class Works {
 
   roomBeside(by: { x: number; z: number; heading: number }): { left: number; right: number } {
     const near = [...this.sites.values()].filter(
-      ({ plot, at, frame: { xs, zs } }) =>
+      ({ plot, acts, at, frame: { xs, zs } }) =>
+        acts.length > 0 &&
         !this.isLeft(plot) &&
         Math.hypot(at.x - by.x, at.z - by.z) < SEES_SITE + Math.hypot(xs.at(-1)!, zs.at(-1)!),
     );
@@ -2376,6 +2406,23 @@ interface ToolWork {
   /** Where it is after some seconds at one of the places. */
   rodOf: (by: Bearer, passed: number, nth: number) => Rod;
 }
+
+/** A plot on which nothing stands yet, and people only walk around what they have staked out. */
+const untouched = (
+  ground: Ground,
+): Pick<Site, 'at' | 'frame' | 'acts' | 'counts' | 'entry' | 'sticks'> => {
+  const { x, z, heading, half, front } = ground;
+  const [atX, atZ] = besideOf(ground, 0, front);
+  return {
+    at: { x, y: 0, z, heading, scale: 1, variant: 0, structure: null },
+    frame: {
+      ...{ xs: [-half, half], zs: [-front, front], heights: [0, 0, 0, 0] },
+      ...{ gates: [], notches: [], room: [], buried: 0, loose: [] },
+    },
+    ...{ acts: [], counts: { scaffold: 0, cloth: 0, porch: 0 }, sticks: 0 },
+    entry: { x: atX, z: atZ, heading },
+  };
+};
 
 /** A place to which nobody walks. */
 const nowhereAt = (spot: Spot, heading: number): Place => ({

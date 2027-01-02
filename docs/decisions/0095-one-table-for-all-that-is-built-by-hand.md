@@ -22,6 +22,10 @@ Only houses went up by hand. Scaffolds of oxygen plants and greenhouses grew wit
 - **Work on all of this goes on by night,** because the labor does. Two people with a lamp are there.
 - **It does not end with the ship.** A town stakes only three kinds before day 300 and the clinic on about day 390, and the ship is empty ten to thirty days later. If sites then went up by themselves again, the town would lose its builders on the day on which it became one. So the whole of a gradual founding is built by hand, and decision 0079 is changed in this point.
 
+- **A site that is far behind has not been watched.** If more than six tenths of a scaffold are missing, years have flown past or a page has slept, and everything stands at once where the state has it.
+- **People begin with the first panel,** and not with the first pole, so no pile grows by itself.
+- **Where nobody may go outside, machines build as before.** On such a world an act would wait for somebody who never comes.
+
 ## What was tried
 
 - **A cloth around each tunnel.** Two people could not pass in the lanes, and the end walls of the left tunnels were out of reach.
@@ -31,3 +35,6 @@ Only houses went up by hand. Scaffolds of oxygen plants and greenhouses grew wit
 
 - Towns that stood finished on the day of the landing, and the film of years that fly past, keep the scaffolds that they had.
 - At sea and in the air, a gradual founding runs in the rules, and the picture shows neither a ship that people live in nor an open site.
+- A town stakes three kinds before day 300 in every rehearsal that was counted: oxygen plant, house, and greenhouse. The clinic follows between day 350 and 395, then the foundry or the water plant.
+- After years have flown past, somebody on the way to a greenhouse may cross its racks for some seconds. The ways of a town know buildings, and no racks.
+- Nobody measured what a picture costs on a real card.

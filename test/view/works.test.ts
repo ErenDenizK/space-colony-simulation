@@ -728,6 +728,80 @@ describe('other buildings that people build act by act', { timeout: 240_000 }, (
   });
 });
 
+describe('sites that nobody has watched', { timeout: 240_000 }, () => {
+  const standing = ({ colony }: Living): string[] =>
+    colony.covers.map(
+      ({ over, scaffold, cover }) =>
+        `${colony.plan.placements[over]!.plot} ${scaffold.toFixed(3)} ${cover.toFixed(3)}`,
+    );
+
+  it('are as far as the state says when years have flown past and stop', () => {
+    const living = townOn(200);
+    const { colony } = living;
+    while (living.day < 222) {
+      living.day += 2 / 12;
+      living.passed += 1 / 12;
+      if (living.isOld) living.grow(stateOn(10 * Math.floor(living.day / 10)));
+      colony.moveTo(living.day, living.clock, living.passed, true);
+      colony.appear(false, {
+        walked: living.passed,
+        ...{ seen: true, exact: false, playing: true, calm: false },
+      });
+      colony.walk(living.passed, true);
+    }
+    living.skip(0);
+    living.watch(5);
+    const fresh = new Living(place, stateOn(220), living.day, DAYS_PER_SECOND);
+    fresh.watch(1);
+    expect(standing(living)).toHaveLength(2);
+    expect(standing(living)).toEqual(standing(fresh));
+    const wagons = (one: Living): number =>
+      moving(one, 'gear-wagon').filter(({ x, z }) => Math.hypot(x + 80, z + 30) > 30).length;
+    expect(wagons(living)).toBe(2);
+  });
+
+  it('get their panels by hand, also before anybody has put up a pole', () => {
+    const living = townOn(185.05, 7);
+    const { plot } = living.colony.state.projects.find(
+      (one) => one.kind === 'house' && one.haul > 0 && one.growth.every(({ labor }) => labor === 0),
+    )!;
+    const pile = (): number =>
+      living.told.placements
+        .filter(({ kind, plot: on }) => kind === 'panels' && on === plot)
+        .reduce((sum, { variant }) => sum + piecesOn(variant), 0);
+    let before = pile();
+    living.watch(400, () => {
+      const now = pile();
+      if (now === before) return;
+      expect(Math.abs(now - before)).toBe(1);
+      before = now;
+    });
+    const wagon = moving(living, 'gear-wagon').some(({ x, z }) => Math.hypot(x + 80, z + 30) > 30);
+    expect(wagon).toBe(true);
+  });
+
+  it('follow the labor on a world where nobody may go outside', () => {
+    const { facts, ...rest } = place;
+    const inside = { ...facts, site: { ...facts.site, outsideShare: 0 } };
+    const living = new Living({ ...rest, facts: inside }, stateOn(10), 12, DAYS_PER_SECOND);
+    living.watch(5);
+    expect(living.people).toHaveLength(0);
+    expect(moving(living, 'scaffold-stick')).toHaveLength(0);
+    // Machines go on with what nobody can carry, and no wagon stands there for anybody.
+    const cover = living.colony.covers.find(
+      ({ over }) => living.colony.plan.placements[over]!.kind === 'oxygen-plant',
+    )!;
+    expect(cover.scaffold).toBeGreaterThan(0);
+    const before = cover.scaffold + cover.cover;
+    living.grow(stateOn(10));
+    living.watch(600);
+    const now = living.colony.covers.find(
+      ({ over }) => living.colony.plan.placements[over]!.kind === 'oxygen-plant',
+    )!;
+    expect(now.scaffold + now.cover).toBeGreaterThan(before);
+  });
+});
+
 describe('a town around its sites', { timeout: 240_000 }, () => {
   /** Counts how often a town is laid out anew, and how often that brings anything new. */
   function layings({ told }: Living): { all: number; new: number } {
