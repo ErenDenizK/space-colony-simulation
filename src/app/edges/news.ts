@@ -14,7 +14,7 @@ import type { Beat } from '../beats.ts';
 import { make } from '../dom.ts';
 import type { Pane } from '../frost/pane.ts';
 import type { Story } from '../story.ts';
-import { known } from '../known.ts';
+import { isHere, known } from '../known.ts';
 import type { Thing } from '../play/things.ts';
 import type { Moment } from '../visit-words.ts';
 import type { Said, Visit } from '../visit.ts';
@@ -98,11 +98,11 @@ export class News {
     });
     this.find = new Find(visit, {
       goToThing: (thing) => {
-        this.closeFind();
+        this.closeFind(true);
         ways.goToThing(thing);
       },
       goToMoment: (beat) => {
-        this.closeFind();
+        this.closeFind(true);
         ways.goTo(beat);
       },
     });
@@ -192,6 +192,7 @@ export class News {
     this.isFinding = false;
     this.isStory = !this.isStory;
     offerLink(this.linkKey);
+    if (this.isStory) this.room.call(this);
     // Whoever came with the keyboard goes on inside, and comes back to the sign.
     const isByKeyboard = this.pane.node.contains(document.activeElement);
     // Inside, somebody may have found out what the note calls unknown.
@@ -217,20 +218,32 @@ export class News {
     if (!this.visit.run) return;
     this.isStory = false;
     this.isFinding = true;
+    this.room.call(this);
     this.find.begin();
     this.draw();
     // Only within the click that has called it does a tablet bring its keyboard.
     this.find.focus();
+    // Glass that is only on its way takes no letters yet.
+    this.room.afterwards(() => this.isFinding && this.find.focus());
   }
 
-  /** Puts the search away. Returns whether it was there. */
-  closeFind(): boolean {
+  /**
+   * Puts the search away. Returns whether it was there. Whoever has found something is done with its
+   * key as well, and the next press of Space belongs to the years.
+   */
+  closeFind(hasFound = false): boolean {
     if (!this.isFinding) return false;
     const isInside = this.find.node.contains(document.activeElement);
     this.isFinding = false;
     this.draw();
-    if (isInside) this.findKey.focus({ preventScroll: true });
+    if (isInside && !hasFound) this.findKey.focus({ preventScroll: true });
+    else if (isInside) (document.activeElement as HTMLElement).blur();
     return true;
+  }
+
+  /** Gives its room to something else. */
+  close(): void {
+    if (!this.closeFind()) this.closeStory();
   }
 
   /** Whether something lies open here that a narrow window has no room for beside another thing. */
@@ -331,12 +344,19 @@ export class News {
     const { ofKnown, visit } = this;
     const person = visit.run && known(visit.run.state)?.id;
     if (!ofKnown || person == null) return null;
+    const who = visit.run!.state.people[person]!;
     const node = make('button', {
       class: 'moment known',
       attributes: { type: 'button', 'data-tip': 'Go to them', 'data-do': 'known' },
-      on: { click: () => this.ways.goToThing({ kind: 'person', person }) },
+      on: {
+        click: () => {
+          const { day } = visit;
+          // Whoever has died is at their stone, and no longer at home.
+          const isDead = who.end?.kind === 'died' && !isHere(who, day);
+          this.ways.goToThing({ kind: isDead ? 'stone' : 'person', person });
+        },
+      },
     });
-    const who = visit.run!.state.people[person]!;
     const said = typeof ofKnown === 'string' ? ofKnown : ofKnown.map(({ text }) => text).join(' ');
     // Whoever has forgotten them reads who they are, unless the line says it itself.
     if (!said.includes('first ship'))

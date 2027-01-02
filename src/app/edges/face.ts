@@ -77,6 +77,7 @@ import {
   aboveBottom,
   edge,
   inset,
+  isLying,
   isNarrow,
   isSlim,
   isStacked,
@@ -175,6 +176,7 @@ export class Edges extends PlayFace {
   /** Puts every piece at its edge. Runs again when the window has changed. */
   private settle(): void {
     measureEdges();
+    this.keepOne();
     document.documentElement.classList.toggle('stacked', isStacked());
     this.state.settle();
     this.told.settle();
@@ -183,6 +185,21 @@ export class Edges extends PlayFace {
     this.distance.settle();
     this.world.settle();
     this.touch();
+  }
+
+  /** A phone that is turned while several things lie open keeps one, or they would lie on each other. */
+  private keepOne(): void {
+    if (!isNarrow() && !isLying()) return;
+    const { dock, state, world, readings, told } = this;
+    const ways = [
+      () => dock.closeTray(),
+      () => state.closeOne(),
+      () => world.close(),
+      () => told.closeFind() || told.closeStory(),
+      () => (readings.isOpen ? (readings.close(), true) : false),
+    ];
+    const open = (): number => this.room.asked + Number(readings.isOpen) + Number(told.isOpen);
+    for (const close of ways) if (open() > 1) close();
   }
 
   /**
@@ -194,7 +211,7 @@ export class Edges extends PlayFace {
     // The world lets go of an open reading by itself, so here the reading came later.
     if (state.isAsked && world.isOpen) world.close();
     this.wasStory = told.isOpen;
-    told.hush(isNarrow() && (state.isAsked || world.isOpen || readings.isOpen));
+    told.hush((isNarrow() || isLying()) && (state.isAsked || world.isOpen || readings.isOpen));
     if (!isNarrow() || !told.isOpen || !(room.isAsked || readings.isOpen)) return;
     if (wasStory) {
       this.wasStory = !(told.closeFind() || told.closeStory());
@@ -362,7 +379,7 @@ export class Edges extends PlayFace {
     } else if (key === 'c' || key === 'C') this.time.film.toggle();
     else if (key === 'h' || key === 'H') this.distance.goHome();
     else if (key === 'n' || key === 'N') this.distance.turnNorth();
-    else if (key === '/') {
+    else if (key === '/' && !this.time.film.isOn) {
       // The sign itself does not belong to the name.
       event.preventDefault();
       this.told.toggleFind();

@@ -438,7 +438,7 @@ export class Readings {
     if (!this.isOpen) return;
     this.fit();
     this.settleRows(false);
-    if (isNarrow() && !this.isMoved) this.left = edge.left;
+    if (isNarrow() && !this.isMoved) [this.left, this.top] = [edge.left, underTop()];
     this.moveTo(this.left, this.top);
     this.pane.follow(this.place);
   }
