@@ -3,15 +3,19 @@
  * part at boats and stones, things that mirror while they are wet, and ground that dries as the air
  * lets it. Without it, every shader has the same text as before, to the letter.
  *
- * `?water=new` and `?water=old` in the address choose one of the two to compare them.
+ * `?water=new` and `?water=old` in the address choose one of the two to compare them, and so does
+ * `VITE_WATER` for tests and tools that have no address.
  */
 
 /** What a visitor gets who asks for nothing. */
 const BY_DEFAULT = false;
 
-const asked = new URLSearchParams(
-  (globalThis as { location?: { search?: string } }).location?.search ?? '',
-).get('water');
+const asked =
+  new URLSearchParams(
+    (globalThis as { location?: { search?: string } }).location?.search ?? '',
+  ).get('water') ??
+  (import.meta as { env?: Record<string, string | undefined> }).env?.VITE_WATER ??
+  null;
 
 export const WATER_ANSWERS: boolean = asked === null ? BY_DEFAULT : asked === 'new';
 /** Text of a shader that belongs to it, or nothing. */

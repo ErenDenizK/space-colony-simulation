@@ -198,6 +198,7 @@ import { Water } from './water.ts';
 import { airIn, hazeIn, stormCover, wetStorm, type StormAir } from './weather.ts';
 import { WeatherMap, type Drawing, type WeatherMoment } from './weather-map.ts';
 import type { Work } from './work.ts';
+import { WATER_ANSWERS } from './wet-switch.ts';
 import { RIDE_CELLS } from './riding.ts';
 import type { Shower } from './rain.ts';
 import { Rainfall } from './rainfall.ts';
@@ -3981,7 +3982,8 @@ export class Stage {
       : 0;
     this.shared.uCloses!.value = closes;
     // Only water on the ground asks for this light.
-    const isWet = this.world!.bed || this.world!.surface.footing.wet > 0;
+    const isWet =
+      this.world!.bed || this.world!.surface.footing.wet > 0 || (WATER_ANSWERS && this.world!.sea);
     (this.shared.uRainVeil!.value as Vector3).copy(
       shower || isWet ? this.skyNow(closes, this.letBy(shower)) : new Vector3(),
     );

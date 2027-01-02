@@ -3,6 +3,7 @@
 import { CHOP_LAYERS, FAR_LAYERS, SWELL_WAVES } from '../sea.ts';
 import { SHORE_STONES } from '../shore-stones.ts';
 import { CUT } from './cut.ts';
+import { ifAnswers } from '../wet-switch.ts';
 import { MIRRORED_SKY } from './mirrored-sky.ts';
 
 /** Number of lamps on the shore that lie on the water. `Town` picks them. */
@@ -816,7 +817,7 @@ Shore shoreAt(vec2 at, float lift, vec4 coast, vec2 fall, float edge, float away
       float covered = smoothstep(-edge, edge + 0.002, peak - place);
       float left = 0.5 + 0.5 * sqrt(clamp((peak - place) / max(peak - still, 1e-3), 0.0, 1.0));
       float bared = max(share - left, 0.0) * uRun.z * seconds;
-      if (share > left) shore.film = max(shore.film, covered * exp(-bared / 5.0));
+      if (share > left) shore.film = max(shore.film, covered * exp(-bared / ${ifAnswers('(28.0 / max(uPlane.w, 0.5))', '5.0')}));
       // Its edge blurs while it dries.
       if (share > 0.5) shore.damp = max(shore.damp, 0.9 * smoothstep(-edge - 0.012 * since, edge + 0.002 + 0.012 * since, peak - place));
     }

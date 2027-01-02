@@ -19,6 +19,7 @@ import { BED, BED_LOOK } from './sea-bed.ts';
 import { SETTLED, SETTLED_MAP, SETTLED_VERTEX } from './settled.ts';
 import { WASH } from './wash.ts';
 import { GLINT, WET } from './wet.ts';
+import { ifAnswers } from '../wet-switch.ts';
 
 export const TERRAIN_VERTEX = /* glsl */ `
 precision highp float;
@@ -1455,8 +1456,23 @@ void main() {
     }
 #endif
     // A film of water is left on the beach for a moment and shines.
-    if (soaked > 0.01) result += soaked * filmLight(vPosition, up, eye, calm);
-#endif
+${ifAnswers(`    // Sand that is still full of water shines too, in patches, as long as waves come back to it. Near the
+    // eye, all of it shows the picture itself: sky, houses, lamps, and whoever walks there.
+    float shines = cover.damp * (1.0 - wet) * (1.0 - ice) * smoothstep(0.55, 0.88, cover.damp);
+    shines *= 0.5 * smoothstep(0.3, 0.62, textureLod(uNoise, cutAt(vPosition.xz / 7.3 + 3.0), log2(max(foot / 7.3 * 64.0, 1.0))).g);
+    float film = max(soaked, shines);
+    float imagedFilm = film * smoothstep(900.0, 500.0, away);
+    if (film > 0.01) {
+      result *= 1.0 - 0.5 * imagedFilm * mirrorShare(clamp(dot(up, eye), 0.02, 1.0), 0.05);
+      // The star is not in the picture, or too bright for it. So its own image stays.
+      vec3 whole = filmLight(vPosition, up, eye, calm);
+      float sine = dot(up, uStarDirection);
+      vec3 star = sine > 0.002 ? calm.star / max(sine, 0.004) * glitter(up, eye, uStarDirection, 0.0016, clamp(dot(up, eye), 0.02, 1.0)) : vec3(0.0);
+      result += film * mix(whole, star, smoothstep(900.0, 500.0, away));
+      mirrors = max(mirrors, imagedFilm);
+    }
+`, `    if (soaked > 0.01) result += soaked * filmLight(vPosition, up, eye, calm);
+`)}#endif
   }
 #ifdef SEA
   if (wet * (1.0 - ice) > 0.0) {
