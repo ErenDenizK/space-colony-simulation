@@ -67,8 +67,9 @@ Three judges who knew nothing about it chose between today and each way in ten p
 
 ## Consequences
 
-- Nothing changes until somebody asks. The lead's first picture of a world without air stays as it is.
+- Nothing changes until somebody asks. Six pictures of the Moon and of Mars, by day, by night, and from orbit, are the same to the last pixel as without this work.
 - The brightest stars look like small crosses, because the last step of the picture smooths edges and takes a point for one. Judges named it in both rounds.
 - The dust light can look like haze where the star stands close above a ridge.
+- With `night=near`, ground on Maren shows fine ripples far from the lamps. Nobody has looked for the cause yet.
 - What it costs on a real card is not measured. By day and night, the new sky reads its noise ten to twelve times for each pixel of open sky, and today's four times. Each point of the ground in a town reads the picture of the pools five times with `night=near`, and once without.
 - How the other eyes see all of this was not looked at.
