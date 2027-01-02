@@ -1535,6 +1535,13 @@ export class ColonyView {
     return this.camera.pose(aspect);
   }
 
+  /** The window at which the camera shows somebody, or null while they are outside or not here. */
+  windowOf(person: number): Vector3 | null {
+    const { lead } = this;
+    const window = lead?.whereIs(person)?.window;
+    return lead && window ? lead.town.windowPosition(window) : null;
+  }
+
   /** Where something is that the camera goes to, or null if it is not here now. */
   private whereIs(target: CameraTarget): Whereabouts | null {
     const { lead } = this;

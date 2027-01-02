@@ -37,6 +37,12 @@
   background: var(--lit);
 }
 
+.fingers .border::before {
+  content: '';
+  position: absolute;
+  inset: 0 -12px;
+}
+
 /* One small piece of glass rides on the line, which splits it: a name on each side. */
 .border span {
   position: absolute;
@@ -54,9 +60,20 @@
   transition: opacity 0.18s;
 }
 
+/* Larger keys reach further down. */
+.fingers .border span {
+  top: calc(var(--edge-top, 14px) + var(--bar) + 6px);
+}
+
 /* In a narrow window, the news stands where they would be. */
 @media (width < 760px) {
   .border span {
+    top: 116px;
+  }
+}
+
+@media (width < 760px) and (height >= 460px) {
+  .fingers .border span {
     top: 116px;
   }
 }
@@ -132,4 +149,186 @@
 
 .far-words .gone {
   display: none;
+}
+
+/* ---------------------------------------------------------------------------------------------- */
+/* Writing */
+
+/* For smaller letters, Safari makes the whole page larger and leaves it so. */
+.fingers :is(input, textarea):not([type='range'], [type='checkbox']) {
+  font-size: 16px;
+}
+
+/* ---------------------------------------------------------------------------------------------- */
+/* Fingers */
+
+/* The glass of these keys keeps its height, and the gaps between their rows answer as well. */
+.fingers :is(.key.tab, .deeds .key:not(.held-key, .doing), .absent .key) {
+  position: relative;
+}
+
+.fingers :is(.key.tab, .deeds .key:not(.held-key, .doing), .absent .key)::before {
+  content: '';
+  position: absolute;
+  inset: -3px -2px;
+}
+
+/* Each question of a list is a line that a finger finds. */
+.fingers :is(.tray-list, .found) .key.line {
+  flex-shrink: 0;
+  min-height: 40px;
+}
+
+/* What is written needs its size, and what is only offered has to fit beside the keys. */
+.fingers .find-page input::placeholder {
+  font-size: 13px;
+}
+
+.fingers .moment.known {
+  min-height: 38px;
+}
+
+.fingers .story .if {
+  min-height: 36px;
+}
+
+/* Safari counts its own bars into `vh`. These pages have to end over the keys that can be seen. */
+.fingers .story-page .scroll {
+  max-height: min(560px, calc(100dvh - var(--around)));
+}
+
+.fingers .world .scroll {
+  max-height: min(
+    520px,
+    calc(100dvh - var(--edge-top, 14px) - var(--edge-bottom, 14px) - 3 * var(--bar) - 12px)
+  );
+}
+
+/* On a phone held upright, a pane begins below the news and ends over the tools. */
+@media (width < 760px) and (height >= 460px) {
+  .fingers {
+    --between: calc(
+      100dvh - var(--edge-top, 14px) - var(--edge-bottom, 14px) - 4 * var(--bar) - 43px
+    );
+  }
+
+  .fingers .world .scroll {
+    max-height: min(520px, var(--between));
+  }
+
+  /* It ends over the distances, which stand over the tools. */
+  .fingers .story-page {
+    --around: calc(var(--edge-top, 14px) + var(--edge-bottom, 14px) + 8 * var(--key) + 32px);
+  }
+
+  .fingers .readings {
+    max-height: var(--between);
+  }
+
+  .fingers .reading-pages {
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+  }
+}
+
+/*
+ * A phone on its side has hardly any height. The distances lie in the lowest row, so the story ends
+ * over that one, and every tray scrolls between the state of the world and the tools.
+ */
+@media (height < 460px) {
+  .fingers .story-page {
+    --around: calc(var(--edge-top, 14px) + var(--edge-bottom, 14px) + var(--bar) + 6px);
+  }
+
+  .tray-list {
+    max-height: calc(
+      100dvh - var(--edge-top, 14px) - var(--edge-bottom, 14px) - 3 * var(--bar) - 18px
+    );
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+  }
+
+  /* A card is wide before it is high, and its names stand closer together. */
+  .fingers .about.is-card {
+    width: 300px;
+  }
+
+  .fingers .about .more {
+    width: 276px;
+  }
+
+  .fingers .about :is(.name, .kin) {
+    height: 32px;
+    line-height: 32px;
+  }
+
+  /* The world itself and its hour stand beside its values, which would begin below the glass. */
+  .fingers .world {
+    width: 572px;
+  }
+
+  .fingers .world .scroll {
+    position: relative;
+    min-height: 190px;
+    padding-left: 304px;
+  }
+
+  .fingers .world :is(header, .hour) {
+    position: absolute;
+    top: 10px;
+    left: 12px;
+    width: 256px;
+    margin: 0;
+  }
+
+  .fingers .world .hour {
+    top: 84px;
+  }
+
+  .fingers .world .tabs {
+    margin-top: 0;
+  }
+
+  /* What goes on below fades out, and the last line has room to come out of it. */
+  .tray-list {
+    padding-bottom: 24px;
+    mask: linear-gradient(#000 calc(100% - 26px), transparent);
+  }
+
+  /* The keyboard of the phone covers the lower half, and the lines scroll over it. */
+  .fingers .found {
+    max-height: calc(
+      100dvh - var(--edge-top, 14px) - var(--edge-bottom, 14px) - 3 * var(--bar) - 18px
+    );
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+  }
+
+  .fingers .readings {
+    max-height: calc(
+      100dvh - var(--edge-top, 14px) - var(--edge-bottom, 14px) - 2 * var(--bar) - 14px
+    );
+  }
+}
+
+/* A line of words answers a little above and below itself, and nothing moves for it. */
+.fingers
+  :is(.story .link, .story .depth, .story .earlier, .story .lines button, .last-lamp button) {
+  position: relative;
+}
+
+.fingers
+  :is(
+    .story .link,
+    .story .depth,
+    .story .earlier,
+    .story .lines button,
+    .last-lamp button
+  )::after {
+  content: '';
+  position: absolute;
+  inset: -7px -4px;
 }
