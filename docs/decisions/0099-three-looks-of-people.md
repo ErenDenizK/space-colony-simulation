@@ -26,7 +26,7 @@ From 4 m and from 15 m, people outside looked like dolls. All limbs were equally
 - **Time for each movement.** What somebody wants to do may change from one picture to the next, and their body goes over to it. Each of them remembers how they held themselves (`Habit`).
 - **Something to do with the hands.** Partners hold hands, and a small child holds the hand of a parent. In a circle one speaks with an open hand while the others look there. Whoever stands at a stone bows their head. It follows from the errand and the record. Who speaks when is invented.
 - **Shade at the feet** (`foot-shade.ts`): a wide one below the body, and a narrow dark one below each sole, which goes as the sole rises.
-- **Colors of their own.** Skin, hair, and one piece of cloth have the colors that the same person has at home. The suit keeps the dye of the household.
+- **Colors of their own.** Skin, hair, and one piece of cloth have the colors that the same person has at home. Only if two in a room wear the same top, one of them has another one there. The suit keeps the dye of the household.
 - **A figure for the old,** from 62 years on, and a build for each person, from 0.90 to 1.14 of the usual girth.
 - **Room for two arms** between partners: 0.84 m instead of 0.7 m.
 
@@ -43,7 +43,7 @@ The same eight people stood in the same places before the same houses, from 4 m 
 | Pictures in which a reader told that the old person is old, of 4 | 1 | 4 | 4 |
 
 - **The goal was 9 of 12.** All three reach it. At first there were only ten different pairs, because on `r123` the hour never changes and its pictures by lamps were those by day. Two of Titan took their place.
-- **A reader of each look** named the couple, the adult with the small child, and who talks to whom in every picture. Of today's figures, the same reader said of nobody that they are old, and that all arms hang.
+- **A reader of each look** named the couple, the adult with the small child, and who talks to whom in every picture. Whoever read today's figures said that nobody can be recognized as old, and that all arms hang.
 - **The goal to tell an old person is missed by `weight`.** There, the shawl and the bent back were only enough in one picture of four.
 - **These votes do not compare the three with each other,** and they mix clothes with poses. Nobody has seen today's suit with the new poses.
 - **What they disliked:** in `weight`, the line of light under the chin looks like teeth, and brows look angry. In `drawn`, hoods recall gnomes, and hide a face from the side. In `seen`, the clothes look too thin for a deadly world, the glass almost vanishes by day, and hands are large and stiff. In all three, hands that hold each other merge, bodies sink into the dark at night, and nobody was at work, because the scene shows no work.
