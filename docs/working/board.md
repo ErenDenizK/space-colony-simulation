@@ -25,6 +25,7 @@ The measure for the picture: "Her açıdan, her uzaklıktan, her mesafeden her �
 | Mac | `claude/mac-2-<row>` | `tools/film.ts`, `docs/look/film/`, and light, clouds, air, and exposure in `src/view`. | [Work for the Mac](#work-for-the-mac) |
 | Page | `claude/night-page` | `src/app/edges`, the bare address, fingers, and phones | R42 |
 | Dust | `claude/night-dust` | A wall of dust that comes, swallows the evening, and goes | R12 |
+| Figures | `claude/night-figures` | How people look from 4 m and from 15 m, in `objects` and the crowd | R36 |
 | Rules | `claude/night-rules` | `src/core/colony/systems`, after the leader and opponent are merged | R15 |
 | Worlds | `claude/night-worlds` | `src/core/planet`, and what breaks on worlds by lot | R25 |
 | Audit | `claude/night-audit` | Faults anywhere, with the smallest repair | |

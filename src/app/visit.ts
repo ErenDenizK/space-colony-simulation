@@ -31,7 +31,6 @@ import { derivePlanet, type PlanetFacts } from '../core/planet/physics.ts';
 import { FIRST_WORLD, PRESETS, findPreset } from '../core/planet/presets.ts';
 import { blackSkyOf } from '../view/black-sky.ts';
 import type { Asked, Pointer } from '../view/asking.ts';
-import { chooseFigures } from '../view/figures.ts';
 import { Pace, SCALES } from '../view/pace.ts';
 import { arrivalClock, eclipseClock, starDirection, trueDirection } from '../view/sky.ts';
 import type { Progress } from '../view/first-draws.ts';
@@ -402,7 +401,6 @@ export class Visit {
     this.sharedQuestion = options.get('if');
     this.sharedDeeds = options.get('did')?.split('*') ?? [];
     this.sharedLife = options.has('life') ? Number(options.get('life')) : null;
-    chooseFigures(options.get('people'));
     // An object has arrived in more detail.
     this.view = new ColonyView(canvas, this.quality, () => this.redraw());
     this.view.stage.keepLand(options.get('land') !== 'pixels');

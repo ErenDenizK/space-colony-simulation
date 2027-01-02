@@ -1,7 +1,6 @@
 /** Full-screen passes: air, composition, glow, and the final image. */
 
 import { TEAR } from '../../core/planet/weather-systems.ts';
-import { HEART_PROGRAM } from '../grains.ts';
 import { GRAZED, SHEET_BELOW } from '../rim.ts';
 import { AIR, CLOUDS, LAY, SKY_SIDE, STAR_SHADOW } from './air.ts';
 import { CLOUD_BODY } from './cloud-body.ts';
@@ -99,7 +98,6 @@ precision highp float;
 precision highp sampler2DShadow;
 uniform vec3 uLots; // where this world begins in the block of noise, in widths of it
 ${AIR}
-${HEART_PROGRAM}
 ${CLOUDS}
 ${SKY_SIDE}
 ${RAY}
@@ -1390,8 +1388,7 @@ void main() {
   if (t1 <= t0) return;
 
   float cosine = dot(ray, uStarDirection);
-  float heart = heartAt(cosine);
-  vec3 phaseHaze = eveningPhase(hazePhase(cosine), cosine, heart);
+  vec3 phaseHaze = hazePhase(cosine);
   float phaseGas = 3.0 / (16.0 * PI) * (1.0 + cosine * cosine);
 
   // The ray can cross the cloud layer twice: near the eye and again beyond the horizon.
@@ -1708,8 +1705,6 @@ void main() {
     }
     along[i + 1] = kept;
   }
-  // Only light of the sky and the haze is held back around a low star. The star itself and the land stay.
-  light = heldBack(light, heart);
 
   if (uStroke.x > 0.0) {
     vec2 toward = normalize(uFlash.xz - airEye.xz);

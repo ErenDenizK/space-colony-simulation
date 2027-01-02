@@ -76,9 +76,6 @@ import type { ModelMaterials } from './copies.ts';
 import {
   adaptedBy,
   adaptedToLowStar,
-  blueHeart,
-  closedForHeart,
-  HEART_SHOWN,
   lightOnWalls,
   openedFor,
   openSeaShare,
@@ -159,8 +156,6 @@ import { GROUND_PATCHES, LEAST_STEP } from './terrain-mesh.ts';
 import { Craters, RAYS, craterNumbers } from './craters.ts';
 import { Causes, type CausesShown } from './causes.ts';
 import { fieldOfViewFor } from './orbit-view.ts';
-import { isNewLook } from './figures.ts';
-import { footShadeMaterial } from './foot-shade.ts';
 import { Front } from './front.ts';
 import { freeAir, type FreeAir } from './free-air.ts';
 import { clearShare, clearnessAt, gloryOf } from './cloud-deck.ts';
@@ -433,8 +428,6 @@ const STORM_DIMMING = 0.42;
  */
 const RAIN_DIMMING = 0.34;
 const RAIN_CONTRAST = 0.2;
-/** Haze without grains. */
-const NOT_BENT: Rgb = [0, 0, 0];
 /** Share of the light of a usual cloud that the far deeper one of a storm lets through (estimate). */
 const STORM_LETS = 0.36;
 /** Lightning that the picture can hold at once. As `FLASHES` in the pass that draws the air. */
@@ -1032,8 +1025,6 @@ export class Stage {
       uHaze: value(new Vector3()),
       uHazeAlbedo: value(new Vector3()),
       uHazeForward: value(new Vector3()),
-      uHazeBent: value(new Vector4()),
-      uHeartLimit: value(1),
       uStarDirection: value(this.starDirection),
       uStarLight: value(new Vector3()),
       uNight: value(new Vector3()),
@@ -1944,7 +1935,6 @@ export class Stage {
       copies: tinyCopies(),
       pool: tinySquares({ spot: 4, light: 4 }),
       spray: tinySquares({ place: 4, chance: 4 }),
-      feet: tinySquares({ spot: 4, span: 4, lies: 4 }),
       floor: this.town.floor.tinyUses(),
       screen: tinyLike(wholeScreen()),
       sky: this.skies.map((thing) => ({
@@ -2028,7 +2018,6 @@ export class Stage {
       ...now.map(onGround),
       ...[...shared.shade, ...shared.things, ...shared.settled],
       ...(sea ? [spray, rimSpray].map((one) => alone(one, tiny.spray, scene)) : []),
-      ...(isNewLook() ? [alone(this.materials.footShade, tiny.feet, scene)] : []),
       ...[...shared.lens, ...shared.torn],
       ...later.map((one) => ({
         ...onGround(one),
@@ -2269,7 +2258,6 @@ export class Stage {
       ...[...this.samples, this.tornSample],
       ...(look.cloudWorld ? [] : this.nearPrograms(world)),
       ...(sea ? [own.spray, own.rimSpray] : []),
-      ...(isNewLook() ? [own.footShade] : []),
       own.sparks,
       ...(isPaged ? [pages.materialFor(pageMap), land, smoothLand] : []),
       // The first shower must not wait for anything.
@@ -2547,7 +2535,7 @@ export class Stage {
     const uniforms = {
       ...this.shared,
       ...{ uSize, uWalls },
-      uSuited: { value: 'suited' in model ? (model.colored ? 2 : 1) : 0 },
+      uSuited: { value: 'suited' in model ? 1 : 0 },
       uHood: { value: 'suited' in model ? hoodOf(model) : new Vector2(-1, 0) },
       ...(!model.hosted && lampUniforms('levels' in model ? model : null)),
     };
@@ -2782,7 +2770,6 @@ export class Stage {
         side: DoubleSide,
       }),
       spray: puffs(SPRAY_VERTEX),
-      footShade: footShadeMaterial(this.shared),
       rimSpray: puffs(RIM_SPRAY_VERTEX),
       hidden: new RawShaderMaterial({ visible: false }),
     };
@@ -3578,18 +3565,7 @@ export class Stage {
     const gloomy = lerp(1, LID.eye.settles * (1 - guards), deep);
     // Smog is a lid as well, and one that never opens.
     const smoggy = lerp(1, LID.smog.settles, this.smogLid);
-    // Only whoever looks toward a blue heart sees it, and everybody else has the evening as it always was.
-    const heart = star ? blueHeart(look, airs, sine, star.color) : { opens: 0, closes: 0 };
-    const sees = (1 - Math.max(closes, stands)) * (1 - height) * (1 - hides * (1 - aboveClouds));
-    const closed = closedForHeart(
-      heart.closes * sees,
-      this.starDirection.dot(new Vector3(...facing)),
-    );
-    (this.shared.uHazeBent!.value as Vector4).set(
-      ...(look.haze.bent?.forward ?? NOT_BENT),
-      heart.opens * sees,
-    );
-    const near = (key * dimmed * gloomy * smoggy * closed * Math.PI) / (white * total);
+    const near = (key * dimmed * gloomy * smoggy * Math.PI) / (white * total);
     // From orbit the lit side is in view, so the eye settles for it. Above the night there is none,
     // and the eye stays as wide as it is on the ground there.
     const orbit = star
@@ -3636,9 +3612,8 @@ export class Stage {
     // What the eye has adapted to stays; what is brighter or darker moves away from it. Before a low
     // star it closes further than it adapts, so that all of the land sinks below the lights in it.
     const adaptedTo = lerp(0.05, wide * lerp(1, lowStar, 0.4), this.daylight);
-    develop.uPivot!.value = lerp(adaptedTo * 0.62 * closed, ORBIT_PIVOT, toDay) * (1 - 1.1 * veil);
+    develop.uPivot!.value = lerp(adaptedTo * 0.62, ORBIT_PIVOT, toDay) * (1 - 1.1 * veil);
     this.shared.uExposure!.value = exposure;
-    this.shared.uHeartLimit!.value = HEART_SHOWN / exposure;
     this.sideTheSky(airs, sine, height, town);
     // Drops between a lamp and the eye turn a part of its light aside, by a little and often. The
     // thicker the air, the wider and the softer the light around everything bright.

@@ -22,7 +22,6 @@ import type { Planet } from '../core/planet/parameters.ts';
 import { RandomStream } from '../core/random.ts';
 import { blackBodyColor, type PlanetFacts } from '../core/planet/physics.ts';
 import { dropletMicrometers } from './cloud-deck.ts';
-import { bentAround, grainMicrometers, type Bent } from './grains.ts';
 import { withSmog } from './smog.ts';
 
 export { climateAt, highestReach, safeHeight, type Landforms };
@@ -39,8 +38,6 @@ export interface Medium {
   albedo: Rgb;
   /** How strongly it scatters forward, from 0 to 1. */
   forward: Rgb;
-  /** Light that bends around its grains, where it has any. The rest of the scattered light goes through. */
-  bent?: Bent | undefined;
 }
 
 /** The same amount of a medium in a layer of another height. */
@@ -276,13 +273,7 @@ function choosePattern(planet: Planet, facts: PlanetFacts): Pattern {
   return 0.5 * airDensity * wind * wind > PUSHING_WIND ? 'rows' : 'lanes';
 }
 
-/** What is tried out before every world gets it. Left out, each look is as before. */
-export interface Trials {
-  /** Light bends around fine dust, so a low star stands in a blue heart, see `grains.ts`. */
-  blueEvenings?: boolean;
-}
-
-export function createLook(planet: Planet, facts: PlanetFacts, trials: Trials = {}): Look {
+export function createLook(planet: Planet, facts: PlanetFacts): Look {
   const parameters = planet.parameters;
   const kelvin = facts.surfaceKelvin;
   const bar = facts.surfacePressureBar;
@@ -321,7 +312,6 @@ export function createLook(planet: Planet, facts: PlanetFacts, trials: Trials = 
   const mist = (1 - dry) * smoothstep(150, 262, kelvin);
   const rime = smoothstep(140, 60, kelvin);
   const dust = Math.max(0, 1 - acid - mist - rime);
-  const dusty = dust / Math.max(dust + mist + acid + rime, 1e-3);
   const peak = Math.max(...ground.plain);
   // Only rust is strong enough to color a whole sky. Dust of gray or pale ground stays gray.
   const rusty = smoothstep(1.6, 3.2, ground.plain[0] / Math.max(ground.plain[2], 1e-3));
@@ -367,9 +357,6 @@ export function createLook(planet: Planet, facts: PlanetFacts, trials: Trials = 
       extinction: scale(hazeSlope, hazeDepth / hazeHeight),
       albedo: hazeColor,
       forward: hazeForward,
-      ...(trials.blueEvenings &&
-        dusty > 0 &&
-        !floating && { bent: bentAround(grainMicrometers(facts), dusty) }),
     },
     facts,
     gasHeight,
@@ -410,7 +397,7 @@ export function createLook(planet: Planet, facts: PlanetFacts, trials: Trials = 
     },
     gas: floating ? thinForFloating(gas, facts) : gas,
     haze,
-    hazeInSpace: lerp(1, 1 / mixed, dusty),
+    hazeInSpace: lerp(1, 1 / mixed, dust / Math.max(dust + mist + acid + rime, 1e-3)),
     low: {
       ...lowHaze(footing, facts, ground, dustColor),
       spray: kind === 'water' ? sprayOver(facts) : 0,

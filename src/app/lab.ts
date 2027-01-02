@@ -15,7 +15,6 @@ import { PRESETS } from '../core/planet/presets.ts';
 import type { CameraTarget } from '../view/camera/camera.ts';
 import type { BlackSky } from '../view/black-sky.ts';
 import type { ErrandKind } from '../view/errands.ts';
-import { chooseFigures } from '../view/figures.ts';
 import type { Placement } from '../view/settlement.ts';
 import type { Staged } from '../view/shown.ts';
 import { allArrived, meshesOnTheWay } from '../view/objects/library.ts';
@@ -35,8 +34,6 @@ import { FilmedPage, type PageRequest, type PageShot } from './lab-page.ts';
 import { find, plainEye, type Found, type Look } from './lab-places.ts';
 
 interface LabRequest {
-  /** The look of people outside, as in `src/view/figures.ts`. Counts in the first call. */
-  people?: string;
   /** Opens the page itself instead of one world, for a film of what a visitor sees. */
   page?: PageRequest;
   /** A preset's id, or `r` and a number for an imagined planet. */
@@ -62,8 +59,6 @@ interface LabRequest {
   crew?: number;
   /** How far the tide has fallen, from 0 to 1. Left out, the sea has no bed. A trial. */
   fallen?: number;
-  /** Fine dust bends blue light toward the eye, so a low star stands in a blue heart. A trial. */
-  blueEvenings?: boolean;
   quality?: Quality['name'];
   /** Whether the skin of the land is kept in pages, which is usual, or worked out for each pixel. */
   land?: 'pages' | 'pixels';
@@ -169,16 +164,7 @@ export interface LabShot {
     Partial<
       Pick<
         Staged,
-        | 'variant'
-        | 'heading'
-        | 'scale'
-        | 'motion'
-        | 'walks'
-        | 'up'
-        | 'dark'
-        | 'fixed'
-        | 'lit'
-        | 'shade'
+        'variant' | 'heading' | 'scale' | 'motion' | 'walks' | 'up' | 'dark' | 'fixed' | 'lit'
       >
     > & {
       at: [x: number, z: number];
@@ -346,7 +332,6 @@ export const lab = {
         filmed = opened;
         return { page: request.page!.address };
       });
-    if (!view) chooseFigures(request.people);
     const known = QUALITIES[request.quality ?? 'high'];
     const { samples = known.samples } = request;
     // For three.js, a single one is an image that is never mixed, which it calls 0.
@@ -366,7 +351,6 @@ export const lab = {
     const world = buildWorld(planet, quality.terrainSegments, {
       isWild,
       ...(request.fallen !== undefined && { tide: { fallen: request.fallen } }),
-      trials: { blueEvenings: request.blueEvenings ?? false },
     });
     const t1 = performance.now();
     const changes = request.crew === undefined ? {} : { crew: request.crew };
