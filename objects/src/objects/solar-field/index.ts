@@ -51,7 +51,7 @@ export const definition: ObjectDefinition = {
     const root = new Group();
     const cells = parts.mesh(
       'cells',
-      surfaces.createSurface({ ...base, roughness: 0.4, dust: dust * 0.1, variation: 0.1 }),
+      surfaces.createSurface({ ...base, roughness: 0.24, dust: dust * 0.1, variation: 0.1 }),
     );
     // The film lies on its cloth. Its own shadow there would only be a flaw.
     cells.castShadow = false;

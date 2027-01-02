@@ -1,16 +1,20 @@
 import { Vector3 } from 'three';
 import type { Footing } from '../../contract';
-import { PALETTE, shade } from '../../kit/palette';
+import { blend, PALETTE, shade } from '../../kit/palette';
 import { gridSurface, loftLoops, type PartBin, roundedRectangle, softBox } from '../../kit/shapes';
 import { boxLoop } from '../../kit/soft-ground';
 import { plainLip, ringAt, thinTube, v } from '../../../../buildings/power-kit/plain';
-import { dune, pressed } from '../../kit/yard';
+import { dune, pressed, sheet } from '../../kit/yard';
 import { slab } from '../house/plain';
 import { CRATE, type RowForm } from './form';
+import { DEEP_METERS, sunk } from './sunk';
 
 /** Middle of the small light on the front of the crate. */
 export const pilotLamp = (form: RowForm): Vector3 =>
   v(form.crateX - 0.36, CRATE.lift + CRATE.height - 0.15, CRATE.depth / 2 + 0.07);
+
+/** How deep the small things beside the crate stand. They are short, so the ground below them is even. */
+const BESIDE_METERS = 0.4;
 
 const ROLL = { radius: 0.27, y: 0.66 } as const;
 
@@ -96,7 +100,9 @@ export function addCrate(parts: PartBin, form: RowForm, footing: Footing): void 
   // It goes below through a box that lies half in the soil, under a lid one can lift.
   parts.add(
     'hard',
-    slab([0.34, 0.2, 0.44], box.clone().setY(0.08), { hidden: ['bottom'] }),
+    slab([0.34, 0.18 + BESIDE_METERS, 0.44], box.clone().setY((0.18 - BESIDE_METERS) / 2), {
+      hidden: ['bottom'],
+    }),
     PALETTE.shellDark,
   );
   parts.add(
@@ -119,19 +125,22 @@ export function addCrate(parts: PartBin, form: RowForm, footing: Footing): void 
     ),
     PALETTE.rubber,
   );
-  for (const [dx, z] of [
-    [-0.42, -2.2],
-    [0.42, -2.2],
-    [-0.42, 2.2],
-    [0.42, 2.2],
+  // The ground falls away under so long a crate. Its runners arrive with it, and what fills the gap
+  // below them is a part of its own, which `src/making` can bring later.
+  for (const [low, high, inset] of [
+    [-0.18, lift + 0.05, 0.16],
+    [-DEEP_METERS, -0.17, 0.2],
   ] as const)
     parts.add(
       'hard',
-      softBox([0.24, lift + 0.1, 0.34], [x + dx, lift / 2, z], 0),
+      slab([width - inset, high - low, depth - inset], [x, (low + high) / 2, 0], {
+        hidden: ['top', 'bottom'],
+      }),
       footing === 'ice' ? PALETTE.ballast : PALETTE.fitting,
     );
+  addCare(parts, x, half);
   plainLip(
-    parts,
+    sunk(parts),
     footing,
     boxLoop(v(x, 0, 0), width - 0.1, depth - 0.1, 0.12).filter((_, i) => i % 3 !== 1),
     {
@@ -141,13 +150,48 @@ export function addCrate(parts: PartBin, form: RowForm, footing: Footing): void 
     },
   );
   // The crate is the first thing that the wind meets behind the row, and sand comes to rest there.
-  dune(parts, footing, {
+  dune(sunk(parts), footing, {
     at: v(x + 0.35, 0, -half - 0.05),
     reach: [1.1, 1.9, 1.1],
     height: 0.42,
-    sides: 11,
+    sides: 8,
     seed: 4,
   });
+}
+
+/** Who turns the crank stands on a block of wood, and hangs the cloth that wipes the film beside it. */
+function addCare(parts: PartBin, x: number, half: number): void {
+  const top = 0.36;
+  parts.add(
+    'hard',
+    slab([0.72, top + BESIDE_METERS, 0.28], [x - 0.12, (top - BESIDE_METERS) / 2, half + 0.25], {
+      rotation: [0, 0.07, 0],
+      hidden: ['bottom', 'back'],
+    }),
+    (_p, n) => (n.y > 0.5 ? blend(PALETTE.wood, PALETTE.linen, 0.25) : PALETTE.woodDark),
+  );
+  // Over the edge of the crate, and down in folds that open toward its hem.
+  const edge = CRATE.lift + CRATE.height;
+  const hang = [
+    [edge + 0.03, -0.12],
+    [edge + 0.035, 0.04],
+    [edge - 0.06, 0.075],
+    [edge - 0.5, 0.09],
+  ] as const;
+  const cloth = hang.map(([y, z], row) =>
+    Array.from({ length: 7 }, (_, i) => {
+      const fold = (row / 3) * (i % 2 ? 0.032 : 0);
+      const wide = 0.32 - 0.02 * row;
+      const low = row === 3 ? 0.07 * Math.sin(i * 0.9 + 0.5) : 0;
+      return v(x + 0.37 + (i / 6 - 0.5) * wide, y - low, half + z + fold);
+    }),
+  );
+  parts.add('canvas', sheet(cloth, v(0, 0.3, 1)), (_p, _n, index) =>
+    shade(
+      blend(PALETTE.linen, PALETTE.canvasSoil, index >= 21 ? 0.55 : 0.1),
+      (index % 7) % 2 ? 1 : 0.8,
+    ),
+  );
 }
 
 /**
@@ -180,7 +224,7 @@ function addInverter(parts: PartBin, wall: number, y: number): void {
 
 function addSpindle(parts: PartBin, x: number, half: number): void {
   const at = v(x, ROLL.y, 0);
-  const sides = 12;
+  const sides = 9;
   const ring = (z: number, r: number): Vector3[] =>
     ringAt(v(0, 0, 0), r, 0, sides).map((p) => v(at.x + p.x, at.y + p.z, z));
   parts.add(

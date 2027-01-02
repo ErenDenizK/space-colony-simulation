@@ -6,6 +6,7 @@ import { sweepFrames } from '../../kit/soft-strap';
 import { plainBag, plainPlate, thinTube, v } from '../../../../buildings/power-kit/plain';
 import { slab } from '../house/plain';
 import { CRATE, type RowForm } from './form';
+import { DEEP_METERS, sunk } from './sunk';
 
 const X = new Vector3(1, 0, 0);
 const SPINE_RADIUS = 0.058;
@@ -34,7 +35,7 @@ export function addSpine(parts: PartBin, form: RowForm): void {
       thinTube(
         [middle.clone().addScaledVector(along, -0.2), middle.clone().addScaledVector(along, 0.2)],
         SPINE_RADIUS + 0.022,
-        7,
+        6,
       ),
       PALETTE.fitting,
     );
@@ -65,33 +66,35 @@ export function addFrames(parts: PartBin, form: RowForm, footing: Footing, seed:
       .setY(0.03);
     parts.add('hard', thinTube([spine, back], 0.034, 7), PALETTE.shellDark);
     // Heavy bags lie on its foot. The last one stands free, where people walk around the mast.
-    if (footing === 'deck' || isLast) plainPlate(parts, footing, back, 0.19, 9);
+    if (footing === 'deck' || isLast) plainPlate(sunk(parts), footing, back, 0.19, 6, false);
     else
-      plainBag(parts, footing, {
+      plainBag(sunk(parts), footing, {
         from: back.clone().add(v(-0.46, 0, 0.1 * Math.sin(index * 2.1))),
         to: back.clone().add(v(0.44, 0, -0.1 * Math.cos(index * 1.7))),
         press: 0.5,
         seed: seed + index * 2.3,
         height: 0.38,
         depth: 0.54,
-        detail: [6, 7],
+        detail: [5, 6],
         soil: false,
       });
     // A strap from the head to the ground behind keeps the wind from lifting it.
     const anchor = back.clone().add(v(-0.1, 0, -0.85));
+    if (footing === 'deck') plainPlate(parts, footing, anchor, 0.1, 6, false);
+    // In soil it runs on down to an anchor that nobody sees.
+    else anchor.setY(-DEEP_METERS);
     parts.add('canvas', thinTube([spine, anchor], 0.013, 4), PALETTE.webbing);
-    plainPlate(parts, footing, anchor, 0.1, 6, false);
     // Elsewhere a bag hides it.
-    if (footing === 'deck') plainPlate(parts, footing, foot, 0.16, 8);
+    if (footing === 'deck') plainPlate(sunk(parts), footing, foot, 0.16, 8);
     const s = seed + index * 1.7;
-    plainBag(parts, footing, {
+    plainBag(sunk(parts), footing, {
       from: foot.clone().add(v(-0.52 + 0.06 * Math.sin(s), 0, 0.02)),
       to: foot.clone().add(v(0.5 + 0.06 * Math.cos(s), 0, 0.02 + 0.05 * Math.sin(s * 2))),
       press: 0.5,
       seed: s,
       height: 0.34,
       depth: 0.5,
-      detail: [6, 8],
+      detail: [6, 7],
     });
   }
 }
@@ -136,7 +139,7 @@ export function addBrush(parts: PartBin, form: RowForm): void {
   const head = rest.clone().addScaledVector(along, 0.5);
   const lean: [number, number, number] = [Math.asin(along.z), 0, Math.atan2(-along.x, along.y)];
   const wood = blend(PALETTE.wood, PALETTE.linen, 0.42);
-  parts.add('hard', thinTube([foot, head], 0.024, 4), wood);
+  parts.add('hard', thinTube([foot.clone().addScaledVector(along, -0.5), head], 0.024, 4), wood);
   for (const [up, size, paint] of [
     [0, [0.92, 0.08, 0.07], PALETTE.woodDark],
     [0.12, [0.88, 0.18, 0.1], PALETTE.webbing],
@@ -194,7 +197,7 @@ export function addStays(parts: PartBin, form: RowForm, footing: Footing): void 
   for (const z of [1.5, -2.7]) {
     const at = v(form.x(form.bays) - 1.6, 0, z);
     parts.add('canvas', thinTube([top, at], 0.016, 4), PALETTE.webbing);
-    plainPlate(parts, footing, at, 0.15, 8);
+    plainPlate(sunk(parts), footing, at, 0.15, 6, false);
     const toward = top.clone().sub(at).normalize();
     parts.add(
       'fittings',
