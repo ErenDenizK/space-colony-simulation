@@ -19,7 +19,8 @@ Only houses went up by hand. Scaffolds of oxygen plants and greenhouses grew wit
 - **Whoever does not come back leaves one thing after another,** a second each, and nobody looks for the ways of somebody who is not there.
 - **Stakes and racks wait for a person.** They come when somebody is on the plot for the first time. Racks go when the last panel is in the walls.
 - **Racks stand up to 0.45 m farther from a building that fills its lot,** so that somebody fits between them and the scaffold.
-- **Work on all of this goes on by night** while the ship is a home, because the labor does.
+- **Work on all of this goes on by night,** because the labor does. Two people with a lamp are there.
+- **It does not end with the ship.** A town stakes only three kinds before day 300 and the clinic on about day 390, and the ship is empty ten to thirty days later. If sites then went up by themselves again, the town would lose its builders on the day on which it became one. So the whole of a gradual founding is built by hand, and decision 0079 is changed in this point.
 
 ## What was tried
 
@@ -28,5 +29,5 @@ Only houses went up by hand. Scaffolds of oxygen plants and greenhouses grew wit
 
 ## Where it ends
 
-- It holds for what the council decides on while people live in the ship. Later buildings follow the labor.
+- Towns that stood finished on the day of the landing, and the film of years that fly past, keep the scaffolds that they had.
 - At sea and in the air, a gradual founding runs in the rules, and the picture shows neither a ship that people live in nor an open site.

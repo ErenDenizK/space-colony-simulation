@@ -84,11 +84,15 @@ describe('the table of what people build by hand', () => {
     }
   });
 
-  it('holds for what the council decided on while people lived in the ship', () => {
+  it('holds for all that a council decides on, and not for what robots have left', () => {
     const { state } = new SharedLife(FOUNDING_REHEARSAL).on(700);
     const all = [...state.structures, ...state.projects];
     const kinds = new Set(all.filter((one) => isByHand(state, one)).map(({ kind }) => kind));
-    expect([...kinds].sort()).toEqual(['clinic', 'greenhouse', 'house', 'oxygen-plant']);
+    for (const kind of ['clinic', 'foundry', 'greenhouse', 'house', 'oxygen-plant'] as const)
+      expect(kinds).toContain(kind);
+    expect(kinds).not.toContain('heat-well');
+    // Whoever came to a finished town has never built like that.
+    for (const one of all) expect(isByHand({ ...state, ship: null }, one)).toBe(false);
     // What robots have left stood there before.
     for (const one of all) if (one.decision === null) expect(isByHand(state, one)).toBe(false);
     const greenhouse = all.find(({ kind }) => kind === 'greenhouse')!;

@@ -625,9 +625,8 @@ export class ErrandRecord {
         : turns;
       const people = next.map((id) => here.person(id));
       const most = isMeasured ? MEASURES : Math.min(AT_SITE, AT_SITES - shown);
-      // Families wait for a house, and for air and food, so work goes on by lamplight while the ship is
-      // their home.
-      const isUrgent = isByHand(this.state, site) && ship.aboard > 0 && !isMeasured;
+      // The labor goes on by night, so somebody has to be there by lamplight. See `by-hand.ts`.
+      const isUrgent = isByHand(this.state, site) && !isMeasured;
       const isByNight = isUrgent && !people.some((person) => isDay(person) && isUp(person));
       const crew = isByNight
         ? people

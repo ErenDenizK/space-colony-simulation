@@ -101,14 +101,11 @@ const BY_HAND: Partial<Record<StructureKind, HandWork>> = {
 export const handWorkOf = (kind: StructureKind): HandWork | null => BY_HAND[kind] ?? null;
 
 /**
- * Whether a building goes up act by act, see `works.ts`: one that the council decided on while
- * people lived in the ship. That stays so until it is done, also after the ship is empty.
+ * Whether a building goes up act by act, see `works.ts`: everything that the council of a gradual
+ * founding has decided on, if it goes up behind cloth. Nobody knows yet how to show the others.
  */
-export function isByHand({ log, ship }: ColonyState, { kind, decision }: Site): boolean {
-  if (!handWorkOf(kind) || !ship || decision === null) return false;
-  const day = log[decision]?.day ?? Infinity;
-  return ship.aboard > 0 || (ship.days.findLast((one) => one.day <= day)?.aboard ?? 0) > 0;
-}
+export const isByHand = ({ ship }: ColonyState, { kind, decision }: Site): boolean =>
+  handWorkOf(kind) !== null && ship !== null && decision !== null;
 
 /** The part at which people are, when so much of all the labor is done. */
 export const partAt = ({ parts }: HandWork, done: number): number =>
