@@ -1024,14 +1024,6 @@ export const SCENES: readonly Scene[] = [
         }),
       },
       {
-        name: 'follow a life that is offered at the end',
-        old: followsOffered(true),
-        edges: followsOffered(false),
-        reads: () => window.page.visit.followed !== null,
-        holds: becomes(true),
-        patience: FLIGHT,
-      },
-      {
         name: 'go to a step of the way to the end',
         old: async (hand) => {
           await toEnd(hand, true);
@@ -1090,6 +1082,20 @@ export const SCENES: readonly Scene[] = [
           await hand.press({ at: '.news .ended .key', words: 'New planet' });
         },
         reads: () => window.page.visit.base.id.startsWith('random-'),
+        holds: becomes(true),
+        patience: FLIGHT,
+      },
+    ],
+  },
+  {
+    name: 'a life after an end',
+    query: 'planet=venus&seed=4&settle&still=99',
+    abilities: [
+      {
+        name: 'follow a life that is offered at the end',
+        old: followsOffered(true),
+        edges: followsOffered(false),
+        reads: () => window.page.visit.followed !== null,
         holds: becomes(true),
         patience: FLIGHT,
       },
