@@ -829,6 +829,8 @@ export class Visit {
   private letYearsPass(pass: boolean): void {
     // Whoever asks for the years does not have to wait for the eye.
     this.awaited = false;
+    // Whoever stops them on the way down means it, and the end of the way may not begin them again.
+    if (!pass) this.opening.end();
     this.playing = pass;
     // The years would pass in the shadow of the giant.
     const covered = eclipseClock(this.planet.parameters, this.facts);
