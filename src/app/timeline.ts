@@ -103,6 +103,8 @@ export class Timeline {
   /** The latest day that the visitor has seen. What comes after stays unknown. */
   private seen = 0;
   private day = 0;
+  /** Whether a mouse or a finger moves the slider, and not a key. */
+  private isPulled = false;
 
   constructor(move: (day: number) => void) {
     this.slider = make('input', {
@@ -110,8 +112,13 @@ export class Timeline {
       on: {
         input: () => {
           const share = Number(this.slider.value) / 1000;
-          move(this.markNear(share)?.day ?? share * this.lastDay);
+          // An arrow moves it by less than a mark draws in, and would never come away from one.
+          const mark = this.isPulled ? this.markNear(share) : null;
+          move(mark?.day ?? share * this.lastDay);
         },
+        pointerdown: () => (this.isPulled = true),
+        pointerup: () => (this.isPulled = false),
+        pointercancel: () => (this.isPulled = false),
         pointermove: (event) => {
           const box = this.slider.getBoundingClientRect();
           const mark = this.markNear((event.clientX - box.left) / box.width);
