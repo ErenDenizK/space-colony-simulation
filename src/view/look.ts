@@ -8,20 +8,26 @@
  */
 
 import { clamp, exp, lerp, power, smoothstep } from '../core/math.ts';
+import { shownGas, shownHaze } from '../core/land/outlook.ts';
+import {
+  climateAt,
+  highestReach,
+  landShape,
+  safeHeight,
+  waterPast,
+  type Climate,
+  type Landforms,
+} from '../core/land/shape.ts';
 import { deriveFooting, type Footing } from '../core/planet/footing.ts';
 import type { Planet } from '../core/planet/parameters.ts';
 import { isAllIce } from '../core/planet/water.ts';
 import { RandomStream } from '../core/random.ts';
-import {
-  blackBodyColor,
-  frostCoverAt,
-  frostPressureBar,
-  groundKelvinAt,
-  type PlanetFacts,
-} from '../core/planet/physics.ts';
+import { blackBodyColor, type PlanetFacts } from '../core/planet/physics.ts';
 import { dropletMicrometers } from './cloud-deck.ts';
-import { stormReach } from './sea.ts';
 import { withSmog } from './smog.ts';
+
+export { climateAt, highestReach, safeHeight, type Landforms };
+export type ClimateLook = Climate;
 
 export type Rgb = readonly [number, number, number];
 
@@ -104,24 +110,6 @@ export interface GroundLook {
   seamColor: Rgb;
 }
 
-/** Which shapes the ground takes. Each runs from 0 to 1, and several can mix. */
-export interface Landforms {
-  /** Stepped walls of layered rock, laid down by water and wind and cut open later. */
-  mesas: number;
-  /** Ridges and dark seams where a shell of ice cracked. */
-  plates: number;
-  /** Mountain ranges, pushed up from below and cut by weather. */
-  ranges: number;
-  /** Rims of old basins and steps of faults, which need no air: tall, round, and under dust. */
-  massifs: number;
-  /** Broad volcanoes with a sunken top. */
-  volcanoes: number;
-  /** How rough the planet is as a whole: 0 is a plain, and from `ROUGH_FROM` on it is 1. */
-  rugged: number;
-  /** Width of walls, basins, and ranges, where 1 is usual. */
-  span: number;
-}
-
 /** Small features of open ground, between 10 and 300 meters. Each runs from 0 to 1. */
 export interface GrainLook {
   /** Streaks of dust or snow behind the wind. */
@@ -132,19 +120,6 @@ export interface GrainLook {
   nets: number;
 }
 
-/**
- * Snow and sea ice from one end of the planet's axis to the other.
- *
- * On a tidally locked planet the axis points at the star instead, so the last
- * entry is the place where it stands overhead.
- */
-export interface ClimateLook {
-  /** Share of flat ground under frost or snow, from 0 to 1. */
-  snow: readonly number[];
-  /** Share of the sea that is frozen over, from 0 to 1. */
-  ice: readonly number[];
-}
-
 export interface SeaLook {
   kind: 'none' | 'water' | 'methane';
   /** Share of the planet below the sea. */
@@ -153,27 +128,6 @@ export interface SeaLook {
   iceColor: Rgb;
   /** How high the worst storm climbs an open beach, in meters above the still water. */
   stormReach: number;
-}
-
-/** Height above the storms at which people feel safe, in meters: tides, surges, and doubt (invented). */
-const DOUBT_METERS = 2.5;
-/** Nobody has seen the worst storm yet, so people count on more than the worst that they expect. */
-const CAUTION = 1.4;
-/** Height to which wind pushes slabs of ice up a shore, in meters (invented). */
-const ICE_PUSH_METERS = 2.2;
-
-/** How high above the still water a sea reaches at its worst, in meters: waves, or ice. */
-export function highestReach(
-  { sea, climate }: Pick<Look, 'sea' | 'climate'>,
-  along: number,
-): number {
-  return lerp(sea.stormReach, ICE_PUSH_METERS, climateAt(climate.ice, along));
-}
-
-/** Height above the sea at which people build, in meters. The number along lies between the poles. */
-export function safeHeight(look: Pick<Look, 'sea' | 'climate'>, along: number): number {
-  if (look.sea.kind === 'none') return -Infinity;
-  return DOUBT_METERS + CAUTION * highestReach(look, along);
 }
 
 export interface StarLook {
@@ -249,8 +203,6 @@ export interface Look {
   airTop: number;
 }
 
-const EARTH_RADIUS_KM = 6371;
-
 function mix(a: Rgb, b: Rgb, amount: number): Rgb {
   return [lerp(a[0], b[0], amount), lerp(a[1], b[1], amount), lerp(a[2], b[2], amount)];
 }
@@ -323,20 +275,6 @@ function choosePattern(planet: Planet, facts: PlanetFacts): Pattern {
   return 0.5 * airDensity * wind * wind > PUSHING_WIND ? 'rows' : 'lanes';
 }
 
-/**
- * Optical depth overhead as the picture shows it. Beyond about one, a sky is pale all over, and more
- * of it hardly changes that. But the air of the picture is a tenth as high as real air, so a level
- * look crosses ten times too much of it, and a town 200 m away would drown in 20 bar or in heavy
- * dust. In nature one sees for kilometers there.
- */
-function skyDepth(real: number, { clear, most }: { clear: number; most: number }): number {
-  return real <= clear ? real : most - (most - clear) * exp((clear - real) / (most - clear));
-}
-/** Titan, with the densest clear air of the presets, has 1.15 in green. */
-const GAS_SHOWN = { clear: 1.2, most: 2.2 };
-/** The dustiest calm air among them has 0.6. */
-const HAZE_SHOWN = { clear: 0.8, most: 1.7 };
-
 export function createLook(planet: Planet, facts: PlanetFacts): Look {
   const parameters = planet.parameters;
   const kelvin = facts.surfaceKelvin;
@@ -344,12 +282,8 @@ export function createLook(planet: Planet, facts: PlanetFacts): Look {
   const floating = facts.site.kind === 'floating';
   const dry = 1 - smoothstep(0.05, 0.5, parameters.waterCoverage);
 
-  // The picture planet is small, but a larger world still looks larger.
-  const radius = clamp(
-    46_000 * Math.sqrt(facts.radiusKilometers / EARTH_RADIUS_KM),
-    26_000,
-    60_000,
-  );
+  const shape = landShape(planet, facts);
+  const { climate, landforms } = shape;
   // Thin air makes a thin rim. How much light it takes on the way down stays the same.
   const dense = lerp(
     0.5,
@@ -364,15 +298,13 @@ export function createLook(planet: Planet, facts: PlanetFacts): Look {
     scaleHeight: gasHeight,
     extinction: scale(
       facts.rayleighOpticalDepth,
-      (floating ? 1 : skyDepth(overhead, GAS_SHOWN) / Math.max(overhead, 1e-9)) / gasHeight,
+      (floating ? 1 : shownGas(overhead) / Math.max(overhead, 1e-9)) / gasHeight,
     ),
     albedo: [1, 1, 1],
     forward: [0, 0, 0],
   };
 
-  const climate = climateLook(planet, facts);
   const site = Math.cos((parameters.siteAngleDegrees * Math.PI) / 180);
-  const landforms = landformsOf(planet, facts);
   const ground = groundLook(
     planet,
     facts,
@@ -424,7 +356,7 @@ export function createLook(planet: Planet, facts: PlanetFacts): Look {
   // Level sight lines cross far more haze here than on a real planet for the same depth
   // overhead, because the picture's air is so shallow. A share of it is left out for that.
   const shown = floating ? 0.45 : 0.62;
-  const hazeDepth = skyDepth(facts.hazeOpticalDepth, HAZE_SHOWN) * shown;
+  const hazeDepth = shownHaze(facts.hazeOpticalDepth) * shown;
   const haze = withSmog(
     {
       scaleHeight: hazeHeight,
@@ -460,33 +392,10 @@ export function createLook(planet: Planet, facts: PlanetFacts): Look {
   };
 
   const footing = deriveFooting(parameters, facts);
-  const hasSea =
-    !floating &&
-    !isAllIce(facts.water, parameters.waterCoverage) &&
-    parameters.waterCoverage > 0.12 &&
-    kelvin < 390 &&
-    (kelvin <= 268 || bar > 0.01);
-
-  // Where it rains methane, it gathers in the basins that water ice would fill elsewhere.
-  const methane = !floating && parameters.waterCoverage > 0.12 && methaneRuns(facts);
-
-  const sand = floating ? 0 : dry * longDunesOf(footing, facts.site.pressureBar);
-  // Half a dune is only a bump, so there are rows or there are none.
-  const longDunes = sand < 0.15 ? 0 : sand;
-
-  const relief =
-    lerp(PLAIN_RELIEF, 190 + 330 * Math.sqrt(parameters.reliefKilometers / 30), landforms.rugged) *
-    // Strong gravity keeps rock low.
-    clamp(power(9.8 / facts.gravity, 0.2), 0.7, 1.35);
-
-  const unburied = unburiedBy(facts.heatFromBelow);
+  const { kind } = shape.sea;
 
   return {
-    key: planet.id,
-    radius,
-    cloudWorld: floating,
-    landless: facts.landless,
-    floatHeight: floating ? 900 : 0,
+    ...shape,
     droplets: floating ? dropletMicrometers(facts) : 0,
     belts: {
       count: clamp(2.2 * power(240 / Math.max(parameters.rotationHours, 5), 0.42), 1.2, 9),
@@ -495,7 +404,10 @@ export function createLook(planet: Planet, facts: PlanetFacts): Look {
     gas: floating ? thinForFloating(gas, facts) : gas,
     haze,
     hazeInSpace: lerp(1, 1 / mixed, dust / Math.max(dust + mist + acid + rime, 1e-3)),
-    low: { ...lowHaze(footing, facts, ground, dustColor), spray: hasSea ? sprayOver(facts) : 0 },
+    low: {
+      ...lowHaze(footing, facts, ground, dustColor),
+      spray: kind === 'water' ? sprayOver(facts) : 0,
+    },
     // Sunlight breaks up gas high above the haze, where it gathers in sheets. Thick smog has more.
     shells:
       floating || bar < 1e-3
@@ -526,54 +438,25 @@ export function createLook(planet: Planet, facts: PlanetFacts): Look {
           : STORM_FOG.snows,
     cloud,
     ground: floating ? cloudDeckGround(cloudColor, facts) : ground,
-    climate: methane ? { ...climate, ice: climate.ice.map(() => 0) } : climate,
     sea: {
-      kind: methane ? 'methane' : hasSea ? 'water' : 'none',
-      coverage: methane
-        ? Math.min(parameters.waterCoverage, MOST_METHANE)
-        : hasSea
-          ? parameters.waterCoverage
-          : 0,
-      color: methane ? METHANE_SEA : seaColor(facts, ground.plain),
+      ...shape.sea,
+      color: kind === 'methane' ? METHANE_SEA : seaColor(facts, ground.plain),
       iceColor: mix([0.3, 0.43, 0.53], ground.frostColor, 0.25),
-      stormReach: stormReach({ kind: methane ? 'methane' : hasSea ? 'water' : 'none' }, facts),
     },
     star: starLook(planet, facts),
-    relief: floating ? 420 : relief,
-    landforms,
     grain: {
       streaks: smoothstep(0.0005, 0.006, bar) * smoothstep(0.5, 6, parameters.windMetersPerSecond),
-      pits: smoothstep(0.012, 0.0008, bar) * unburied,
+      ...shape.grain,
       nets:
         smoothstep(262, 215, kelvin) *
         smoothstep(0.08, 0.5, Math.max(parameters.groundIceShare, parameters.waterCoverage)),
     },
-    craters: floating
-      ? 0
-      : clamp(exp(-facts.columnGrams / 120) * (1 - 0.6 * (1 - dry)), 0, 1) * unburied,
-    smallestCrater: 0.1 * facts.columnGrams,
-    gravity: facts.gravity,
-    dunes: floating
-      ? 0
-      : dry * smoothstep(0.001, 0.01, bar) * smoothstep(1, 7, parameters.windMetersPerSecond),
-    longDunes,
     // Grains that smog has rained down are dark. On Titan, brighter ice lies between the rows. How
     // much darker is invented.
-    duneShade: longDunes * lerp(0.1, 0.5, smoothstep(0.003, 0.02, facts.air.ch4)),
+    duneShade: shape.longDunes * lerp(0.1, 0.5, smoothstep(0.003, 0.02, facts.air.ch4)),
     pattern: choosePattern(planet, facts),
-    surfaceBar: bar,
     airTop: Math.max(gasHeight * 7, haze.scaleHeight * 4),
   };
-}
-
-/**
- * Dunes a hundred meters high take air that lifts loose grains and is dense enough to carry many of
- * them. Low weight helps, so on Titan a wind below 1 m/s does it. In the thin air of Mars, a dune of
- * that size would need far longer than the ground around the town stays as it is. All limits are invented.
- */
-function longDunesOf({ windReach, loose, snow }: Footing, bar: number): number {
-  const lifted = smoothstep(0.25, 0.45, windReach) * smoothstep(0.2, 0.5, loose);
-  return lifted * smoothstep(0.02, 0.4, bar) * (1 - snow);
 }
 
 /**
@@ -626,60 +509,7 @@ function hazeShells(gas: number, haze: number, smog: number, depth: number): Haz
   ];
 }
 
-/**
- * Kilometers of relief below which a planet begins to turn into a plain, and the least that the dial
- * knows. Of real worlds with solid ground, hardly one is smoother than the first (Titan, Europa).
- */
-const ROUGH_FROM = 1.5;
-const LEAST_RELIEF = 0.2;
-/** What is left of `Look.relief` on a plain, in meters. */
-const PLAIN_RELIEF = 60;
-
-/**
- * Share of its craters that a surface still shows. Io gives off about 2.5 W/m2 and has not one known
- * crater, because lava buries each faster than the next one comes. Where the burying begins is a guess.
- */
-function unburiedBy(heatFromBelow: number): number {
-  return 1 - 0.97 * smoothstep(0.3, 1.5, heatFromBelow);
-}
-
 /** Decides from heat, water, and air which shapes the ground takes. */
-function landformsOf(planet: Planet, facts: PlanetFacts): Landforms {
-  const { parameters } = planet;
-  const bar = facts.surfacePressureBar;
-  const heat = facts.heatFromBelow;
-  const shell = isAllIce(facts.water, parameters.waterCoverage)
-    ? 1
-    : smoothstep(195, 120, facts.surfaceKelvin) *
-      smoothstep(0.15, 0.6, Math.max(parameters.waterCoverage, parameters.groundIceShare));
-  const weather = smoothstep(0.0008, 0.005, bar);
-  const rugged = smoothstep(
-    Math.log(LEAST_RELIEF),
-    Math.log(ROUGH_FROM),
-    Math.log(Math.max(parameters.reliefKilometers, 1e-3)),
-  );
-  const ranges = smoothstep(0.05, 0.2, heat) * (1 - shell) * smoothstep(0.004, 0.2, bar) * rugged;
-  // Water lays down rock in layers. Wind alone does it too, though less.
-  const layers = lerp(0.4, 1, waterPast(planet));
-  return {
-    mesas: weather * layers * (1 - 0.45 * shell) * (1 - 0.7 * ranges) * rugged,
-    plates: shell * lerp(0.4, 1, smoothstep(0.02, 0.2, heat)),
-    ranges,
-    // Impacts and faults raise mountains everywhere. Weather turns them into the other kinds.
-    massifs: (1 - weather) * (1 - 0.6 * shell) * rugged,
-    rugged,
-    volcanoes: smoothstep(0.08, 0.6, heat) * (1 - 0.8 * shell),
-    // Weak gravity lets the same rock stand farther apart and higher.
-    span: clamp(power(6 / facts.gravity, 0.45), 0.65, 1.5),
-  };
-}
-
-/** How much water the ground has seen, as far as today's planet tells. */
-function waterPast(planet: Planet): number {
-  const { waterCoverage, groundIceShare } = planet.parameters;
-  return smoothstep(0.004, 0.06, waterCoverage + groundIceShare * 0.15);
-}
-
 /** The gas above a floating settlement: only the share of the column that is overhead. */
 function thinForFloating(gas: Medium, facts: PlanetFacts): Medium {
   const share = clamp(facts.site.pressureBar / Math.max(facts.surfacePressureBar, 1e-6), 0, 1);
@@ -719,45 +549,6 @@ function cloudDeckGround(cloudColor: Rgb, facts: PlanetFacts): GroundLook {
   };
 }
 
-const CLIMATE_STEPS = 128;
-
-/** Reads a climate band. `along` runs from -1 to 1 on the planet's axis. */
-export function climateAt(band: readonly number[], along: number): number {
-  const at = clamp((along * 0.5 + 0.5) * (band.length - 1), 0, band.length - 1);
-  const low = Math.floor(at);
-  return lerp(band[low]!, band[Math.min(low + 1, band.length - 1)]!, at - low);
-}
-
-/** Snow lies where it is cold enough for the planet's own water or air to freeze. */
-function climateLook(planet: Planet, facts: PlanetFacts): ClimateLook {
-  const { parameters } = planet;
-  const bar = facts.surfacePressureBar;
-  const wet = smoothstep(0.1, 0.5, parameters.waterCoverage) * 0.85;
-  // Water leaves warm ground and settles in the coldest places, as at the poles of Mars.
-  const moving =
-    clamp(parameters.waterCoverage * 8 + parameters.groundIceShare * 1.6, 0, 1) *
-    smoothstep(0.0003, 0.004, bar);
-  const snow: number[] = [];
-  const ice: number[] = [];
-  for (let i = 0; i < CLIMATE_STEPS; i += 1) {
-    const along = (i / (CLIMATE_STEPS - 1)) * 2 - 1;
-    const height = parameters.tidallyLocked ? along : Math.sqrt(1 - along * along);
-    const kelvin = groundKelvinAt(parameters, facts, height);
-    const cold = smoothstep(268, 240, kelvin);
-    const trap =
-      smoothstep(0.915, 0.845, kelvin / facts.surfaceKelvin) * smoothstep(262, 230, kelvin);
-    let air = frostCoverAt(facts, kelvin);
-    for (const gas of ['co2', 'n2', 'ch4'] as const) {
-      const partial = facts.air[gas] * bar;
-      const settles = smoothstep(0.75, 1.5, partial / frostPressureBar(gas, kelvin));
-      air = Math.max(air, settles * smoothstep(0.0002, 0.004, partial));
-    }
-    snow.push(clamp(Math.max(cold * wet, trap * moving, air), 0, 1));
-    ice.push(bar > 0.006 ? smoothstep(271, 262, kelvin) : 1);
-  }
-  return { snow, ice };
-}
-
 /**
  * Soil of mild worlds with water. Warm rain leaves red clay behind, iron-rich crust breaks down
  * to black sand and iron-poor crust to pale lime, and without oxygen, iron stays gray-green, as
@@ -772,23 +563,6 @@ function wetSoil(planet: Planet, facts: PlanetFacts): Rgb {
   soil = mix(soil, RED_CLAY, smoothstep(287, 306, kelvin) * (0.35 + 0.65 * oxygen));
   return mix(soil, BLACK_SAND, 0.9 * smoothstep(0.33, 0.44, iron));
 }
-
-/**
- * Whether methane can lie open on the ground: above its melting point at 90.7 K, and with enough of
- * it in the air that a sea does not dry up. The pressure of its vapor follows Clausius and
- * Clapeyron from the boiling point, 111.7 K at 1.013 bar, with 8.2 kJ/mol (textbook values).
- */
-function methaneRuns({ surfaceKelvin, surfacePressureBar, air }: PlanetFacts): boolean {
-  if (surfaceKelvin < 90.7 || surfaceKelvin > 125) return false;
-  const saturated = 1.013 * exp(986 * (1 / 111.7 - 1 / surfaceKelvin));
-  return air.ch4 * surfacePressureBar > 0.4 * saturated;
-}
-
-/**
- * Largest share of a planet under methane. Starlight takes it apart within millions of years, so
- * there is never enough of it to drown all land, and a town always finds a shore (invented).
- */
-const MOST_METHANE = 0.75;
 
 /** Methane itself is clear. Titan's seas look black, stained by what the smog drops into them. */
 const METHANE_SEA: Rgb = [0.02, 0.013, 0.006];

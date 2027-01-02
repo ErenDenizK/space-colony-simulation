@@ -19,6 +19,8 @@ import {
   type Experiment,
 } from '../core/colony/types.ts';
 import { changesUnder, readChanges, writeChanges, type Choices } from '../core/changes.ts';
+import { editedPlanet, homeOf, landedAt } from '../core/land/point.ts';
+import type { Prospect } from '../core/land/prospects.ts';
 import { RULES_VERSION } from '../core/colony/engine.ts';
 import { createExperiment, defaultColony } from '../core/experiment.ts';
 import { clamp, lerp, smoothstep } from '../core/math.ts';
@@ -29,7 +31,7 @@ import { derivePlanet, type PlanetFacts } from '../core/planet/physics.ts';
 import { FIRST_WORLD, PRESETS, findPreset } from '../core/planet/presets.ts';
 import type { Asked, Pointer } from '../view/asking.ts';
 import { Pace, SCALES } from '../view/pace.ts';
-import { arrivalClock, eclipseClock, eveningClock, starDirection } from '../view/sky.ts';
+import { arrivalClock, eclipseClock, starDirection, trueDirection } from '../view/sky.ts';
 import type { Progress } from '../view/first-draws.ts';
 import type { Occasion, Quality } from '../view/stage.ts';
 import type { Survey } from '../view/survey/survey.ts';
@@ -48,6 +50,7 @@ import { nextShip } from './far.ts';
 import { isHeld } from './fingers.ts';
 import { foundingLine } from './founding.ts';
 import { Jobs, startSecondLives } from './jobs.ts';
+import { GoingOn, SKY_SECONDS, type Course } from './going-on.ts';
 import { hostOn, known, knownLine } from './known.ts';
 import { noteVisit } from './leaving.ts';
 import { remember, remembered } from './memory.ts';
@@ -95,8 +98,6 @@ const FIRST_LOOK_SECONDS = 3;
 const NEARLY_THERE = 0.02;
 /** Seconds in which one window for ships passes, or one year where nobody comes, seen from outside. */
 const WINDOW_SECONDS = 10;
-/** Height of the star once people live there: dusk, so that their windows can be seen. */
-const SETTLED_SINE = -0.1;
 /** Days after a landing among which the page looks for a clear one. */
 const CLEAR_WITHIN_DAYS = 6;
 /** Seconds in which the first evening falls, for an eye on its way down, and for one in place. */
@@ -104,6 +105,18 @@ const EVENING_ON_THE_WAY = 9;
 const EVENING_SECONDS = 4;
 /** Seconds for the way through a night to the hour at which a giant covers the star. */
 const ECLIPSE_SECONDS = 8;
+/** Seconds of one whole day, for somebody who looks at a place before the landing. */
+const ONE_DAY_SECONDS = 20;
+/** The fall out of orbit onto a place, and the share of it at which the eye waits for the card. */
+const FALL = { seconds: 15, waitsAt: 0.3 };
+/** Milliseconds after which shadows, lamps, and people follow a light that goes on. The light itself never waits. */
+const LIGHT_MILLISECONDS = 1000;
+/** A star that stands so little past the hour of its world, as a share of a day, stays where it is. */
+const STAYS_WITHIN = 0.005;
+/** Below this place of its way, the eye sees the light of the town and not that of the planet. */
+const SEES_LIGHT = 0.3;
+/** How fast weather goes on over a world whose star stands still: a week in an hour, as over a living colony. */
+const WEATHER_DAYS_PER_SECOND = 7 / 3600;
 /** Days that the window of someone who has died is still watched. */
 const AFTER_LIFE_DAYS = 60;
 /** Days between two moments of the shared colony, 4 s apart there. Its sun moves by a fifth of a degree. */
@@ -238,6 +251,10 @@ export class Visit {
   base: Planet = findPreset(FIRST_WORLD);
   planet: Planet = this.base;
   facts: PlanetFacts = derivePlanet(this.planet.parameters);
+  /** The planet as somebody looks at it from a place where nobody has landed. Any other one is no longer wild. */
+  private wild: Planet | null = null;
+  /** Where the eye stands once that place has been built. */
+  private goesTo: ColonyView['stands'] = null;
   seed = 1;
   colony: ColonyParameters = defaultColony(this.planet, this.seed);
   run: Lived | null = null;
@@ -312,6 +329,13 @@ export class Visit {
   private passing = false;
   /** The way of the star to another hour: the first evening after the landing, or an eclipse. */
   private evening: { from: number; to: number; passed: number; seconds: number } | null = null;
+  /** The light as it goes on while nobody chooses an hour, and when shadows and lamps last followed it. */
+  private goingOn: GoingOn | null = null;
+  private litAt = 0;
+  /** Where the star stands still, the weather goes on: days that it has come past the calendar, which waits. */
+  private weatherAhead = { from: 0, days: 0 };
+  /** Whether somebody has chosen the hour that is shown. It then stays. */
+  private holdsHour = false;
   private dirty = true;
   /** How far a day that a hand has pulled to has come. The town still has to follow. */
   private pulled: 'said' | 'shown' | null = null;
@@ -847,8 +871,9 @@ export class Visit {
     this.playing = pass;
     // The years would pass in the shadow of the giant.
     const covered = eclipseClock(this.planet.parameters, this.facts);
-    if (!this.shared && this.playing && covered !== null && Math.abs(this.clock - covered) < 0.03)
-      this.startEvening();
+    const isCovered = covered !== null && Math.abs(this.clock - covered) < 0.03;
+    if (!this.shared && this.playing && (this.holdsHour || this.view.calm) && isCovered)
+      this.startEvening(false);
     this.toldSeconds = this.telling.secondsAt(this.day);
     this.face.showActions();
   }
@@ -875,6 +900,7 @@ export class Visit {
   /** Chooses the hour of the day, as a share of it, or the day in the sky where no star moves. */
   chooseHour(share: number): void {
     this.say(null);
+    this.holdsHour = true;
     const { view } = this;
     if (view.skyLength > 0) view.skyDays = share * view.skyLength;
     else {
@@ -886,11 +912,16 @@ export class Visit {
     this.redraw();
   }
 
-  /** Lets the star go on to a later hour while the eye is on its way, or chooses that hour at once. */
-  passTo(share: number): void {
+  /**
+   * Lets the star go on to a later hour while the eye is on its way, or chooses that hour at once.
+   * The light then stays there, unless it `goesOn`, as after a page was loaded anew.
+   */
+  passTo(share: number, goesOn = false): void {
     const { clock } = this;
-    if (this.view.skyLength > 0 || share < clock || share > clock + 0.2) this.chooseHour(share);
-    else this.evening = { from: clock, to: share, passed: 0, seconds: EVENING_ON_THE_WAY };
+    if (this.view.skyLength > 0 || share < clock || share > clock + 0.2) {
+      this.chooseHour(share);
+    } else this.evening = { from: clock, to: share, passed: 0, seconds: EVENING_ON_THE_WAY };
+    this.holdsHour = !goesOn;
   }
 
   /** Where somebody is now, for a page that is loaded anew, or null without a colony of one's own. */
@@ -923,8 +954,8 @@ export class Visit {
   }
 
   /**
-   * The hour at which a giant covers the star, or null. Years play at dusk, so nobody would meet
-   * an eclipse. Whoever pauses is told its hour.
+   * The hour at which a giant covers the star, or null. It passes within a minute of a day
+   * there, so few would meet one. Whoever pauses is told its hour.
    */
   get eclipseHour(): number | null {
     // While the years wait for the eye, it would push them aside when it leaves.
@@ -941,6 +972,7 @@ export class Visit {
     const to = goal > clock ? goal : goal + 1;
     const seconds = this.view.calm ? 0.01 : ECLIPSE_SECONDS;
     this.evening = { from: clock, to, passed: 0, seconds };
+    this.holdsHour = true;
     // The heap is the place from which people see it.
     if (this.awaited) this.stopYears();
     if (this.run && !this.followed) this.heading = 'rest';
@@ -951,6 +983,12 @@ export class Visit {
   goTo(place: 'window' | 'town' | 'planet' | 'system'): void {
     const { view } = this;
     this.say(null);
+    if (this.isLooking) {
+      // The eye leaves the ground first. Else the way out would move a picture that somebody stands in.
+      void this.lookAt(null);
+      if (place !== 'system') return;
+      view.stands = null;
+    }
     if (this.awaited || place === 'system' || this.isOutside) this.stopYears();
     this.passing = place === 'system' ? view.position > 0 : view.position < 0;
     if (place === 'window') {
@@ -1008,13 +1046,66 @@ export class Visit {
   }
 
   changeParameters(parameters: PlanetParameters, resting: boolean): void {
-    this.planet = { ...this.planet, parameters };
-    this.facts = derivePlanet(parameters);
+    this.planet = editedPlanet(this.planet, parameters);
+    this.facts = derivePlanet(this.planet.parameters);
     this.face.showFacts();
     if (!resting) return;
     this.forget();
     this.rememberInAddress();
     void this.loadWorld(false);
+  }
+
+  /** The places that the program proposes on the shown planet. */
+  findPlaces(): Promise<Prospect[]> {
+    return this.jobs.places(homeOf(this.planet));
+  }
+
+  /** Whether somebody looks at a place on natural ground, where nobody has landed yet. */
+  get isLooking(): boolean {
+    return this.wild !== null && this.wild === this.planet;
+  }
+
+  /**
+   * Goes to a place before anybody lands there, or back into orbit. From orbit the eye falls down to it.
+   * From one place to the next it stays at the same hour, and the one melts over the other.
+   */
+  async lookAt(place: Prospect | null): Promise<void> {
+    if (this.running || this.run || this.shared || (!place && !this.planet.landing)) return;
+    const { view } = this;
+    const stood = view.stands !== null;
+    this.planet = place?.planet ?? homeOf(this.planet);
+    this.facts = derivePlanet(this.planet.parameters);
+    this.wild = place && this.planet;
+    this.heading = null;
+    view.position = 0;
+    if (place) {
+      const { heading, down, clock } = place.proposal;
+      this.goesTo = { gaze: { heading, down }, share: stood || view.calm ? 1 : 0 };
+      if (!stood) {
+        this.evening = null;
+        this.clock = clock;
+      }
+    }
+    this.face.showFacts();
+    this.rememberInAddress();
+    await this.loadWorld(false);
+  }
+
+  /** Lets one day pass within seconds. Where no star moves, nothing happens. */
+  passDay(): void {
+    if (!this.hasHours || this.view.skyLength > 0) return;
+    const { clock } = this;
+    this.evening = { from: clock, to: clock + 1, passed: 0, seconds: ONE_DAY_SECONDS };
+    this.redraw();
+  }
+
+  /** Falls on toward the place. High in the air, the eye waits until the card can draw the ground. */
+  private passFall(seconds: number): boolean {
+    const { stands, stage } = this.view;
+    if (!stands || stands.share >= 1) return false;
+    const waits = stands.share > FALL.waitsAt && !(stage.isComplete && stage.isWarm);
+    if (!waits) stands.share = Math.min(1, stands.share + seconds / FALL.seconds);
+    return true;
   }
 
   /** Stops the years, or keeps them from beginning by themselves. */
@@ -1358,8 +1449,11 @@ export class Visit {
     try {
       survey = (await shared?.survey()) ?? null;
       const { name } = wanted;
-      const raised = this.jobs.world(wanted, this.quality.terrainSegments, (step) =>
-        say(wordsForStep(step, name)),
+      const raised = this.jobs.world(
+        wanted,
+        this.quality.terrainSegments,
+        (step) => say(wordsForStep(step, name)),
+        this.isLooking,
       );
       // It is only waited for below, and may fail before that.
       raised.catch(() => {});
@@ -1384,6 +1478,7 @@ export class Visit {
     }
     if (!arriving) this.keepLastFrame();
     view.setWorld(wanted, world, survey);
+    view.stands = this.isLooking ? this.goesTo : null;
     this.town = null;
     if (arriving) this.clock = shared?.clock ?? arrivalClock(wanted.parameters, this.facts);
     view.setMoment(0, this.clock);
@@ -1472,6 +1567,7 @@ export class Visit {
     this.base = next;
     const chosen = readChanges(changes, this.untouched);
     this.planet = { ...next, parameters: chosen.parameters };
+    if (chosen.at) this.planet = landedAt(this.planet, chosen.at);
     this.colony = chosen.colony;
     this.facts = derivePlanet(this.planet.parameters);
     this.stopRunning();
@@ -1525,8 +1621,9 @@ export class Visit {
       set('life', this.followed && String(this.followed.life.person));
     }
     for (const name of MOMENT) if (!this.options.has(name)) set(name, null);
-    const { parameters } = this.planet;
-    set('change', writeChanges(this.untouched, { parameters, colony: this.colony }));
+    const { parameters } = homeOf(this.planet);
+    const at = this.planet.landing?.point;
+    set('change', writeChanges(this.untouched, { parameters, colony: this.colony, at }));
     window.history.replaceState(null, '', address);
   }
 
@@ -1541,13 +1638,19 @@ export class Visit {
     return this.view.clearDayFrom(0, within);
   }
 
-  /** Lets the star sink after the landing. Where it never moves, nothing happens. */
-  private startEvening(): void {
-    const { parameters } = this.planet;
-    if (!this.facts.star || parameters.tidallyLocked) return;
-    const goal = eveningClock(parameters, this.facts, SETTLED_SINE);
-    const seconds = this.awaited ? EVENING_ON_THE_WAY : EVENING_SECONDS;
-    this.evening = { from: this.clock, to: goal, passed: 0, seconds };
+  /** Lets the star go to the hour at which its world opens. Where it never moves, nothing happens. */
+  private startEvening(withEclipse = !this.view.calm): void {
+    const { clock, view } = this;
+    this.holdsHour = false;
+    const goal = view.openingClock(withEclipse);
+    if (goal === null) return;
+    // A star goes only forward. Where it stands low enough already, it stays.
+    const isPast = goal < clock;
+    if (isPast && clock - goal < STAYS_WITHIN) return;
+    const to = isPast ? goal + 1 : goal;
+    const usual = this.awaited ? EVENING_ON_THE_WAY : EVENING_SECONDS;
+    const seconds = to - clock > 0.5 ? Math.max(usual, ECLIPSE_SECONDS) : usual;
+    this.evening = { from: clock, to, passed: 0, seconds };
   }
 
   private fail(words: string, error: unknown): void {
@@ -1565,6 +1668,11 @@ export class Visit {
     this.dropOther();
     this.running = true;
     this.stopYears();
+    if (this.isLooking) {
+      // Whoever builds here levels the ground.
+      this.wild = null;
+      void this.loadWorld(false);
+    }
     this.face.showActions();
     if (this.landed > 0) this.forgetMoment();
     const { stillYear } = this;
@@ -1618,7 +1726,8 @@ export class Visit {
     this.moveTo(isFree ? this.clearDay() : (this.stillYear ?? 0) * DAYS_PER_YEAR);
     if (this.opening.isOn) this.chooseWindow();
     this.playFrom(this.opening.isOn ? 1 : 'rest');
-    if (!options.has('hour')) this.startEvening();
+    if (options.has('hour')) this.holdsHour = true;
+    else this.startEvening();
     this.toldSeconds = 0;
     this.face.showActions();
     if (question) await this.ask(question, this.day);
@@ -1673,6 +1782,8 @@ export class Visit {
   private async undo(): Promise<void> {
     if (!this.earlier) return;
     const old = this.earlier;
+    // It may have landed at the very place where somebody stands now. Its ground is leveled.
+    this.wild = null;
     this.earlier = null;
     this.stopRunning();
     this.run = null;
@@ -2056,7 +2167,9 @@ export class Visit {
       now < this.movingUntil,
       this.passYears(now, seconds),
       this.passEvening(seconds),
+      this.passLight(now, seconds),
       this.passWay(seconds),
+      this.passFall(seconds),
       this.passRooms(seconds),
       this.passSlide(now),
       this.passBorder(now, seconds),
@@ -2209,6 +2322,53 @@ export class Visit {
     return true;
   }
 
+  /** What the light of this world goes on by. */
+  private get course(): Course {
+    const { view, facts, planet } = this;
+    const { dayHours } = facts.site;
+    const opens = view.openingClock() ?? this.clock;
+    const isCovered = opens === eclipseClock(planet.parameters, facts);
+    return {
+      dayHours,
+      sineAt: (clock) => trueDirection(planet.parameters, facts, clock).y,
+      opens,
+      covered: isCovered ? (facts.giant?.eclipseHours ?? 0) / dayHours / 2 : 0,
+    };
+  }
+
+  /**
+   * Lets the light go on while a colony of the page is only looked at. One that lives by the real clock has
+   * its hour from there, and whoever wishes for less movement keeps the hour that they have.
+   */
+  private passLight(now: number, seconds: number): boolean {
+    const { view, facts, planet } = this;
+    const isOwn = this.run && !this.shared && !this.recap && !this.evening && !this.holdsHour;
+    // The light waits for the eye, or nobody would see the hour at which a world opens.
+    const isOnTheWay = this.heading !== null || this.awaited || this.opening.isOn;
+    if (!isOwn || isOnTheWay || view.calm || view.position < SEES_LIGHT || !facts.star)
+      return false;
+    if (planet.parameters.tidallyLocked) {
+      // While years pass, the weather goes with them, and the neighbors wait where they are.
+      if (this.playing) return false;
+      const { weatherAhead: ahead, day } = this;
+      if (ahead.from !== day) this.weatherAhead = { from: day, days: 0 };
+      else ahead.days += seconds * WEATHER_DAYS_PER_SECOND;
+      view.cloudsAhead = ahead.days;
+      if (view.skyLength <= 0) return view.hasWeather;
+      view.skyDays = (view.skyDays + (seconds * view.skyLength) / SKY_SECONDS) % view.skyLength;
+      return true;
+    }
+    if (this.goingOn?.clock !== this.clock) this.goingOn = new GoingOn(this.clock, this.course);
+    this.clock = this.goingOn.advance(seconds);
+    if (now - this.litAt < LIGHT_MILLISECONDS) view.setLight(this.clock);
+    else {
+      this.litAt = now;
+      view.setMoment(this.day, this.clock);
+      this.face.showHour();
+    }
+    return true;
+  }
+
   /**
    * How fast the eye may go down, from 0 to 1. While the graphics card still learns to draw the
    * ground, it waits high in the air.
@@ -2300,6 +2460,8 @@ export class Visit {
     view.seed = this.experiment.seed;
     view.skims = this.recap !== null;
     view.livesAt = this.shared && this.isToday && !this.recap ? this.dayNow : null;
+    const { from, days } = this.weatherAhead;
+    view.cloudsAhead = this.shared || this.playing || from !== this.day ? 0 : days;
     return view.advance(seconds);
   }
 
