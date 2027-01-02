@@ -1,6 +1,6 @@
 # 0105: The land away from a town has worn
 
-- **Status:** proposed, and switched off. It missed the goal that was written down first, and won a second set of views by lot clearly. `WEARS_LAND` stays `false` until its cost is measured on a real card and two of the loved frames are repaired. `?worn=1` in the address shows it
+- **Status:** proposed, and switched off. It missed the goal that was written down first, and won a second set of views by lot clearly. `WEARS_LAND` stays `false` until two of the loved frames are repaired and the lead has decided. `?worn=1` in the address shows it
 - **Date:** 2027-01-02
 - **Belongs to:** R50 of [the plan](../plan.md) and C19, [depth on the ground and in the distance](../look/depth-and-distance.md)
 
@@ -41,7 +41,9 @@ Six blind judges without any context, two for each round. All pictures were draw
 
 **The second set was drawn by lot after that,** to learn what happens on worlds that nobody had looked at: the first twelve from seed 9000 on that have air and land, from 24, 8, 3, and 1.5 km, in directions by lot. So it says nothing about the other 13 of those 25 worlds, where nothing is worn, and nothing about the hill. Nobody saw a picture of it before the judges did. In the one tie, clouds cover everything.
 
-**The maps take 1.5 to 4.2 s in Node** on a busy cloud machine, in the worker, while a world is made. They hold 10.5 MB.
+**A picture takes -0.5 to 0.8 ms longer on the M1 Pro in eight of ten views,** and 2.7 ms on Maren from 24 km, of 22 to 72 ms. Measured at 1440 x 900 on r73798 and Maren, from 24, 8, 3, and 1 km and from the hill, as medians of 31 pictures. r73798 from 24 km came out 8.6 ms faster, which cannot be true: it was the first view after loading, and the Mac was busy that night.
+
+**A world takes about 2 s longer to make there:** 2.7 to 5.0 s on r73798, and 5.0 to 6.9 s on Maren, each measured once. The maps hold 10.5 MB.
 
 **The frames that Eren loves** stay as they are where the town fills them. One loses something: in `wind-home`, the pale mountain on the left horizon is gone, because crests far away wear down by some tens of meters.
 
@@ -57,10 +59,10 @@ Six blind judges without any context, two for each round. All pictures were draw
 
 ## What speaks against it
 
-- **A world takes some seconds longer to make.** The worker does it, so the page does not stand still, but whoever lands waits.
+- **A world takes 2 s longer to make.** The worker does it, so the page does not stand still, but whoever lands waits.
 - **From the hill, little changes,** because the ground near a town stays as it is.
 - **From 24 km it can be too much.** One judge called r95825 crumpled paper, with straight creases and hard shadows, and both saw rims of mesas that look embossed.
-- **Nothing of it has run on a real graphics card.** How many milliseconds a picture takes is not measured. The pass for the shade of far hills reads up to 40 steps for each of 262,144 cells, one map in a picture, and all three after a jump in time.
+- **After a jump in time, the shade of far hills is worked out for all three maps in one picture,** with up to 40 steps for each of 262,144 cells in each of them. What that picture costs is not measured.
 - **The shade of far hills moves in steps** of a quarter of a degree of the star. Close to sunset that may show. Nobody has looked at a film of it.
 
 ## What a next round could try
