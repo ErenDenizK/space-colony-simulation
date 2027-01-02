@@ -1,7 +1,8 @@
 /** Finds combinations of parameters that nature would not allow, and says why. */
 
 import { power } from '../math.ts';
-import { GAS_NAMES, type GasName, type PlanetFacts, frostPressureBar } from './physics.ts';
+import { GAS_NAMES, type GasName, type PlanetFacts } from './physics.ts';
+import { fallenGases } from './frost.ts';
 import { giantRadiusKilometers, hasGiant, steadyCompanions } from './neighbors.ts';
 import { hillShare } from './orbits.ts';
 import { landlessShare, steamBar } from './water.ts';
@@ -13,7 +14,7 @@ export interface PlanetIssue {
   message: string;
 }
 
-const GAS_LABELS: Record<GasName, string> = {
+export const GAS_LABELS: Record<GasName, string> = {
   co2: 'carbon dioxide',
   n2: 'nitrogen',
   o2: 'oxygen',
@@ -154,14 +155,18 @@ export function checkPlanet(
     });
   }
 
-  for (const gas of GAS_NAMES) {
-    if (facts.frozenBar[gas] > 0.001) {
-      const left = frostPressureBar(gas, facts.surfaceKelvin);
-      issues.push({
-        severity: 'note',
-        message: `At ${Math.round(facts.surfaceKelvin)} K most of the ${GAS_LABELS[gas]} lies frozen on the ground${left > 1e-4 ? '' : ', and almost none is left in the air'}.`,
-      });
-    }
+  for (const { gas, bar, leftBar, isLiquid, isHere } of fallenGases(parameters, facts)) {
+    const amount = `${bar > leftBar ? 'most' : 'some'} of the ${GAS_LABELS[gas]} lies`;
+    const state = isLiquid ? 'liquid' : 'frozen';
+    // The mean of a planet says nothing about the side that never sees its star.
+    const kelvin = parameters.tidallyLocked ? facts.site.temperatureKelvin : facts.surfaceKelvin;
+    const where = isHere
+      ? `At ${Math.round(kelvin)} K, ${amount} ${state} on the ground`
+      : `On the night side, ${amount} ${state}`;
+    issues.push({
+      severity: 'note',
+      message: `${where}${leftBar > 1e-4 ? '' : ', and almost none is left in the air'}.`,
+    });
   }
 
   if (facts.site.kind === 'floating') {
