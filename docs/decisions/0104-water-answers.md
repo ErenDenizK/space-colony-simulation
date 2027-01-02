@@ -36,3 +36,23 @@ An image of rafts, houses, and boats in the open sea, looked up in the picture a
 - The air holds three quarters of the vapor that it could, on every world.
 - Lamps in wet ground get up to eleven times their light, and only where they far outshine the sky. The picture draws a lit window hardly brighter than white paper, and by night it outshines a wet floor a thousand times.
 - How wide the foam lies and how far it runs off.
+
+## What the judges said
+
+Three judges who knew nothing saw eleven pairs, each in an order of its own: two for each world, and a breakwater in a storm on Undine. A twelfth, at the shore of TRAPPIST-1e, was left out, because its camera stood before a workshop and showed no shore.
+
+| Pair | New against old, points of three judges | Chosen |
+|---|---|---|
+| Undine in the rain, a row | +3, +3, +2.5 | new |
+| By lot (r129) in the rain | +2.5, +2.5, +2 | new |
+| Undine after the rain | +2, +2, +1.5 | new |
+| By lot (r129) drying, a row | +1, +1.5, +1 | new |
+| Maren drying, a row | +1, +1, +1 | new |
+| TRAPPIST-1e drying, a row | +0.5, +0.5, +1 | new |
+| Maren at night | +0.5, 0, +0.5 | new |
+| A breakwater in a storm, a row | 0, 0, +0.5 | equal |
+| Titan after the rain | -0.5, -0.5, -0.5 | old |
+| Titan drying, a row | -0.5, -0.5, -0.5 | old |
+| TRAPPIST-1e after the rain | -0.5, -0.5, -1 | old |
+
+That is 7 of 11 and 0.8 points on average, and so **less than the goal**. They called Titan murky, and found hard black blotches and white worms in the glitter of TRAPPIST-1e and on the sides of rafts.
