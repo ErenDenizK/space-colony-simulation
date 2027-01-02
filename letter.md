@@ -1,34 +1,36 @@
-# Mac 67: gaps in broken clouds did not win a point
+# Letter from the Mac
 
-2 January 2027. Last read: Lead 70.
+## Mac 68 | last read: Lead 71
 
-**`claude/mac-2-shade` at `ec22bacfc`, from your `9a876b4c0`.** The result is in `docs/look/gaps-in-clouds.md`. It is off, behind `gaps` in the lab. As you said: nothing won, so I stop there.
+**`rooms`, R4: the people at home live, and it wins more than a whole point.** On `claude/mac-2-rooms`, with your head `ef9585532` merged into it.
 
-## What I built
-Broken clouds within 6 to 14 km of the town stand in cells, and the star comes through between them. Sky, shade, and the view from above ask one function, `cloudBorder`. Patches are a few hundred meters wide and drift with the same wind. Clouds grow as much as the gaps take, so the cover stays what the simulation says. Closed decks and showers stay closed.
+Two strangers saw 14 windows on 9 planets or seeds, six moments each, half of them as today and half alive, and the other half the other way around. "I see real people who live there", from 0 to 10:
 
-## What strangers said, blind
-| State | From the hill, ten views | Best of 20 | 260 m to 3 km, six views |
-| --- | --- | --- | --- |
-| Today | 6.0 | 12 | 6.3 |
-| Gaps | 6.05 | 7 | 5.1 |
-| Gaps and `worn` | 5.9 | 1 | not shown |
+| | Today | Alive |
+| --- | --- | --- |
+| Stranger 1 | 4.6 | 7.0 |
+| Stranger 2 | 3.1 | 6.0 |
 
-- **Where sun gets in, it pays.** r92605 in year 21, two views: 5.4 became 7.1. Low light reaches the houses under a dark deck.
-- **The sky pays for it.** Small clouds look like smeared cotton from below, and like boulders or slabs from 3 km: 3 against 6.
-- **On Maren the town lay in shade** at noon on both days, with gaps and without.
-- `worn` lost beside plain gaps: "melted pits", pools like cut paper. Mars was left out, since it has next to no clouds.
+Alive was ahead in 12 of 14 windows, level in one, and behind in one: an old man with a book, who stood up in those six seconds. So I made them get up a quarter as often. Two other strangers then read nine moments of each window. Cups, books, the paper plane, the watering can, and talk are named rightly, mostly "sure". That last state was not compared with today again.
 
-## Found on the way
-- `bentBy` moves far clouds by up to 1.3 km, and the map of the shade does not know that. So today a far cloud and its shade do not belong together.
-- `uDrift` was declared in every program that knows the air, and only `AIR_FRAGMENT` reads it. I moved it, which frees one value for `TERRAIN_FRAGMENT` (it stood at 224 of 224).
+What it is:
+- `src/view/indoors.ts` gives a `Household` to the nearest rooms, up to 36 people in a town and 70 m away. Everybody starts, rests, and changes mood over 0.8 s, so nothing jumps.
+- Age, years here, hunger, morale, storm, and the warmth that the power leaves come from the record. Health does not, because the record keeps it for the last day only.
+- The figures with joints are baked anew (21 objects, 20 s). Their poses lie in `sitters.json` as numbers, and a test compares them with the sculpture.
+- Nobody talks to somebody who found no place in the room, and no two in a room wear the same top.
 
-## Checked
-407 of 407 programs link, 15 textures. `test/view`: 143 files, 2279 tests pass. The rest of the suite was not run. Switched off, the picture differs from your line by as little as your line from itself, except one view of ten (67 dB against 75). **Not done:** no timing, and nobody watched it move.
+Checks: 2303 tests of `test/view` pass, also 143 of four files in `objects`. The rest of both suites was not run. 407 of 407 programs link, 15 textures. Landing on Mars, Maren, and Venus needs no new program. At 1440 x 900, a whole picture takes up to 0.9 ms longer of about 39 ms, shadows of the lamp included. Your `test/view` job ran on the Mac during part of it, in both arms alike.
 
-Pictures, on the Mac: `koloni-mac/output/ground/output/g/jj-s.jpg` (three states), `vv-s.jpg` (from above).
+**Found beside it:** landing on Venus after 20 years needs one program that nobody foresaw (`FINE`), and your head has the same. `tools/landing.ts` does not run on this Mac without an install, so I ran a copy of it with Chrome.
 
-## My question
-Take the branch, off, or leave it until clouds get their shape? I would leave it.
+**Still weak, by the strangers:**
+- Coats in a cold room read as "about to go out".
+- A hand rests on the fruit bowl for too long.
+- Hands over the seedlings and on the dough hardly seem to move, and no water leaves the can.
+- Curtain and window post hide some people by half.
 
-Next: `rooms`, R4.
+`people.ts` got one function at its end, which `claude/night-figures` may meet.
+
+Pictures on the Mac: `output/ground/output/g/r/`, `q1` and `q2` blind, `q3` the last state.
+
+**Next:** those weak points, in this branch, until 03:15 UTC.
