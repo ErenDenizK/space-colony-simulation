@@ -6,6 +6,7 @@ import { derivePlanet } from '../../src/core/planet/physics.ts';
 import { findPreset } from '../../src/core/planet/presets.ts';
 import {
   arrivesAfter,
+  buriedUnder,
   DUST_KINDS,
   FRONT_TEXELS,
   frontDepthOver,
@@ -105,7 +106,7 @@ describe('the front of a storm of dust', () => {
       for (let hours = from; hours <= to + step; hours += step) {
         const now = at(hours);
         expect(Math.abs(now[0] - last[0])).toBeLessThan(0.05);
-        expect(Math.abs(now[1] - last[1])).toBeLessThan(1);
+        expect(Math.abs(now[1] - last[1])).toBeLessThan(kind === 'river' ? 0.11 : 1);
         last = now;
       }
       expect(last).toEqual([0, 0]);
@@ -124,6 +125,23 @@ describe('the front of a storm of dust', () => {
         for (const one of told) expect(Math.abs(one)).toBeLessThan(65_000);
       }
     }
+  });
+
+  it('buries a town wholly in its middle, whatever the strength of the storm', () => {
+    let found = 0;
+    for (const planet of [mars, ...[9, 11, 20, 84, 322].map(generatePlanet)])
+      for (const kind of DUST_KINDS) {
+        const law = lawOn(planet, kind);
+        if (!law) continue;
+        found += 1;
+        const hours = (0.5 * law.length) / law.metersPerHour;
+        for (const strength of [0.4, 0.86, 1, 2])
+          expect(buriedUnder({ law, hours, strength }), `${kind} ${strength}`).toBeCloseTo(1, 1);
+        expect(buriedUnder({ law, hours: -arrivesAfter(law), strength: 1 })).toBe(0);
+        expect(buriedUnder({ law, hours: -0.9 * arrivesAfter(law), strength: 1 })).toBe(0);
+        expect(buriedUnder({ law, hours, strength: 1, shown: 0 })).toBe(0);
+      }
+    expect(found).toBeGreaterThan(9);
   });
 
   it('sparks in one direction only, and never faster than eyes may bear', () => {
@@ -146,7 +164,7 @@ describe('the front of a storm of dust', () => {
     expect(peaks.length).toBeGreaterThan(10);
     for (const peak of peaks) {
       const near = peaks.filter((other) => other >= peak && other < peak + 1);
-      expect(near.length).toBeLessThanOrEqual(3);
+      expect(near.length).toBeLessThanOrEqual(2);
     }
   });
 });

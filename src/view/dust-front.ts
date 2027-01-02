@@ -171,6 +171,8 @@ export interface FrontMoment {
   hours: number;
   /** Against the storm that the law has in mind. */
   strength: number;
+  /** Less than 1 while the page fades it, because years begin to race or have stopped. */
+  shown?: number;
 }
 
 /** Hours from the day on which a storm begins until its front is there, and until nothing of it is left. */
@@ -183,10 +185,11 @@ export const leavesAfter = ({ sight, length, metersPerHour }: FrontLaw): number 
 export const noseOf = ({ law, hours }: FrontMoment): number => hours * law.metersPerHour;
 
 /** How far it has risen, from 0 to 1. It rises and sinks behind the horizon, so nothing pops up. */
-export function risenOf({ law, hours }: FrontMoment): number {
+export function risenOf({ law, hours, shown = 1 }: FrontMoment): number {
   const before = arrivesAfter(law);
   const after = leavesAfter(law);
   return (
+    shown *
     smoothstep(-before, -0.72 * before, hours) *
     (1 - smoothstep(after - 0.28 * before, after, hours))
   );
@@ -210,17 +213,34 @@ export function frontOn(
   return { law, hours, strength: clamp(last.opticalDepth / usualDepth, 0.4, 2) };
 }
 
-/** Optical depth of it over the town, for the light that arrives there. */
-export function frontDepthOver(moment: FrontMoment): number {
-  const { law, strength } = moment;
+/** Optical depth of its middle over a place, as far as the tables of the air can tell. */
+const wholeOver = (moment: FrontMoment): number =>
+  Math.min(moment.law.overhead * moment.strength * risenOf(moment), DEEPEST);
+
+/**
+ * Heights, before its nose and behind it, over which its dust closes over a town. A river of sand is low and
+ * sends its tongues far ahead, so it takes as long as they do.
+ */
+const CLOSES = { wall: [-0.2, 1.1], night: [-0.2, 1.1], river: [-20, 50] } as const;
+
+/** How far the town lies under it, from 0 to 1, whatever the strength of its storm. */
+export function buriedUnder(moment: FrontMoment): number {
+  if (risenOf(moment) <= 0) return 0;
+  const { height, length, kind } = moment.law;
   const inside = noseOf(moment);
-  const { height, length } = law;
-  const whole = law.overhead * strength * risenOf(moment);
-  const passed = smoothstep(-0.2 * height, 1.1 * height, inside);
-  const left = 1 - smoothstep(length - 1.5 * height, length + 0.2 * height, inside);
-  // Steps of a twentieth keep the tables of the air from being mixed anew for nothing.
-  return Math.round(20 * Math.min(whole * passed * left, DEEPEST)) / 20;
+  const [from, to] = CLOSES[kind];
+  return (
+    smoothstep(from * height, to * height, inside) *
+    (1 - smoothstep(length - 1.15 * to * height, length + 0.2 * height, inside))
+  );
 }
+
+/**
+ * Optical depth of it over the town, for the light that arrives there. Steps of a twentieth keep the tables
+ * of the air from being mixed anew for nothing.
+ */
+export const frontDepthOver = (moment: FrontMoment): number =>
+  Math.round(20 * wholeOver(moment) * buriedUnder(moment)) / 20;
 
 /** A spark in the body of a front, in meters behind its nose, beside its middle, and above the ground. */
 export interface FrontSpark {

@@ -61,7 +61,7 @@ import { WALKERS_REACH } from './walkers.ts';
 import { FlyingStar } from './flying-star.ts';
 import { clearDayFrom } from './clear-day.ts';
 import { Rains } from './rains.ts';
-import { frontOn, type DustKind } from './dust-front.ts';
+import { frontOn, noseOf, type DustKind, type FrontMoment } from './dust-front.ts';
 import { knownStorms, stormDepthOn, type StormAir, type StormRecord } from './weather.ts';
 import { groundAt, terrainOf, type WorldData } from './world.ts';
 
@@ -404,7 +404,9 @@ export class ColonyView {
     this.visited.clear();
     for (const town of [this.stage.town, this.otherTown]) {
       town?.clear();
-      if (town) this.stage.setRain(town, null);
+      if (!town) continue;
+      this.stage.setRain(town, null);
+      this.calmFront(town);
     }
     this.updatePath();
   }
@@ -435,6 +437,7 @@ export class ColonyView {
     if (!this.otherTown) return;
     this.otherTown.clear();
     this.stage.setRain(this.otherTown, null);
+    this.calmFront(this.otherTown);
   }
 
   /**
@@ -1052,7 +1055,7 @@ export class ColonyView {
       this.stage.setStorm(town, depth);
       changed = true;
     });
-    return this.blowFront() || changed;
+    return this.blowFront(share) || changed;
   }
 
   /**
@@ -1060,26 +1063,50 @@ export class ColonyView {
    * trial: Eren has not chosen yet, see `docs/decisions/0096-a-wall-of-dust.md`.
    */
   dustFront: DustKind | null = null;
-  /** Day on which a front was last shown, or null without one. */
-  private frontStood: number | null = null;
+  /** The front that each town has in the picture. */
+  private readonly fronts = new Map<Town, FrontMoment>();
+  /** How far fronts are shown, from 0 to 1. */
+  private frontShows = 0;
 
-  /** Brings the front of each storm to where it is on the shown day. Returns whether any has moved. */
-  private blowFront(): boolean {
-    const { dustFront: kind, stage, place } = this;
-    if ((!kind && this.frontStood === null) || !place) return false;
-    // While years race by, it would flash over the town like a lamp.
-    const isSeen = !this.playing && !this.skims;
-    const law = kind && isSeen ? stage.frontLaw(kind) : null;
+  /**
+   * Brings the front of each storm to where it is on the shown day. Returns whether any has moved so far that
+   * somebody could see it. While years race by, it would flash over the town like a lamp, so it fades then
+   * where it stood last.
+   */
+  private blowFront(share: number): boolean {
+    const { dustFront: kind, stage, place, fronts } = this;
+    if ((!kind && fronts.size === 0) || !place) return false;
+    const wanted = kind && !this.playing && !this.skims ? 1 : 0;
+    const before = this.frontShows;
+    let shown = lerp(before, wanted, share);
+    if (Math.abs(wanted - shown) < 0.01) shown = wanted;
+    this.frontShows = shown;
+    const law = kind && wanted ? stage.frontLaw(kind) : null;
     const day = this.livesAt?.() ?? this.day;
     const usual = place.facts.stormOpticalDepth;
-    const last = this.frontStood;
-    this.frontStood = null;
+    let changed = false;
     for (const colony of this.colonies) {
-      const front = law && frontOn(law, this.recordOver(colony), day, usual);
-      stage.setDustFront(colony.town, front);
-      if (front) this.frontStood = day;
+      const { town } = colony;
+      const last = fronts.get(town) ?? null;
+      const now = wanted ? law && frontOn(law, this.recordOver(colony), day, usual) : last;
+      const next = now && shown > 0 ? { ...now, shown } : null;
+      if (!next && !last) continue;
+      // A hundredth of its height is less than anybody sees of it in a moment, and the page may rest till then.
+      const step = next ? Math.max(0.01 * next.law.height, 2) : 0;
+      if (next && last && shown === before && Math.abs(noseOf(next) - noseOf(last)) < step)
+        continue;
+      if (next) fronts.set(town, next);
+      else fronts.delete(town);
+      stage.setDustFront(town, next);
+      changed = true;
     }
-    return this.frontStood !== last;
+    return changed;
+  }
+
+  /** Takes the front away from a town that is no longer shown, or else it would stand there for ever. */
+  private calmFront(town: Town): void {
+    this.fronts.delete(town);
+    this.stage.setDustFront(town, null);
   }
 
   /** Lets the clouds of the planet go on to the moment of the next picture. */

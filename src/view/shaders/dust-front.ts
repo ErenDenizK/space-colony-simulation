@@ -21,14 +21,15 @@ float pastFront(vec3 site) {
   float behind = high * frontNumber(3) - across * across / (2.4 * halfWidth) - dot(site.xz, goes);
   float up = length(site - uCenter) + uCenter.y;
   float toward = -dot(uStarDirection.xz, goes);
-  float wide = 1.0 - smoothstep(0.75, 1.0, abs(across) / halfWidth);
+  // The far side of the planet has the same x and z, and no front.
+  float wide = (1.0 - smoothstep(0.75, 1.0, abs(across) / halfWidth)) * step(uCenter.y, site.y);
   // Before it, a ray that runs toward it meets its leaning crest, and behind it, one that follows it meets its rear.
-  float gap = behind < 0.0 ? max(-behind - frontNumber(7), 0.0) / max(toward, 1e-3)
-    : max(behind - 0.97 * length_, 0.0) / max(-toward, 1e-3);
+  float gap = behind < 0.0 ? max(-behind - frontNumber(7), 0.0) / max(toward, 0.04)
+    : max(behind - 0.97 * length_, 0.0) / max(-toward, 0.04);
   float meets = up + gap * uStarDirection.y + gap * gap * (1.0 - uStarDirection.y * uStarDirection.y) / (2.0 * uRadius);
   float hides = wide * (1.0 - smoothstep(0.8 * high, 1.15 * high, meets));
   // The way that the ray has in it ends at its crest, or at its nose or rear.
-  float room = (toward > 0.0 ? max(length_ - max(behind, 0.0), 0.0) : clamp(behind, 0.0, length_)) / max(abs(toward), 1e-3);
+  float room = (toward > 0.0 ? max(length_ - max(behind, 0.0), 0.0) : clamp(behind, 0.0, length_)) / max(abs(toward), 0.04);
   float deep = frontNumber(6) * min(max(1.15 * high - meets, 0.0) / max(uStarDirection.y, 0.05), room);
   return 1.0 - hides * (1.0 - exp(-0.6 * deep));
 }
@@ -60,7 +61,8 @@ uniform vec3 uFrontSparkColor;
 /** Meters behind its nose, to the side of its middle, and above the ground of the town. */
 vec3 inFront(vec3 site) {
   float along = dot(site.xz, uFront.xy);
-  float across = dot(site.xz, vec2(-uFront.y, uFront.x));
+  // The far side of the planet has the same x and z. There, the front is out of reach.
+  float across = dot(site.xz, vec2(-uFront.y, uFront.x)) + (site.y < uCenter.y ? 1e6 : 0.0);
   // It spreads from one place, so its nose bows.
   float nose = uFront.z - across * across / (2.4 * uFrontSize.z);
   return vec3(nose - along, across, length(site - uCenter) + uCenter.y);
