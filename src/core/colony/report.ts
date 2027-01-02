@@ -152,7 +152,7 @@ export const WAVE = 4;
  * One broken machine starves no town. Where many of a kind went within a year, tells of all of
  * them, and otherwise repeats the event.
  */
-function waveOf(state: ColonyState, event: ColonyEvent): string {
+export function waveOf(state: ColonyState, event: ColonyEvent): string {
   const verb = EVENT_TYPES[event.kind].machines;
   const kind = state.structures[event.structures[0] ?? -1]?.kind;
   // Whoever gives up a whole street has said so.

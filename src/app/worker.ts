@@ -164,6 +164,7 @@ scope.onmessage = ({ data }) => {
       const { land } = world.pageMap ?? {};
       scope.postMessage({ kind: 'world', world }, [
         ...[positions, normals, ground, cover, sea, holes, indices].map(({ buffer }) => buffer),
+        ...(world.mesh.rivers ? [world.mesh.rivers.buffer] : []),
         ...(world.mesh.farIndices ? [world.mesh.farIndices.buffer] : []),
         ...(land ? [land.reached.buffer, land.holding.buffer] : []),
         ...(world.clouds ? [world.clouds.ranks.normals.buffer, world.clouds.even.buffer] : []),
