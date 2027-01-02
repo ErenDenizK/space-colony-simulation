@@ -1148,7 +1148,12 @@ export class Traffic {
     const cornersFrom = (atX: number, atZ: number, goal = to): number[] =>
       closesUp
         ? [atX, atZ, goal.path[0]!, goal.path[1]!]
-        : this.places.between(restOf(from.path, atX, atZ), goal.path, this.stands);
+        : this.places.between(
+            // Whoever builds stands among things that the path of their place knows nothing of.
+            (from.isExact && from.pathFrom?.(atX, atZ)) || restOf(from.path, atX, atZ),
+            goal.path,
+            this.stands,
+          );
     if (pace * walk.pace < MOVES) {
       const here = { cornersTo: (goal: Place) => cornersFrom(x, z, goal), moving: false };
       this.setOut(walk, from, to, seconds, { here, stood });
