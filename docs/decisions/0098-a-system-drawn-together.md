@@ -29,6 +29,16 @@ The belt comes from the climate of the colony itself (`src/core/planet/thaw.ts`)
 
 **Before a landing, the planet can be pulled** toward its star or away (`src/app/edges/outside.ts`). The numbers and the sentence for the people come from the core while the hand moves. The land is made anew when it lets go.
 
+## What was measured
+
+The goal was written down first: on six worlds, judges who know nothing of the work take the new view in at least 10 of 12 pairs, and say from the picture alone why the day is as long as it is on at least 4 of 6. The judges were models, and all pictures were drawn without a graphics card.
+
+- **12 of 12** for the new view, from two judges who saw the pairs in opposite order.
+- **The cause of the day on 6 of 6,** read by a third one from pictures without any words. Its length in hours could be read only on Mars, by counting the strokes. Elsewhere the words say it.
+- Both judges took the smaller pictures of a moon for other moons. They fade with time since then, and the nearest one is named. Nobody has judged that again.
+
+Pictures: [the moon of a giant](../look/system-maren.jpg), [a world that never turns](../look/system-trappist-1e.jpg), [no star](../look/system-starless.jpg).
+
 ## What was weighed
 
 - **True distances with larger dots.** Honest, and it was what stood there. A dot has no day and no night.
@@ -41,4 +51,6 @@ The belt comes from the climate of the colony itself (`src/core/planet/thaw.ts`)
 - The dust is far denser than around our Sun, and the other worlds are nearer and larger than they are.
 - The orbit is a circle in the picture, as it was, also where the world has an oval one.
 - While a hand pulls, the face of the planet stays as it was. Ice and clouds follow when it lets go.
+- On a phone held upright, the pane covers the star while one pulls the planet toward it.
+- What a frame costs on a real card is not measured. The program works on the whole picture, with at most 10 balls, 9 orbits, and 8 smaller worlds for each pixel.
 - Only `?ui=edges` has the words beside things and the orbit to pull. The other face shows the picture with its names.

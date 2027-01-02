@@ -364,7 +364,10 @@ export class Outside {
     this.put(words.shadow, notesOf('shadow')[0]);
     // The last one is where the world has just been.
     const earlier = twins.at(-1);
-    this.put(words.twin, earlier && { x: earlier.x, y: earlier.y + planet.radius * 0.5 + BESIDE });
+    this.put(
+      words.twin,
+      earlier && { x: earlier.x, y: earlier.y - planet.radius * 0.5 - BESIDE - 14 },
+    );
   }
 
   /** Words stay whole inside of the window, and go where there is no place for them. */
