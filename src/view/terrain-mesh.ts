@@ -13,9 +13,7 @@
 
 import { clamp, lerp, smoothstep } from '../core/math.ts';
 import { LIE_STEPS, lieOf } from './afar.ts';
-import { climateAt } from './look.ts';
 import { drawnGround } from './drawn-ground.ts';
-import { riversOf } from './rivers.ts';
 import { BLOCK_CORNERS, FARTHEST_BLOCK, layScree, type FallenBlock } from './scree.ts';
 import { directionFromSite, type SiteFrame, type Terrain, type Vector } from './terrain.ts';
 
@@ -38,8 +36,6 @@ export interface TerrainMeshData {
   sea: Float32Array<ArrayBuffer>;
   /** The part of the height that craters add, in meters. */
   holes: Float32Array<ArrayBuffer>;
-  /** Two numbers for each corner of the rings, where a sea gets rain back. See `rivers.ts`. */
-  rivers?: Uint8Array<ArrayBuffer>;
   indices: Uint32Array<ArrayBuffer>;
   patches: TerrainPatch[];
   /** The triangles for an eye far from the surf, over the same corners. See `shore-mesh.ts`. */
@@ -89,9 +85,6 @@ const COARSE = 7;
 
 /** Land whose foot lies so many meters deep in the sea is wholly an island. */
 const ISLAND = 80;
-
-/** With a smaller share of its sky under clouds, a world has no rain that fills a river. */
-const LEAST_CLOUD = 0.05;
 
 /** Distance of the first ring from the focus, in meters. */
 const FIRST_RING = 1.2;
@@ -327,19 +320,6 @@ export function buildTerrainMesh(
     }
   }
 
-  const { look } = terrain;
-  const rivers =
-    look.sea.kind !== 'none' && !look.landless && look.cloud.coverage > LEAST_CLOUD
-      ? riversOf({
-          ...{ radii, segments, planet: R, heights: lands, sea },
-          rain: (i, j) => {
-            const [x, y, z] = corner(i, j);
-            const along = x * frame.east[1] + y * frame.up[1] + z * frame.south[1];
-            return 1 - climateAt(look.climate.ice, along);
-          },
-        })
-      : null;
-
   const normals = smoothNormals(smooth, indices);
   if (scree) {
     // Far from the town, the triangles cut off the rims of craters and the edges of walls. A block
@@ -386,7 +366,6 @@ export function buildTerrainMesh(
     cover,
     sea,
     holes,
-    ...(rivers && { rivers }),
     indices,
     patches,
     blocks: scree?.blocks ?? [],

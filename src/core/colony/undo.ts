@@ -10,7 +10,6 @@ import { pluralOf, structureName } from './colony.ts';
 import { STRUCTURE_TYPES } from './content.ts';
 import { EVENT_TYPES, isYours, nameDisease } from './events.ts';
 import { WAVE, waveUpTo } from './report.ts';
-import { IS_ELECTED } from './seat.ts';
 import { beginningOf } from './systems/farm.ts';
 import { STORED } from './systems/interventions.ts';
 import { DRAWS_TOGETHER } from './systems/retreat.ts';
@@ -115,8 +114,7 @@ export function undoingOf(state: ColonyState, event: ColonyEvent): Undoing | nul
     case 'fire':
       return without('the fire');
     case 'election':
-      // Only a vote turns the course. Whoever is asked to lead, or takes over, keeps to it.
-      return event.text.includes(IS_ELECTED) ? without('that election') : null;
+      return without('that election');
     case 'outbreak':
       return without(theDisease(event, 'the illness'));
     case 'blight': {
@@ -133,7 +131,7 @@ export function undoingOf(state: ColonyState, event: ColonyEvent): Undoing | nul
     case 'support-changed':
       return event.weight === 3
         ? undo('With the ships still coming', 'Did the end of the ships decide it?')
-        : undo('With the missing ships coming', 'Did the missing ships decide it?');
+        : undo('With the ships that did not come', 'Did the missing ships decide it?');
     case 'departure': {
       // Whoever leaves for good has voted on it.
       const voted = behind('decision');
@@ -142,7 +140,7 @@ export function undoingOf(state: ColonyState, event: ColonyEvent): Undoing | nul
       return undo(
         length === 1
           ? `With ${state.people[event.people[0]!]!.name} still there`
-          : `With the ${length} who went home still there`,
+          : `With the ${length} who went home`,
         length === 1 ? 'Did it matter that one of them left?' : 'Did it matter that they left?',
       );
     }
@@ -192,12 +190,12 @@ export function undoingOf(state: ColonyState, event: ColonyEvent): Undoing | nul
       const { kind: machine } = state.structures[first]!;
       return structures.length < WAVE
         ? undo(
-            `With ${structureName(state.structures[first]!)} in order`,
+            `With ${structureName(state.structures[first]!).toLowerCase()} in order`,
             'Did this breakdown decide it?',
             { structures: [first] },
           )
         : undo(
-            `With those ${structures.length} ${pluralOf(STRUCTURE_TYPES[machine].label)} in order`,
+            `Without the ${structures.length} broken ${pluralOf(STRUCTURE_TYPES[machine].label)}`,
             'Did these breakdowns decide it?',
             { structures, since, days: day - since },
           );

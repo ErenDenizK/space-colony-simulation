@@ -30,7 +30,6 @@ in vec4 ground;
 in vec4 cover;
 in float sea;
 in float hole;
-in vec2 river;
 ${SETTLED_VERTEX}
 #ifdef SEA
 ${LAY}
@@ -46,7 +45,6 @@ centroid out vec4 vGround;
 centroid out vec4 vCover;
 out float vSea;
 centroid out float vHole;
-centroid out vec2 vRiver;
 out float vRaise; // how far the ground there has been lifted, in meters
 uniform vec3 uBodies; // around which place blocks are bodies of their own, and within how many meters
 // Dry land, shore, and open water share corners, but not programs. No gap may open between them.
@@ -58,7 +56,6 @@ void main() {
   vCover = cover;
   vSea = sea;
   vHole = hole;
-  vRiver = river;
   vec3 at = position;
 #ifdef SEA
   vLift = 0.0;
@@ -936,7 +933,6 @@ in vec3 vNormal;
 centroid in vec4 vGround;
 centroid in vec4 vCover;
 in float vSea;
-centroid in vec2 vRiver;
 centroid in float vHole; // meters that craters add to the ground, below 0 in them
 layout(location = 0) out vec4 outColor;
 
@@ -1075,10 +1071,6 @@ void main() {
 #ifdef SEA
   // The triangles are too coarse to draw the water's edge beside a town.
   vec4 coast = coastAt(vPosition.xz, vSea);
-#if !defined(PAGE) && !defined(BLOCK)
-  float coastal = coastAfar(vPosition, away);
-  coast.x = raggedCoast(coast.x, planet, coastal);
-#endif
   float still = coast.x;
 #elif defined(DRY)
   float still = aboveSea(vPosition, vSea);
@@ -1270,20 +1262,13 @@ void main() {
 #endif
   }
 #ifndef PAGE
-  // Asked for at every pixel, because a card works a change out from its neighbors.
-  float wide_ = length(vec2(dFdx(vRiver.x), dFdy(vRiver.x)));
   if (!floats && afar > 0.0) {
     Afar land = landAfar(planet, up, normalize(vNormal), vGround, vCover.w, pixel, afar);
-    land.color = rivered(land.color, vRiver, pixel, wide_);
     color = mix(color, blackened(land.color, settled.dark), afar);
     n = normalize(mix(n, land.n, afar));
     seenAfar(skin, land, afar);
     cover.damp *= 1.0 - afar;
     ruled *= 1.0 - afar;
-#if defined(SEA) && !defined(BLOCK)
-    // Waves have washed a strip of pale sand beside the water, as wide as the shore is flat.
-    color = mix(color, uPlain * 1.15, beachAfar(still, planet, coastal) * (1.0 - skin.snow) * uCaps.z);
-#endif
   }
 #endif
 
