@@ -1,5 +1,6 @@
 /** The ground: quiet open plains, layered rock walls, frost, and water. */
 
+import { ifAnswers } from '../wet-switch.ts';
 import { RAINED } from './rained.ts';
 import { RAYS } from '../craters.ts';
 import { LAND_AFAR } from './afar.ts';
@@ -82,6 +83,72 @@ void main() {
   if (!isBlock) at.y -= sunken(position.xz);
   gl_Position = projectionMatrix * modelViewMatrix * vec4(at, 1.0);
 }
+`;
+
+/** How high rain stands above a place, as all of it was told at first. */
+const GATHERED = /* glsl */ `      // Rain that finds no way into the ground runs together, and stands level wherever the ground
+      // around it is higher. So the depth of a puddle is its level less the height of the ground, and
+      // clods, ruts, and prints draw its edge. All of these are meters.
+      // The ground drinks the first of it, so there is none to stand yet.
+      float stays = told * told / (told + 2.0);
+      float full = 1.0 - exp(-stays / 2.5);
+      vec2 wideX = vec2(max(1.1, wide), 0.0);
+      vec4 round_ = floorAt(at, wideX, wideX.yx);
+      rained = 0.085 * (round_.z - mix(0.62, 0.08, full)) - (here.x - round_.x) * 0.9;
+      // It runs off a mound and into what lies lower than the ground a few steps around it.
+      rained += 0.8 * clamp(hollow, -0.08, 0.03) - (lifted > 0.0 ? 0.9 : 0.5) * lifted;
+      // Trodden soil is never quite level. The same dents that gather water on the map, see FLOOR_FRAGMENT.
+      rained += 0.14 * (0.5 - textureLod(uNoise, cutAt(at / 13.0), 2.5).r) + 0.08 * (0.5 - textureLod(uNoise, cutAt(at / 5.3 + 2.0), 2.5).g);
+      rained -= 0.5 * max(length(tilted) - 0.02, 0.0);
+      // The first drops only wet the ground. Then the water rises in what is lowest.
+      rained -= 0.14 * exp(-stays / 0.6);
+`;
+/**
+ * The same where the ground holds the first of it as damp, see `waterAfter` in the core. What is more
+ * stands, and the more there is, the farther its level climbs out of the hollows.
+ */
+const GATHERS = /* glsl */ `      float stands_ = max(told - SKIN, 0.0);
+      float full = 1.0 - exp(-stands_ / 3.5);
+      rained = basin - 0.085 * mix(0.62, -0.3, full) - 0.14 * exp(-stands_ / 0.6);
+      // Down a slope it runs in threads, which join below.
+      float thread = smoothstep(0.03, 0.1, length(tilted)) * runnels(at * 4.0, -tilted);
+      rained = max(rained, 0.03 * thread - 0.012 - 0.03 * exp(-stands_ / 1.5));
+`;
+/** How much of the ground is dark with rain, as it was told at first. */
+const DRIED = /* glsl */ `    // Later, the highest places turn pale first, long before the puddles are gone.
+    float high = 14.0 * (here.x - around) * covered + 1.6 * (textureLod(uNoise, cutAt(at / 7.3 + 3.0), 1.5).g - 0.5) + 0.8 * (texture(uNoise, cutAt(at / 1.1 + 8.0)).r - 0.5);
+    float left = smoothstep(-0.7, 0.7, 0.55 * (told - 2.8) - 2.0 * high);
+    soak = mix(left, each, falls) * (1.0 - cover);
+`;
+/**
+ * Ground that dries. Wind and light take the water first from what rises out of the ground, and last
+ * from where it has gathered, from ruts and prints, and from the foot of a wall. The air dries the grains
+ * from above, and the border where they turn pale is as sharp as they are, so dry flakes grow and join.
+ */
+const DRIES = /* glsl */ `    vec2 broad_ = vec2(max(1.1, wide), 0.0);
+    round_ = floorAt(at, broad_, broad_.yx);
+    // The depth of a puddle is its level less the height of the ground, and clods, ruts, and prints draw
+    // its edge. All of these are meters. It runs off a mound, and into what lies lower than the ground a
+    // few steps around it. Trodden soil is never quite level either.
+    basin = 0.085 * round_.z - (here.x - round_.x) * 0.9;
+    basin += 0.8 * clamp(hollow, -0.08, 0.03) - (lifted > 0.0 ? 0.9 : 0.5) * lifted;
+    basin += 0.14 * (0.5 - textureLod(uNoise, cutAt(at / 13.0), 2.5).r) + 0.08 * (0.5 - textureLod(uNoise, cutAt(at / 5.3 + 2.0), 2.5).g);
+    basin -= 0.5 * max(length(tilted) - 0.02, 0.0);
+    if (falls < 1.0) {
+      float flakes = 1.5 * (texture(uNoise, cutAt(at / 1.1 + 8.0)).r - 0.5) + 1.1 * (texture(uNoise, cutAt(at / 0.37 + 3.0)).g - 0.5);
+      flakes += 0.5 * (texture(uNoise, cutAt(at / 0.09 + 6.0)).b - 0.5) * (1.0 - smoothstep(0.01, 0.06, skin.foot));
+      float early = 0.5 + flakes - 7.0 * clamp(basin, -0.07, 0.07) + 9.0 * clamp(here.x - around, -0.05, 0.05) * covered;
+      early += 0.2 * worn - 0.5 * (1.0 - smoothstep(0.45, 0.95, unpressed));
+      // While the last puddles stand, what rises above them has long begun to dry.
+      float front = 1.6 * (1.0 - exp(-told / 1.6)) + 0.06 * told - 0.45;
+      float crisp = mix(0.07, 0.35, smoothstep(0.02, 0.3, skin.foot));
+      float damp_ = smoothstep(-crisp, crisp, front - early) * smoothstep(0.0, 0.15, told);
+      // Rain has washed the finest grains up, and they dry to a thin, pale crust.
+      color *= 1.0 + 0.16 * (1.0 - falls) * (1.0 - damp_) * smoothstep(0.0, 0.5, told) * (1.0 - cover);
+      // Below it the soil is still damp, and a little of that shows.
+      each = mix(max(damp_, 0.15 * smoothstep(0.0, SKIN, told)), each, falls);
+    }
+    soak = each * (1.0 - cover);
 `;
 
 /** Colors of open ground and rock. Objects banked with soil use the same function. */
@@ -465,17 +532,15 @@ Skin skinOf(vec3 p, vec3 up, vec3 land, float cover, float worn, float firm, flo
   // Where most go, grains are pressed into each other until the ground is smooth and pale again. What
   // feet and wheels have loosened there lies dark and rough along the sides, and ends in prints.
   float soak = 0.0;
-  if (told > 0.0) {
+${ifAnswers(`  float basin = 0.0; // meters by which this place lies lower than what water runs off from
+  vec4 round_ = vec4(0.0); // the floor a step around
+`)}  if (told > 0.0) {
     // The first drops leave dark spots, more and more of them, until they join.
     float wets = 1.0 - exp(-told / 0.5);
     float spots = texture(uNoise, cutAt(at / 0.19 + 5.0)).g * 0.65 + texture(uNoise, cutAt(at / 0.47 + 1.0)).r * 0.35;
     float each = smoothstep(0.7, 0.62, spots + 0.42 * wets);
     each = mix(1.0 - each, wets, max(smoothstep(0.004, 0.02, skin.foot), smoothstep(0.75, 1.0, wets)));
-    // Later, the highest places turn pale first, long before the puddles are gone.
-    float high = 14.0 * (here.x - around) * covered + 1.6 * (textureLod(uNoise, cutAt(at / 7.3 + 3.0), 1.5).g - 0.5) + 0.8 * (texture(uNoise, cutAt(at / 1.1 + 8.0)).r - 0.5);
-    float left = smoothstep(-0.7, 0.7, 0.55 * (told - 2.8) - 2.0 * high);
-    soak = mix(left, each, falls) * (1.0 - cover);
-  }
+${ifAnswers(DRIES, DRIED)}  }
   // Once all of it is wet, freshly trodden soil is hardly darker than the rest.
   float smooth_ = max(firm * mix(0.45, 0.2, cover), 0.55 * soak);
   // A pixel that holds many prints holds the light ground between them as well.
@@ -527,23 +592,7 @@ Skin skinOf(vec3 p, vec3 up, vec3 land, float cover, float worn, float firm, flo
     float rained = -1.0; // how high rain water stands above the ground, in meters
     float soft = within;
     if (told > 0.0) {
-      // Rain that finds no way into the ground runs together, and stands level wherever the ground
-      // around it is higher. So the depth of a puddle is its level less the height of the ground, and
-      // clods, ruts, and prints draw its edge. All of these are meters.
-      // The ground drinks the first of it, so there is none to stand yet.
-      float stays = told * told / (told + 2.0);
-      float full = 1.0 - exp(-stays / 2.5);
-      vec2 wideX = vec2(max(1.1, wide), 0.0);
-      vec4 round_ = floorAt(at, wideX, wideX.yx);
-      rained = 0.085 * (round_.z - mix(0.62, 0.08, full)) - (here.x - round_.x) * 0.9;
-      // It runs off a mound and into what lies lower than the ground a few steps around it.
-      rained += 0.8 * clamp(hollow, -0.08, 0.03) - (lifted > 0.0 ? 0.9 : 0.5) * lifted;
-      // Trodden soil is never quite level. The same dents that gather water on the map, see FLOOR_FRAGMENT.
-      rained += 0.14 * (0.5 - textureLod(uNoise, cutAt(at / 13.0), 2.5).r) + 0.08 * (0.5 - textureLod(uNoise, cutAt(at / 5.3 + 2.0), 2.5).g);
-      rained -= 0.5 * max(length(tilted) - 0.02, 0.0);
-      // The first drops only wet the ground. Then the water rises in what is lowest.
-      rained -= 0.14 * exp(-stays / 0.6);
-      soft += 0.012 * smoothstep(0.05, 0.5, wide);
+${ifAnswers(GATHERS, GATHERED)}      soft += 0.012 * smoothstep(0.05, 0.5, wide);
       // Clods break the skin of water between the puddles, so only their banks shine.
       // The same clods keep a skin of water in all that is lower than they are, and it runs off a slope
       // in streaks. Once the rain has stopped, that skin goes first.
