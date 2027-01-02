@@ -47,7 +47,6 @@ import {
 import { BenchVisit } from './bench-visit.ts';
 import type { TownNow } from './heard.ts';
 import { heapAt, heightWithHeap, standOn, stonesOn, type Stand } from './lookout.ts';
-import { shownWidth } from './near-stones.ts';
 import { leftOfWreck, packAge, packNeglect, type Beds } from './neglect.ts';
 import { objectModel, type ObjectKind } from './objects/catalog.ts';
 import { outlineOf } from './objects/outline.ts';
@@ -1941,27 +1940,15 @@ export class ShownColony {
 
   /** Lays stones around the eye. Does nothing until the eye has gone on by a step. */
   strew({ x, y, z }: Vector3): void {
-    const { nearStones } = this.reading.layout;
-    if (!nearStones) return;
-    const { hasStandingStones } = this.town;
-    const high = y - this.ground(x, z);
-    const near = nearStones.around(
-      ...([x, z, high, this.day] as const),
+    const near = this.reading.layout.nearStones?.around(
+      ...([x, z, y - this.ground(x, z), this.day] as const),
       (row) => this.growthOf(row),
-      hasStandingStones,
     );
-    if (hasStandingStones) nearStones.ready(x, z, high, hasStandingStones);
     if (!near) return;
     const { footing } = this.place.world.surface;
     this.town.setStones(
       near,
       near.stones
-        .filter(({ scale }) => scale > GATHERS)
-        // Sand lies around what shows of them from the middle of this step.
-        .map((stone) => ({
-          ...stone,
-          scale: shownWidth(stone, Math.hypot(stone.x - near.x, stone.z - near.z)),
-        }))
         .filter(({ scale }) => scale > GATHERS)
         .map((stone) => {
           const lies = stoneInWind(stone, objectModel(stone.kind, stone.variant), footing);

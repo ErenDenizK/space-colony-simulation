@@ -14,6 +14,7 @@ import {
   UNEVEN_STEEPER,
 } from '../clouds.ts';
 import { DEEPENING, DEEPENS } from '../storm-light.ts';
+import { FRONT_SHADE } from './dust-front.ts';
 import { BY_NIGHT, NIGHT, NIGHT_SHADOW } from './night-light.ts';
 import { DEEP_REACH } from './weather-map.ts';
 
@@ -517,6 +518,7 @@ vec3 fromShade(vec2 uv) {
 /** Light on its way to a place, before anything there turns it back. Needs `AIR`. */
 export const WEATHER = /* glsl */ `
 ${SHADE_MAP}
+${FRONT_SHADE}
 uniform sampler2D uCloudShade; // cover of the clouds, the same times their height, and the veil far above them
 /**
  * Light that arrives at a place, before anything there turns it back. It changes over hundreds of
@@ -551,7 +553,7 @@ vec3 meanShade(vec3 out_, float reach, float depth) {
 Weather shutBy(Weather weather, float shut, vec3 through, vec3 p) {
   // The star is hidden before the sky closes, so its shade does not wait for that and has no edge.
   float hides = starShut(p);
-  return Weather(weather.direct * (1.0 - hides), mix(weather.sky, through, shut), mix(weather.overcast, 1.0, shut));
+  return Weather(weather.direct * (1.0 - hides) * pastFront(p), mix(weather.sky, through, shut), mix(weather.overcast, 1.0, shut));
 }
 /** \`sine\` is that of the star above the horizon there. */
 Weather weatherAt(vec3 p, float sine) {
