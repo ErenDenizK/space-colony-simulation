@@ -11,7 +11,6 @@
 
 import { clamp } from '../core/math.ts';
 import { DAYS_PER_YEAR, type ColonyEvent, type ColonyState } from '../core/colony/types.ts';
-import type { Footing } from '../core/planet/footing.ts';
 import type { PlanetFacts } from '../core/planet/physics.ts';
 import { solidsOf, type Solid } from './beside.ts';
 import { footOf, guessedFoot } from './foot.ts';
@@ -19,7 +18,7 @@ import { cracksOf } from './marks.ts';
 import { objectModel } from './objects/catalog.ts';
 import type { Opening } from './objects/manifest.ts';
 import type { RemainKind, Who } from './objects/remains/kinds.ts';
-import { remainVariant } from './objects/remains.ts';
+import { remainKind, remainVariant } from './objects/remains.ts';
 import type { Placement } from './settlement.ts';
 import type { Way } from './ways.ts';
 
@@ -37,27 +36,31 @@ export interface Told {
   who?: Who;
 }
 
+/** A house in which nobody has lived for so long after a death stays as it is, in days (invented). */
+const LEFT_ALONE_DAYS = 200;
 /**
  * For each kind: days until people have set it up, years until nobody needs the reminder any more,
- * and how many stand in a town at once, at most. The newest ones stay (invented).
+ * how many stand in a town at once, at most, and
+ * whether the newest or the first ones are kept (invented).
  */
-const STAYS: Readonly<Record<RemainKind, { after: number; years: number; most: number }>> = {
-  // Walls remember longer than people do: nobody takes a prop away that holds something up.
-  quake: { after: 12, years: Infinity, most: 3 },
-  hunger: { after: 20, years: 40, most: 2 },
-  illness: { after: 10, years: 30, most: 2 },
-  flare: { after: 10, years: 40, most: 2 },
-  fire: { after: 10, years: 60, most: 3 },
-  storm: { after: 15, years: 30, most: 2 },
-  emptied: { after: 30, years: 60, most: 2 },
-  council: { after: 5, years: 40, most: 1 },
-  death: { after: 20, years: 60, most: 3 },
-  'burned-stores': { after: 5, years: 60, most: 1 },
+const STAYS: Readonly<
+  Record<RemainKind, { after: number; years: number; most: number; keeps: 'newest' | 'first' }>
+> = {
+  // Walls remember longer than people do: only a newer quake makes people move a prop.
+  quake: { after: 12, years: Infinity, most: 3, keeps: 'newest' },
+  hunger: { after: 20, years: 40, most: 2, keeps: 'newest' },
+  illness: { after: 10, years: 30, most: 2, keeps: 'newest' },
+  // One shelter is enough for many flares.
+  flare: { after: 10, years: 40, most: 2, keeps: 'first' },
+  fire: { after: 10, years: 60, most: 3, keeps: 'newest' },
+  storm: { after: 15, years: 30, most: 2, keeps: 'newest' },
+  emptied: { after: LEFT_ALONE_DAYS + 10, years: 60, most: 2, keeps: 'newest' },
+  council: { after: 5, years: 40, most: 1, keeps: 'newest' },
+  death: { after: 20, years: 60, most: 3, keeps: 'newest' },
+  'burned-stores': { after: 5, years: 60, most: 1, keeps: 'newest' },
 };
 /** Whoever died no longer than this before the last one belonged to that household, in days (invented). */
 const HOUSEHOLD_DAYS = 2 * DAYS_PER_YEAR;
-/** A house in which nobody has lived for so long after a death stays as it is, in days (invented). */
-const LEFT_ALONE_DAYS = 200;
 /** Scenery is there 40 days before its own day. See `wantedOf` in `shown.ts`. */
 const RISING_DAYS = 40;
 
@@ -85,13 +88,15 @@ function whoOf(dead: readonly Pick<ColonyState['people'][number], 'bornDay' | 'e
 /** Everything that a town has lived through and that leaves something behind, the oldest first. */
 export function toldBy(state: Past): Told[] {
   const { log, people, structures } = state;
-  const found: Omit<Told, 'from' | 'until'>[] = [];
-  const ends = new Map<number, number>();
+  /** With the day on which others move in, where that ends it. */
+  const found: (Omit<Told, 'from' | 'until'> & { until?: number })[] = [];
+  const causes = new Map<number, ColonyEvent[]>();
+  for (const event of log)
+    if (event.kind === 'death' || event.kind === 'failure')
+      for (const cause of event.causes)
+        if ('event' in cause) causes.set(cause.event, [...(causes.get(cause.event) ?? []), event]);
   const causedBy = (event: number, kind: ColonyEvent['kind']): ColonyEvent[] =>
-    log.filter(
-      (one) =>
-        one.kind === kind && one.causes.some((cause) => 'event' in cause && cause.event === event),
-    );
+    (causes.get(event) ?? []).filter((one) => one.kind === kind);
 
   const cracked = new Map<number, number[]>();
   for (const [id, cracks] of cracksOf(state))
@@ -160,27 +165,30 @@ export function toldBy(state: Past): Told[] {
       default:
     }
   }
-  for (const { house, event, until, who } of emptied(state)) {
-    found.push({ kind: 'emptied', event, at: [house], who });
-    ends.set(event, until);
-  }
+  for (const { house, event, until, who } of emptied(state))
+    found.push({ kind: 'emptied', event, at: [house], who, until });
 
-  const byKind = new Map<RemainKind, number[]>();
-  return found
-    .toSorted((a, b) => b.event - a.event)
-    .map((one): Told => {
-      const { after, years, most } = STAYS[one.kind];
-      const day = log[one.event]!.day;
-      const from = day + after;
-      const newer = byKind.get(one.kind) ?? [];
-      byKind.set(one.kind, [...newer, from]);
-      // Something newer makes people clear the oldest away.
-      const cleared = newer.at(-most) ?? Infinity;
-      const until = Math.min(day + years * DAYS_PER_YEAR, cleared, ends.get(one.event) ?? Infinity);
-      return { ...one, from, until };
-    })
+  const byKind = new Map<RemainKind, Told[]>();
+  // Where only the newest ones stay, each has to know those that come after it.
+  const inTurn = [
+    ...found.filter(({ kind }) => STAYS[kind].keeps === 'newest').toReversed(),
+    ...found.filter(({ kind }) => STAYS[kind].keeps === 'first'),
+  ];
+  for (const { until: end = Infinity, ...one } of inTurn) {
+    const { after, years, most, keeps } = STAYS[one.kind];
+    const { day } = log[one.event]!;
+    const from = day + after;
+    const others = byKind.get(one.kind) ?? [];
+    // Something newer makes people clear the oldest away, or nobody needs another one yet.
+    if (keeps === 'first' && others.filter((other) => other.until > from).length >= most) continue;
+    const cleared = keeps === 'newest' ? (others.at(-most)?.from ?? Infinity) : Infinity;
+    const until = Math.min(day + years * DAYS_PER_YEAR, cleared, end);
+    byKind.set(one.kind, [...others, { ...one, from, until }]);
+  }
+  return [...byKind.values()]
+    .flat()
     .filter(({ from, until }) => until > from + RISING_DAYS)
-    .toReversed();
+    .toSorted((a, b) => a.event - b.event);
 }
 
 /** Houses whose last people died there, with the line that tells of it, until somebody moves in. */
@@ -233,8 +241,11 @@ function emptied({ people, structures, clock }: Past): {
 
 type Spot = readonly [x: number, z: number];
 
-/** From its back to a wall, from its edges to other things, and to the middle of a way, in meters. */
-const GAP = { wall: 0.12, other: 0.5, way: 0.9 } as const;
+/**
+ * From its back to a wall, from its edges to other things, to the middle of a way, to that of a new
+ * way for what stands there already, and to what is built later, in meters.
+ */
+const GAP = { wall: 0.12, other: 0.5, way: 0.9, keeps: 0.5, scaffold: 2 } as const;
 /** Half the width of the ground before a door that stays free, in meters. */
 const DOORWAY = 1.5;
 /** Free view to each side of a window, and how far before it nothing may stand, in meters. */
@@ -261,34 +272,88 @@ const GREENS_LIVE = 273;
 export const isMildOutside = ({ site }: Pick<PlanetFacts, 'site'>): boolean =>
   site.suit !== 'pressure' && site.temperatureKelvin >= GREENS_LIVE;
 
+/** What decides where something can stand, and what it looks like. */
 interface Around {
-  /** The ways of the town, and in one that grows, also those that the picture showed until now. */
+  /** See `Footing`. Without wind, no storm leaves anything. */
+  windReach: number;
+  /** Whether plants live and people lie outside there. See `isMildOutside`. */
+  isMild: boolean;
+  heightAt: (x: number, z: number) => number;
   ways: readonly Pick<Way, 'points'>[];
-  /** Everything that the picture showed until now. New ways lead around that. */
-  things: readonly Placement[];
+  /** Everything that the picture showed until now. What stands there already stays. */
+  before: readonly Placement[];
 }
 
-/** Lays out what blows have left beside the buildings. There is room for a picture after each. */
+/** Side of the squares into which ways and things are sorted, in meters. */
+const SQUARE = 24;
+
+/** Things by the squares of the ground that they reach into, so that few have to be asked. */
+class Squares<T> {
+  private readonly all = new Map<string, T[]>();
+
+  add(thing: T, x: number, z: number, reach: number): void {
+    const squareOf = (meters: number): number => Math.floor(meters / SQUARE);
+    for (let i = squareOf(x - reach); i <= squareOf(x + reach); i += 1)
+      for (let k = squareOf(z - reach); k <= squareOf(z + reach); k += 1) {
+        const there = this.all.get(`${i} ${k}`);
+        if (there) there.push(thing);
+        else this.all.set(`${i} ${k}`, [thing]);
+      }
+  }
+
+  /** Everything that was sorted into the square of a place. */
+  at(x: number, z: number): readonly T[] {
+    return this.all.get(`${Math.floor(x / SQUARE)} ${Math.floor(z / SQUARE)}`) ?? [];
+  }
+}
+
+/** So many ways or things are sorted in one piece. */
+const SORTED_AT_ONCE = 400;
+/** Nothing farther from the middle of a building than this matters to what stands at its walls, in meters. */
+const NEAR = 24;
+
+/** Lays out what blows have left beside the buildings. There is room for a picture after each try. */
 export function* remainsOf(
-  /** The buildings, and what people have put beside them. */
+  /** Everything else that stands in the town. */
   standing: readonly Placement[],
+  /** What `toldBy` has found. */
+  all: readonly Told[],
   state: Past,
-  { windReach }: Pick<Footing, 'windReach'>,
-  /** Whether plants live and people lie outside there. See `isMildOutside`. */
-  isMild: boolean,
-  heightAt: (x: number, z: number) => number,
-  { ways, things }: Around,
+  { windReach, isMild, heightAt, ways, before: things }: Around,
 ): Generator<void, Placement[]> {
-  const told = toldBy(state).filter(({ kind }) => kind !== 'storm' || windReach > 0);
+  const told = all.filter(({ kind }) => kind !== 'storm' || windReach > 0);
   if (told.length === 0) return [];
-  const solids: Solid[] = [
-    ...solidsOf(standing),
-    ...standing.flatMap(({ kind, variant, x, z, scale }) => {
-      if (kind !== 'boulder') return [];
-      const half = (objectModel(kind, variant).width / 2) * scale;
-      return [{ x, z, sin: 0, cos: 1, half: [half, half] as const }];
-    }),
-  ];
+  yield;
+  const solids = new Squares<Neighbor>();
+  const addSolid = (solid: Neighbor): void => {
+    solids.add(solid, solid.x, solid.z, Math.hypot(...solid.half) + NEAR);
+  };
+  for (const [i, p] of standing.entries()) {
+    if (i % SORTED_AT_ONCE === SORTED_AT_ONCE - 1) yield;
+    const { kind, variant, x, z, scale, structure, from = -Infinity } = p;
+    const isPlanned = structure === null && p.plot !== undefined;
+    const comes = isPlanned
+      ? Infinity
+      : structure === null
+        ? from
+        : state.structures[structure]!.builtDay;
+    for (const solid of solidsOf([p])) addSolid({ ...solid, comes });
+    if (kind !== 'boulder') continue;
+    const half = (objectModel(kind, variant).width / 2) * scale;
+    addSolid({ x, z, sin: 0, cos: 1, half: [half, half], comes });
+  }
+  yield;
+  const pieces = new Squares<Piece>();
+  let sorted = 0;
+  for (const { points } of ways)
+    for (let i = 1; i < points.length; i += 1) {
+      const [[ax, az], [bx, bz]] = [points[i - 1]!, points[i]!];
+      const half = Math.hypot(bx - ax, bz - az) / 2;
+      pieces.add([ax, az, bx, bz], (ax + bx) / 2, (az + bz) / 2, half + NEAR);
+      sorted += 1;
+      if (sorted % SORTED_AT_ONCE === 0) yield;
+    }
+  yield;
   const buildings = standing.filter(({ structure }) => structure !== null);
   const houses = buildings.filter(({ kind }) => kind === 'house');
   const middle = { x: 0, z: 0 };
@@ -305,7 +370,9 @@ export function* remainsOf(
   );
   const rows = new Map(standing.map((p, row) => [p, row]));
   const kept = new Map(
-    things.flatMap((p) => (p.kind === 'remains' ? [[p.tells, p] as const] : [])),
+    things.flatMap((p) =>
+      p.kind === 'remains' ? [[nameOfTold(remainKind(p.variant), p.tells!), p] as const] : [],
+    ),
   );
   const placed: Placement[] = [];
   /** Buildings that something stands at already. */
@@ -316,36 +383,55 @@ export function* remainsOf(
     const ruin = timeline.find(({ status }) => status === 'ruined')?.day ?? Infinity;
     return builtDay <= from && (kind === 'fire' || ruin > from);
   };
-  // What happened at one building has the least choice, so it comes first.
-  const inTurn = told.toSorted((a, b) => Number(a.at.length === 0) - Number(b.at.length === 0));
+  const keptOf = ({ kind, event }: Told): Placement | undefined =>
+    kept.get(nameOfTold(kind, event));
+  // What stands there already stays where it is. Then comes what happened at one building, because it
+  // has the least choice.
+  const turnOf = (one: Told): number => (keptOf(one) ? 0 : one.at.length > 0 ? 1 : 2);
+  const inTurn = told.toSorted((a, b) => turnOf(a) - turnOf(b));
   for (const one of inTurn) {
     const variant = remainVariant(one.kind, one.who, isMild);
     const near = walled.filter(({ kind, structure }) =>
       one.at.length > 0 ? one.at.includes(structure!) : kind === 'house',
     );
     // A blow to the whole town is told where most people pass, and not twice at one door.
+    const before = keptOf(one);
+    const isOld = ({ structure }: Placement): boolean =>
+      before !== undefined && before.atWallOf === structure;
     const candidates = near
       .filter((p) => p.structure !== null && isThere(p, one))
-      .toSorted((a, b) => Number(taken.has(a)) - Number(taken.has(b)) || away(a) - away(b));
-    const before = kept.get(one.event);
+      .toSorted(
+        (a, b) =>
+          Number(isOld(b)) - Number(isOld(a)) ||
+          Number(taken.has(a)) - Number(taken.has(b)) ||
+          away(a) - away(b),
+      );
+    const from = one.from + RISING_DAYS;
     for (const building of candidates.slice(0, TRIES)) {
+      yield;
+      const { x, z } = building;
+      const room = {
+        solids: solids.at(x, z).map(roomAround(from)),
+        pieces: pieces.at(x, z),
+        heightAt,
+      };
       const walls = [building, grown.get(rows.get(building)!)].flatMap((p) => (p ? [p] : []));
-      const spot = spotAt(walls, variant, { solids, ways, heightAt }, before);
+      const spot = spotAt(walls, variant, room, isOld(building) ? before : undefined);
       if (!spot) continue;
       const { timeline } = state.structures[building.structure!]!;
       const ruin = timeline.find(({ status }) => status === 'ruined');
       // What stands at a wall goes with it, and at a burned one it stays until people build there.
       const gone = (one.kind === 'fire' ? building.until : ruin?.day) ?? Infinity;
       const until = Math.min(one.until, gone);
-      const from = one.from + RISING_DAYS;
       if (until <= from) continue;
       const thing: Placement = {
-        ...{ kind: 'remains', variant, structure: null, scale: 1, ...spot, from, tells: one.event },
+        ...{ kind: 'remains', variant, structure: null, scale: 1, ...spot, from },
+        ...{ tells: one.event, atWallOf: building.structure! },
         ...(until < Infinity && { until }),
       };
       placed.push(thing);
       taken.add(building);
-      solids.push(...solidsOf([thing]));
+      for (const solid of solidsOf([thing])) addSolid({ ...solid, comes: -Infinity });
       break;
     }
     yield;
@@ -353,9 +439,28 @@ export function* remainsOf(
   return placed.toSorted((a, b) => a.tells! - b.tells!);
 }
 
+/** A thing beside which something else may stand, and the day on which it comes. */
+interface Neighbor extends Solid {
+  comes: number;
+}
+
+/** One line of the log may leave two things: the chairs of a household, and a cairn for who died last. */
+const nameOfTold = (kind: RemainKind, event: number): string => `${kind} ${event}`;
+
+/** What is built later needs room for its scaffold as well. See `yards.ts` and `sites.ts`. */
+const roomAround =
+  (day: number) =>
+  ({ comes, ...solid }: Neighbor): Solid => {
+    if (comes < day) return solid;
+    const [right, ahead] = solid.half;
+    return { ...solid, half: [right + GAP.scaffold, ahead + GAP.scaffold] };
+  };
+
 /** What keeps something from standing in a place. */
-interface Room extends Pick<Around, 'ways'> {
+interface Room {
   solids: readonly Solid[];
+  /** Every straight piece of a way. */
+  pieces: readonly Piece[];
   heightAt: (x: number, z: number) => number;
 }
 
@@ -367,7 +472,7 @@ function spotAt(
   /** The building, and what was added to it on the same ground. */
   [building, ...added]: readonly Placement[],
   variant: number,
-  { solids, ways, heightAt }: Room,
+  { solids, pieces: allPieces, heightAt }: Room,
   before: Placement | undefined,
 ): Pick<Placement, 'x' | 'y' | 'z' | 'heading'> | null {
   const { x: bx, z: bz, heading, scale } = building!;
@@ -392,34 +497,33 @@ function spotAt(
         2 * Math.hypot(right - left, front - back) + p.half[0] + p.half[1],
   );
   const reach = Math.hypot(right - left, front - back) / 2 + 8;
-  const pieces = ways.flatMap(({ points }) =>
-    points.slice(1).flatMap((to, i) => {
-      const from = points[i]!;
-      const piece = [from[0], from[1], to[0], to[1]] as const;
-      return awayFrom(piece, bx, bz) < reach ? [piece] : [];
-    }),
-  );
+  const pieces = allPieces.filter((piece) => awayFrom(piece, bx, bz) < reach);
   /** How good a place is, the less the better, or infinity where it cannot be. */
-  const costAt = (x: number, z: number, turn: number): number => {
+  const costAt = (x: number, z: number, turn: number, gap: number = GAP.way): number => {
     const [s, c] = [Math.sin(turn), Math.cos(turn)];
     const at = (r: number, a: number): Spot => [x + c * r + s * a, z - s * r + c * a];
     const marks = [-1, 0, 1].flatMap((i) =>
       [-1, 0, 1].map((k) => at((i * width) / 2, (k * depth) / 2)),
     );
-    if (others.some((p) => marks.some((mark) => awayOf(p, mark) < GAP.other))) return Infinity;
-    // A small thing may stand inside of the marks.
-    if (others.some((p) => Math.abs(p.x - x) < width / 2 && Math.abs(p.z - z) < depth / 2))
-      return Infinity;
-    const way = Math.min(
-      Infinity,
-      ...pieces.flatMap((piece) => marks.map((mark) => awayFrom(piece, ...mark))),
-    );
-    if (way < GAP.way) return Infinity;
+    for (const p of others) {
+      // A small thing may stand inside of the marks.
+      if (Math.abs(p.x - x) < width / 2 && Math.abs(p.z - z) < depth / 2) return Infinity;
+      if (Math.hypot(p.x - x, p.z - z) > p.half[0] + p.half[1] + width + GAP.other) continue;
+      for (const mark of marks) if (awayOf(p, mark) < GAP.other) return Infinity;
+    }
+    let way = Infinity;
+    for (const piece of pieces) {
+      // No mark is nearer to it than this.
+      if (awayFrom(piece, x, z) - width > way) continue;
+      for (const mark of marks) way = Math.min(way, awayFrom(piece, ...mark));
+      if (way < gap) return Infinity;
+    }
     const heights = marks.map((mark) => heightAt(...mark));
     if (Math.max(...heights) - Math.min(...heights) > UNEVEN) return Infinity;
     return Math.min(way, reach);
   };
-  if (before && costAt(before.x, before.z, before.heading) < Infinity) {
+  // Only a new way or a new building right there makes people move it.
+  if (before && costAt(before.x, before.z, before.heading, GAP.keeps) < Infinity) {
     const { x, y, z, heading: turn } = before;
     return { x, y, z, heading: turn };
   }

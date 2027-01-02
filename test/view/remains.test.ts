@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { describe, expect, it } from 'vitest';
 import { aboutRemain, nameOfRemain } from '../../src/app/play/remain-words.ts';
-import { runColony } from '../../src/core/colony/engine.ts';
+import { runColony, runColonyUntil } from '../../src/core/colony/engine.ts';
 import { YOURS } from '../../src/core/colony/events.ts';
 import type { ColonyState } from '../../src/core/colony/types.ts';
 import { createExperiment } from '../../src/core/experiment.ts';
@@ -207,5 +207,42 @@ describe('the things in the street', () => {
           expect(isInside, `${remainKind(thing.variant)} before a window`).toBe(false);
         }
       }
+  });
+
+  it('stay where they are while a town lives on', () => {
+    const planet = findPreset('mars');
+    const world = buildWorld(planet, 120);
+    const place = {
+      ...{ planet, facts: derivePlanet(planet.parameters), world, terrain: terrainOf(world) },
+    };
+    const experiment = createExperiment(planet, 3, {}, 60);
+    let earlier: Reading | null = null;
+    let compared = 0;
+    for (const day of [7500, 7600, 7800, 8200]) {
+      const { state } = runColonyUntil(experiment, day);
+      const now: Reading = atOnce(
+        Reading.of(
+          place,
+          state,
+          true,
+          flat,
+          earlier ? { reading: earlier, isThere: () => true } : undefined,
+        ),
+      );
+      const spots = new Map(
+        now.plan.placements.flatMap((p) =>
+          p.kind === 'remains' ? [[`${p.variant} ${p.tells}`, `${p.x} ${p.z}`] as const] : [],
+        ),
+      );
+      for (const p of earlier?.plan.placements ?? []) {
+        if (p.kind !== 'remains' || (p.until ?? Infinity) <= state.clock.day) continue;
+        compared += 1;
+        expect(spots.get(`${p.variant} ${p.tells}`), `${remainKind(p.variant)} ${p.tells}`).toBe(
+          `${p.x} ${p.z}`,
+        );
+      }
+      earlier = now;
+    }
+    expect(compared).toBeGreaterThan(5);
   });
 });
