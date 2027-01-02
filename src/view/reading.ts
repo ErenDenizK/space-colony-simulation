@@ -51,6 +51,7 @@ import { SignRecord } from './signs.ts';
 import { Sites } from './sites.ts';
 import { giantBearing, starDirection } from './sky.ts';
 import type { Survey } from './survey/survey.ts';
+import { remainsOf } from './remains.ts';
 import { planOnSurvey } from './survey/town.ts';
 import type { Terrain } from './terrain.ts';
 import { TraceRecord } from './traces.ts';
@@ -267,11 +268,11 @@ function* layOut(
   if (firm) {
     const streets = yield* streetsOf(planned);
     const old = before ? waysOf(before.plan.placements, before.plan.paths) : [];
-    const beside = yield* thingsBeside(planned.placements, state, (x, z) => probe(x, z).y, {
-      ways: [...streets, ...old],
-      things: before?.plan.placements ?? [],
-    });
-    additions.push(...beside);
+    const heightAt = (x: number, z: number): number => probe(x, z).y;
+    const around = { ways: [...streets, ...old], things: before?.plan.placements ?? [] };
+    additions.push(...(yield* thingsBeside(planned.placements, state, heightAt, around)));
+    const standing = [...planned.placements, ...additions];
+    additions.push(...(yield* remainsOf(standing, state, surface.footing, heightAt, around)));
   }
   yield;
   const standing = [...planned.placements, ...additions];

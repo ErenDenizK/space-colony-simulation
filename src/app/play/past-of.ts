@@ -147,6 +147,12 @@ function pastOfSky(state: ColonyState, day: number): ThingPast {
   };
 }
 
+/** It was left on one day, and nothing has happened to it since. */
+function pastOfRemain({ log }: ColonyState, event: number, day: number): ThingPast {
+  const from = log[event]!.day;
+  return { from, until: day, isOver: false, start: `Since year ${yearOf(from)}`, marks: [] };
+}
+
 /** What happened to a thing up to a day. */
 export function pastOf(state: ColonyState, thing: Thing, day: number): ThingPast {
   switch (thing.kind) {
@@ -154,6 +160,8 @@ export function pastOf(state: ColonyState, thing: Thing, day: number): ThingPast
       return pastOfStructure(state, thing.structure, day);
     case 'sky':
       return pastOfSky(state, day);
+    case 'remain':
+      return pastOfRemain(state, thing.event, day);
     default:
       return pastOfPerson(state, thing.person, day);
   }

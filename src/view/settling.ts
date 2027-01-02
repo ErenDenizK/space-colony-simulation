@@ -148,6 +148,7 @@ const PASSING = new Set<ObjectKind>([
   'grown',
   // Its feet stand in the ground that is there.
   'beside',
+  'remains',
   'walker',
   'rover',
   'sitter',
