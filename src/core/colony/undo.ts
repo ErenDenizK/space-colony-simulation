@@ -10,6 +10,7 @@ import { pluralOf, structureName } from './colony.ts';
 import { STRUCTURE_TYPES } from './content.ts';
 import { EVENT_TYPES, isYours, nameDisease } from './events.ts';
 import { WAVE, waveUpTo } from './report.ts';
+import { IS_ELECTED } from './seat.ts';
 import { beginningOf } from './systems/farm.ts';
 import { STORED } from './systems/interventions.ts';
 import { DRAWS_TOGETHER } from './systems/retreat.ts';
@@ -114,7 +115,8 @@ export function undoingOf(state: ColonyState, event: ColonyEvent): Undoing | nul
     case 'fire':
       return without('the fire');
     case 'election':
-      return without('that election');
+      // Only a vote turns the course. Whoever is asked to lead, or takes over, keeps to it.
+      return event.text.includes(IS_ELECTED) ? without('that election') : null;
     case 'outbreak':
       return without(theDisease(event, 'the illness'));
     case 'blight': {
