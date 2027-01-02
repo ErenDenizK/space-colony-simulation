@@ -15,9 +15,9 @@ const plain = over(() => 0);
 const beside = over((x) => 300 * Math.max(0, 1 - Math.abs(x + 3000) / 800));
 
 describe('the last light on the land', () => {
-  it('leaves a plain everywhere at once, as the star sets', () => {
-    for (const share of [0.1, 0.5, 0.9])
-      expect(Math.abs(lastLightOn(plain, WEST, share))).toBeLessThan(0.05);
+  it('lights a plain by the height of the star alone', () => {
+    for (const share of [0.05, 0.1, 0.2])
+      expect(lastLightOn(plain, WEST, share, 0.33)).toBeCloseTo(share, 1);
   });
 
   it('goes up to the crest of a ridge', () => {
@@ -27,21 +27,37 @@ describe('the last light on the land', () => {
     expect(crest).toBeLessThan(0);
   });
 
-  it('leaves the land below a ridge before it leaves a plain', () => {
-    expect(lastLightOn(beside, WEST, 0.5)).toBeGreaterThan(0.05);
-    expect(lastLightOn(beside, -WEST, 0.5)).toBeLessThan(0.02);
+  it('needs a higher star below a ridge, and a lower one on slopes that face it', () => {
+    expect(lastLightOn(beside, WEST, 0.1, 0.33)).toBeGreaterThan(0.1);
+    // The land falls to the west, and so it looks at a star in the west.
+    const facing = over((x) => x * 0.1);
+    expect(lastLightOn(facing, WEST, 0.1, 0.33)).toBeLessThan(0.05);
   });
 
-  it('asks for a higher star where more of the land should be lit', () => {
-    const heights = [0.1, 0.3, 0.6, 0.9].map((share) => lastLightOn(beside, WEST, share));
+  it('asks for a higher star where the land should get more, and never for more than it may', () => {
+    const heights = [0.02, 0.1, 0.2, 0.9].map((share) => lastLightOn(beside, WEST, share, 0.33));
     expect(heights).toEqual([...heights].sort((a, b) => a - b));
+    expect(heights.at(-1)).toBe(0.33);
   });
 
   it('counts only land that the eye sees', () => {
-    // A wall close to the eye hides a deep valley, which would have lost its light long ago.
+    // A wall close to the eye hides a deep valley, which gets no light from a low star.
     const wall = (z: number): number => (z < -100 && z > -200 ? 80 : 0);
-    const valley = (x: number, z: number): number => (z < -900 && Math.abs(x) < 9000 ? -900 : 0);
-    const open = over((x, z) => wall(z) || valley(x, z));
-    expect(lastLightOn(open, WEST, 0.9)).toBeLessThan(0.05);
+    const valley = (x: number, z: number): number => (z < -900 && Math.abs(x) < 900 ? -900 : 0);
+    const both = lastLightOn(
+      over((x, z) => wall(z) || valley(x, z)),
+      WEST,
+      0.1,
+      0.33,
+    );
+    expect(both).toBeCloseTo(
+      lastLightOn(
+        over((_, z) => wall(z)),
+        WEST,
+        0.1,
+        0.33,
+      ),
+      2,
+    );
   });
 });

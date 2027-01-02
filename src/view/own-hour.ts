@@ -23,7 +23,7 @@ const sineOf = (degrees: number): number => Math.sin((degrees * Math.PI) / 180);
  * air, the sky goes on after the star has set. Dust glows most around a star that is still up. Without air,
  * nothing is left once it has set, so the last of it has to lie on the ground.
  */
-const OPENS = { clean: -5, dusty: 3, airless: 2 } as const;
+const OPENS = { clean: -5, dusty: 3, airless: 6 } as const;
 /** Depth of dust between which its glow takes over from the blue of clean air. Smog counts as well. */
 const DUST = { from: 0.15, to: 0.55 } as const;
 /** Light that the sky alone gives, as a share of the light at noon, between which a world has a dusk. */
@@ -37,10 +37,10 @@ const FAINT = { from: 10_000, whole: 1000 } as const;
 const HIGHEST = 19;
 
 /**
- * Without air, nothing but the last of the star lights the land, so so much of what is in view still has it.
- * The rest lies in the dark, where lamps are seen.
+ * Without air, nothing but the star lights the land, so what is in view still gets this share of its full light
+ * on average. The eye closes for a star that is up, and below this the land is black.
  */
-const LAST_LIGHT = { share: 0.3 } as const;
+const LAST_LIGHT = 0.1;
 /** In dust, the star goes down to the ridge: so far above it, and not higher than this, all in degrees. */
 const ON_RIDGE = { above: 1, highest: 9 } as const;
 
@@ -90,8 +90,7 @@ export function openingClock(place: Place): number | null {
   let dusty = sineOf(OPENS.dusty);
   const dust = smoothstep(DUST.from, DUST.to, facts.site.hazeAbove);
   if (watcher && dusk < 1) {
-    const last = lastLightOn(watcher, towardAt(airless), LAST_LIGHT.share);
-    airless = clamp(last, airless, sineOf(HIGHEST));
+    airless = lastLightOn(watcher, towardAt(airless), LAST_LIGHT, sineOf(HIGHEST));
   }
   if (watcher && dust > 0) {
     const { x, y, z } = watcher;

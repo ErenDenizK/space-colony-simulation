@@ -38,35 +38,65 @@ export function horizonFrom(
   return most;
 }
 
-/**
- * Sine of the height at which the star still lights so large a share of the land in view. What fills much of
- * the picture counts for much, so a far ridge alone is not enough.
- */
-export function lastLightOn(watcher: Watcher, toward: number, share: number): number {
+/** A part of the land in the picture. */
+interface Patch {
+  /** Sine of the height below which something hides the star from it. */
+  horizon: number;
+  /** Upward part of its normal, and the part that points toward the star on the level. */
+  up: number;
+  toward: number;
+  /** How much of the picture it takes. */
+  fills: number;
+}
+
+function patchesOf(watcher: Watcher, toward: number): Patch[] {
   const { x, y, z, heading, ground } = watcher;
-  const places: { sine: number; fills: number }[] = [];
+  const patches: Patch[] = [];
   for (const aside of ASIDE) {
     const [east, south] = [Math.sin(heading + aside), Math.cos(heading + aside)];
     let steepest = -LOWEST;
     for (let far: number = AHEAD.from; far < AHEAD.to; far *= AHEAD.grows) {
       const at = [x + east * far, z + south * far] as const;
-      const high = ground(...at, far * COARSE);
+      const step = far * COARSE;
+      const high = ground(...at, step);
       const slope = (high - y) / far;
       // What lies behind something nearer, or below the picture, is not in it.
       if (slope <= steepest) continue;
-      places.push({
-        sine: horizonFrom(watcher, [at[0], high + 2, at[1]], toward),
+      const risesEast = (ground(at[0] + step, at[1], step) - high) / step;
+      const risesSouth = (ground(at[0], at[1] + step, step) - high) / step;
+      const up = 1 / Math.hypot(1, risesEast, risesSouth);
+      patches.push({
+        horizon: horizonFrom(watcher, [at[0], high + 2, at[1]], toward),
+        up,
+        toward: -up * (risesEast * Math.sin(toward) + risesSouth * Math.cos(toward)),
         fills: slope - steepest,
       });
       steepest = slope;
     }
   }
-  places.sort((a, b) => a.sine - b.sine);
-  const whole = places.reduce((sum, { fills }) => sum + fills, 0);
-  let lit = 0;
-  for (const { sine, fills } of places) {
-    lit += fills;
-    if (lit >= share * whole) return sine;
+  return patches;
+}
+
+/**
+ * Sine of the lowest height, up to `highest`, at which a star gives the land in view so large a `share` of its
+ * full light on average. Slopes that face it get much from a low star, and a plain gets little. What fills
+ * much of the picture counts for much, so a far ridge in the light is not enough.
+ */
+export function lastLightOn(
+  watcher: Watcher,
+  toward: number,
+  share: number,
+  highest: number,
+): number {
+  const patches = patchesOf(watcher, toward);
+  const whole = patches.reduce((sum, { fills }) => sum + fills, 0);
+  for (let sine = 0; sine < highest; sine += 0.005) {
+    const level = Math.sqrt(1 - sine * sine);
+    const light = patches.reduce((sum, patch) => {
+      if (sine < patch.horizon) return sum;
+      return sum + patch.fills * Math.max(0, patch.up * sine + patch.toward * level);
+    }, 0);
+    if (light >= share * whole) return sine;
   }
-  return 0;
+  return highest;
 }
