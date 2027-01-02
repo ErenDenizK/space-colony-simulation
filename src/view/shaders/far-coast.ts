@@ -61,9 +61,9 @@ vec3 currentsAfar(vec3 p) {
   vec3 planet = turned(p - uCenter);
   vec3 bend = texture(uNoise, cutGently(planet / 96000.0)).rgb - 0.5;
   float broad = texture(uNoise, cutGently(planet / 150000.0 + 0.16 * bend)).g;
-  float streaks = texture(uNoise, cutGently(vec3(planet.x, planet.y * 2.2, planet.z) / 74000.0 + 0.55 * bend)).a;
-  float bloom = smoothstep(0.3, 0.8, 0.5 * broad + 0.5 * streaks);
-  return mix(vec3(0.62, 0.7, 0.8), vec3(2.0, 2.3, 1.75), bloom);
+  float streaks = texture(uNoise, cutGently(vec3(planet.x, planet.y * 2.2, planet.z) / 74000.0 + 0.25 * bend)).a;
+  float bloom = smoothstep(0.25, 0.85, 0.5 * broad + 0.5 * streaks);
+  return mix(vec3(0.8, 0.85, 0.9), vec3(1.5, 1.7, 1.4), bloom);
 }
 /**
  * Color of a frozen sea. A sheet that swells, shrinks, and is kneaded by tides tears along lines that run around a
@@ -83,11 +83,11 @@ vec3 iceAfar(vec3 p, vec3 ice, vec3 soil, vec3 water, float thick, float works, 
     // Each family of cracks lies in planes of its own, which gentle swells of the sheet have bent.
     vec3 across = normalize(vec3(sin(k * 2.4 + 0.4), cos(k * 1.7 + 1.1), sin(k * 3.1 + 2.0)));
     float apart = uRadius * (0.19 + 0.043 * k);
-    float along = dot(q, across) / apart + 0.9 * bends[i % 3] + 0.05 * wide[i % 3] + 0.37 * k;
+    float along = dot(q, across) / apart + 0.9 * bends[i % 3] + 0.13 * wide[i % 3] + 0.03 * (small[i % 4] - 0.5) + 0.37 * k;
     float which = floor(along);
     float lot = fract(sin(which * 12.9898 + k * 78.233) * 43758.5453);
     float off = abs(along - which - 0.5) * apart;
-    float half_ = mix(50.0, 330.0, lot * lot) * (0.5 + small.r);
+    float half_ = mix(40.0, 230.0, lot * lot) * (0.5 + small.r);
     float there = smoothstep(0.38, 0.62, some[(i + 1) % 4] + 0.35 * (lot - 0.35));
     float covers = clamp((half_ - off) / pixel + 0.5, 0.0, 1.0) * min(2.0 * half_ / pixel, 1.0);
     lines = max(lines, there * covers);
