@@ -100,6 +100,13 @@ export const SOFT = { still: 0.13, windy: 0.3 };
 export const THIN = 0.14;
 /** By how much that share differs from place to place, so that no kind of ground is of one tone. */
 export const BLOWN = 0.14;
+/**
+ * By how much the share of dust differs between two regions of a world, in parts of the land. Winds sweep some of
+ * them bare and drop what they carried in others. That makes the dark and the bright regions of Mars, which one sees
+ * from far off and which do not follow the heights. They are as wide as so many meters. What is left bare is coarse
+ * and dark, and fresh dust is pale. The two numbers give back together what they take, so the land keeps its mean.
+ */
+export const REGIONS = { differ: 0.95, wide: 47_000, bays: 15_000, darker: 0.63, paler: 1.37 };
 /** How much of the second kind of ground shows where it lies. Some dust blows even into a hollow. */
 export const FULL = 0.85;
 /** Cosines of the slopes between which dust slides off the rock: 8 and 24 degrees. */

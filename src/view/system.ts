@@ -300,3 +300,90 @@ export function visibleShare(apart: number, star: number, cover: number): number
 export function phaseLight(lit: number): number {
   return Math.max(0, (Math.sin(lit) + (Math.PI - lit) * Math.cos(lit)) / Math.PI);
 }
+
+/**
+ * The system as the eye sees it from outside: drawn together, or it would be a few points in the dark.
+ *
+ * Nobody can see a star, a planet, and the way between them at their true sizes in one picture. So
+ * what is far comes nearer, and what is small grows, by rules that hold for every system: farther
+ * stays farther, larger stays larger, and every direction stays true. A planet that is close to its
+ * star has a large star in this picture as well. Lengths are radii of the settled world.
+ */
+export interface Closer {
+  /** 0 where everything stands at its true distance, 1 where all of it is drawn together. */
+  readonly share: number;
+  readonly star: { readonly distance: number; readonly radius: number } | null;
+  readonly giant: { readonly distance: number; readonly radius: number } | null;
+}
+
+/** Shortest distance to a star in the picture, and how it grows as the star looks smaller from there. */
+const STAR_NEAR = { least: 8, more: 0.93, power: 0.4 };
+/** How large the star then looks, against the root of its true width in the sky. */
+const STAR_LOOKS = 1.3;
+/** Distance between a moon and its giant in the picture, and the width of the giant from there. */
+const GIANT_NEAR = { distance: 8, looks: 1.05, least: 0.16, most: 0.4 };
+/** Distances from the star keep their order and lose some of their difference, as this power. */
+const ORBITS_NEAR = 0.6;
+/** Other planets there, against the settled one. */
+const NEIGHBOR_LOOKS = { radius: 0.3, power: 0.4, least: 0.16, most: 0.85 };
+
+const between = (far: number, near: number, share: number): number =>
+  Math.pow(far, 1 - share) * Math.pow(near, share);
+
+export function drawnTogether(system: System, share: number): Closer {
+  const { star, giant } = system;
+  const nearStar = (): { distance: number; radius: number } => {
+    const wide = star!.radius / star!.distance;
+    const distance = STAR_NEAR.least + STAR_NEAR.more * Math.pow(wide, -STAR_NEAR.power);
+    return { distance, radius: distance * clamp(STAR_LOOKS * Math.sqrt(wide), 0.02, 0.22) };
+  };
+  const near = star && nearStar();
+  const looks =
+    giant &&
+    clamp(
+      GIANT_NEAR.looks * Math.sqrt(giant.radius / giant.distance),
+      GIANT_NEAR.least,
+      GIANT_NEAR.most,
+    );
+  return {
+    share,
+    star: star && {
+      distance: between(star.distance, near!.distance, share),
+      radius: between(star.radius, near!.radius, share),
+    },
+    giant: giant && {
+      distance: between(giant.distance, GIANT_NEAR.distance, share),
+      radius: between(giant.radius, GIANT_NEAR.distance * looks!, share),
+    },
+  };
+}
+
+/** Radius of another planet in such a picture. */
+export function nearRadius(radius: number, share: number): number {
+  const { radius: usual, power, least, most } = NEIGHBOR_LOOKS;
+  return between(radius, clamp(usual * Math.pow(radius, power), least, most), share);
+}
+
+/** Radius of an orbit in such a picture, where the orbit of the settled world keeps its star's distance. */
+export function nearOrbit(system: System, closer: Closer, orbit: number): number {
+  const own = system.star?.distance ?? 1;
+  return (closer.star?.distance ?? 0) * Math.pow(orbit / own, 1 - (1 - ORBITS_NEAR) * closer.share);
+}
+
+/** What the orbits turn around. A moon lets its giant circle the star, and stays beside it. */
+export function starPlace(system: System, closer: Closer, toStar: Vector3): Vector3 {
+  const place = toStar.clone().multiplyScalar(closer.star?.distance ?? 0);
+  if (system.giant && closer.giant)
+    place.addScaledVector(system.giant.direction, closer.giant.distance * closer.share);
+  return place;
+}
+
+/** Where something that circles the star or flies there is drawn. `at` is its true place. */
+export function nearPlace(system: System, closer: Closer, toStar: Vector3, at: Vector3): Vector3 {
+  const fromStar = at.clone().addScaledVector(toStar, -(system.star?.distance ?? 0));
+  const orbit = fromStar.length();
+  return starPlace(system, closer, toStar).addScaledVector(
+    fromStar,
+    nearOrbit(system, closer, orbit) / Math.max(orbit, 1e-9),
+  );
+}
