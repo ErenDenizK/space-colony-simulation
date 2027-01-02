@@ -3,7 +3,7 @@
 import { tentsIn } from '../../src/view/by-hand.ts';
 import { passageOf } from '../../src/view/doors.ts';
 import { objectModel, type ObjectKind } from '../../src/view/objects/catalog.ts';
-import type { Frame } from '../../src/view/objects/frame.ts';
+import { wallsAround, type Frame } from '../../src/view/objects/frame.ts';
 import { piecesOn, RACK } from '../../src/view/objects/plots.ts';
 import { PORCH } from '../../src/view/objects/porch.ts';
 import { MOST_ACTS, type RaisedModel } from '../../src/view/objects/raising.ts';
@@ -449,6 +449,11 @@ export class Eye {
       if (!solid || far > solid.reach * wall.scale) continue;
       const [right, ahead] = within(wall, x, z);
       if (!solid.stops(right, ahead, (y - wall.y) / wall.scale)) continue;
+      // What lies low around a building is not there before its scaffold is gone.
+      if (wall.plot !== undefined && this.works.has(wall.plot) && this.works.apron(wall.plot) < 1) {
+        const [left, back, toRight, front] = wallsAround(objectModel(wall.kind, wall.variant));
+        if (right < left || right > toRight || ahead < back || ahead > front) continue;
+      }
       // Whoever goes in at a door is in its wall for a moment.
       const isPassing = this.doors.some(
         (way, door) =>

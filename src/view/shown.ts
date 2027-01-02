@@ -69,6 +69,7 @@ import {
   type Placement,
   type SettlementPlan,
 } from './settlement.ts';
+import { isIn } from './routes.ts';
 import { groundOf, wallsBeside, wholeOf } from './site-ground.ts';
 import { CLOSED, shutBy, siteAt, type Cover, type Turn } from './sites.ts';
 import { starDirection } from './sky.ts';
@@ -173,8 +174,8 @@ const LEAP = 0.15;
  * How long people work on one tunnel of a greenhouse, against the time until they begin the next one.
  */
 const PART_LASTS = 1.8;
-/** Whoever is as close as this to the middle of a plot puts up its stakes and racks, in meters. */
-const AT_STAKES = 24;
+/** Whoever is as close as this to the ground of a plot puts up its stakes and racks, in meters. */
+const AT_STAKES = 2;
 /** In so many seconds they stand, or people have pulled them out. */
 const SETS_UP = 8;
 /** Homes and works: what makes a town, for whoever wants to see it. */
@@ -654,13 +655,15 @@ export class ShownColony {
     const waiting = this.plan.placements.filter(
       ({ kind, plot }) => kind === 'stakes' && !this.attended.has(plot!),
     );
-    for (const { plot, x, z } of waiting) {
+    for (const stakes of waiting) {
+      const { plot } = stakes;
+      const whole = wholeOf(stakes);
       const isThere = walked.some(
-        ({ errand, x: atX, z: atZ }) =>
+        ({ errand, x, z }) =>
           errand &&
           'site' in errand.to &&
           errand.to.site === plot &&
-          Math.hypot(atX - x, atZ - z) < AT_STAKES,
+          isIn(whole, [x, z], AT_STAKES),
       );
       if (isNew || isThere) this.attended.add(plot!);
     }
