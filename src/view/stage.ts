@@ -194,12 +194,13 @@ import { RIM_SPRAY_VERTEX } from './shaders/rim-spray.ts';
 import { SPRAY_FRAGMENT, SPRAY_VERTEX } from './shaders/spray.ts';
 import { SHORE_STONES, pickStones } from './shore-stones.ts';
 import { sprayPlaces } from './spray.ts';
+import { nothingStands } from './standing.ts';
 import { hoodOf, suitDyes, type SuitedModel } from './suits.ts';
 import { Water } from './water.ts';
+import { WATER_ANSWERS } from './wet-switch.ts';
 import { airIn, hazeIn, stormCover, wetStorm, type StormAir } from './weather.ts';
 import { WeatherMap, type Drawing, type WeatherMoment } from './weather-map.ts';
 import type { Work } from './work.ts';
-import { WATER_ANSWERS } from './wet-switch.ts';
 import { RIDE_CELLS } from './riding.ts';
 import type { Shower } from './rain.ts';
 import { Rainfall } from './rainfall.ts';
@@ -817,6 +818,8 @@ export class Stage {
   private readonly shades = new Map<Town, CloudShade>();
   /** The map of the land around the settlement. */
   private layTexture: Texture | null = null;
+  /** For a sea in which nothing stands. */
+  private readonly emptyWater: Texture = nothingStands();
   private readonly barScene = new Scene();
   private readonly solids = new Group();
   private readonly depths = new Group();
@@ -1092,6 +1095,7 @@ export class Stage {
       uShell: value(new Float32Array(4)),
       uStone: value(new Float32Array(SHORE_STONES * 4)),
       uStones: value(0),
+      ...(WATER_ANSWERS ? { uStanding: value<Texture>(this.emptyWater) } : {}),
       uSeaWind: value(new Float32Array(2)),
       uFoamDrift: value(new Float32Array(2)),
       uSwallow: value(new Float32Array(3)),
@@ -4051,6 +4055,13 @@ export class Stage {
       : 0;
   }
 
+  /** Gives the sea the map of whatever stands in it. */
+  private findStanding(town: Town): void {
+    const map = (this.world?.sea ? town.standing(this.world) : null) ?? this.emptyWater;
+    this.shared.uStanding!.value = map;
+    this.renderer.initTexture(map);
+  }
+
   /** Height of the ground below a place near the settlement, or of its middle farther out. */
   private heightBelow({ x, z }: Vector3): number {
     const { lay } = this.world!;
@@ -4335,6 +4346,7 @@ export class Stage {
         if (this.world?.sea) this.mirroredSky.prepare(renderer);
         this.float(town);
         this.findShoreStones(town, eye);
+        if (WATER_ANSWERS) this.findStanding(town);
         this.shadeDeck(town, eye);
         this.shadeUnder(town);
         step(town);

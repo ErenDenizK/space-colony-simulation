@@ -32,6 +32,7 @@ import {
   Scene,
   Vector3,
   Vector4,
+  type Texture,
   WebGLRenderTarget,
   type IUniform,
   type RawShaderMaterial,
@@ -70,11 +71,16 @@ import type { Bank, Obstacle, Settling, Treading } from './settling.ts';
 import { SEA_LAMPS } from './shaders/sea.ts';
 import type { Lay } from './shore.ts';
 import { stonesAtShore, type ShoreStone } from './shore-stones.ts';
+import { standingIn, StandingMap } from './standing.ts';
 import type { EyePose } from './stage.ts';
 import { Turns } from './turns.ts';
 import type { Ring } from './warmth.ts';
+import { WATER_ANSWERS } from './wet-switch.ts';
 import type { Work } from './work.ts';
 import type { WorldData } from './world.ts';
+
+/** What the traffic brings along although it hardly ever moves. See `Town.moor`. */
+const MOORED: ReadonlySet<ObjectKind> = new Set<ObjectKind>(['ship-hull', 'boulder']);
 
 /** How far the lamp that throws shadows is followed, in meters. */
 const LAMP_REACH = 80;
@@ -389,6 +395,10 @@ export class Town {
   private stonesInSurf: ShoreStone[] = [];
   /** The placements that `stonesInSurf` was made from. */
   private shoreStonesOf: readonly Placement[] | null = null;
+  private readonly standingMap = new StandingMap();
+  private moored: readonly Placement[] = [];
+  /** How much of each placement stood when that map was last looked at. */
+  private standingOf: readonly number[] | null = null;
   private readonly own;
 
   constructor(tools: StageTools) {
@@ -676,6 +686,31 @@ export class Town {
     return this.stonesInSurf;
   }
 
+  /** Notes what comes with the traffic but lies in one place: the old ship, and stones on the heap. */
+  private moor(moving: readonly Placement[]): void {
+    const moored = moving.filter(({ kind }) => MOORED.has(kind));
+    const isSame =
+      moored.length === this.moored.length &&
+      moored.every(({ x, z, scale, variant }, i) => {
+        const was = this.moored[i]!;
+        const away = Math.hypot(x - was.x, z - was.z) + Math.abs(scale - was.scale);
+        return away < 0.5 && variant === was.variant;
+      });
+    if (isSame) return;
+    this.moored = moored;
+    this.standingOf = null;
+  }
+
+  /** The map of what stands in the water around the town, or null if nothing does. */
+  standing(world: WorldData): Texture | null {
+    if (this.standingOf !== this.grown) {
+      this.standingOf = this.grown;
+      const all = [...this.placements, ...this.moored];
+      this.standingMap.set(standingIn(all, this.grown, world));
+    }
+    return this.standingMap.texture;
+  }
+
   /**
    * Places the objects. Rows of `growth`, `wear`, `marks`, and `apron` match `placements`. The last
    * one is that of `Shown` in `sites.ts`. The ways on the ground change with the next `tread`.
@@ -894,6 +929,7 @@ export class Town {
       motion: p.motion,
     }));
     this.traffic.set(copies);
+    if (WATER_ANSWERS) this.moor(placements);
     if (shadows) this.hasStepped = true;
   }
 

@@ -17,9 +17,10 @@ import { BEACH, BESIDE_SEA, STONES, SURF, SWELL, WATER } from './sea.ts';
 import { CLIMATE_ROW, ROCK_ROW, TABLE_SIZE } from '../ground-table.ts';
 import { BED, BED_LOOK } from './sea-bed.ts';
 import { SETTLED, SETTLED_MAP, SETTLED_VERTEX } from './settled.ts';
+import { STANDING } from './standing.ts';
 import { WASH } from './wash.ts';
-import { GLINT, WET } from './wet.ts';
 import { ifAnswers } from '../wet-switch.ts';
+import { GLINT, WET } from './wet.ts';
 
 export const TERRAIN_VERTEX = /* glsl */ `
 precision highp float;
@@ -968,7 +969,7 @@ ${CLOUDS}
 ${WATER}
 ${BEACH}
 ${WASH}
-#ifndef MILD
+${ifAnswers(STANDING)}#ifndef MILD
 ${ICE_LOOK}
 #endif
 #ifdef BARED
@@ -1545,8 +1546,10 @@ ${ifAnswers(
 #ifdef SEA
   if (wet * (1.0 - ice) > 0.0) {
     // It adds foam to the shore, so it comes before the water. No deck floats where the bed shows.
-    float under = isOpen && uAfloat.z > 0.5 ? washed(vPosition.xz, vLift, foot, shore) : 1.0;
-    vec3 water = waterAt(vPosition, up, eye, away, mix(dry, uPlain, smoothstep(0.4, 1.5, shore.depth)) * 0.6, gustAt(vPosition.xz, planet, foot), calm, shore) * under;
+    float under = isOpen && uAfloat.z > 0.5 ? washed(vPosition.xz, vLift, foot, shore) : 1.0;${ifAnswers(`
+    float gusts = gustAt(vPosition.xz, planet, foot);
+    under *= aroundStanding(vPosition.xz, vLift, foot, shore, gusts);`)}
+    vec3 water = waterAt(vPosition, up, eye, away, mix(dry, uPlain, smoothstep(0.4, 1.5, shore.depth)) * 0.6, ${ifAnswers('gusts', 'gustAt(vPosition.xz, planet, foot)')}, calm, shore) * under;
     result = mix(result, water, wet * (1.0 - ice));
     imaged *= 1.0 - wet * (1.0 - ice);
     mirrors *= 1.0 - wet * (1.0 - ice);
