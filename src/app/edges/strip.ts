@@ -15,6 +15,7 @@ import { Lamps, sidesOf, type Light } from '../lights/lamps.ts';
 import { dayOfComing } from '../lights/places.ts';
 import { endOf, lastDayOf, type TimelineContent } from '../timeline.ts';
 import { mark, say } from './parts.ts';
+import { HAS_FINGERS } from './room.ts';
 
 /** Where the line lies, in pixels from the lower left corner of whatever holds the strip. */
 export interface Frame {
@@ -52,7 +53,7 @@ const WAITS = 0.12;
 const LIFT = 7;
 const GLOW = 2;
 /** Distance to a mark, and to a light, within which the pointer means it. */
-const NEAR_A_MARK = 4;
+const NEAR_A_MARK = HAS_FINGERS ? 12 : 4;
 const NEAR_A_LIGHT = 6;
 /** Where the name of a future begins after the last day that is known, and room for it. */
 const BEFORE_NAME = 12;
@@ -234,13 +235,17 @@ export class Strip {
   meaningOf(x: number, y: number, isOpen: boolean): Meant {
     const { content, seen } = this;
     const { first, last, line } = isOpen ? this.settled : this.frame;
-    const isNear = (day: number): boolean =>
-      isOpen && Math.abs(this.settledX(day) - x) <= NEAR_A_MARK;
+    const awayFrom = (day: number): number =>
+      isOpen ? Math.abs(this.settledX(day) - x) : Infinity;
+    const isNear = (day: number): boolean => awayFrom(day) <= NEAR_A_MARK;
     const { earlierEnd } = this;
     // The colony before a change has been lived, so its end is no secret, whatever this one does.
     const before =
       earlierEnd !== null && isNear(earlierEnd) ? { day: earlierEnd, text: BEFORE } : null;
-    const told = content?.marks.find(({ day }) => day <= seen && isNear(day)) ?? before;
+    const [nearest] = (content?.marks ?? [])
+      .filter(({ day }) => day <= seen && isNear(day))
+      .sort((a, b) => awayFrom(a.day) - awayFrom(b.day));
+    const told = nearest ?? before;
     const light = y > line + LINE_REACH ? this.lightAt(x, y) : null;
     if (light && content) {
       const state = light.future === 1 ? content.other!.state : content.state;

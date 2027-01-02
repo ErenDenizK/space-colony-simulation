@@ -94,16 +94,22 @@ async function readsWarning(hand: Hand): Promise<void> {
 
 /** Comes to the marks on the line of the years until one of them says more than how many live there. */
 async function pointsAtMark(hand: Hand, marked: string, words: string): Promise<void> {
-  const marks = await hand.page.evaluate((selector) => {
-    const { visit } = window.page;
-    const seen = visit.telling.beats.filter(({ day }) => day > 0 && day <= visit.day).length;
-    return [...document.querySelectorAll(selector)]
-      .map((one) => one.getBoundingClientRect())
-      .filter(({ width, left }) => width > 0 && left > 0)
-      .map(({ left, width, top, height }) => ({ x: left + width / 2, y: top + height / 2 }))
-      .slice(0, Math.max(1, seen));
-  }, marked);
+  const marksNow = (): Promise<{ x: number; y: number }[]> =>
+    hand.page.evaluate((selector) => {
+      const { visit } = window.page;
+      const seen = visit.telling.beats.filter(({ day }) => day > 0 && day <= visit.day).length;
+      return [...document.querySelectorAll(selector)]
+        .map((one) => one.getBoundingClientRect())
+        .filter(({ width, left }) => width > 0 && left > 0)
+        .map(({ left, width, top, height }) => ({ x: left + width / 2, y: top + height / 2 }))
+        .slice(0, Math.max(1, seen));
+    }, marked);
+  let marks = await marksNow();
   if (marks.length === 0) hinder('nothing is marked on the line');
+  // The first touch only unfolds the line, and then every mark lies somewhere else.
+  await hand.pointAt(marks[0]!);
+  await hand.rest(900);
+  marks = await marksNow();
   for (const mark of marks.slice(0, 6)) {
     await hand.pointAt(mark);
     await hand.rest(700);
