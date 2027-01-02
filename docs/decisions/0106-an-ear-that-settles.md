@@ -33,3 +33,21 @@ The levels were right, and an ear would still not have found the people. An inst
 - **The weather of a world has a manner.** Ground that heats by day and cools by night makes gusts, and where no day comes the wind blows evenly. Sand ticks at a hood in them. Ropes and the stays of every building sing 18 dB louder than before, because Curle's formula says so. In the air, cloth snaps and decks creak.
 - **Everything is played about 7 dB lower,** near the level of radio and television. At the old one, the limiter flattened each blow before it stood out of the wind.
 - **Rain booms on the roof that is nearest,** and a storm is heard as a low roar from its own side before it is here.
+
+## What came of it
+
+| Goal | Before | After |
+|---|---|---|
+| Strongest tone of the instrument above its surroundings, 6 m from the house, evening | 6.0 dB, less than noise alone | 15.8 dB |
+| The same in a storm | 6.0 dB | 16.6 dB |
+| Twelve events, found blind | not tried | 10 of 12 at first. After the repair 11, and the bell in a round of its own |
+| Recordings nearest to their own world, in four sets of 24 | not tried | 19, 24, 23, and 22 |
+| Longest wait for a picture when sound is turned on | no key | 17 ms, and 17 ms in silence |
+
+- **How blind the checkers were:** they got names and recordings, and the seconds came from a lot. What repeats counts with any one of its sounds. In the second round, the town of the bell had died out, so there was no bell, and the checker found none. In a third round, three bells were found within 0.2 s and three storms within 2.5 s.
+- **The storm is the weakest event.** It was found within 3 s four times, but the checkers called it a guess twice, with 30 and 45 percent. It rises by about 8 dB on Mars, and its beginning hides in the gusts.
+- **The eight worlds:** the numbers of the laws were chosen with the first set, which ended below the goal of 21. The other three meet it. The second and third had been looked at on the way, and only the last was new when it was first measured. TRAPPIST-1e and Undine are the closest pair, in steady strong wind.
+- **Where nobody is left and no wind is heard, a recording is silent.** That happened with one town on Titan.
+- **The longest wait was measured without drawing,** in Chromium on a machine with four cores. Before the search for the shore was cut up, one of five visits had a wait of 135 ms.
+- **A review found nine faults.** Eight are repaired, or their part is gone. Left: another town on the same world may still ring with what its log holds of its last 45 days.
+- **Not tested:** any loudspeaker, any ear, phones, Safari, and Firefox.
