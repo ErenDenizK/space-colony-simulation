@@ -39,12 +39,31 @@ They differ only in the numbers of `MANNERS`. On the page, `?front=wall` in the 
 
 ## What judges said
 
-On 2 January 2027, three models without context saw six pairs each: five moments on a hill and in a street, with the storm of today and with one direction, unnamed and mixed.
+Three models without context saw five moments on a hill and in a street, with the storm of today and with one direction, unnamed and mixed (2 January 2027).
 
-| | Chosen over today | Where the storm is, and where it goes |
-|---|---|---|
-| `wall` | 6 of 6 | Yes, and yes |
-| `night` | 6 of 6 | Yes in the second moment, partly in the third, and yes |
-| `river` | 2 of 6 | Partly, and no |
+| | First round, over today | Second round, over today | Where the storm is, and where it goes |
+|---|---|---|---|
+| `wall` | 6 of 6 | 3 of 3, on Mars | Yes, and yes: "the best of all" |
+| `night` | 6 of 6 | 3 of 3, on the second world | Yes in the second moment, partly in the third, and yes |
+| `river` | 2 of 6 | 6 of 6, narrowly | Partly, and partly |
 
-They called the storm of today "a color filter that gets stronger". All three found the inside of both walls flat when seen from the hill. Gusts and the light of lamps in the dust came after that and were not judged again in the same way. An independent checker then found six faults in the code, all with the switch on, and they are repaired.
+They called the storm of today "a color filter that gets stronger". Between the rounds, gusts and the light of lamps came into both walls, and the river got a body that one sees from afar. **The second question was milder:** the first one asked for a storm that swallows the evening and leaves one light, and the second only for a storm that comes over a town in the evening. So the two numbers of the river cannot be compared.
+
+What they still hold against them: the inside seen from the hill is nearly empty. `night` reads as a rain cloud on the pale world, and torn scraps hang at the edge of the wall. The river smears what stands behind it when it arrives, its edge looks like paint, and hill and street do not agree inside.
+
+![The brown wall: Mars above, a pale world below it, and both from the air and from space](../look/dust-wall.jpg)
+![The black wall](../look/dust-night.jpg)
+![The river of sand, drawn small and without a graphics card](../look/dust-river.jpg)
+
+An independent checker then found six faults in the code, all with the switch on, and they are repaired.
+
+## What it costs
+
+Measured on the workshop's Mac at 1440 by 900, 40 drawings each, Mars with the high quality, in milliseconds. The goal was 3, and it is missed.
+
+| | Clear | Storm of today | Far off | Near | Inside |
+|---|---|---|---|---|---|
+| Hill | 51 | 52 | 56 | 58 to 63 | 58 to 61 |
+| Street | 39 | 40 | 43 | 44 to 46 | 44 to 47 |
+
+The commit before this work took 49.6 on the hill and 36.9 in the street under a clear sky. That was measured some 40 minutes earlier, and other work was merged in between. So nobody can say yet whether a clear picture costs the same as before. After this table, the shade in the air was asked for at 9 places instead of 32, and the river got longer steps. Neither has been measured. Both sheets of the walls show the state of the table as well.
