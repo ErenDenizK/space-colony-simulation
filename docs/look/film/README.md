@@ -50,3 +50,14 @@ By day, old and dusty flows lie on both sides of the young lava.
 ![The quiet window at dawn, noon, and night](frame.jpg)
 
 The window looks down the oldest street of the town, where nothing is ever built.
+
+## An evening in a street
+
+[evening-street.mp4](evening-street.mp4), 27 seconds, 3 MB, without sound. Somebody walks past three
+houses on a cold evening. Behind the first window, people talk. Behind the second, one kneads and
+one reads. At the third, a woman lifts a can and waters the small pot on her sill, and there the walk
+ends.
+
+It is the planet `terra` with the seed 1 in year 12, at a sine of the star of -0.1, drawn on an Apple
+M1 Pro at 1920 x 1080 with 24 pictures a second, and made smaller for this folder. Nobody was placed
+for it: who is at home, and what they do, comes from the record of that town.
