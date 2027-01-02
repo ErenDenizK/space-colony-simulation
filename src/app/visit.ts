@@ -377,6 +377,8 @@ export class Visit {
   /** The size of the window as the picture has it, and when it takes on that of today. */
   private shape = { width: innerWidth, height: innerHeight };
   private reshapeAt = Infinity;
+  /** The density of the screen as the picture has it. */
+  private density = devicePixelRatio;
   /** Not null while no picture is drawn, so that the card gets done before the canvas changes its size. */
   private clearing: { isDone: boolean } | null = null;
   /**
@@ -1366,9 +1368,15 @@ export class Visit {
       Experiment,
       Experiment,
     ];
-    this.jobs.tryLucks(both, question, LUCKS, (trial) => {
-      if (this.other?.question === question) answer.add(trial);
-    });
+    this.jobs.tryLucks(
+      both,
+      question,
+      LUCKS,
+      (trial) => {
+        if (this.other?.question === question) answer.add(trial);
+      },
+      () => answer.fail(),
+    );
     this.borderStart = performance.now();
     this.rememberInAddress();
     this.face.openPage('story', true);
@@ -1490,7 +1498,12 @@ export class Visit {
       await this.patterns;
     } catch (error) {
       warming?.stop();
-      this.fail('This planet could not be built. Change a value or choose another one.', error);
+      this.fail(
+        shared
+          ? 'The land of this colony could not be built just now. Nothing of it is lost. Open the page again.'
+          : 'This planet could not be built. Change a value or choose another one.',
+        error,
+      );
       return;
     }
     // Someone has chosen another planet in the meantime.
@@ -2136,6 +2149,7 @@ export class Visit {
     this.clearing = null;
     this.reshapeAt = Infinity;
     this.shape = { width: innerWidth, height: innerHeight };
+    this.density = devicePixelRatio;
     stage.resize(innerWidth, innerHeight, Math.min(devicePixelRatio, this.quality.pixelRatio));
     // A picture that moves keeps at least one pixel for each point, but a coarse screen shows each.
     if (this.pace) this.pace.least = Math.min(0.83, 1 / stage.sharpness);
@@ -2187,6 +2201,8 @@ export class Visit {
     const seconds = Math.min(0.1, elapsed / 1000);
     this.last = now;
     // Here and not when it is said, because a canvas of a new size is empty until something is drawn.
+    // A window that comes to a screen of another density and keeps its size says nothing about it.
+    if (devicePixelRatio !== this.density) this.reshapeAt = Math.min(this.reshapeAt, now);
     if (now >= this.reshapeAt && this.hasRoom()) this.resize();
     this.attend(now);
     if (this.pulled === 'shown') {
