@@ -1,7 +1,7 @@
 /**
  * How a bar gets to a place that is higher than two arms reach.
  *
- * Somebody stands it up outside the scaffold, takes it with a fork on a pole of three parts that
+ * Somebody stands it up outside the scaffold, takes it with a fork on a pole of several parts that
  * slide in each other, pushes it up, and turns it over once it is high enough. For the middle of a
  * roof nobody can stand below it, and a pole from the edge would go through the eave. So the inner
  * bar goes to the eave first, the outer one behind it, and both are pushed in together.
