@@ -133,6 +133,7 @@ vec3 eveningPhase(vec3 usual, float cosine, float heart) {
 vec3 heldBack(vec3 light, float heart) {
   if (heart <= 0.0) return light;
   float over = dot(light, vec3(0.25, 0.6, 0.15)) / uHeartLimit;
-  return light * mix(1.0, pow(1.0 + over * over, -${HOLDS.toFixed(3)}), 1.0 - pow(1.0 - heart, 3.0));
+  float rest = 1.0 - heart;
+  return light * mix(1.0, pow(1.0 + over * over, -${HOLDS.toFixed(3)}), 1.0 - rest * rest * rest);
 }
 `;

@@ -53,6 +53,8 @@ function airOf(look: Look, haze: Medium): AirTables {
   kept.set(key, found);
   return found;
 }
+/** The same haze, if its dust bent no light. */
+const unbent = (haze: Medium): Medium => ({ ...haze, bent: undefined });
 const LOW = 0.1;
 const SINES = [-0.5, -0.1, -0.01, 0, 0.02, 0.1, 0.25, 0.37, 0.5, 1];
 const channels = [0, 1, 2] as const;
@@ -106,8 +108,7 @@ describe('a blue evening leaves the rest of the picture alone', () => {
   it('has air of its own nowhere: each table is that of today, on every world', () => {
     for (const [name, planet] of WORLDS) {
       const [on, off] = [lookOf(planet), lookOf(planet, false)];
-      const { bent: _, ...haze } = on.haze;
-      expect({ ...on, haze }, name).toEqual(off);
+      expect({ ...on, haze: unbent(on.haze) }, name).toEqual(off);
       for (const c of channels)
         for (const cosine of [-1, 0, 0.5, 0.9, 1])
           expect(eveningPhase(on.haze, c, cosine, 0)).toBe(hazePhase(off.haze.forward[c], cosine));
@@ -192,10 +193,9 @@ describe('a storm of dust', () => {
     for (const [name, planet] of WORLDS) {
       const [on, off] = [lookOf(planet), lookOf(planet, false)];
       for (const depth of [1, 2, 4]) {
-        const { bent, ...haze } = hazeIn(on, depth);
-        expect(bent?.dust ?? 0, `${name} ${depth}`).toBe(0);
-        const { bent: _, ...usual } = hazeIn(off, depth);
-        expect(haze, name).toEqual(usual);
+        const haze = hazeIn(on, depth);
+        expect(haze.bent?.dust ?? 0, `${name} ${depth}`).toBe(0);
+        expect(unbent(haze), name).toEqual(unbent(hazeIn(off, depth)));
       }
     }
     for (const angle of [0.02, 0.1, 0.5])
