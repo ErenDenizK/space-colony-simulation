@@ -331,7 +331,8 @@ void main() {
   vNormal = normalize(turned * (n / max(sizes, 1e-6)));
 #ifdef SOILED
   // Their steps know the open ground. This is what wind and feet have made of it since.
-  if (isAfoot() || liesLoose(state.x)) world.y += settledLift(instanceMatrix[3].xz);
+  if (isAfoot()) world.y += settledLift(instanceMatrix[3].xz);
+  else if (liesLoose(state.x)) world.xyz = strewnAt(world.xyz, instanceMatrix, state.x);
 #endif
   if (finish == 1 && uLayHalf > 0.0) {
     // Soil lies on the ground as it is, uphill and downhill.
@@ -433,8 +434,8 @@ float hoar; // frost on the walls
 
 float grayOf(vec3 color) { return dot(color, vec3(0.3, 0.55, 0.15)); }
 
-/** How high the foot of this copy stands above the ground, in meters. See raised.ts. */
-float standsAt() { return (vState.x - floor(vState.x + 0.5)) * ${RAISED_ROW.toFixed(1)}; }
+/** How high the foot of this copy stands above the ground, in meters. See raised.ts. Loose stones lie on it. */
+float standsAt() { return max(vState.x - floor(vState.x + 0.5), 0.0) * ${RAISED_ROW.toFixed(1)}; }
 
 /** Whether people have carried this part of a building away. The walls go sheet by sheet. */
 bool isCarriedOff() {
@@ -1170,7 +1171,8 @@ void main() {
   float apron = apronOf(state.w);
   if (apron < 1.0) at = putOut(at, finishOf() == 1, apron);
   vec4 world = instanceMatrix * vec4(at, 1.0);
-  if (isAfoot() || liesLoose(state.x)) world.y += settledLift(instanceMatrix[3].xz);
+  if (isAfoot()) world.y += settledLift(instanceMatrix[3].xz);
+  else if (liesLoose(state.x)) world.xyz = strewnAt(world.xyz, instanceMatrix, state.x);
   float lies = instanceMatrix[3].y;
   // A thin skirt of soil lies below the ground that wind and feet have shaped since.
   if (finishOf() == 1) world.y += layAt(world.xz, lies) - layAt(instanceMatrix[3].xz, lies) - 0.7 * (1.0 - smoothstep(0.1, 0.6, at.y));

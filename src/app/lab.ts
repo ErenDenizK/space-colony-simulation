@@ -63,7 +63,7 @@ interface LabRequest {
   foresees?: boolean;
   /** Samples for each pixel of the scene, instead of what the quality says. Counts in the first call. */
   samples?: number;
-  /** Small stones near the eye are bodies that stand on the ground. Without it, all as before. A trial. */
+  /** Small stones near the eye are bodies that stand on the ground, with crumbs between them. */
   standing?: boolean;
   /** Leaves the planet to itself, as whoever opens the page finds it. */
   empty?: boolean;

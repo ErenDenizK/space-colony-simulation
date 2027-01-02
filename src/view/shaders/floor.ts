@@ -336,7 +336,7 @@ void main() {
   // Those of a hand's width may be bodies instead.
   vec2 rock = uStanding > 0.5 ? vec2(0.0) : stones(vAt, 0.24, 0.85 * gathers, round_, tail);
   vec2 more = stones(vAt + 7.3, 0.13, 0.9 * gathers, round_, tail);
-  // A dark line around each grain would make rings of them.
+  // A dark line around each grain would make rings of them. A third of it still sets them on the ground.
   if (uStanding > 0.5 && more.y < 0.0) more.y *= 0.3;
   height += rock.x + more.x;
   float stone = max(rock.y, more.y) > 0.0 ? max(rock.y, more.y) : min(rock.y, more.y);
@@ -460,8 +460,10 @@ void main() {
   float shows = smoothstep(0.55, 0.25, settledLift(vStone.xy) / vStone.z);
   float wide = 0.85;
   if (uStanding > 0.5) {
-    // It has risen with the ground, so its foot shows everywhere. A narrow shade, or it would be a ring.
+    // It has risen with the ground, so its foot shows everywhere. Not as dark as it can be, because a stone is
+    // round below, and some of the sky still shines in from the side.
     shows = 0.8;
+    // A stone ends at about 0.5. Its shade goes a sixth of its width farther, or it would be a ring.
     wide = 0.66;
   }
   // The darkest value counts, so two stones side by side share one shade.

@@ -131,6 +131,7 @@ import {
   STAR_FRAGMENT,
   STAR_VERTEX,
 } from './shaders/object.ts';
+import { readBy, uniformsIn } from './shaders/reads.ts';
 import {
   AIR_FRAGMENT,
   COMPOSE_FRAGMENT,
@@ -156,7 +157,6 @@ import { fieldOfViewFor } from './orbit-view.ts';
 import { Front } from './front.ts';
 import { freeAir, type FreeAir } from './free-air.ts';
 import { clearShare, clearnessAt, gloryOf } from './cloud-deck.ts';
-import { TRIAL } from './shaders/standing.ts';
 import { nearPatch, NEAR_HALF, type NearPatch } from './ground-map.ts';
 import { NearGround } from './near-ground.ts';
 import {
@@ -756,6 +756,9 @@ const SHORE_OF_TOWN = 1000;
 /** Farther from the town, or for a wider piece of ground, nobody looks whether it has craters. */
 const FARTHEST_SMOOTH = 700;
 
+/** What the program of the shadow maps reads. Every object has its own copy, and the text is long. */
+const DEPTH_READS = uniformsIn(OBJECT_DEPTH_VERTEX);
+
 export class Stage {
   readonly renderer: WebGLRenderer;
   readonly camera = new PerspectiveCamera(36, 1, 0.1, 1000);
@@ -1016,6 +1019,7 @@ export class Stage {
       uCloudColor: value(new Vector4()),
       uFar: value(0),
       uStanding: value(0),
+      uStrewnEye: value(new Vector3()),
       uAfar: value(0),
       uTones: value(new Vector4()),
       uBrightBelow: value(1),
@@ -2372,35 +2376,12 @@ export class Stage {
 
   /** What an object writes into the shadow maps. `uSize` is its size. */
   private objectDepth(uSize: IUniform<Vector3>, uWalls: IUniform<Vector4>): RawShaderMaterial {
-    const {
-      uLay,
-      uLayHalf,
-      uAfloat,
-      uMotions,
-      uSettled,
-      uSettledTown,
-      uSettledNear,
-      uTread,
-      uStanding,
-    } = this.shared as Record<string, IUniform>;
     return still(
       new RawShaderMaterial({
         glslVersion: GLSL3,
         vertexShader: OBJECT_DEPTH_VERTEX,
-        // What lies on the ground follows it in the shadow maps too.
-        uniforms: {
-          ...{
-            uSize,
-            uWalls,
-            uLay: uLay!,
-            uLayHalf: uLayHalf!,
-            uAfloat: uAfloat!,
-            uMotions: uMotions!,
-          },
-          ...{ uSettled: uSettled!, uSettledTown: uSettledTown!, uSettledNear: uSettledNear! },
-          uTread: uTread!,
-          uStanding: uStanding!,
-        },
+        // What lies on the ground follows it in the shadow maps too, and so does how large stones are.
+        uniforms: readBy(DEPTH_READS, this.shared, { uSize, uWalls }),
         fragmentShader: DEPTH_FRAGMENT,
         side: DoubleSide,
       }),
@@ -2879,9 +2860,11 @@ export class Stage {
 
   /** The deck of a gray day over the town, and how far its lamps burn. See `measureLid`. */
   private lid: Lid = NO_LID;
-  /** Whether stones and ledges near the eye stand up from the ground, see `standing.ts`. A trial. */
+  /**
+   * Whether small stones near the eye are bodies, rise with the ground, and have crumbs between them, see
+   * `standing.ts`. The next picture shows it.
+   */
   set hasStandingGround(value: boolean) {
-    TRIAL.isStanding = value;
     this.shared.uStanding!.value = Number(value);
   }
   /** Whether dark days look dark and have lamps, see `lid.ts`. To compare pictures and their cost. */
@@ -4077,6 +4060,7 @@ export class Stage {
         ].filter(({ from, to }) => to > from)
       : [{ town: this.town, from: 0, to: 1 }];
     this.measureLid();
+    (shared.uStrewnEye!.value as Vector3).copy(eye.position);
     MOTIONS.upload(renderer);
     const outlook = {
       position: eye.position.clone().sub(center),

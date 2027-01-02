@@ -7,7 +7,7 @@
  * such a crumb is long. So the ground works them out where it is drawn. Every crumb has a place in a cell,
  * and a pixel asks the cells around it. Farther away than a few steps, no pixel asks.
  *
- * A trial, see `standing.ts`.
+ * They come with the small stones, see `standing.ts`.
  */
 
 /** Cells of each layer in meters. Crumbs are an eighth to a third as wide as their cell. */
