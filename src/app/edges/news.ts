@@ -337,7 +337,10 @@ export class News {
       on: { click: () => this.ways.goToThing({ kind: 'person', person }) },
     });
     const who = visit.run!.state.people[person]!;
-    node.append(make('span', { class: 'when', text: `${who.name}, from the first ship.` }), ' ');
+    const said = typeof ofKnown === 'string' ? ofKnown : ofKnown.map(({ text }) => text).join(' ');
+    // Whoever has forgotten them reads who they are, unless the line says it itself.
+    if (!said.includes('first ship'))
+      node.append(make('span', { class: 'when', text: `${who.name}, from the first ship.` }), ' ');
     if (typeof ofKnown === 'string') node.append(ofKnown);
     else
       node.append(
