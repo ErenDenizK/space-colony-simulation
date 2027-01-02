@@ -39,6 +39,9 @@ interface Kept {
   };
 }
 
+/** Longest time between two looks that counts as waiting for the card, and not as sleep. */
+const LONGEST_MS = 250;
+
 export class Programs {
   private readonly renderer: WebGLRenderer;
   /** Materials whose program has not been sent yet, in the order in which they are needed. */
@@ -53,8 +56,14 @@ export class Programs {
   private readonly foreseen = new Set<string>();
   /** Materials that only a picture has brought up. */
   private readonly found = new WeakSet<Material>();
-  /** When each material was first asked for, by the clock of the page. */
+  /** When each material was first asked for, by the clock below. */
   private asked = new WeakMap<Material, number>();
+  /**
+   * Milliseconds in which the page was awake. A tablet that shows another app stops the page, and a hidden
+   * tab runs once in a second or in a minute. Neither says anything about the card.
+   */
+  private awake = 0;
+  private lookedAt = performance.now();
   /** When the card last finished something, or got something to do after a rest. */
   private lastAnswer = 0;
   /** Whether the card has let the last moment pass. From then on, nothing waits for it. */
@@ -79,10 +88,17 @@ export class Programs {
     this.renderer = renderer;
   }
 
+  private now(): number {
+    const at = performance.now();
+    this.awake += Math.min(at - this.lookedAt, LONGEST_MS);
+    this.lookedAt = at;
+    return this.awake;
+  }
+
   /** Sends the programs of these materials, the first ones first, before all that still waits. */
   prepare(materials: readonly Material[]): void {
     const wanted = new Set(materials.filter((one) => !this.isKnown(one)));
-    const now = performance.now();
+    const now = this.now();
     if (!this.isBusy) this.lastAnswer = now;
     const queued = new Set(this.queue);
     for (const one of materials) this.unhurried.delete(one);
@@ -121,7 +137,7 @@ export class Programs {
   isReady(material: Material): boolean {
     if (this.isSilent || (this.isKnown(material) && !this.sent.has(material))) return true;
     const asked = this.asked.get(material);
-    return asked !== undefined && performance.now() - asked > LAST_MS;
+    return asked !== undefined && this.now() - asked > LAST_MS;
   }
 
   /** Whether any program is still on its way. */
@@ -203,7 +219,8 @@ export class Programs {
     const start = performance.now();
     while (this.queue.length > 0 && !this.keepsBack && performance.now() - start < TASK_MS) {
       const material = this.queue.shift()!;
-      this.unhurried.delete(material);
+      // Those that nobody waits for go one at a time, so the last of many is asked for long after the first.
+      if (this.unhurried.delete(material)) this.asked.set(material, this.now());
       this.carrier.material = material;
       this.versions.set(material, material.version);
       try {
@@ -221,7 +238,7 @@ export class Programs {
 
   /** Finds out what the card has finished. Returns whether more can be drawn than before. */
   private listen(): boolean {
-    const now = performance.now();
+    const now = this.now();
     let isNew = false;
     for (const material of this.sent) {
       const { currentProgram } = this.keptOf(material);
