@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { describe, expect, it } from 'vitest';
+import { cardOf, thingOf } from '../../src/app/play/things.ts';
 import { aboutRemain, nameOfRemain } from '../../src/app/play/remain-words.ts';
 import { runColony, runColonyUntil } from '../../src/core/colony/engine.ts';
 import { YOURS } from '../../src/core/colony/events.ts';
@@ -150,6 +151,18 @@ describe('the things in the street', () => {
     for (const { tells, variant, from } of things) {
       expect(LINES[remainKind(variant)]).toContain(mars.log[tells!]!.kind);
       expect(from).toBeGreaterThan(mars.log[tells!]!.day);
+    }
+  });
+
+  it('say their line of the log when somebody touches them', () => {
+    const facts = derivePlanet(findPreset('mars').parameters);
+    for (const { tells, variant, from } of things) {
+      const line = mars.log[tells!]!;
+      const thing = thingOf({ kind: 'remain', event: tells!, of: remainKind(variant) });
+      const card = cardOf(thing, mars, facts, from!)!;
+      expect(card.text).toBe(line.text);
+      expect(card.state).toBe(`Year ${Math.floor(line.day / 365)}`);
+      expect(cardOf(thing, mars, facts, line.day - 1)).toBeNull();
     }
   });
 
