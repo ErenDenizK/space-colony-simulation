@@ -440,6 +440,13 @@ export class Eye {
     }
   }
 
+  /** What lies low around a building is not there before its last scaffold is gone. */
+  private isPutAway({ kind, variant, plot }: Placement, right: number, ahead: number): boolean {
+    if (plot === undefined || !this.works.has(plot) || this.works.apron(plot) >= 1) return false;
+    const [left, back, toRight, front] = wallsAround(objectModel(kind, variant));
+    return right < left || right > toRight || ahead < back || ahead > front;
+  }
+
   private lookIntoWalls(one: Placement): void {
     const { x, y, z } = one;
     for (const { one: wall, name, row } of this.walls) {
@@ -449,11 +456,7 @@ export class Eye {
       if (!solid || far > solid.reach * wall.scale) continue;
       const [right, ahead] = within(wall, x, z);
       if (!solid.stops(right, ahead, (y - wall.y) / wall.scale)) continue;
-      // What lies low around a building is not there before its scaffold is gone.
-      if (wall.plot !== undefined && this.works.has(wall.plot) && this.works.apron(wall.plot) < 1) {
-        const [left, back, toRight, front] = wallsAround(objectModel(wall.kind, wall.variant));
-        if (right < left || right > toRight || ahead < back || ahead > front) continue;
-      }
+      if (this.isPutAway(wall, right, ahead)) continue;
       // Whoever goes in at a door is in its wall for a moment.
       const isPassing = this.doors.some(
         (way, door) =>
@@ -512,6 +515,7 @@ export class Eye {
         if (!solid) continue;
         const [right, ahead] = within(one, x, z);
         const [low, high] = [floor + 0.3, floor + top].map((y) => (y - one.y) / one.scale);
+        if (this.isPutAway(one, right, ahead)) continue;
         if (solid.isBetween(right, ahead, low!, high!)) add(`a ${name}`);
       }
     }
