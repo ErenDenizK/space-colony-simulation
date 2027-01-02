@@ -105,7 +105,7 @@ export class News {
     this.findKey = key({
       sign: 'find',
       name: 'Find somebody or something',
-      letter: 'F',
+      letter: '/',
       data: { open: 'find' },
       act: () => this.toggleFind(),
     });

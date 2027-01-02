@@ -360,8 +360,8 @@ export class Edges extends PlayFace {
     } else if (key === 'c' || key === 'C') this.time.film.toggle();
     else if (key === 'h' || key === 'H') this.distance.goHome();
     else if (key === 'n' || key === 'N') this.distance.turnNorth();
-    else if (key === 'f' || key === 'F') {
-      // The letter itself does not belong to the name.
+    else if (key === '/') {
+      // The sign itself does not belong to the name.
       event.preventDefault();
       this.told.toggleFind();
     }
